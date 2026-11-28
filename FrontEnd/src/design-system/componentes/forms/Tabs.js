@@ -30,6 +30,8 @@ function Tabs(p) {
       type: 'button',
       disabled: it.disabled,
       'aria-selected': st[0] === it.id,
+      'aria-label': it.ariaLabel,
+      title: it.title,
       className: cx('nc-tab', st[0] === it.id && 'is-active'),
       onClick: function () {
         st[1](it.id);

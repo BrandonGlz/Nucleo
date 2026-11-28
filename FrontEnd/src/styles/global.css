@@ -7626,3 +7626,81 @@ button.ui-link.ui-marca__quitar { color: var(--text-muted); }
     animation: none;
   }
 }
+
+/* 3.1 · Barra de Dispositivos: Área, estados, buscador y vista en una sola barra.
+   El control de vista conserva la píldora y el contorno de 36 px; si el ancho se aprieta,
+   se queda solo con sus íconos (con aria-label) y busca su hueco a la derecha. */
+.ui-filtros--dispositivos {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 12px 16px;
+}
+.ui-filtros--dispositivos .ui-filtros__area {
+  flex: 0 1 280px;
+  width: 280px;
+  min-width: min(240px, 100%);
+}
+.ui-filtros--dispositivos .ui-filtros__estado {
+  flex: 0 1 auto;
+  min-width: 0;
+  padding-bottom: 2px;
+}
+.ui-filtros--dispositivos .ui-filtros__derecha {
+  display: flex;
+  flex: 1 1 320px;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  margin-left: auto;
+  padding-bottom: 2px;
+}
+.ui-filtros--dispositivos .ui-filtros__derecha > .ui-buscador {
+  flex: 1 1 220px;
+  width: auto;
+  min-width: 0;
+}
+.ui-filtros__vista {
+  flex: none;
+}
+.ui-filtros__vista-tabs.nc-tabs {
+  height: 36px;
+  padding: 0;
+  gap: 0;
+  overflow: hidden;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-full);
+  background: var(--surface);
+  box-sizing: border-box;
+  flex-wrap: nowrap;
+}
+.ui-filtros__vista-tabs .nc-tab {
+  height: 34px;
+  padding: 0 12px;
+  border-radius: 0;
+  font-size: 13px;
+}
+.ui-filtros__vista-tabs .nc-tab:first-child {
+  border-radius: calc(var(--radius-full) - 1px) 0 0 calc(var(--radius-full) - 1px);
+}
+.ui-filtros__vista-tabs .nc-tab:last-child {
+  border-radius: 0 calc(var(--radius-full) - 1px) calc(var(--radius-full) - 1px) 0;
+}
+
+/* La vista de tarjetas se reparte según el ancho real del contenido, no el de la ventana:
+   cuatro columnas solo donde la tarjeta conserva sus lecturas completas. */
+@container contenido (max-width: 1300px) {
+  .ui-disp-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+@container contenido (max-width: 1000px) {
+  .ui-disp-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@container contenido (max-width: 700px) {
+  .ui-disp-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

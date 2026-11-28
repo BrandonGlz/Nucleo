@@ -674,3 +674,50 @@
     display: none;
   }
 }
+
+/* 3.1 · En la columna angosta, la vista Lista/Tarjetas se queda con sus íconos y comparte
+   renglón con el buscador, sin empujar la barra a un renglón extra. */
+@container contenido (max-width: 528px) {
+  .ui-filtros.ui-filtros--dispositivos .ui-filtros__area {
+    flex: 1 1 100%;
+    width: auto;
+    min-width: 0;
+  }
+  .ui-filtros.ui-filtros--dispositivos .ui-filtros__derecha {
+    order: 2;
+    flex: 1 1 100%;
+    width: 100%;
+    margin-left: 0;
+    padding-bottom: 0;
+  }
+  .ui-filtros.ui-filtros--dispositivos .ui-filtros__derecha > .ui-buscador {
+    flex: 1 1 auto;
+    width: auto !important;
+    min-width: 0;
+  }
+  .ui-filtros.ui-filtros--dispositivos .ui-filtros__estado {
+    order: 3;
+  }
+  .ui-filtros__vista-texto {
+    display: none;
+  }
+  .ui-filtros__vista-tabs.nc-tabs {
+    width: auto;
+    flex-wrap: nowrap;
+    overflow: hidden;
+    border-radius: var(--radius-full);
+  }
+  .ui-filtros__vista-tabs.nc-tabs .nc-tab {
+    flex: 0 0 auto;
+    height: 34px;
+    padding: 0 10px;
+  }
+}
+
+/* 3.1 · La vista de tarjetas de Dispositivos también cabe en una columna al angostarse. */
+@media (max-width: 900px) {
+  .ui-disp-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+  }
+}

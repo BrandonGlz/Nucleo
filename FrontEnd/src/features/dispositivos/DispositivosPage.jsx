@@ -14,8 +14,8 @@ import { enLinea, nivelLectura, statusDispositivo, VARIABLE } from '../../utils/
 import { haceCuanto } from '../../utils/formato'
 
 const VISTAS = [
-  { id: 'lista', label: 'Lista', icon: 'list' },
-  { id: 'tarjetas', label: 'Tarjetas', icon: 'layout-grid' },
+  { id: 'lista', label: 'Lista', icon: 'list', ariaLabel: 'Vista de lista' },
+  { id: 'tarjetas', label: 'Tarjetas', icon: 'layout-grid', ariaLabel: 'Vista de tarjetas' },
 ]
 const CLAVE_VISTA = 'nucleo.dispositivos.vista'
 const leerVista = () => {
@@ -206,8 +206,8 @@ export function DispositivosPage() {
             }
       }
     >
-      <div className="ui-filtros" style={{ display: 'flex', alignItems: 'flex-end', gap: 16, flexWrap: 'wrap' }}>
-        <div style={{ width: 280 }}>
+      <div className="ui-filtros ui-filtros--dispositivos">
+        <div className="ui-filtros__area">
           <Select
             label="Área"
             size="sm"
@@ -218,7 +218,7 @@ export function DispositivosPage() {
           />
         </div>
         {/* Filtro por estado: el mismo selector segmentado que Lista / Tarjetas (la pastilla se desliza) */}
-        <div className="ui-filtros__chips ui-filtros__estado" style={{ flex: '0 1 auto', minWidth: 0, paddingBottom: 2 }} aria-label="Estado">
+        <div className="ui-filtros__chips ui-filtros__estado" aria-label="Estado">
           <Tabs
             value={filtro}
             onChange={setFiltro}
@@ -230,8 +230,20 @@ export function DispositivosPage() {
             }))}
           />
         </div>
-        <div style={{ paddingBottom: 2 }}>
-          <Buscador valor={busqueda} cambiar={setBusqueda} placeholder="Buscar dispositivo o código…" ancho={260} />
+        <div className="ui-filtros__derecha">
+          <Buscador valor={busqueda} cambiar={setBusqueda} placeholder="Buscar dispositivo o código…" ancho={280} />
+          <div className="ui-filtros__vista" role="group" aria-label="Vista de dispositivos">
+            <Tabs
+              className="ui-filtros__vista-tabs"
+              items={VISTAS.map((v) => ({
+                ...v,
+                label: <span className="ui-filtros__vista-texto">{v.label}</span>,
+                title: v.label,
+              }))}
+              value={vista}
+              onChange={setVista}
+            />
+          </div>
         </div>
       </div>
       <Card className="nc-grow">
@@ -242,7 +254,6 @@ export function DispositivosPage() {
               {lista.length} de {todos.length} · {area ? nombreArea(Number(area)) : 'Todas las áreas'}
             </p>
           </div>
-          <Tabs items={VISTAS} value={vista} onChange={setVista} />
         </div>
         {estado === 'cargando' ? (
           vista === 'lista' ? (
