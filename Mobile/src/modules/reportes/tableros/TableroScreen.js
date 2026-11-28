@@ -5,7 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { Cabecera } from '../../../components/Cabecera'
 import { EstadoError } from '../../../components/EstadoError'
 import { Pantalla } from '../../../components/Pantalla'
-import { Aparece, Button, Card, Chip, Icon, IconButton, Input, Skeleton, T } from '../../../components/ui'
+import { Aparece, Button, Card, Chip, Icon, IconButton, Input, Skeleton, T, Tabs } from '../../../components/ui'
 import { useAnimaciones } from '../../../context/PreferenciasContext'
 import { useTema } from '../../../context/TemaContext'
 import { useDatos } from '../../../hooks/useDatos'
@@ -15,9 +15,9 @@ import * as dispositivosApi from '../../../services/dispositivos'
 import * as organizacionesApi from '../../../services/organizaciones'
 import { escucharPanel } from '../../../services/tiempoReal'
 import { pagina } from '../../../utils/convertir'
-import { haceCuanto } from '../../../utils/formato'
+import { haceCuanto, periodo as periodoTexto } from '../../../utils/formato'
 import { TarjetaTablero } from './Tarjetas'
-import { NOMBRE_VARIABLE, PERIODOS, VARIABLES } from './datos'
+import { NOMBRE_VARIABLE, PERIODOS_BARRA, VARIABLES } from './datos'
 
 const NOMBRE_DIMENSION = { area: 'Área', dispositivo: 'Dispositivo', variable: 'Variable', nivel: 'Nivel', estado: 'Estado' }
 
@@ -191,7 +191,7 @@ function HojaPeriodo({ abierto, filtros, alCerrar, alAplicar }) {
       setError('La fecha inicial debe ser anterior a la final.')
       return
     }
-    if ((b - a) / 86400000 > 366) {
+    if ((b - a) / 86400000 > 365) {
       setError('El periodo personalizado no puede pasar de 366 días.')
       return
     }
@@ -269,6 +269,13 @@ export function TableroScreen({ navigation, route }) {
   const tarjetas = paginaActual?.tarjetas || []
   const consulta = useConsultaPagina({ tarjetas, filtros, cruzado })
   const incluyeAhora = filtros.periodo !== 'mes_anterior'
+  const etiquetaPeriodo = PERIODOS_BARRA.find(([id]) => id === filtros.periodo)?.[1] || ''
+  const rangoPeriodo = consulta.datos?.periodo
+  const textoPeriodo = etiquetaPeriodo
+    ? 'Personalizado'
+    : rangoPeriodo
+      ? periodoTexto(rangoPeriodo.inicio, rangoPeriodo.fin)
+      : 'Personalizado'
 
   // Texto «Actualizado hace…» sin parpadeos: se refresca cada 5 s.
   useEffect(() => {
@@ -347,10 +354,6 @@ export function TableroScreen({ navigation, route }) {
     setCruzado(null)
   }
   const cambiarPeriodo = (periodo) => {
-    if (periodo === 'personalizado') {
-      setPeriodoAbierto(true)
-      return
-    }
     setFiltros((f) => ({ ...f, periodo, desde: '', hasta: '' }))
     setCruzado(null)
   }
@@ -390,13 +393,17 @@ export function TableroScreen({ navigation, route }) {
     <Pantalla zona={zona} pestanas={false} compacta onRecargar={() => consulta.refrescar(true)} recargando={consulta.recargando}>
       <View style={{ gap: 8 }}>
         <T mayus color={c.textMuted}>Periodo</T>
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.filtrosHorizontal}>
-          {PERIODOS.map(([valor, etiqueta]) => (
-            <Chip key={valor} selected={(filtros.periodo || '30d') === valor} onPress={() => cambiarPeriodo(valor)}>
-              {etiqueta}
-            </Chip>
-          ))}
-        </ScrollView>
+        <View style={s.periodoFila}>
+          <Tabs
+            compacto
+            items={PERIODOS_BARRA.map(([id, label]) => ({ id, label }))}
+            value={etiquetaPeriodo ? filtros.periodo : ''}
+            onChange={cambiarPeriodo}
+          />
+          <Button variant={etiquetaPeriodo ? 'secondary' : 'primary'} size="sm" icon="calendar" onPress={() => setPeriodoAbierto(true)}>
+            {textoPeriodo}
+          </Button>
+        </View>
       </View>
 
       <View style={s.barra}>
@@ -486,6 +493,7 @@ export function TableroScreen({ navigation, route }) {
 const s = StyleSheet.create({
   filtros: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, paddingVertical: 1 },
   filtrosHorizontal: { flexDirection: 'row', gap: 8, paddingVertical: 1 },
+  periodoFila: { flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' },
   barra: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   chipCruzado: { flexDirection: 'row', alignItems: 'center', gap: 6, height: 32, paddingHorizontal: 12, borderRadius: 999, borderWidth: 1, maxWidth: '100%' },
   filaTarjetas: { flexDirection: 'row', gap: 12 },

@@ -1,12 +1,12 @@
 import { useEffect, useRef, useState } from 'react'
 import { Check } from 'lucide-react'
-import { Badge, Button, Chip, Icon, IconButton, Input } from '../../design-system/componentes/index.js'
+import { Badge, Button, Chip, Icon, IconButton, Input, PeriodFilter } from '../../design-system/componentes/index.js'
 import { Desplegable } from '../../components/Desplegable'
 import { Modal } from '../../components/Modal'
 import { MenuAcciones } from '../../components/MenuAcciones'
 import { useSalida } from '../../hooks/useSalida'
-import { haceCuanto } from '../../utils/formato'
-import { NOMBRE_PERIODO, PERIODOS, VARIABLES } from './datos'
+import { haceCuanto, periodo as periodoTexto } from '../../utils/formato'
+import { PERIODOS_BARRA, VARIABLES, rangoDePeriodo } from './datos'
 
 function Opciones({ todos, options, value, onChange }) {
   return (
@@ -97,6 +97,17 @@ function RangoPersonalizado({ abierto, filtros, cerrar, aplicar }) {
     }
     if (desde > hasta) {
       setError('La fecha inicial debe ser anterior a la final.')
+      return
+    }
+    const a = new Date(`${desde}T00:00:00`)
+    const b = new Date(`${hasta}T00:00:00`)
+    if (Number.isNaN(a.getTime()) || Number.isNaN(b.getTime())) {
+      setError('La fecha no es válida.')
+      return
+    }
+    // La fecha final incluye el día completo: 366 días son 365 de diferencia.
+    if ((b - a) / 86400000 > 365) {
+      setError('El periodo personalizado no puede pasar de 366 días.')
       return
     }
     aplicar({ desde, hasta })
@@ -201,6 +212,7 @@ export function BarraFiltros({
   cruzado,
   etiquetaCruzado,
   listaAbierta,
+  rango,
   alAlternarLista,
   alCambiarTablero,
   alCambiarFiltros,
@@ -237,6 +249,15 @@ export function BarraFiltros({
   const filtrosActivos = (filtros.areas.length ? 1 : 0) + (filtros.dispositivos.length ? 1 : 0) + (variableActiva ? 1 : 0) + (cruzado ? 1 : 0)
   const nombreDimension = { area: 'Área', dispositivo: 'Dispositivo', variable: 'Variable', nivel: 'Nivel', estado: 'Estado', tipo: 'Tipo' }[cruzado?.dimension] || 'Filtro'
   const textoCruzado = cruzado ? `${nombreDimension}: ${etiquetaCruzado || cruzado.valor}` : ''
+  // 7.4 · El deslizable solo muestra los tres periodos de la interfaz. Los periodos viejos
+  // (24h, mes, mes_anterior, 90d) y el personalizado se ven como «Personalizado» con su rango.
+  const etiquetaPeriodo = PERIODOS_BARRA.find(([id]) => id === filtros.periodo)?.[1] || ''
+  const rangoActual = rango || rangoDePeriodo(filtros.periodo, filtros)
+  const textoPersonalizado = etiquetaPeriodo
+    ? 'Personalizado'
+    : rangoActual
+      ? periodoTexto(rangoActual.inicio, rangoActual.fin)
+      : 'Personalizado'
   return (
     <>
       <div className={`ui-analitica__barra${cruzado ? ' is-cruzado' : ''}`}>
@@ -247,9 +268,11 @@ export function BarraFiltros({
             label={listaAbierta ? 'Ocultar tableros' : 'Mostrar tableros'}
             variant="secondary"
             size="sm"
+            aria-expanded={listaAbierta}
+            aria-controls="lista-tableros"
             onClick={alAlternarLista}
           />
-          {!listaAbierta && tablero ? (
+          {tablero ? (
             <div className="ui-analitica__tablero-bar">
               <Desplegable
                 size="sm"
@@ -262,17 +285,27 @@ export function BarraFiltros({
             </div>
           ) : null}
           <div className="ui-analitica__periodo">
-            <Desplegable
+            <PeriodFilter
+              className="ui-analitica__periodo-slider"
+              label="Periodo"
+              options={PERIODOS_BARRA.map(([, etiqueta]) => etiqueta)}
+              value={etiquetaPeriodo}
+              onChange={(etiqueta) => {
+                const periodo = PERIODOS_BARRA.find(([, valor]) => valor === etiqueta)?.[0]
+                if (periodo) alCambiarFiltros({ periodo, desde: '', hasta: '' })
+              }}
+            />
+            <Button
+              variant="secondary"
               size="sm"
               icon="calendar"
-              value={filtros.periodo || '30d'}
-              onChange={(valor) => {
-                if (valor === 'personalizado') setRangoAbierto(true)
-                else alCambiarFiltros({ periodo: valor, desde: '', hasta: '' })
-              }}
-              options={PERIODOS.map(([value, label]) => ({ value, label }))}
-              placeholder={NOMBRE_PERIODO[filtros.periodo] || 'Periodo'}
-            />
+              className={`ui-analitica__personalizado${etiquetaPeriodo ? '' : ' is-activo'}`}
+              aria-label={etiquetaPeriodo ? 'Elegir periodo personalizado' : `Periodo personalizado: ${textoPersonalizado}`}
+              title={etiquetaPeriodo ? 'Elegir periodo personalizado' : textoPersonalizado}
+              onClick={() => setRangoAbierto(true)}
+            >
+              {textoPersonalizado}
+            </Button>
           </div>
           <FiltroMultiple
             label="Áreas"
@@ -357,7 +390,7 @@ export function BarraFiltros({
         abierto={rangoAbierto}
         filtros={filtros}
         cerrar={() => setRangoAbierto(false)}
-        aplicar={(rango) => alCambiarFiltros({ periodo: 'personalizado', ...rango })}
+        aplicar={(nuevo) => alCambiarFiltros({ periodo: 'personalizado', ...nuevo })}
       />
       <HojaFiltros
         abierto={hojaAbierta}

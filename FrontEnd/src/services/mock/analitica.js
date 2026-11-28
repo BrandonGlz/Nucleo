@@ -312,7 +312,7 @@ function rangoPeriodo(filtros = {}) {
   else if (tipo === 'mes') inicio = new Date(ahora.getFullYear(), ahora.getMonth(), 1)
   else if (tipo === 'mes_anterior') {
     inicio = new Date(ahora.getFullYear(), ahora.getMonth() - 1, 1)
-    fin = new Date(ahora.getFullYear(), ahora.getMonth(), Math.min(ahora.getDate(), 28))
+    fin = new Date(ahora.getFullYear(), ahora.getMonth(), 1)
   } else {
     const desde = filtros.desde ? new Date(`${filtros.desde}T00:00:00`) : new Date(ahora.getTime() - 7 * DIA)
     const hasta = filtros.hasta ? new Date(`${filtros.hasta}T00:00:00`) : ahora

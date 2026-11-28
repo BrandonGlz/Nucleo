@@ -185,7 +185,7 @@ export function ReportesScreen({ navigation, route }) {
           ? datos?.length
             ? `${datos.length} ${datos.length === 1 ? 'reporte' : 'reportes'} a tu alcance. Se piden y programan en la web o con Nico AI.`
             : 'Los reportes de tu organización o de tu área. Se piden y programan en la web o con Nico AI.'
-          : 'Los tableros de tu organización y las plantillas del sistema, con datos en vivo.'}
+          : 'Los tableros de tu organización, con datos en vivo.'}
       </T>
       <Tabs
         items={[

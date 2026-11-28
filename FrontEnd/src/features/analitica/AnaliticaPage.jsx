@@ -24,7 +24,7 @@ import { PaginasTablero } from './PaginasTablero'
 import { Tarjeta } from './Tarjeta'
 import { cabeTarjeta, clonar, nuevoIdPagina, nuevoIdTarjeta, opcionesIniciales, primerHueco } from './editorRejilla'
 import { exportarPng, nombrePng } from './exportar'
-import { PERIODOS, VARIABLES, filtrosDelTablero, leerUrl, parametrosUrl, variableElegida } from './datos'
+import { PERIODOS, VARIABLES, filtrosDelTablero, leerUrl, parametrosUrl, rangoDePeriodo, variableElegida } from './datos'
 
 const TABLERO_EJECUTIVO = 'Ejecutivo'
 
@@ -151,34 +151,33 @@ function EsqueletoAnalitica({ listaAbierta }) {
     </div>
   )
   return (
-    <div className={`ui-analitica${listaAbierta ? ' is-lista-abierta' : ''}`} aria-busy="true" aria-label="Cargando Analítica">
+    <Card className={`ui-analitica${listaAbierta ? ' is-lista-abierta' : ''}`} aria-busy="true" aria-label="Cargando Analítica">
       {listaAbierta && (
         <aside className="ui-analitica__lista">
-          <Card className="ui-analitica__lista-card">
-            <div className="ui-analitica__lista-filtros">
-              <Skeleton height={44} />
-            </div>
-            <div className="ui-analitica__lista-items">
-              <Skeleton width="38%" height={10} />
-              {Array.from({ length: 5 }, (_, i) => (
-                <div key={i} className="ui-item ui-analitica__item ui-esqueleto-fila">
-                  <span className="ui-esqueleto-lineas">
-                    <Skeleton width={`${58 + ((i * 7) % 26)}%`} height={12} />
-                    <Skeleton width="78%" height={10} />
-                  </span>
-                </div>
-              ))}
-            </div>
-          </Card>
+          <div className="ui-analitica__lista-filtros">
+            <Skeleton height={44} />
+          </div>
+          <div className="ui-analitica__lista-items">
+            <Skeleton width="38%" height={10} />
+            {Array.from({ length: 5 }, (_, i) => (
+              <div key={i} className="ui-item ui-analitica__item ui-esqueleto-fila">
+                <span className="ui-esqueleto-lineas">
+                  <Skeleton width={`${58 + ((i * 7) % 26)}%`} height={12} />
+                  <Skeleton width="78%" height={10} />
+                </span>
+              </div>
+            ))}
+          </div>
         </aside>
       )}
       <section className="ui-analitica__vista">
-        <Card className="ui-analitica__panel">
+        <div className="ui-analitica__panel">
           <div className="ui-analitica__barra ui-esqueleto-barra">
             <Skeleton width={36} height={36} />
             <Skeleton width={142} height={36} />
-            <Skeleton width={104} height={36} />
-            <Skeleton width={98} height={36} />
+            <Skeleton width={170} height={36} />
+            <Skeleton width={112} height={36} />
+            <Skeleton width={96} height={36} />
             <span className="ui-esqueleto-acciones">
               <Skeleton width={72} height={36} />
               <Skeleton width={36} height={36} />
@@ -203,9 +202,9 @@ function EsqueletoAnalitica({ listaAbierta }) {
               </div>
             </div>
           </div>
-        </Card>
+        </div>
       </section>
-    </div>
+    </Card>
   )
 }
 
@@ -217,7 +216,7 @@ export function AnaliticaPage() {
   const [paginaId, setPaginaId] = useState(inicial.pagina)
   const [filtros, setFiltros] = useState(inicial.filtros)
   const [cruzado, setCruzado] = useState(null)
-  const [listaAbierta, setListaAbierta] = useState(() => window.innerWidth >= 1600)
+  const [listaAbierta, setListaAbierta] = useState(() => window.innerWidth >= 1280)
   const [nuevoAbierto, setNuevoAbierto] = useState(false)
   const [nombreNuevo, setNombreNuevo] = useState('')
   const [desdeNuevo, setDesdeNuevo] = useState('')
@@ -252,9 +251,13 @@ export function AnaliticaPage() {
     [],
   )
   const tableros = useMemo(() => tablerosConsulta.datos || [], [tablerosConsulta.datos])
+  // 7.3 · La lista y el selector solo muestran tableros de la organización. Las plantillas
+  // viven únicamente en «Nuevo tablero › Empezar desde».
+  const tablerosOrg = useMemo(() => tableros.filter((t) => !t.es_plantilla), [tableros])
+  const plantillas = useMemo(() => tableros.filter((t) => t.es_plantilla), [tableros])
   const areas = useMemo(() => catalogos.datos?.areas || [], [catalogos.datos])
   const dispositivos = useMemo(() => catalogos.datos?.dispositivos || [], [catalogos.datos])
-  const tablero = tableros.find((t) => t.num === tableroNum)
+  const tablero = tablerosOrg.find((t) => t.num === tableroNum)
   const paginas = tablero?.conf?.paginas || []
   const paginaActual = paginas.find((p) => p.id === paginaId) || paginas[0]
   const paginasEditor = borrador?.paginas || []
@@ -274,27 +277,41 @@ export function AnaliticaPage() {
 
   // eslint-disable-next-line react/set-state-in-effect
   useEffect(() => {
-    if (!tableros.length) return
-    const encontrado = tableros.find((t) => t.num === tableroNum)
-    const predeterminado = tableros.find((t) => t.predeterminado)
-    const ejecutivo = tableros.find((t) => t.nombre === TABLERO_EJECUTIVO)
-    const elegido = encontrado || predeterminado || ejecutivo || tableros[0]
+    if (!tablerosOrg.length) return
+    const encontrado = tablerosOrg.find((t) => t.num === tableroNum)
+    const predeterminado = tablerosOrg.find((t) => t.predeterminado)
+    const ejecutivo = tablerosOrg.find((t) => t.nombre === TABLERO_EJECUTIVO)
+    const elegido = encontrado || predeterminado || ejecutivo || tablerosOrg[0]
     if (elegido.num !== tableroNum) {
       setTableroNum(elegido.num)
       setPaginaId(elegido.conf?.paginas?.[0]?.id || null)
-      setFiltros((f) => ({ ...filtrosDelTablero(elegido), ...(f.areas.length ? { areas: f.areas } : {}) }))
+      // Los filtros que vienen en la URL mandan sobre los del tablero; así un periodo viejo
+      // (24h, mes, mes_anterior, 90d) o un rango personalizado no se pierden al abrir el enlace.
+      setFiltros((f) => ({
+        ...filtrosDelTablero(elegido),
+        ...(f.periodo ? { periodo: f.periodo } : {}),
+        ...(f.variable != null ? { variable: f.variable } : {}),
+        areas: f.areas ?? [],
+        dispositivos: f.dispositivos ?? [],
+        desde: f.desde ?? '',
+        hasta: f.hasta ?? '',
+      }))
       return
     }
     const paginasValidas = editando ? borrador?.paginas : elegido.conf?.paginas
     if (paginasValidas && !paginasValidas.some((p) => p.id === paginaId)) setPaginaId(paginasValidas[0]?.id || null)
     if (filtros.periodo == null) setFiltros((f) => ({ ...f, periodo: elegido.conf?.filtros?.periodo || '30d' }))
     if (filtros.variable == null) setFiltros((f) => ({ ...f, variable: elegido.conf?.filtros?.variable || 'TEMP' }))
-  }, [tableros, tableroNum, paginaId, filtros.periodo, filtros.variable, editando, borrador])
+  }, [tablerosOrg, tableroNum, paginaId, filtros.periodo, filtros.variable, editando, borrador])
 
   useEffect(() => {
+    if (tablerosConsulta.estado === 'listo' && !tablerosOrg.length) {
+      if (window.location.search) setSearchParams(new URLSearchParams(), { replace: true })
+      return
+    }
     if (!tableroNum || !paginaId || filtros.periodo == null) return
     setSearchParams(parametrosUrl({ tablero: tableroNum, pagina: paginaId, filtros }), { replace: true })
-  }, [tableroNum, paginaId, filtros, setSearchParams])
+  }, [tableroNum, paginaId, filtros, setSearchParams, tablerosOrg.length, tablerosConsulta.estado])
 
   useEffect(() => {
     if (!cruzado) return undefined
@@ -307,13 +324,6 @@ export function AnaliticaPage() {
     document.addEventListener('keydown', alEscape)
     return () => document.removeEventListener('keydown', alEscape)
   }, [cruzado])
-
-  useEffect(() => {
-    const mq = window.matchMedia('(max-width: 1599px)')
-    const cambiar = () => setListaAbierta(!mq.matches)
-    mq.addEventListener('change', cambiar)
-    return () => mq.removeEventListener('change', cambiar)
-  }, [])
 
   useEffect(() => {
     if (!pendientePrint || !impresion) return
@@ -331,13 +341,15 @@ export function AnaliticaPage() {
     cruzado,
     activo: Boolean(tablero && paginaConsulta && filtros.periodo != null),
     incluyeAhora,
-    clavePagina: paginaConsulta?.id,
+    // El tablero forma parte de la clave: cambiar de tablero no deja las cifras del anterior.
+    clavePagina: tablero ? `${tablero.num}:${paginaConsulta?.id}` : undefined,
     retraso: editando ? 400 : 0,
     enVivo: !editando,
     mantener: editando,
   })
   const datosPagina = consulta.datos
   const generado = datosPagina?.generado || null
+  const rangoConsulta = datosPagina?.periodo || rangoDePeriodo(filtros.periodo, filtros)
 
   const textoError = (valor) => (Array.isArray(valor) ? valor[0] : typeof valor === 'string' ? valor : '')
 
@@ -381,23 +393,25 @@ export function AnaliticaPage() {
     setConfigAbierta(true)
   }
 
-  const iniciarEdicion = async () => {
-    if (!tablero || !['ADMIN', 'SUPER'].includes(rol)) return
+  const iniciarEdicion = async (objetivo = tablero) => {
+    if (!objetivo || !['ADMIN', 'SUPER'].includes(rol)) return
     setErrorEditor('')
     try {
-      let objetivo = tablero
-      if (tablero.es_plantilla) {
-        objetivo = await analiticaApi.crearTablero({ desde: tablero.num })
+      let meta = objetivo
+      if (objetivo.es_plantilla) {
+        meta = await analiticaApi.crearTablero({ desde: objetivo.num })
         const lista = pagina(await analiticaApi.tableros())
         tablerosConsulta.actualizar(() => lista)
-        setTableroNum(objetivo.num)
-        setCruzado(null)
-        setFiltros(filtrosDelTablero(objetivo))
       }
-      const conf = JSON.parse(JSON.stringify(objetivo.conf))
+      const conf = JSON.parse(JSON.stringify(meta.conf))
       const idPagina = conf.paginas.some((p) => p.id === paginaId) ? paginaId : conf.paginas[0]?.id || null
+      if (tablero?.num !== meta.num) {
+        setTableroNum(meta.num)
+        setFiltros(filtrosDelTablero(meta))
+        setCruzado(null)
+      }
       setBorrador(conf)
-      setMetaBorrador({ nombre: objetivo.nombre, descripcion: objetivo.descripcion || '' })
+      setMetaBorrador({ nombre: meta.nombre, descripcion: meta.descripcion || '' })
       setPaginaId(idPagina)
       setSeleccion(null)
       // Al editar, la lista de tableros se cierra para dejarle el espacio al lienzo y al panel.
@@ -559,7 +573,8 @@ export function AnaliticaPage() {
     setPaginaId(siguiente.conf?.paginas?.[0]?.id || null)
     setFiltros(filtrosDelTablero(siguiente))
     setCruzado(null)
-    if (window.innerWidth < 1600) setListaAbierta(false)
+    // En el celular la lista es una vista: al elegir un tablero se vuelve al lienzo.
+    if (window.innerWidth < 901) setListaAbierta(false)
   }
   const cambiarPagina = (id) => {
     setPaginaId(id)
@@ -740,7 +755,8 @@ export function AnaliticaPage() {
       await analiticaApi.eliminarTablero(tablero.num)
       const lista = pagina(await analiticaApi.tableros())
       tablerosConsulta.actualizar(() => lista)
-      const siguiente = lista.find((t) => t.predeterminado) || lista.find((t) => t.nombre === TABLERO_EJECUTIVO) || lista[0]
+      const organizacionLista = lista.filter((t) => !t.es_plantilla)
+      const siguiente = organizacionLista.find((t) => t.predeterminado) || organizacionLista.find((t) => t.nombre === TABLERO_EJECUTIVO) || organizacionLista[0]
       salirEdicion()
       setConfigAbierta(false)
       setVersionesAbiertas(false)
@@ -783,10 +799,11 @@ export function AnaliticaPage() {
       const lista = pagina(await analiticaApi.tableros())
       tablerosConsulta.actualizar(() => lista)
       const actual = lista.find((t) => t.num === creado.num) || creado
-      seleccionarTablero(actual)
       setNuevoAbierto(false)
       setNombreNuevo('')
       setDesdeNuevo('')
+      // 7.3 · Crear desde una plantilla (o en blanco) abre directo el editor de la copia.
+      await iniciarEdicion(actual)
     } catch {
       setErrorNuevo('No se pudo crear el tablero.')
     } finally {
@@ -891,21 +908,54 @@ export function AnaliticaPage() {
     return () => document.removeEventListener('click', alClick, true)
   }, [editando, sucio, navigate, location.pathname, location.search])
 
+  const puedeEditar = ['ADMIN', 'SUPER'].includes(rol)
+  const nTableros = tablerosOrg.length
+  const eyebrow = tablerosConsulta.estado === 'listo'
+    ? [organizacion, `${nTableros} ${nTableros === 1 ? 'tablero' : 'tableros'}`].filter(Boolean).join(' · ')
+    : organizacion
+  const modalNuevo = nuevoAbierto ? (
+    <Modal
+      titulo="Nuevo tablero"
+      sub="Elige un nombre y, si quieres, una plantilla para empezar."
+      cerrar={() => setNuevoAbierto(false)}
+      cerrarConEscape
+      acciones={<Button onClick={crearNuevo} disabled={creando}>{creando ? 'Creando…' : 'Crear tablero'}</Button>}
+    >
+      <div className="ui-analitica__nuevo">
+        <Input label="Nombre" value={nombreNuevo} maxLength={80} onChange={(e) => setNombreNuevo(e.target.value)} placeholder="Mi tablero" />
+        <Desplegable
+          label="Empezar desde"
+          value={desdeNuevo}
+          onChange={setDesdeNuevo}
+          options={[{ value: '', label: 'En blanco' }, ...plantillas.map((t) => ({ value: t.num, label: t.nombre }))]}
+        />
+        {errorNuevo && <p className="ui-analitica__error">{errorNuevo}</p>}
+      </div>
+    </Modal>
+  ) : null
   if (tablerosConsulta.estado === 'error') {
-    return <Pantalla eyebrow={`${organizacion || ''} · Analítica`} titulo="Analítica"><EstadoError reintentar={tablerosConsulta.reintentar} /></Pantalla>
+    return <Pantalla eyebrow={eyebrow} titulo="Analítica"><EstadoError reintentar={tablerosConsulta.reintentar} /></Pantalla>
   }
-  if (!tableros.length && tablerosConsulta.estado === 'cargando') {
+  if (!tablerosOrg.length && tablerosConsulta.estado === 'cargando') {
     return (
-      <Pantalla eyebrow={`${organizacion || ''} · Analítica`} titulo="Analítica">
+      <Pantalla eyebrow={eyebrow} titulo="Analítica">
         <EsqueletoAnalitica listaAbierta={listaAbierta} />
       </Pantalla>
     )
   }
-  if (!tableros.length) {
-    return <Pantalla eyebrow={`${organizacion || ''} · Analítica`} titulo="Analítica"><EmptyState icon="layout-dashboard" title="Sin tableros" message="No hay tableros disponibles para tu organización." /></Pantalla>
+  if (!tablerosOrg.length) {
+    return (
+      <Pantalla eyebrow={eyebrow} titulo="Analítica">
+        <EmptyState
+          icon="layout-dashboard"
+          title="Aún no hay tableros"
+          message={puedeEditar ? 'Crea el primero para empezar a consultar los datos de tu organización.' : 'Cuando tu organización cree uno, aparecerá aquí.'}
+          action={puedeEditar ? <Button className="ui-analitica__nuevo-tablero" icon="plus" onClick={() => setNuevoAbierto(true)}>Nuevo tablero</Button> : undefined}
+        />
+        {modalNuevo}
+      </Pantalla>
+    )
   }
-
-  const puedeEditar = ['ADMIN', 'SUPER'].includes(rol)
   const acciones = puedeEditar ? (
     editando ? (
       <>
@@ -917,26 +967,27 @@ export function AnaliticaPage() {
     )
   ) : undefined
   return (
-    <Pantalla eyebrow={`${organizacion || ''} · Analítica`} titulo={tablero?.nombre || 'Analítica'} acciones={acciones}>
-      <div className={`ui-analitica${listaAbierta ? ' is-lista-abierta' : ''}`}>
+    <Pantalla eyebrow={eyebrow} titulo="Analítica" acciones={acciones}>
+      <Card className={`ui-analitica${listaAbierta ? ' is-lista-abierta' : ''}`}>
         <ListaTableros
-          tableros={tableros}
+          tableros={tablerosOrg}
           actual={tablero}
           onSelect={seleccionarTablero}
           abierta={listaAbierta}
           alCerrar={() => setListaAbierta(false)}
         />
         <section className="ui-analitica__vista">
-          <Card className="ui-analitica__panel">
+          <div className="ui-analitica__panel">
           <BarraFiltros
             tablero={tablero}
-            tableros={tableros}
+            tableros={tablerosOrg}
             filtros={filtros}
             areas={areas}
             dispositivos={dispositivos}
             cruzado={cruzado}
             etiquetaCruzado={etiquetaCruzado}
             listaAbierta={listaAbierta}
+            rango={rangoConsulta}
             alAlternarLista={() => setListaAbierta((v) => !v)}
             alCambiarTablero={seleccionarTablero}
             alCambiarFiltros={cambiarFiltros}
@@ -948,7 +999,7 @@ export function AnaliticaPage() {
             actualizando={consulta.estado === 'cargando' && !datosPagina}
             puedeEditar={puedeEditar}
             editando={editando}
-            alEditar={iniciarEdicion}
+            alEditar={() => iniciarEdicion()}
           />
           {aviso && <div className="ui-analitica__aviso" role="status">{aviso}</div>}
           {errorEditor && <div className="ui-analitica__aviso" role="alert">{errorEditor}</div>}
@@ -994,9 +1045,9 @@ export function AnaliticaPage() {
               pie={paginas.length > 1 ? <PaginasTablero paginas={paginas} actual={paginaActual?.id} onCambiar={cambiarPagina} /> : null}
             />
           )}
-          </Card>
+          </div>
         </section>
-      </div>
+      </Card>
       {impresion && <Impresion {...impresion} hallazgos={hallazgos} />}
       {configAbierta && tablero && borrador && (
         <Modal
@@ -1059,26 +1110,7 @@ export function AnaliticaPage() {
           )}
         </Modal>
       )}
-      {nuevoAbierto && (
-        <Modal
-          titulo="Nuevo tablero"
-          sub="Elige un nombre y, si quieres, una plantilla para empezar."
-          cerrar={() => setNuevoAbierto(false)}
-          cerrarConEscape
-          acciones={<Button onClick={crearNuevo} disabled={creando}>{creando ? 'Creando…' : 'Crear tablero'}</Button>}
-        >
-          <div className="ui-analitica__nuevo">
-            <Input label="Nombre" value={nombreNuevo} maxLength={80} onChange={(e) => setNombreNuevo(e.target.value)} placeholder="Mi tablero" />
-            <Desplegable
-              label="Empezar desde"
-              value={desdeNuevo}
-              onChange={setDesdeNuevo}
-              options={[{ value: '', label: 'En blanco' }, ...tableros.map((t) => ({ value: t.num, label: t.nombre }))]}
-            />
-            {errorNuevo && <p className="ui-analitica__error">{errorNuevo}</p>}
-          </div>
-        </Modal>
-      )}
+      {modalNuevo}
     </Pantalla>
   )
 }

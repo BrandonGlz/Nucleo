@@ -10,7 +10,44 @@ export const PERIODOS = [
   ['90d', '90 días'],
   ['personalizado', 'Personalizado'],
 ]
-export const NOMBRE_PERIODO = Object.fromEntries(PERIODOS)
+// 7.4 · La barra solo ofrece estos tres; los demás siguen siendo válidos en la API y se
+// muestran como «Personalizado» con su rango.
+export const PERIODOS_BARRA = [
+  ['hoy', 'Hoy'],
+  ['7d', '7 días'],
+  ['30d', '30 días'],
+]
+
+const iso = (fecha) => fecha.toISOString()
+const inicioDia = (fecha) => new Date(fecha.getFullYear(), fecha.getMonth(), fecha.getDate())
+const sumarDias = (fecha, dias) => new Date(fecha.getFullYear(), fecha.getMonth(), fecha.getDate() + dias)
+
+// Rango local de un periodo, para pintar las fechas del botón «Personalizado» antes de que
+// responda la consulta. Con datos, la pantalla usa el rango exacto que devuelve la API.
+export function rangoDePeriodo(periodo, { desde = '', hasta = '' } = {}, ahora = new Date()) {
+  if (periodo === 'hoy') return { inicio: iso(inicioDia(ahora)), fin: iso(sumarDias(inicioDia(ahora), 1)) }
+  if (periodo === '24h') return { inicio: iso(new Date(ahora.getTime() - 86400000)), fin: iso(ahora) }
+  if (periodo === '7d' || periodo === '30d' || periodo === '90d') {
+    const dias = { '7d': 7, '30d': 30, '90d': 90 }[periodo]
+    return { inicio: iso(new Date(ahora.getTime() - dias * 86400000)), fin: iso(ahora) }
+  }
+  if (periodo === 'mes') return { inicio: iso(new Date(ahora.getFullYear(), ahora.getMonth(), 1)), fin: iso(ahora) }
+  if (periodo === 'mes_anterior') {
+    return {
+      inicio: iso(new Date(ahora.getFullYear(), ahora.getMonth() - 1, 1)),
+      fin: iso(new Date(ahora.getFullYear(), ahora.getMonth(), 1)),
+    }
+  }
+  if (periodo === 'personalizado' && desde && hasta) {
+    const a = new Date(`${desde.slice(0, 10)}T00:00:00`)
+    const b = new Date(`${hasta.slice(0, 10)}T00:00:00`)
+    if (!Number.isNaN(a.getTime()) && !Number.isNaN(b.getTime())) {
+      return { inicio: iso(a), fin: iso(new Date(b.getTime() + 86400000)) }
+    }
+  }
+  return null
+}
+
 export const VARIABLES = [
   ['', 'Todas'],
   ['TEMP', 'Temperatura'],

@@ -44,7 +44,7 @@ function TarjetaTablero({ tablero, indice, onAbrir }) {
               {`${tablero.conf?.paginas?.length || 1} ${(tablero.conf?.paginas?.length || 1) === 1 ? 'página' : 'páginas'}`}
             </T>
             <T size={11} color={c.textMuted} numberOfLines={1} style={{ flex: 1, textAlign: 'right' }}>
-              {tablero.es_plantilla ? 'Plantilla del sistema' : `Versión ${tablero.version || 1}`}
+              {`Versión ${tablero.version || 1}`}
             </T>
           </View>
         </Card>
@@ -73,49 +73,31 @@ function EsqueletoTablero() {
   )
 }
 
-// Pestaña «Tableros» de Reportes: los de la organización primero y luego las plantillas.
+// Pestaña «Tableros» de Reportes: solo los de la organización. Las plantillas se crean desde
+// la web (7.3); aquí se muestra el mismo estado vacío cuando no hay ninguno.
 export function ListaTableros({ busqueda = '', onAbrir }) {
   const { c } = useTema()
   const { estado, datos, reintentar } = useDatos(() => analiticaApi.tableros(), [])
   const texto = busqueda.trim().toLowerCase()
   const coincide = (t) => !texto || `${t.nombre ?? ''} ${t.descripcion ?? ''}`.toLowerCase().includes(texto)
-  const lista = (datos ?? []).filter(coincide)
-  const organizacion = lista
+  const organizacion = (datos ?? [])
     .filter((t) => !t.es_plantilla)
     .sort((a, b) => Number(b.predeterminado) - Number(a.predeterminado) || a.nombre.localeCompare(b.nombre))
-  const plantillas = lista.filter((t) => t.es_plantilla).sort((a, b) => a.nombre.localeCompare(b.nombre))
+  const lista = organizacion.filter(coincide)
 
   if (estado === 'error') return <EstadoError mensaje="Revisa tu conexión a internet e inténtalo de nuevo." onReintentar={reintentar} />
   if (!datos) {
     return [0, 1, 2, 3].map((i) => <EsqueletoTablero key={i} />)
   }
-  if (!datos.length) {
-    return <EstadoVacio icono="layout-dashboard" titulo="Sin tableros" mensaje="No hay tableros disponibles para tu organización." />
+  if (!organizacion.length) {
+    return <EstadoVacio icono="layout-dashboard" titulo="Aún no hay tableros" mensaje="Los tableros se crean desde la web." />
   }
   if (!lista.length) {
     return <T size={13} color={c.textMuted}>No hay tableros con esa búsqueda.</T>
   }
-  let indice = 0
-  return (
-    <>
-      {organizacion.length ? (
-        <>
-          <T mayus color={c.textMuted} style={{ paddingHorizontal: 4 }}>De la organización</T>
-          {organizacion.map((tablero) => (
-            <TarjetaTablero key={tablero.num} tablero={tablero} indice={indice++} onAbrir={onAbrir} />
-          ))}
-        </>
-      ) : null}
-      {plantillas.length ? (
-        <>
-          <T mayus color={c.textMuted} style={{ paddingHorizontal: 4, marginTop: 8 }}>Plantillas</T>
-          {plantillas.map((tablero) => (
-            <TarjetaTablero key={tablero.num} tablero={tablero} indice={indice++} onAbrir={onAbrir} />
-          ))}
-        </>
-      ) : null}
-    </>
-  )
+  return lista.map((tablero, indice) => (
+    <TarjetaTablero key={tablero.num} tablero={tablero} indice={indice} onAbrir={onAbrir} />
+  ))
 }
 
 const s = StyleSheet.create({

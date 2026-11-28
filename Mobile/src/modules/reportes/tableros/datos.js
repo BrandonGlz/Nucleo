@@ -2,15 +2,12 @@
 // íconos son los mismos de FrontEnd/src/features/analitica/catalogo.js (ICONOS_TIPO).
 import { fechaCorta, hora } from '../../../utils/formato'
 
-export const PERIODOS = [
+// 7.4 · La barra solo ofrece estos tres; los periodos viejos siguen siendo válidos en la
+// API y se muestran como «Personalizado» con su rango.
+export const PERIODOS_BARRA = [
   ['hoy', 'Hoy'],
-  ['24h', 'Últimas 24 h'],
   ['7d', '7 días'],
   ['30d', '30 días'],
-  ['mes', 'Este mes'],
-  ['mes_anterior', 'Mes anterior'],
-  ['90d', '90 días'],
-  ['personalizado', 'Personalizado'],
 ]
 
 export const VARIABLES = [
