@@ -4192,6 +4192,14 @@ button.ui-menuitem:not(:disabled):hover svg {
 .ui-lecturas-filtros > .ui-desplegable {
   min-width: 170px;
 }
+/* Mismo botón CSV que Reportes: ancho, separación y relleno del archivo. */
+.ui-lecturas__csv {
+  display: inline-flex;
+  flex: none;
+  min-width: 72px;
+  gap: 6px;
+  padding: 0 12px;
+}
 /* Histórico: pie de la tabla de lecturas con el conteo y «Cargar más» */
 .ui-lecturas-pie {
   display: flex;

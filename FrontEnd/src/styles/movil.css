@@ -368,6 +368,11 @@
     flex: 1 1 200px;
     width: auto !important;
   }
+  /* Al acortarse el botón CSV, el selector ocupa el ancho que queda en su renglón. */
+  .ui-lecturas-filtros > .ui-desplegable {
+    flex: 1 1 170px;
+    min-width: 0;
+  }
 
   /* Barras de filtros (Dispositivos, Usuarios, Umbrales, Auditoría) */
   .ui-filtros {

@@ -273,8 +273,17 @@ export function MedicionesPage() {
             <div className="ui-lecturas-filtros">
               <Buscador valor={busqueda} cambiar={setBusqueda} placeholder="Buscar hora o fecha…" ancho={220} />
               <Select size="sm" value={estadoTabla} onChange={(e) => setEstadoTabla(e.target.value)} options={ESTADOS} />
-              <Button variant="secondary" icon="download" size="sm" disabled={!disp || exportando} onClick={exportar}>
-                {exportando ? 'Exportando…' : 'Exportar CSV'}
+              <Button
+                variant="secondary"
+                size="sm"
+                icon="download"
+                className="ui-lecturas__csv"
+                aria-label={exportando ? 'Exportando lecturas a CSV' : 'Exportar lecturas a CSV'}
+                aria-busy={exportando || undefined}
+                disabled={!disp || exportando}
+                onClick={exportar}
+              >
+                CSV
               </Button>
             </div>
           </div>
