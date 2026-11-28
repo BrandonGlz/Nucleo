@@ -726,3 +726,29 @@
     gap: 12px;
   }
 }
+
+/* 5.1 · En la columna angosta las pestañas de Alertas quedan en íconos con su contador,
+   para que el CSV siga en la misma fila. */
+@container contenido (max-width: 700px) {
+  .ui-alertas__tabs.nc-tabs {
+    width: auto;
+    flex-wrap: nowrap;
+    overflow: visible;
+    border-radius: var(--radius-full);
+  }
+  .ui-alertas__tabs.nc-tabs .nc-tab {
+    flex: 0 0 auto;
+    height: 34px;
+    padding: 0 8px;
+    font-size: 13px;
+  }
+  .ui-alertas__tabs .nc-tab__count {
+    display: inline-block;
+  }
+  .ui-alertas__tabs .nc-tab > svg {
+    display: block;
+  }
+  .ui-alertas__tab-texto {
+    display: none;
+  }
+}

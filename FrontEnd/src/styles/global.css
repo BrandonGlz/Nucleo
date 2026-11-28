@@ -4193,7 +4193,8 @@ button.ui-menuitem:not(:disabled):hover svg {
   min-width: 170px;
 }
 /* Mismo botón CSV que Reportes: ancho, separación y relleno del archivo. */
-.ui-lecturas__csv {
+.ui-lecturas__csv,
+.ui-alertas__csv {
   display: inline-flex;
   flex: none;
   min-width: 72px;
@@ -7710,5 +7711,36 @@ button.ui-link.ui-marca__quitar { color: var(--text-muted); }
 @container contenido (max-width: 700px) {
   .ui-disp-grid {
     grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* 5.1 · Alertas: pestañas y CSV comparten una sola fila, sin cortes. */
+.ui-alertas__filtros {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: nowrap;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+.ui-alertas__filtros .nc-tabs {
+  flex: 0 1 auto;
+  min-width: 0;
+}
+/* Los íconos solo se usan cuando las pestañas se compactan a íconos en el celular. */
+.ui-alertas__tabs .nc-tab > svg {
+  display: none;
+}
+@container contenido (max-width: 1000px) {
+  .ui-alertas__tabs {
+    gap: 2px;
+    padding: 2px;
+  }
+  .ui-alertas__tabs .nc-tab {
+    padding: 0 8px;
+    font-size: 12px;
+  }
+  .ui-alertas__tabs .nc-tab__count {
+    display: none;
   }
 }

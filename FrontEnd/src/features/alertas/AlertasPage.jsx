@@ -19,10 +19,10 @@ import { esHoy, fechaCorta, hora, horaSeg } from '../../utils/formato'
 import { aviso } from '../../components/confirmacion'
 
 const PESTANAS = [
-  ['PENDIENTE', 'Pendientes'],
-  ['ATENDIDA', 'Atendidas'],
-  ['DESCARTADA', 'Descartadas'],
-  ['todas', 'Todas'],
+  ['PENDIENTE', 'Pendientes', 'clock'],
+  ['ATENDIDA', 'Atendidas', 'circle-check'],
+  ['DESCARTADA', 'Descartadas', 'circle-x'],
+  ['todas', 'Todas', 'list'],
 ]
 
 async function cargar(rol) {
@@ -369,17 +369,37 @@ export function AlertasPage() {
       ) : (
         <div className="ui-fila" style={{ gridTemplateColumns: 'minmax(0,1fr) clamp(300px, 34%, 400px)' }}>
           <Card className="nc-grow">
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8, marginBottom: 8 }}>
+            <div className="ui-alertas__filtros">
               <Tabs
-                items={PESTANAS.map(([id, label]) => ({ id, label, count: id === 'todas' ? alertas.length : cuenta(id) }))}
+                className="ui-alertas__tabs"
+                items={PESTANAS.map(([id, label, icon]) => {
+                  const count = id === 'todas' ? alertas.length : cuenta(id)
+                  return {
+                    id,
+                    icon,
+                    label: <span className="ui-alertas__tab-texto">{label}</span>,
+                    count,
+                    ariaLabel: `${label}: ${count}`,
+                    title: label,
+                  }
+                })}
                 value={pestana}
                 onChange={(v) => {
                   setPestana(v)
                   setElegida(null)
                 }}
               />
-              <Button variant="secondary" size="sm" icon="download" disabled={exportando} onClick={exportar}>
-                {exportando ? 'Exportando…' : 'Exportar CSV'}
+              <Button
+                variant="secondary"
+                size="sm"
+                icon="download"
+                className="ui-alertas__csv"
+                aria-label={exportando ? 'Exportando alertas a CSV' : 'Exportar alertas a CSV'}
+                aria-busy={exportando || undefined}
+                disabled={exportando}
+                onClick={exportar}
+              >
+                CSV
               </Button>
             </div>
             <div className="ui-alerta ui-alerta--cabecera">
