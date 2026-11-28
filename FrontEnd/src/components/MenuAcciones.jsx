@@ -4,7 +4,8 @@ import { useSalida } from '../hooks/useSalida'
 
 const ANCHO = 260
 
-// Botón «⋯» con su lista de acciones. items: [{ label, icon, onClick, peligro, disabled, nota }].
+// Botón «⋯» con su lista de acciones. items: [{ label, icon, onClick, peligro, disabled, nota }];
+// un item { seccion: 'Título' } pinta un encabezado de grupo con su divisoria.
 // La lista se coloca con position: fixed para que el scroll de la tabla no la recorte; se cierra
 // al elegir, al hacer clic fuera, con Escape o al desplazar la página.
 export function MenuAcciones({ items, label = 'Más opciones', icon = 'ellipsis', texto, className = '' }) {
@@ -78,7 +79,11 @@ export function MenuAcciones({ items, label = 'Más opciones', icon = 'ellipsis'
           className={`ui-menu-acciones__lista${salida.saliendo ? ' is-saliendo' : ''}`}
           style={{ width: ANCHO, ...(pos ?? { visibility: 'hidden' }) }}
         >
-          {items.filter(Boolean).map((it) => (
+          {items.filter(Boolean).map((it) => it.seccion ? (
+            <div key={`seccion-${it.seccion}`} role="presentation" className="ui-menu-acciones__seccion">
+              {it.seccion}
+            </div>
+          ) : (
             <button
               key={it.label}
               type="button"

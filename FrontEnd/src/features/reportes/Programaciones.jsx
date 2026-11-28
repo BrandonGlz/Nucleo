@@ -216,10 +216,18 @@ export function Programaciones({ programaciones, areas, formatos, puedeEditar, o
   return (
     <>
       <div className="ui-programados__cabeza">
-        <span className="ui-eyebrow">Programados por correo</span>
+        <span className="ui-eyebrow">Por correo</span>
         {puedeEditar && (
-          <Button size="sm" icon="plus" onClick={() => setModal({})}>
-            Nueva programación
+          <Button
+            size="sm"
+            icon="plus"
+            className="ui-programados__nuevo"
+            aria-label="Nueva programación"
+            title="Nueva programación"
+            onClick={() => setModal({})}
+          >
+            <span className="ui-programados__nuevo-texto">Nueva programación</span>
+            <span className="ui-programados__nuevo-corto">Nueva</span>
           </Button>
         )}
       </div>

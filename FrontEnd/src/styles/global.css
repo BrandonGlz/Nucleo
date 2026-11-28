@@ -5962,13 +5962,16 @@ button.ui-link.ui-marca__quitar { color: var(--text-muted); }
 .ui-hoja .ui-dash__widget[data-ancho="4"] .nc-table th,
 .ui-hoja .ui-dash__widget[data-ancho="4"] .nc-table td { font-size: 11px; }
 
-/* Reportes rediseñado: lista a la izquierda, barra + visor a la derecha. */
+/* Reportes rediseñado: lista a la izquierda, barra + visor a la derecha.
+   6.3 · Lista y vista dentro de una sola tarjeta, como el chat de Nico AI. */
 .ui-reportes {
   flex: 1;
   min-height: 0;
   display: grid;
-  grid-template-columns: minmax(300px, 360px) minmax(0, 1fr);
-  gap: var(--contenido-separacion);
+  grid-template-columns: 264px minmax(0, 1fr);
+  gap: 0;
+  padding: 0;
+  overflow: hidden;
 }
 .ui-reportes__lista,
 .ui-reportes__vista {
@@ -5976,14 +5979,17 @@ button.ui-link.ui-marca__quitar { color: var(--text-muted); }
   min-height: 0;
   display: flex;
   flex-direction: column;
-  gap: var(--contenido-separacion);
 }
-.ui-reportes__lista > .nc-card {
-  flex: 1;
-  min-height: 0;
-  display: flex;
-  flex-direction: column;
+.ui-reportes__lista {
   gap: 10px;
+  padding: var(--space-4) var(--space-3);
+  background: var(--surface-muted);
+  border-right: 1px solid var(--border);
+  container: lista-reportes / inline-size;
+}
+.ui-reportes__vista {
+  gap: 12px;
+  padding: var(--space-4);
 }
 .ui-reportes__filtros { position: relative; flex: none; display: flex; flex-direction: column; gap: 8px; }
 .ui-reportes__buscador { display: flex; align-items: center; gap: 8px; }
@@ -6120,7 +6126,7 @@ button.ui-link.ui-marca__quitar { color: var(--text-muted); }
 /* Móvil: lista o vista, y la vista ocupa el alto restante con barra de dos renglones. */
 @media (max-width: 900px) {
   .ui-reportes { display: flex; flex-direction: column; flex: 1; min-height: 0; }
-  .ui-reportes__lista { display: flex; flex: 1; min-height: 0; }
+  .ui-reportes__lista { display: flex; flex: 1; min-height: 0; border-right: 0; }
   .ui-reportes__vista { display: none; }
   .ui-reportes.is-vista { height: 100%; }
   .ui-reportes.is-vista .ui-reportes__lista { display: none; }
@@ -6129,6 +6135,14 @@ button.ui-link.ui-marca__quitar { color: var(--text-muted); }
     flex: 1;
     height: auto;
     min-height: 0;
+  }
+  /* La barra es el encabezado de la misma tarjeta, no otra tarjeta dentro. */
+  .ui-reportes.is-vista .ui-reportes__barra--movil {
+    padding: 0 0 4px;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
   }
   .ui-reportes.is-vista .ui-visor-hoja { flex: 1; min-height: 320px; }
   .ui-reportes__barra--movil { flex-wrap: wrap; padding: 6px 8px; gap: 6px; }
@@ -7344,11 +7358,6 @@ button.ui-link.ui-marca__quitar { color: var(--text-muted); }
 @media (min-width: 901px) {
   .ui-reportes__vista {
     gap: 12px;
-    padding: var(--tarjeta-relleno);
-    border: 1px solid transparent;
-    border-radius: var(--radius-lg);
-    background: var(--surface);
-    box-shadow: var(--shadow-sm);
   }
   .ui-reportes__vista .ui-visor-hoja { border-radius: var(--radius-md); }
   .ui-reportes__barra .ui-menu-acciones__boton-texto { gap: 6px; padding: 0 11px; }
@@ -7380,7 +7389,7 @@ button.ui-link.ui-marca__quitar { color: var(--text-muted); }
     gap: 6px;
     min-width: 0;
   }
-  /* El nombre del formato va completo; solo se angosta en el paso 4 de la compactación. */
+  /* El nombre del formato va completo; solo se angosta al compactar la barra. */
   .ui-reportes__barra-formato > .ui-desplegable {
     flex: none;
     width: auto;
@@ -7391,7 +7400,7 @@ button.ui-link.ui-marca__quitar { color: var(--text-muted); }
     flex: 0 1 auto;
     min-width: 170px;
   }
-  /* Paso 5: «Opciones» y «Duplicar» ya están en «⋯»; el selector puede angostarse más. */
+  /* Paso 2: el selector puede angostarse más; el «⋯» ya reúne las acciones. */
   .ui-reportes__barra.is-angosta .ui-reportes__barra-formato > .ui-desplegable { min-width: 96px; }
   .ui-reportes__barra-acciones { margin-left: auto; }
   .ui-reportes__barra--edicion .ui-reportes__barra-titulo { flex: 1 1 auto; }
@@ -7405,13 +7414,14 @@ button.ui-link.ui-marca__quitar { color: var(--text-muted); }
     background: var(--border);
   }
   .ui-reportes__divisor:has(+ .ui-reportes__barra-acciones) { display: none; }
+  /* 6.1 · «Formato» en caja baja y del mismo tono discreto que «Versión N». */
   .ui-reportes__etiqueta {
     flex: none;
-    font-size: 11px;
+    font-size: 12px;
     line-height: 16px;
     font-weight: 600;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
+    letter-spacing: normal;
+    text-transform: none;
     color: var(--text-muted);
     white-space: nowrap;
   }
@@ -7445,10 +7455,6 @@ button.ui-link.ui-marca__quitar { color: var(--text-muted); }
   .ui-reportes__barra .nc-iconbtn {
     width: 36px;
     height: 36px;
-  }
-  .ui-reportes__duplicar:not(:has(.ui-reportes__personalizar-texto)) {
-    width: 36px;
-    padding: 0;
   }
 }
 
@@ -7743,4 +7749,125 @@ button.ui-link.ui-marca__quitar { color: var(--text-muted); }
   .ui-alertas__tabs .nc-tab__count {
     display: none;
   }
+}
+
+/* 6.3 · La lista se colapsa desde la barra y la vista ocupa toda la tarjeta. */
+@media (min-width: 901px) {
+  .ui-reportes.is-sin-lista {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .ui-reportes.is-sin-lista .ui-reportes__lista {
+    display: none;
+  }
+  .ui-reportes__barra-formato {
+    flex: 0 1 auto;
+  }
+  .ui-reportes__toggle-lista {
+    flex: none;
+  }
+}
+.ui-reportes__barra.is-minima .ui-reportes__barra-formato > .ui-desplegable {
+  min-width: 60px;
+}
+.ui-reportes__barra.is-minima .ui-reportes__marca-formato {
+  display: none;
+}
+.ui-reportes__barra.is-sin-estado .ui-reportes__barra-estado {
+  display: none;
+}
+
+/* 6.2 · La cabecera de Programados cede el texto del botón antes que partirse. */
+.ui-programados__cabeza {
+  min-width: 0;
+  flex-wrap: nowrap;
+}
+.ui-programados__cabeza > .ui-eyebrow {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ui-programados__nuevo {
+  flex: none;
+  white-space: nowrap;
+}
+.ui-programados__nuevo-corto {
+  display: none;
+}
+@container lista-reportes (max-width: 300px) {
+  .ui-programados__nuevo-texto {
+    display: none;
+  }
+  .ui-programados__nuevo-corto {
+    display: inline;
+  }
+}
+@container lista-reportes (max-width: 200px) {
+  .ui-programados__nuevo-corto {
+    display: none;
+  }
+  .ui-programados__nuevo {
+    width: 36px;
+    padding: 0;
+    justify-content: center;
+  }
+}
+
+/* 6.3 · En la lista de una sola tarjeta, el reporte elegido se distingue como la
+   conversación actual de Nico AI (el fondo del panel ya no sirve para eso). */
+.ui-reportes__lista .ui-item--boton:hover,
+.ui-reportes__lista .ui-item.is-selected {
+  background: var(--surface);
+}
+.ui-reportes__lista .ui-item.is-selected {
+  box-shadow: inset 3px 0 0 var(--accent-secondary);
+}
+
+/* 6.3 · En la barra de edición el título va en un renglón y «Restablecer» se compacta
+   antes de que la barra se parta en un ancho chico. */
+@media (min-width: 901px) {
+  .ui-reportes__barra--edicion .ui-reportes__barra-titulo strong {
+    display: block;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    -webkit-line-clamp: unset;
+  }
+}
+@container barra-reporte (max-width: 520px) {
+  .ui-reportes__barra--edicion .ui-reportes__barra-titulo {
+    min-width: 0;
+  }
+  .ui-reportes__barra--edicion .ui-reportes__barra-titulo > .ui-eyebrow {
+    display: none;
+  }
+  .ui-reportes__restablecer-texto {
+    display: none;
+  }
+  .ui-reportes__barra--edicion .ui-reportes__restablecer {
+    width: 36px;
+    padding: 0;
+    gap: 0;
+    justify-content: center;
+  }
+}
+
+/* 6.1 · La lista del selector de formato conserva un ancho legible aunque el selector se
+   angoste al compactar la barra. */
+.ui-reportes__barra .ui-desplegable__lista {
+  min-width: 220px;
+  right: auto;
+}
+
+/* Encabezado de grupo dentro del «⋯» (MenuAcciones con { seccion }). */
+.ui-menu-acciones__seccion {
+  padding: 8px 12px 4px;
+  color: var(--text-muted);
+  font-size: 12px;
+  font-weight: 600;
+}
+.ui-menu-acciones__seccion:not(:first-child) {
+  margin-top: 4px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border);
 }

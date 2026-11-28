@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { RotateCcw } from 'lucide-react'
 import {
-  Badge, Button, Card, Skeleton, Tabs,
+  Badge, Button, Card, IconButton, Skeleton, Tabs,
 } from '../../design-system/componentes/index.js'
 import { Buscador } from '../../components/Buscador'
 import { aviso, confirmar } from '../../components/confirmacion'
@@ -82,36 +82,35 @@ function rangoDeFiltro(filtros) {
   return {}
 }
 
-// Misma silueta que la pantalla cargada: lista a la izquierda y barra + hoja a la derecha.
+// Misma silueta que la pantalla cargada: una sola tarjeta con la lista a la izquierda y
+// la barra + hoja a la derecha.
 function EsqueletoReportes() {
   return (
-    <div className="ui-reportes ui-reportes--esqueleto" aria-busy="true" aria-label="Cargando reportes">
+    <Card className="ui-reportes ui-reportes--esqueleto" aria-busy="true" aria-label="Cargando reportes">
       <aside className="ui-reportes__lista">
-        <Card className="nc-grow">
-          <div className="ui-reportes__tabs ui-esqueleto-tabs">
-            <Skeleton width="48%" height={36} />
-            <Skeleton width="48%" height={36} />
-          </div>
-          <div className="ui-reportes__buscador">
-            <Skeleton height={44} />
-            <Skeleton width={92} height={36} />
-          </div>
-          <div className="ui-reportes__items">
-            {Array.from({ length: 6 }, (_, i) => (
-              <div key={i} className="ui-item ui-esqueleto-fila">
-                <span className="ui-esqueleto-lineas">
-                  <Skeleton width="72%" height={14} />
-                  <Skeleton width="46%" height={11} />
-                </span>
-                <Skeleton variant="circle" width={18} />
-              </div>
-            ))}
-          </div>
-        </Card>
+        <div className="ui-reportes__tabs ui-esqueleto-tabs">
+          <Skeleton width="48%" height={36} />
+          <Skeleton width="48%" height={36} />
+        </div>
+        <div className="ui-reportes__buscador">
+          <Skeleton height={44} />
+          <Skeleton width={92} height={36} />
+        </div>
+        <div className="ui-reportes__items">
+          {Array.from({ length: 6 }, (_, i) => (
+            <div key={i} className="ui-item ui-esqueleto-fila">
+              <span className="ui-esqueleto-lineas">
+                <Skeleton width="72%" height={14} />
+                <Skeleton width="46%" height={11} />
+              </span>
+              <Skeleton variant="circle" width={18} />
+            </div>
+          ))}
+        </div>
       </aside>
       <section className="ui-reportes__vista">
         <div className="ui-reportes__barra ui-esqueleto-barra">
-          <Skeleton width={132} height={26} />
+          <Skeleton width={36} height={36} />
           <Skeleton width={190} height={36} />
           <Skeleton width={72} height={24} />
           <span className="ui-esqueleto-acciones">
@@ -128,7 +127,7 @@ function EsqueletoReportes() {
           </ProveedorZoom>
         </div>
       </section>
-    </div>
+    </Card>
   )
 }
 
@@ -222,6 +221,7 @@ export function ReportesPage() {
   const [params] = useSearchParams()
   const [elegido, setElegido] = useState(() => Number(params.get('reporte')) || null)
   const [vistaAbierta, setVistaAbierta] = useState(false)
+  const [listaAbierta, setListaAbierta] = useState(() => window.innerWidth >= 901)
   const [pestana, setPestana] = useState('reportes')
   const [modal, setModal] = useState(false)
   const [inicial, setInicial] = useState(null)
@@ -362,10 +362,8 @@ export function ReportesPage() {
 
   const divisor = <span className="ui-reportes__divisor" aria-hidden />
   const barraRef = useRef(null)
-  // Compactación de la barra por pasos, según lo que de verdad cabe (el ancho depende del
-  // nombre del formato): 1 «Opciones» solo ícono, 2 «Duplicar» solo ícono, 3 sin distintivo,
-  // 4 sin la etiqueta «Formato» (el selector ya puede angostarse), 5 ambos al menú «⋯».
-  // Al cambiar el ancho, el reporte o el formato se vuelve a medir desde el paso 0.
+  // Compactación de la barra: 1 oculta la etiqueta «Formato», 2 angosta el selector,
+  // 3 oculta el distintivo de versión y 4 el estado (la lista abierta ya los muestra).
   const [nivelBarra, setNivelBarra] = useState(0)
   // `medida` cambia en cada reinicio para que la revisión corra aunque el nivel ya fuera 0.
   const [medida, setMedida] = useState(0)
@@ -391,20 +389,14 @@ export function ReportesPage() {
       vivo = false
       observador.disconnect()
     }
-  }, [movil, edPagina.editando, actual?.num, ed.formato.id])
+  }, [movil, edPagina.editando, actual?.num, ed.formato.id, listaAbierta])
   useLayoutEffect(() => {
     const el = barraRef.current
-    if (!el || movil || edPagina.editando || nivelBarra >= 5) return
-    // Un grupo que se aprieta por debajo de su contenido se encima con el siguiente sin que la
-    // barra se desborde: se revisan la barra y cada grupo.
+    if (!el || movil || edPagina.editando || nivelBarra >= 4) return
     const desborda = [el, ...el.querySelectorAll('.ui-reportes__barra-grupo')].some((x) => x.scrollWidth > x.clientWidth + 1)
-    if (desborda) setNivelBarra((n) => Math.min(5, n + 1))
+    if (desborda) setNivelBarra((n) => Math.min(4, n + 1))
   }, [nivelBarra, medida, movil, edPagina.editando])
-  const barraAngosta = nivelBarra >= 5
-  const opcionesSoloIcono = nivelBarra >= 1
-  const duplicarSoloIcono = nivelBarra >= 2
-  const ocultarMarca = nivelBarra >= 3
-  const ocultarEtiquetaFormato = nivelBarra >= 4
+  const ocultarEtiquetaFormato = nivelBarra >= 1
   const listo = (r) => ['LISTO', 'ENVIADO'].includes(r?.estado ?? 'LISTO')
   const badgeEstado = (r) =>
     r?.archivado ? (
@@ -421,15 +413,42 @@ export function ReportesPage() {
       onClick: hacerPredeterminado,
     },
     { label: 'Predeterminado de áreas…', icon: 'map-pin', disabled: ed.formato.esPlantilla, onClick: abrirAreas },
-    { label: 'Archivar formato', icon: 'circle-x', peligro: true, disabled: ed.formato.esPlantilla, onClick: archivarFormato },
     { label: 'Ver versiones', icon: 'history', onClick: verVersiones },
   ]
+  // Abrir la lista al entrar al editor: la barra de edición no lleva el botón de colapsar.
+  const editarFormato = () => {
+    setListaAbierta(true)
+    if (ed.formato.esPlantilla) ed.duplicar()
+    else ed.abrir()
+  }
   const accionEditar = {
     label: ed.formato.esPlantilla ? 'Duplicar para editar' : 'Personalizar',
     icon: ed.formato.esPlantilla ? 'copy' : 'sliders-horizontal',
-    onClick: ed.formato.esPlantilla ? ed.duplicar : ed.abrir,
+    onClick: editarFormato,
   }
   const accionEstado = actual ? badgeEstado(actual) : null
+  // El «⋯» reúne, en dos grupos, la edición del formato y las acciones del reporte abierto.
+  // Cada grupo deja su acción de archivar al final y en rojo.
+  const conFormato = puedeEditar && ed.formato.num
+  const accionesMenu = [
+    ...(conFormato
+      ? [
+          { seccion: 'Formato' },
+          accionEditar,
+          ...accionesFormato,
+          { label: 'Archivar formato', icon: 'circle-x', peligro: true, disabled: ed.formato.esPlantilla, onClick: archivarFormato },
+          { seccion: 'Reporte' },
+        ]
+      : []),
+    { label: 'Historial de envíos', icon: 'send', onClick: () => setModalEnvios(actual) },
+    { label: 'Generar de nuevo', icon: 'refresh-cw', onClick: () => repetir(actual) },
+    {
+      label: actual?.archivado ? 'Desarchivar reporte' : 'Archivar reporte',
+      icon: 'circle-x',
+      peligro: !actual?.archivado,
+      onClick: () => archivarReporte(actual),
+    },
+  ]
   const barra = movil ? (
     <div className={`ui-reportes__barra ui-reportes__barra--movil${edPagina.editando ? ' ui-reportes__barra--edicion' : ''}`}>
       <Button variant="ghost" size="sm" icon="arrow-left" onClick={() => setVistaAbierta(false)}>
@@ -490,14 +509,7 @@ export function ReportesPage() {
             label="Más acciones del reporte"
             items={[
               { label: 'Formato…', icon: 'file-text', onClick: () => setModalFormatoReporte(true) },
-              { label: 'Historial de envíos', icon: 'send', onClick: () => setModalEnvios(actual) },
-              { label: 'Generar de nuevo', icon: 'refresh-cw', onClick: () => repetir(actual) },
-              {
-                label: actual.archivado ? 'Desarchivar' : 'Archivar',
-                icon: 'circle-x',
-                peligro: !actual.archivado,
-                onClick: () => archivarReporte(actual),
-              },
+              ...accionesMenu,
             ]}
           />
         </div>
@@ -506,7 +518,7 @@ export function ReportesPage() {
   ) : (
     <div
       ref={barraRef}
-      className={`ui-reportes__barra${edPagina.editando ? ' ui-reportes__barra--edicion' : ''}${nivelBarra >= 4 ? ' is-apretada' : ''}${nivelBarra >= 5 ? ' is-angosta' : ''}`}
+      className={`ui-reportes__barra${edPagina.editando ? ' ui-reportes__barra--edicion' : ''}${nivelBarra >= 1 ? ' is-apretada' : ''}${nivelBarra >= 2 ? ' is-angosta' : ''}${nivelBarra >= 3 ? ' is-minima' : ''}${nivelBarra >= 4 ? ' is-sin-estado' : ''}`}
     >
       {edPagina.editando ? (
         <>
@@ -516,8 +528,8 @@ export function ReportesPage() {
           </div>
           {divisor}
           <div className="ui-reportes__barra-grupo ui-reportes__barra-acciones">
-            <Button variant="ghost" size="sm" onClick={ed.restablecer}>
-              <RotateCcw size={16} /> Restablecer
+            <Button variant="ghost" size="sm" className="ui-reportes__restablecer" aria-label="Restablecer cambios" onClick={ed.restablecer}>
+              <RotateCcw size={16} /> <span className="ui-reportes__restablecer-texto">Restablecer</span>
             </Button>
             <Button variant="secondary" size="sm" onClick={ed.cancelar}>Cancelar</Button>
             <Button size="sm" icon="circle-check" onClick={ed.guardar}>Guardar</Button>
@@ -525,14 +537,19 @@ export function ReportesPage() {
         </>
       ) : actual ? (
         <>
-          {accionEstado && (
-            <>
-              <div className="ui-reportes__barra-estado ui-reportes__barra-estado--inicio ui-reportes__barra-grupo">
-                {accionEstado}
-              </div>
-              {divisor}
-            </>
-          )}
+          <div className="ui-reportes__barra-grupo">
+            <IconButton
+              icon="panel-left"
+              label={listaAbierta ? 'Ocultar lista de reportes' : 'Mostrar lista de reportes'}
+              variant="secondary"
+              size="sm"
+              className="ui-reportes__toggle-lista"
+              aria-expanded={listaAbierta}
+              aria-controls="lista-reportes"
+              onClick={() => setListaAbierta((v) => !v)}
+            />
+            {accionEstado && <div className="ui-reportes__barra-estado ui-reportes__barra-estado--inicio">{accionEstado}</div>}
+          </div>
           <div className="ui-reportes__barra-grupo ui-reportes__barra-formato">
             {!ocultarEtiquetaFormato && <span className="ui-reportes__etiqueta">Formato</span>}
             <Desplegable
@@ -541,43 +558,12 @@ export function ReportesPage() {
               onChange={async (v) => ed.asignar(actual.num, v)}
               options={ed.formatos.map((f) => ({ value: f.id, label: f.nombre }))}
             />
-            {!ocultarMarca && ed.formato.num && (
+            {ed.formato.num && (
               <Badge tone="neutral" className="ui-reportes__marca-formato">
                 {ed.formato.esPlantilla ? 'Plantilla' : `Versión ${ed.formato.version ?? 1}`}
               </Badge>
             )}
-            {puedeEditar && ed.formato.num && !barraAngosta && (
-              <MenuAcciones
-                icon="settings"
-                label="Opciones del formato"
-                className="ui-reportes__opciones"
-                texto={opcionesSoloIcono ? undefined : 'Opciones'}
-                items={accionesFormato}
-              />
-            )}
           </div>
-          {puedeEditar && !barraAngosta && (
-            <>
-              {divisor}
-              <div className="ui-reportes__barra-grupo ui-reportes__barra-editar">
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  icon={ed.formato.esPlantilla ? 'copy' : 'sliders-horizontal'}
-                  aria-label={ed.formato.esPlantilla ? 'Duplicar para editar' : 'Personalizar'}
-                  className="ui-reportes__duplicar"
-                  onClick={ed.formato.esPlantilla ? ed.duplicar : ed.abrir}
-                >
-                  {!duplicarSoloIcono && (
-                    <span className="ui-reportes__personalizar-texto">
-                      {ed.formato.esPlantilla ? 'Duplicar para editar' : 'Personalizar'}
-                    </span>
-                  )}
-                </Button>
-              </div>
-            </>
-          )}
-          {divisor}
           <div className="ui-reportes__barra-grupo ui-reportes__barra-acciones">
             <Button
               variant="secondary"
@@ -607,20 +593,7 @@ export function ReportesPage() {
             >
               CSV
             </Button>
-            <MenuAcciones
-              label="Más acciones del reporte"
-              items={[
-                ...(barraAngosta && puedeEditar ? [accionEditar, ...accionesFormato] : []),
-                { label: 'Historial de envíos', icon: 'send', onClick: () => setModalEnvios(actual) },
-                { label: 'Generar de nuevo', icon: 'refresh-cw', onClick: () => repetir(actual) },
-                {
-                  label: actual.archivado ? 'Desarchivar' : 'Archivar',
-                  icon: 'circle-x',
-                  peligro: !actual.archivado,
-                  onClick: () => archivarReporte(actual),
-                },
-              ]}
-            />
+            <MenuAcciones label="Más acciones del reporte" items={accionesMenu} />
           </div>
         </>
       ) : null}
@@ -657,119 +630,117 @@ export function ReportesPage() {
       {estado === 'error' && <EstadoError reintentar={reintentar} />}
       {estado === 'cargando' && <EsqueletoReportes />}
       {estado === 'listo' && (
-        <div className={`ui-reportes${vistaAbierta ? ' is-vista' : ''}`}>
-          <aside className="ui-reportes__lista">
-            <Card className="nc-grow">
-              {edPagina.editando ? (
-                <ListaTarjetas ed={edPagina} areas={datos.areas} r={actual} />
-              ) : (
-                <>
-              <Tabs className="ui-reportes__tabs" items={PESTANAS} value={pestana} onChange={setPestana} />
-              {pestana === 'programados' ? (
-                <div className="ui-reportes__programados nc-scroll">
-                  <Programaciones
-                    programaciones={datos.programaciones}
-                    areas={datos.areas}
-                    formatos={ed.formatos}
-                    puedeEditar={puedeEditar}
-                    onCambio={recargar}
-                  />
-                </div>
-              ) : (
-                <>
-                  <div className="ui-reportes__filtros">
-                    <div className="ui-reportes__buscador">
-                      <Buscador
-                        valor={filtros.q}
-                        cambiar={(q) => setFiltros({ ...filtros, q })}
-                        placeholder="Buscar por título…"
-                        ancho="100%"
-                      />
-                      <Button
-                        variant="secondary"
-                        size="sm"
-                        icon="sliders-horizontal"
-                        onClick={() => (panelFiltros ? cerrarFiltros() : setPanelFiltros(true))}
-                      >
-                        Filtros{activos.length ? ` · ${activos.length}` : ''}
-                      </Button>
-                    </div>
-                    {salidaFiltros.montado && (
-                      <Filtros
-                        filtros={filtros}
-                        setFiltros={setFiltros}
-                        areas={datos.areas}
-                        formatos={ed.formatos}
-                        cerrar={cerrarFiltros}
-                        saliendo={salidaFiltros.saliendo}
-                      />
-                    )}
-                    {activos.length > 0 && (
-                      <div className="ui-reportes__chips">
-                        {activos.map((f) => (
-                          <button key={f.clave} type="button" className="ui-reportes__chip" onClick={() => quitarFiltro(f.clave)}>
-                            {f.texto} <span aria-hidden>×</span>
-                          </button>
-                        ))}
-                      </div>
-                    )}
+        <Card className={`ui-reportes${vistaAbierta ? ' is-vista' : ''}${listaAbierta ? '' : ' is-sin-lista'}`}>
+          <aside id="lista-reportes" className="ui-reportes__lista">
+            {edPagina.editando ? (
+              <ListaTarjetas ed={edPagina} areas={datos.areas} r={actual} />
+            ) : (
+              <>
+                <Tabs className="ui-reportes__tabs" items={PESTANAS} value={pestana} onChange={setPestana} />
+                {pestana === 'programados' ? (
+                  <div className="ui-reportes__programados nc-scroll">
+                    <Programaciones
+                      programaciones={datos.programaciones}
+                      areas={datos.areas}
+                      formatos={ed.formatos}
+                      puedeEditar={puedeEditar}
+                      onCambio={recargar}
+                    />
                   </div>
-                  <div className="ui-reportes__items nc-scroll">
-                    {reportes.length === 0 ? (
-                      <p className="ui-muted" style={{ padding: 12 }}>No hay reportes con esos filtros.</p>
-                    ) : reportes.map((r) => {
-                      const partes = tituloDe(r).split(' · ')
-                      const formatoLugar = partes.length >= 3 ? `${partes[0]} · ${partes[1]}` : tituloDe(r)
-                      const estado = estadoDe(r)
-                      return (
-                        <div
-                          key={r.num}
-                          role="button"
-                          tabIndex={0}
-                          className={`ui-item ui-item--boton ui-reciente ui-reciente--compacta${actual?.num === r.num ? ' is-selected' : ''}`}
-                          onClick={() => abrirReporte(r)}
-                          onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && abrirReporte(r)}
+                ) : (
+                  <>
+                    <div className="ui-reportes__filtros">
+                      <div className="ui-reportes__buscador">
+                        <Buscador
+                          valor={filtros.q}
+                          cambiar={(q) => setFiltros({ ...filtros, q })}
+                          placeholder="Buscar…"
+                          ancho="100%"
+                        />
+                        <Button
+                          variant="secondary"
+                          size="sm"
+                          icon="sliders-horizontal"
+                          onClick={() => (panelFiltros ? cerrarFiltros() : setPanelFiltros(true))}
                         >
-                          <div className="ui-reportes__item-texto">
-                            <strong className="ui-reciente__formato">{formatoLugar}</strong>
-                            <div className="ui-reciente__meta">
-                              <span className="ui-reciente__periodo">
-                                {periodo(r.periodo_inicio, r.periodo_fin)}
-                              </span>
-                              {(r.archivado || !['LISTO', 'ENVIADO'].includes(r.estado ?? 'LISTO')) && (
-                                <Badge
-                                  tone={r.archivado ? 'neutral' : estado.tone}
-                                  icon={r.archivado ? 'circle-x' : estado.icon}
-                                >
-                                  {r.archivado ? 'Archivado' : estado.label}
-                                </Badge>
-                              )}
-                            </div>
-                          </div>
-                          <span className="ui-reportes__item-menu" onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>
-                            <MenuAcciones
-                              label={`Opciones del reporte R-${String(r.num).padStart(4, '0')}`}
-                              items={[
-                                { label: 'Historial de envíos', icon: 'send', onClick: () => setModalEnvios(r) },
-                                { label: 'Generar de nuevo', icon: 'refresh-cw', onClick: () => repetir(r) },
-                                {
-                                  label: r.archivado ? 'Desarchivar' : 'Archivar',
-                                  icon: 'circle-x',
-                                  peligro: !r.archivado,
-                                  onClick: () => archivarReporte(r),
-                                },
-                              ]}
-                            />
-                          </span>
+                          Filtros{activos.length ? ` · ${activos.length}` : ''}
+                        </Button>
+                      </div>
+                      {salidaFiltros.montado && (
+                        <Filtros
+                          filtros={filtros}
+                          setFiltros={setFiltros}
+                          areas={datos.areas}
+                          formatos={ed.formatos}
+                          cerrar={cerrarFiltros}
+                          saliendo={salidaFiltros.saliendo}
+                        />
+                      )}
+                      {activos.length > 0 && (
+                        <div className="ui-reportes__chips">
+                          {activos.map((f) => (
+                            <button key={f.clave} type="button" className="ui-reportes__chip" onClick={() => quitarFiltro(f.clave)}>
+                              {f.texto} <span aria-hidden>×</span>
+                            </button>
+                          ))}
                         </div>
-                      )
-                    })}
-                  </div>
-                </>
-              )}
-                </>
-              )}
-            </Card>
+                      )}
+                    </div>
+                    <div className="ui-reportes__items nc-scroll">
+                      {reportes.length === 0 ? (
+                        <p className="ui-muted" style={{ padding: 12 }}>No hay reportes con esos filtros.</p>
+                      ) : reportes.map((r) => {
+                        const partes = tituloDe(r).split(' · ')
+                        const formatoLugar = partes.length >= 3 ? `${partes[0]} · ${partes[1]}` : tituloDe(r)
+                        const estado = estadoDe(r)
+                        return (
+                          <div
+                            key={r.num}
+                            role="button"
+                            tabIndex={0}
+                            className={`ui-item ui-item--boton ui-reciente ui-reciente--compacta${actual?.num === r.num ? ' is-selected' : ''}`}
+                            onClick={() => abrirReporte(r)}
+                            onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && abrirReporte(r)}
+                          >
+                            <div className="ui-reportes__item-texto">
+                              <strong className="ui-reciente__formato">{formatoLugar}</strong>
+                              <div className="ui-reciente__meta">
+                                <span className="ui-reciente__periodo">
+                                  {periodo(r.periodo_inicio, r.periodo_fin)}
+                                </span>
+                                {(r.archivado || !['LISTO', 'ENVIADO'].includes(r.estado ?? 'LISTO')) && (
+                                  <Badge
+                                    tone={r.archivado ? 'neutral' : estado.tone}
+                                    icon={r.archivado ? 'circle-x' : estado.icon}
+                                  >
+                                    {r.archivado ? 'Archivado' : estado.label}
+                                  </Badge>
+                                )}
+                              </div>
+                            </div>
+                            <span className="ui-reportes__item-menu" onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>
+                              <MenuAcciones
+                                label={`Opciones del reporte R-${String(r.num).padStart(4, '0')}`}
+                                items={[
+                                  { label: 'Historial de envíos', icon: 'send', onClick: () => setModalEnvios(r) },
+                                  { label: 'Generar de nuevo', icon: 'refresh-cw', onClick: () => repetir(r) },
+                                  {
+                                    label: r.archivado ? 'Desarchivar' : 'Archivar',
+                                    icon: 'circle-x',
+                                    peligro: !r.archivado,
+                                    onClick: () => archivarReporte(r),
+                                  },
+                                ]}
+                              />
+                            </span>
+                          </div>
+                        )
+                      })}
+                    </div>
+                  </>
+                )}
+              </>
+            )}
           </aside>
           <section className="ui-reportes__vista">
             <ProveedorZoom zoomInicial={1}>
@@ -794,7 +765,7 @@ export function ReportesPage() {
               )}
             </ProveedorZoom>
           </section>
-        </div>
+        </Card>
       )}
       {modalEnvios && (
         <Modal
