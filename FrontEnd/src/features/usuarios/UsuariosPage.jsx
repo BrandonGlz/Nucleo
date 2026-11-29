@@ -1,11 +1,13 @@
 import { useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import {
-  Avatar, Badge, Button, Card, ChipFilter, Icon, IconButton, Input,
+  Avatar, Badge, Button, Card, Icon, IconButton, Input, Tabs,
 } from '../../design-system/componentes/index.js'
 import { Buscador } from '../../components/Buscador'
 import { Select } from '../../components/Desplegable'
 import { EsqueletoTabla } from '../../components/Esqueleto'
 import { EstadoError } from '../../components/EstadoError'
+import { aviso as avisar } from '../../components/confirmacion'
 import { MenuAcciones } from '../../components/MenuAcciones'
 import { Pantalla } from '../../components/Pantalla'
 import { useSesion } from '../../context/SesionContext'
@@ -25,6 +27,8 @@ const FILTROS = [
   ['ANALISTA', 'Analistas'],
   ['OPER', 'Operadores'],
 ]
+// En celular las pestañas se compactan a ícono + contador; el nombre completo queda en title y aria.
+const ICONO_FILTRO = { todos: 'users', ADMIN: 'shield-check', SUPER: 'user-check', ANALISTA: 'chart-column', OPER: 'wrench' }
 const ROLES_ALTA = ['ADMIN', 'SUPER', 'ANALISTA', 'OPER']
 const sinAcentos = (t) => t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
 
@@ -123,10 +127,23 @@ function FormUsuario({ usuario, areas, roles, cerrar, guardado }) {
 export function UsuariosPage() {
   const { usuario: yo, rol } = useSesion()
   const { estado, datos, reintentar, actualizar } = useDatos(cargar, [])
-  const [filtro, setFiltro] = useState('todos')
-  const [busqueda, setBusqueda] = useState('')
+  // Filtros en la URL (?rol=&q=): al volver de una edición o recargar, la lista queda igual.
+  const [params, setParams] = useSearchParams()
+  const filtro = FILTROS.some(([id]) => id === params.get('rol')) ? params.get('rol') : 'todos'
+  const busqueda = params.get('q') ?? ''
+  const cambiarParam = (clave, valor, vacio) =>
+    setParams(
+      (p) => {
+        const n = new URLSearchParams(p)
+        if (!valor || valor === vacio) n.delete(clave)
+        else n.set(clave, valor)
+        return n
+      },
+      { replace: true },
+    )
+  const setFiltro = (v) => cambiarParam('rol', v, 'todos')
+  const setBusqueda = (v) => cambiarParam('q', v)
   const [modal, setModal] = useState(null)
-  const [aviso, setAviso] = useState(null)
   const usuarios = datos?.usuarios ?? []
   const cuenta = (r) => usuarios.filter((u) => u.rol === r).length
   const texto = sinAcentos(busqueda.trim())
@@ -138,16 +155,12 @@ export function UsuariosPage() {
   const roles = rol === 'ADMIN' ? ROLES_ALTA : ROLES_ALTA.filter((r) => r !== 'ADMIN')
 
   const reemplazar = (u) => actualizar((d) => ({ ...d, usuarios: d.usuarios.map((x) => (x.num === u.num ? u : x)) }))
-  const avisar = (t, tono = 'success') => {
-    setAviso({ t, tono })
-    setTimeout(() => setAviso((a) => (a?.t === t ? null : a)), 3500)
-  }
   const cambiar = async (u, cambios, mensaje) => {
     try {
       reemplazar(await usuariosApi.actualizar(u.num, cambios))
       avisar(mensaje)
     } catch {
-      avisar(`No se pudo actualizar a ${nombreCompleto(u)}.`, 'danger')
+      avisar(`No se pudo actualizar a ${nombreCompleto(u)}.`, { tipo: 'error' })
     }
   }
   const acciones = (u) => {
@@ -207,28 +220,32 @@ export function UsuariosPage() {
       }
       cifras={cifras}
     >
-      <div className="ui-filtros" style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-        <ChipFilter
-          className="ui-filtros__chips"
-          style={{ display: 'flex', alignItems: 'center', gap: 8 }}
-          label="Rol"
+      <div className="ui-filtros ui-usuarios__filtros">
+        <Tabs
+          className="ui-usuarios__tabs"
           value={filtro}
           onChange={setFiltro}
-          items={FILTROS.map(([id, label]) => ({ id, label, count: id === 'todos' ? usuarios.length : cuenta(id) }))}
+          items={FILTROS.map(([id, label]) => {
+            const total = id === 'todos' ? usuarios.length : cuenta(id)
+            return {
+              id,
+              icon: ICONO_FILTRO[id],
+              label: <span className="ui-usuarios__tab-texto">{label}</span>,
+              count: total,
+              ariaLabel: `${label}: ${total}`,
+              title: label,
+            }
+          })}
         />
-        <div style={{ flex: 1 }} />
-        {aviso && (
-          <span className={`ui-aviso ui-aviso--${aviso.tono}`} role="status">
-            {aviso.t}
-          </span>
-        )}
-        <Buscador valor={busqueda} cambiar={setBusqueda} placeholder="Buscar por nombre o correo…" />
+        <div className="ui-usuarios__busqueda">
+          <Buscador valor={busqueda} cambiar={setBusqueda} placeholder="Buscar…" ancho="100%" />
+        </div>
       </div>
       {estado === 'error' && <EstadoError reintentar={reintentar} />}
       {estado === 'cargando' && (
         <Card className="nc-grow">
           <EsqueletoTabla
-            etiquetas={['Nombre', 'Rol', 'Área', 'Dispositivo asignado', 'Estado', 'Último acceso', '']}
+            etiquetas={['Nombre', 'Rol', 'Área', 'Dispositivo', 'Estado', 'Último acceso', '']}
             filas={7}
             anchos={['72%', 72, '64%', '60%', 70, '58%', '24%']}
             primera="avatar"
@@ -239,13 +256,13 @@ export function UsuariosPage() {
       {estado === 'listo' && (
         <Card className="nc-grow">
           <div className="nc-table-wrap nc-scroll">
-            <table className="nc-table ui-tabla-tarjetas">
+            <table className="nc-table ui-tabla-tarjetas ui-usuarios__tabla">
               <thead>
                 <tr>
                   <th>Nombre</th>
                   <th>Rol</th>
                   <th>Área</th>
-                  <th>Dispositivo asignado</th>
+                  <th>Dispositivo</th>
                   <th>Estado</th>
                   <th>Último acceso</th>
                   <th />
@@ -254,6 +271,7 @@ export function UsuariosPage() {
               <tbody>
                 {lista.map((u) => {
                   const disp = datos.dispositivos.find((d) => d.operador === u.num)
+                  const area = datos.areas.find((a) => a.num === u.area)?.nombre ?? 'Todas las áreas'
                   const activo = u.estado_usuario === 'ACT'
                   return (
                     <tr key={u.num}>
@@ -261,8 +279,8 @@ export function UsuariosPage() {
                         <div className="nc-table__device">
                           <Avatar name={nombreCompleto(u)} src={fotoDe(u)} size={36} />
                           <div>
-                            <strong>{nombreCompleto(u)}</strong>
-                            <span>{u.correo}</span>
+                            <strong title={nombreCompleto(u)}>{nombreCompleto(u)}</strong>
+                            <span title={u.correo}>{u.correo}</span>
                           </div>
                         </div>
                       </td>
@@ -276,8 +294,8 @@ export function UsuariosPage() {
                           )}
                         </div>
                       </td>
-                      <td>{datos.areas.find((a) => a.num === u.area)?.nombre ?? 'Todas las áreas'}</td>
-                      <td>{disp ? disp.nombre : '—'}</td>
+                      <td title={area}>{area}</td>
+                      <td title={disp?.nombre ?? 'Sin dispositivo'}>{disp ? disp.nombre : '—'}</td>
                       <td>
                         <Badge tone={activo ? 'success' : 'offline'} dot>
                           {activo ? 'Activo' : u.estado_usuario === 'BLQ' ? 'Bloqueado' : 'Inactivo'}
@@ -294,7 +312,7 @@ export function UsuariosPage() {
             </table>
             {lista.length === 0 && (
               <p className="ui-muted" style={{ textAlign: 'center', padding: 32, margin: 0 }}>
-                Nadie coincide con «{busqueda}».
+                {busqueda ? `Nadie coincide con «${busqueda}».` : 'No hay usuarios con este rol.'}
               </p>
             )}
           </div>
