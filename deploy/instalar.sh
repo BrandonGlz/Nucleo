@@ -129,9 +129,18 @@ sudo systemctl enable "${servicios[@]}" "${timers[@]}" caddy
 sudo systemctl restart "${servicios[@]}"
 sudo systemctl restart "${timers[@]}"
 (( ${#remotos[@]} )) && sudo systemctl disable --now "${remotos[@]}" 2>/dev/null || true
-# Caddy 2.6 de Debian a veces truena al recargar («panic: context: internal error»): si el reload
-# falla, se reinicia para no dejar caídos los sitios.
-sudo systemctl reload-or-restart caddy || sudo systemctl restart caddy
+# Caddy 2.6 de Debian a veces truena al recargar («panic: context: internal error: missing cancel
+# error»): el proceso muere, la unidad se queda en «reloading» y `systemctl reload` espera para
+# siempre. Por eso el reload tiene tiempo máximo y, si falla o Caddy no queda respondiendo, se reinicia.
+recargar_caddy() {
+  if sudo timeout 30 systemctl reload caddy && sleep 2 && systemctl is-active --quiet caddy \
+    && curl -fsS -o /dev/null -m 5 http://127.0.0.1:2019/config/; then
+    return 0
+  fi
+  echo "Caddy no se recargó bien: se reinicia" >&2
+  sudo systemctl restart caddy
+}
+recargar_caddy
 # Página de descarga del APK (app.bynucleo.com): se regenera por si cambió la plantilla deploy/descarga.html
 if compgen -G "$raiz/deploy/descargas/nucleo-*.apk" >/dev/null; then
   bash "$raiz/deploy/compilar_apk.sh" --indice || true
