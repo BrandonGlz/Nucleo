@@ -71,6 +71,12 @@ function TrendChartSimple(p) {
     .map(function (x) { return typeof x === 'number' ? x : x.value })
     .filter(function (x) { return x != null });
   var bandas = p.bandas || [];
+  // Tramos de la línea que quedan fuera del rango de advertencia: se pintan encima en color de
+  // peligro para anticipar cuántas lecturas habrían generado alerta (vista previa de Umbrales).
+  var fuera = p.fueraDeRango || null;
+  var hayFuera = fuera && data.some(function (d) {
+    return fuera.max != null && d.value > fuera.max || fuera.min != null && d.value < fuera.min;
+  });
   var all = vals.concat([th.max, th.min].filter(function (v) {
     return v != null;
   }));
@@ -185,7 +191,7 @@ function TrendChartSimple(p) {
       hover[1](null);
     } : undefined,
     role: 'img',
-    'aria-label': (p.label || 'Tendencia') + (th.max != null ? ', umbral máximo ' + th.max + ' ' + unit : '')
+    'aria-label': (p.label || 'Tendencia') + (th.max != null ? ', umbral máximo ' + th.max + ' ' + unit : '') + (hayFuera ? ', tramos fuera del rango de advertencia resaltados' : '')
   }, h('defs', null, h('linearGradient', {
     id: 'ta' + id,
     x1: 0,
@@ -204,7 +210,19 @@ function TrendChartSimple(p) {
       stopColor: 'var(--chart-area)',
       stopOpacity: 0
     }
-  }))), bandas.map(function (b, i) {
+  })), fuera && (fuera.min != null || fuera.max != null) ? h('clipPath', {
+    id: 'fr' + id
+  }, fuera.max != null ? h('rect', {
+    x: padL,
+    y: padT,
+    width: iw,
+    height: Math.max(0, Y(fuera.max) - padT)
+  }) : null, fuera.min != null ? h('rect', {
+    x: padL,
+    y: Y(fuera.min),
+    width: iw,
+    height: Math.max(0, padT + ih - Y(fuera.min))
+  }) : null) : null), bandas.map(function (b, i) {
     var alto = Y(b.max == null ? mx : b.max);
     var bajo = Y(b.min == null ? mn : b.min);
     return h('rect', {
@@ -213,7 +231,7 @@ function TrendChartSimple(p) {
       y: Math.min(alto, bajo),
       width: iw,
       height: Math.abs(bajo - alto),
-      fill: 'var(--' + (b.tono || 'warning') + '-soft)',
+      fill: b.color || 'var(--' + (b.tono || 'warning') + '-soft)',
       opacity: b.opacidad == null ? 0.55 : b.opacidad
     });
   }), ticks.map(function (tv, i) {
@@ -284,7 +302,20 @@ function TrendChartSimple(p) {
   }), h('path', {
     d: line,
     className: 'nc-trend__line'
-  }), cur ? h('g', null, h('line', {
+  }), fuera ? h('path', {
+    d: line,
+    className: 'nc-trend__line nc-trend__line--fuera',
+    clipPath: 'url(#fr' + id + ')'
+  }) : null, fuera ? data.map(function (d, i) {
+    var fueraDeRango = fuera.max != null && d.value > fuera.max || fuera.min != null && d.value < fuera.min;
+    return fueraDeRango ? h('circle', {
+      key: 'fuera' + i,
+      cx: X(i),
+      cy: Y(d.value),
+      r: 3,
+      className: 'nc-trend__punto-fuera'
+    }) : null;
+  }) : null, cur ? h('g', null, h('line', {
     x1: tipX,
     x2: tipX,
     y1: padT,
@@ -469,7 +500,7 @@ function TrendChartSeries(p) {
       y: Math.min(alto, bajo),
       width: iw,
       height: Math.abs(bajo - alto),
-      fill: 'var(--' + (b.tono || 'warning') + '-soft)',
+      fill: b.color || 'var(--' + (b.tono || 'warning') + '-soft)',
       opacity: b.opacidad == null ? 0.55 : b.opacidad
     })
   }), ticks.map(function (tv, i) {

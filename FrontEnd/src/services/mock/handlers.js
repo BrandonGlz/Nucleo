@@ -366,23 +366,35 @@ export async function guardarUmbral(num, cambios) {
 }
 
 // Mediciones
+// Las curvas fijas tienen 14 puntos; se estiran a las 24 horas de la serie para no falsear el rango.
+function estirar(valores, puntos) {
+  return Array.from({ length: puntos }, (_, i) => {
+    const t = (i / (puntos - 1)) * (valores.length - 1)
+    const a = Math.floor(t)
+    const b = Math.min(valores.length - 1, a + 1)
+    return valores[a] + (valores[b] - valores[a]) * (t - a)
+  })
+}
 function curva(disp, variable, puntos) {
   const fija = db.CURVAS[`${disp}:${variable}`]
-  if (fija) return fija.slice(-puntos)
+  if (fija) return estirar(fija, puntos)
   const actual = Number(db.ultimas[disp].find((l) => l.variable === variable).valor)
-  const paso = variable === 'AIRE' ? 18 : 0.35
+  const amplitud = variable === 'AIRE' ? 95 : variable === 'HUM' ? 5.5 : 2.1
+  const fase = disp * 0.7
   return Array.from({ length: puntos }, (_, i) => {
-    const k = puntos - 1 - i
-    return Number((actual + Math.sin(k * 0.9 + disp) * paso * 2 - k * paso * 0.15).toFixed(2))
+    // Onda amplia con dos picos suaves; el último punto es la lectura actual.
+    if (i === puntos - 1) return actual
+    const onda = Math.sin(i * 0.55 + fase) * amplitud + Math.sin(i * 0.19 + fase / 2) * amplitud * 0.45
+    return Number((actual + onda).toFixed(2))
   })
 }
 export async function serie({ dispositivo, variable }) {
   await esperar()
   const d = db.dispositivos.find((x) => x.num === Number(dispositivo)) ?? noEncontrado()
   const fin = new Date(d.ultima_conexion).getTime()
-  const valores = curva(d.num, variable, d.estado_dispositivo === 'LINEA' ? 14 : 12)
+  const valores = curva(d.num, variable, 24)
   return valores.map((v, i) => ({
-    periodo: new Date(fin - (valores.length - 1 - i) * 1800000).toISOString(),
+    periodo: new Date(fin - (valores.length - 1 - i) * 3600000).toISOString(),
     promedio: v.toFixed(2), minimo: (v - 0.3).toFixed(2), maximo: (v + 0.3).toFixed(2), muestras: 60,
   }))
 }

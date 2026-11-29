@@ -231,6 +231,8 @@ input[type=number]::-webkit-inner-spin-button { opacity: 0.4; }
 .nc-trend__threshold--min rect { fill: var(--warning-soft); }
 .nc-trend__threshold--min text { fill: var(--warning); }
 .nc-trend__line--comparativa { stroke: var(--text-muted); stroke-width: 2; stroke-dasharray: 4 5; stroke-linecap: round; filter: none; opacity: 0.7; }
+.nc-trend__line--fuera { stroke: var(--chart-danger); stroke-width: 3.5; filter: none; }
+.nc-trend__punto-fuera { fill: var(--chart-danger); stroke: var(--surface); stroke-width: 1.5; }
 .nc-trend__leyenda-texto { fill: var(--text-secondary); font-size: 11px; font-weight: 600; font-family: var(--font-sans); }
 .nc-tooltip__serie { display: flex; align-items: center; gap: 6px; font-size: 12px; line-height: 18px; color: var(--text-secondary); }
 .nc-tooltip__serie i { width: 8px; height: 8px; border-radius: var(--radius-full); flex: none; }

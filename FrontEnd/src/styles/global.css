@@ -1092,6 +1092,7 @@ button.ui-menuitem:hover {
 
 /* Umbrales: rango permitido (slider) y límites de advertencia en la misma tarjeta */
 .ui-umbral {
+  position: relative;
   display: flex;
   flex-direction: column;
   gap: 16px;
@@ -1099,6 +1100,21 @@ button.ui-menuitem:hover {
   background: var(--surface);
   border-radius: var(--radius-lg);
   box-shadow: var(--shadow-sm);
+}
+/* El aviso de validación ocupa el relleno inferior: aparece y desaparece sin mover la tarjeta. */
+.ui-umbral__error {
+  position: absolute;
+  right: 24px;
+  bottom: 4px;
+  left: 24px;
+  min-height: 16px;
+  overflow: hidden;
+  color: var(--danger);
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 16px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .ui-umbral > .nc-threshold {
   padding-bottom: 0;
@@ -1192,6 +1208,13 @@ button.ui-menuitem:hover {
 .ui-umbrales-vista.nc-card {
   min-height: 190px;
 }
+/* En el ancho de tres tarjetas angostas la vista previa necesita un poco más de alto para que
+   quepan la cabecera, el resumen y una gráfica legible. */
+@media (min-width: 901px) and (max-width: 1100px) {
+  .ui-umbrales-vista.nc-card {
+    min-height: 220px;
+  }
+}
 /* Tarjeta angosta (tres columnas en 1024 px): cada límite de advertencia en su renglón, con la
    etiqueta a la izquierda, para que la casilla no recorte el número. */
 .ui-umbral {
@@ -1220,17 +1243,87 @@ button.ui-menuitem:hover {
   .ui-umbral .nc-threshold__head > :first-child {
     display: none;
   }
-  .ui-umbral__adv input[type='number'] {
+  /* En tarjetas angostas las flechas del número robaban el ancho del valor: se ocultan. */
+  .ui-umbral__adv input[type='number'],
+  .ui-umbral .nc-threshold__inputs input[type='number'] {
     appearance: textfield;
   }
   .ui-umbral__adv input[type='number']::-webkit-inner-spin-button,
-  .ui-umbral__adv input[type='number']::-webkit-outer-spin-button {
+  .ui-umbral__adv input[type='number']::-webkit-outer-spin-button,
+  .ui-umbral .nc-threshold__inputs input[type='number']::-webkit-inner-spin-button,
+  .ui-umbral .nc-threshold__inputs input[type='number']::-webkit-outer-spin-button {
     appearance: none;
     margin: 0;
+  }
+  .ui-umbral .nc-threshold__inputs {
+    gap: 6px;
+  }
+  .ui-umbral .nc-threshold__inputs .nc-input {
+    gap: 4px;
+    padding: 0 8px;
+  }
+  .ui-umbral .nc-threshold__inputs .nc-input__suffix {
+    font-size: 11px;
+  }
+  .ui-umbral .nc-threshold__dash {
+    width: 6px;
+    text-align: center;
   }
 }
 .ui-umbrales-vista .nc-card__head {
   margin-bottom: 8px;
+}
+.ui-umbrales-vista__cabeza {
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+}
+.ui-umbrales-vista__titulo {
+  flex: 1 1 260px;
+  min-width: 0;
+}
+.ui-umbrales-vista__tabs {
+  flex: none;
+}
+.ui-umbrales-vista__tabs-esqueleto {
+  border-radius: var(--radius-full);
+}
+.ui-umbrales-vista__sub {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 6px;
+}
+.ui-umbrales-vista__pie {
+  flex: none;
+  min-height: 18px;
+}
+.ui-umbrales-vista__resumen {
+  display: inline-flex;
+  align-items: flex-start;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 18px;
+}
+.ui-umbrales-vista__resumen .nc-icon {
+  flex: none;
+  margin-top: 1px;
+}
+.ui-umbrales-vista__resumen.is-alerta {
+  color: var(--danger);
+}
+.ui-umbrales-vista__resumen.is-ok {
+  color: var(--success);
+}
+@media (max-width: 900px) {
+  .ui-umbrales-vista__titulo {
+    flex-basis: 100%;
+  }
+  /* Dos renglones reservados: el conteo cambia al editar sin mover la gráfica. */
+  .ui-umbrales-vista__pie {
+    min-height: 38px;
+  }
 }
 /* Escritorio bajo: las tarjetas de las variables se compactan y la vista previa cede alto. */
 @media (min-width: 901px) and (max-height: 820px) {
@@ -1253,8 +1346,8 @@ button.ui-menuitem:hover {
   .ui-umbrales-barra__cambio::first-letter {
     text-transform: uppercase;
   }
-  /* La vista previa ya dice «Humedad» en los límites de la gráfica; queda el aviso de últimas lecturas. */
-  .ui-umbrales-vista__sub:not(:has(.ui-aviso-ultima)) {
+  /* La vista previa ya dice la variable en sus pestañas; solo se conserva el aviso útil. */
+  .ui-umbrales-vista__sub:not(:has(.ui-aviso-ultima)):not(:has(.nc-badge)) {
     display: none;
   }
   .ui-umbrales-vista.nc-card {

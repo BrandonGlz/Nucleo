@@ -1,10 +1,11 @@
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { Alert, Button, Card, Input, Skeleton, ThresholdSlider } from '../../design-system/componentes/index.js'
+import { Alert, Badge, Button, Card, Icon, Input, Skeleton, Tabs, ThresholdSlider } from '../../design-system/componentes/index.js'
 import { Select } from '../../components/Desplegable'
 import { EsqueletoGrafica } from '../../components/Esqueleto'
 import { GraficaAjustable } from '../../components/GraficaAjustable'
 import { EstadoError } from '../../components/EstadoError'
+import { aviso as avisar } from '../../components/confirmacion'
 import { Pantalla } from '../../components/Pantalla'
 import { useSesion } from '../../context/SesionContext'
 import { useDatos } from '../../hooks/useDatos'
@@ -15,15 +16,16 @@ import * as usuariosApi from '../../services/usuarios'
 import { nivelLectura, nombreCorto, pagina, puedeEditar, rangoUmbral, UNIDAD, VARIABLE } from '../../utils/convertir'
 import { avisoUltima, haceCuanto, hora, num, puntoSerie } from '../../utils/formato'
 
+const VARIABLES = ['TEMP', 'HUM', 'AIRE']
 const LIMITES = ['peligro_min', 'advertencia_min', 'advertencia_max', 'peligro_max']
 const ETIQUETA = { peligro_min: 'Peligro mín', advertencia_min: 'Advertencia mín', advertencia_max: 'Advertencia máx', peligro_max: 'Peligro máx' }
 const ESCALA = { TEMP: [0, 40, 0.5], HUM: [0, 100, 1], AIRE: [0, 3000, 50] }
 
 async function cargar(disp, rol) {
-  const [umb, lecturas, serie] = await Promise.all([
+  const [umb, lecturas, ...series] = await Promise.all([
     umbralesApi.lista(disp),
     dispositivosApi.ultimasLecturas(disp),
-    lecturasApi.serieConDatos(disp, 'HUM'),
+    ...VARIABLES.map((v) => lecturasApi.serieConDatos(disp, v)),
   ])
   let usuarios = []
   if (puedeEditar(rol)) {
@@ -33,7 +35,12 @@ async function cargar(disp, rol) {
       usuarios = []
     }
   }
-  return { umbrales: pagina(umb), lecturas, serie, usuarios }
+  return {
+    umbrales: pagina(umb),
+    lecturas,
+    series: Object.fromEntries(VARIABLES.map((v, i) => [v, series[i]])),
+    usuarios,
+  }
 }
 
 // Silueta de la pantalla cargada: tres tarjetas de variables y la vista previa.
@@ -63,23 +70,75 @@ function EsqueletoUmbrales() {
         ))}
       </div>
       <Card className="nc-grow ui-umbrales-vista">
-        <div className="nc-card__head" style={{ marginBottom: 8 }}>
-          <div style={{ flex: 1, minWidth: 0 }}>
+        <div className="nc-card__head ui-umbrales-vista__cabeza">
+          <div className="ui-umbrales-vista__titulo">
             <h3 className="nc-card__title">Vista previa contra las últimas lecturas</h3>
-            <p className="nc-card__sub">
-              <Skeleton width="46%" height={12} />
+            <p className="nc-card__sub ui-umbrales-vista__sub">
+              <Skeleton width="58%" height={12} />
             </p>
           </div>
+          <Skeleton width={250} height={44} className="ui-umbrales-vista__tabs-esqueleto" />
         </div>
         <EsqueletoGrafica alto={120} />
+        <div className="ui-umbrales-vista__pie">
+          <Skeleton width="64%" height={14} />
+        </div>
       </Card>
     </>
   )
 }
 
 const ordenValido = (u) => {
-  const [a, b, c, d] = LIMITES.map((k) => Number(u[k]))
-  return [a, b, c, d].every((x) => x !== '' && !Number.isNaN(x)) && a <= b && b < c && c <= d
+  const [a, b, c, d] = LIMITES.map((k) => (u?.[k] === '' || u?.[k] == null ? NaN : Number(u[k])))
+  return [a, b, c, d].every(Number.isFinite) && a <= b && b < c && c <= d
+}
+
+// Serie de ejemplo para dispositivos que aún no tienen lecturas: sigue los límites que se están
+// escribiendo y deja picos claros fuera de la banda, para que la vista previa siga siendo útil.
+function serieEjemplo(variable, u) {
+  const [min, max] = ESCALA[variable]
+  const rango = max - min
+  const valido = ordenValido(u)
+  const aMin = valido ? Number(u.advertencia_min) : min + rango * 0.3
+  const aMax = valido ? Number(u.advertencia_max) : min + rango * 0.7
+  const pMin = valido ? Number(u.peligro_min) : min + rango * 0.1
+  const pMax = valido ? Number(u.peligro_max) : min + rango * 0.9
+  const centro = (aMin + aMax) / 2
+  const ancho = Math.max(aMax - aMin, rango * 0.06)
+  const ahora = Date.now()
+  return Array.from({ length: 24 }, (_, i) => {
+    let valor = centro + Math.sin(i * 0.55) * ancho * 0.18
+    if (i === 7) valor = aMax + (pMax - aMax) * 0.6 + ancho * 0.05
+    else if (i === 16) valor = aMax + (pMax - aMax) * 0.35
+    else if (i === 12) valor = aMin - (aMin - pMin) * 0.55
+    return {
+      periodo: new Date(ahora - (23 - i) * 3600000).toISOString(),
+      promedio: Number(valor.toFixed(2)),
+      muestras: 1,
+    }
+  })
+}
+
+// Cuántos puntos de la serie quedarían fuera de la advertencia con los límites del borrador.
+function resumenDe(puntos, u, ejemplo) {
+  if (!ordenValido(u)) {
+    return { tono: 'alerta', icono: 'triangle-alert', texto: 'Revisa el orden de los límites.' }
+  }
+  const aMin = Number(u.advertencia_min)
+  const aMax = Number(u.advertencia_max)
+  const fuera = puntos.filter((p) => {
+    const valor = Number(p.promedio)
+    return valor < aMin || valor > aMax
+  }).length
+  const donde = ejemplo ? 'del ejemplo' : 'de las últimas 24 h'
+  if (!fuera) {
+    return { tono: 'ok', icono: 'circle-check', texto: `Con estos valores, ninguna lectura ${donde} habría generado alerta.` }
+  }
+  return {
+    tono: 'alerta',
+    icono: 'triangle-alert',
+    texto: `Con estos valores, ${fuera} ${fuera === 1 ? 'lectura' : 'lecturas'} ${donde} ${fuera === 1 ? 'habría' : 'habrían'} generado alerta.`,
+  }
 }
 
 export function UmbralesPage() {
@@ -94,13 +153,36 @@ export function UmbralesPage() {
     [disp, rol],
   )
   const [borrador, setBorrador] = useState({})
-  const [aviso, setAviso] = useState(null)
+  // La vista previa sigue a la última tarjeta tocada; las pestañas permiten cambiarla a mano.
+  const [vista, setVista] = useState('TEMP')
   // Cuando llegan umbrales nuevos (otro dispositivo o después de guardar) el borrador se reinicia.
   const [base, setBase] = useState(null)
   if (datos && datos !== base) {
     setBase(datos)
     setBorrador(Object.fromEntries(datos.umbrales.map((u) => [u.variable, { ...u }])))
   }
+
+  const uVista = borrador[vista]
+  const serieVista = datos?.series?.[vista]
+  const esEjemplo = Boolean(datos) && !serieVista?.puntos?.length
+  const ejemplo = useMemo(() => serieEjemplo(vista, uVista), [vista, uVista])
+  const puntosVista = esEjemplo ? ejemplo : (serieVista?.puntos ?? [])
+  const resumen = resumenDe(puntosVista, uVista, esEjemplo)
+  // Las líneas de peligro dependen solo de sus dos valores: siguen visibles mientras se edita la
+  // advertencia aunque esa quede incompleta.
+  const peligrosCompletos = Boolean(uVista) &&
+    ['peligro_min', 'peligro_max'].every((k) => uVista[k] !== '' && uVista[k] != null && Number.isFinite(Number(uVista[k])))
+  const enOrden = ordenValido(uVista)
+  const umbralPeligro = peligrosCompletos ? { min: Number(uVista.peligro_min), max: Number(uVista.peligro_max) } : undefined
+  const bandaAdvertencia = enOrden
+    ? [{ min: Number(uVista.advertencia_min), max: Number(uVista.advertencia_max), color: 'var(--chart-warn)', opacidad: 0.3 }]
+    : []
+  const fueraDeRango = enOrden
+    ? { min: Number(uVista.advertencia_min), max: Number(uVista.advertencia_max) }
+    : undefined
+  const rangoAdvertencia = enOrden
+    ? `${Number(uVista.advertencia_min)}–${Number(uVista.advertencia_max)} ${UNIDAD[vista]}`
+    : '—'
 
   const dispositivos = pagina(lista.datos)
   const actual = dispositivos.find((d) => d.num === Number(disp))
@@ -111,7 +193,6 @@ export function UmbralesPage() {
   const lectura = (v) => datos?.lecturas.find((l) => l.variable === v)
 
   const cambiar = (variable, cambios) => {
-    setAviso(null)
     setBorrador((b) => ({ ...b, [variable]: { ...b[variable], ...cambios } }))
   }
   const guardar = async () => {
@@ -120,9 +201,10 @@ export function UmbralesPage() {
         cambiados.map((u) => umbralesApi.guardar(u.num, Object.fromEntries(LIMITES.map((k) => [k, Number(borrador[u.variable][k]).toFixed(2)])))),
       )
       actualizar((d) => ({ ...d, umbrales: d.umbrales.map((u) => nuevos.find((n) => n.num === u.num) ?? u) }))
-      setAviso('Umbral guardado.')
+      // El aviso flota (Toast): la barra no cambia de alto al guardar ni al fallar.
+      avisar('Umbral guardado.')
     } catch {
-      setAviso('No se pudo guardar el umbral. Revisa los valores.')
+      avisar('No se pudo guardar el umbral. Revisa los valores.', { tipo: 'error' })
     }
   }
 
@@ -181,17 +263,16 @@ export function UmbralesPage() {
             <span>Aplica a {actual?.nombre ?? '…'}</span>
             {/* En escritorio bajo queda solo el último cambio («por dispositivo» ya lo dice «Aplica a»). */}
             <span className="ui-muted">
-              {aviso ??
-                (ultimo ? (
-                  <>
-                    <span className="ui-umbrales-barra__por">El umbral es por dispositivo · </span>
-                    <span className="ui-umbrales-barra__cambio">
-                      último cambio {autor ? `por ${nombreCorto(autor)} ` : ''}· {haceCuanto(ultimo.fecha_actualizacion)}
-                    </span>
-                  </>
-                ) : (
-                  'El umbral es por dispositivo'
-                ))}
+              {ultimo ? (
+                <>
+                  <span className="ui-umbrales-barra__por">El umbral es por dispositivo · </span>
+                  <span className="ui-umbrales-barra__cambio">
+                    último cambio {autor ? `por ${nombreCorto(autor)} ` : ''}· {haceCuanto(ultimo.fecha_actualizacion)}
+                  </span>
+                </>
+              ) : (
+                'El umbral es por dispositivo'
+              )}
             </span>
           </div>
           {editable && (
@@ -216,13 +297,18 @@ export function UmbralesPage() {
       {estado === 'listo' && (
         <>
           <div className="ui-rejilla-umbrales">
-            {['TEMP', 'HUM', 'AIRE'].map((v) => {
+            {VARIABLES.map((v) => {
               const u = borrador[v]
               if (!u) return null
               const [min, max, step] = ESCALA[v]
               const malo = !ordenValido(u)
               return (
-                <div key={v} className="ui-umbral">
+                <div
+                  key={v}
+                  className="ui-umbral"
+                  onPointerDownCapture={() => setVista(v)}
+                  onFocusCapture={() => setVista(v)}
+                >
                   <ThresholdSlider
                     label={VARIABLE[v].etiqueta}
                     icon={VARIABLE[v].icono}
@@ -244,43 +330,78 @@ export function UmbralesPage() {
                     </div>
                   )}
                   {editable && (
-                  <div className="ui-umbral__adv">
-                    {['advertencia_min', 'advertencia_max'].map((k, i) => (
-                      <Input
-                        key={k}
-                        label={ETIQUETA[k]}
-                        type="number"
-                        value={u[k] === '' ? '' : String(Number(u[k]))}
-                        suffix={UNIDAD[v]}
-                        disabled={!editable}
-                        onChange={(e) => cambiar(v, { [k]: e.target.value })}
-                        error={malo && i === 0 ? 'Debe quedar dentro del rango y ser menor que el máximo.' : undefined}
-                      />
-                    ))}
-                  </div>
+                    <>
+                      <div className="ui-umbral__adv">
+                        {['advertencia_min', 'advertencia_max'].map((k) => (
+                          <Input
+                            key={k}
+                            label={ETIQUETA[k]}
+                            type="number"
+                            value={u[k] === '' ? '' : String(Number(u[k]))}
+                            suffix={UNIDAD[v]}
+                            disabled={!editable}
+                            onChange={(e) => cambiar(v, { [k]: e.target.value })}
+                            state={malo ? 'error' : undefined}
+                            aria-invalid={malo || undefined}
+                            aria-describedby={malo ? `error-${v}` : undefined}
+                          />
+                        ))}
+                      </div>
+                      {/* El aviso vive en el relleno inferior de la tarjeta: no cambia su alto. */}
+                      <span
+                        id={`error-${v}`}
+                        className="ui-umbral__error"
+                        role="alert"
+                        title="El mínimo debe ser menor o igual que la advertencia mínima, y la advertencia máxima menor o igual que el máximo."
+                      >
+                        {malo ? 'Límites fuera de orden.' : ''}
+                      </span>
+                    </>
                   )}
                 </div>
               )
             })}
           </div>
           <Card className="nc-grow ui-umbrales-vista">
-            <div className="nc-card__head" style={{ marginBottom: 8 }}>
-              <div style={{ flex: 1, minWidth: 0 }}>
+            <div className="nc-card__head ui-umbrales-vista__cabeza">
+              <div className="ui-umbrales-vista__titulo">
                 <h3 className="nc-card__title">Vista previa contra las últimas lecturas</h3>
                 <p className="nc-card__sub ui-umbrales-vista__sub">
-                  Humedad · últimas 24 h · {rangoUmbral(uHum, '%HR')}
-                  {datos.serie.ultima && <span className="ui-aviso-ultima"> · {avisoUltima(datos.serie.ultima)}</span>}
+                  <span>
+                    {VARIABLE[vista].etiqueta} · últimas 24 h · Advertencia {rangoAdvertencia}
+                  </span>
+                  {esEjemplo ? (
+                    <Badge tone="warning">Ejemplo</Badge>
+                  ) : (
+                    serieVista?.ultima && <span className="ui-aviso-ultima">{avisoUltima(serieVista.ultima)}</span>
+                  )}
                 </p>
               </div>
+              <Tabs
+                className="ui-umbrales-vista__tabs"
+                value={vista}
+                onChange={setVista}
+                items={VARIABLES.map((v) => ({ id: v, label: VARIABLE[v].corta }))}
+              />
             </div>
             <GraficaAjustable
-              data={datos.serie.puntos.map((p) => puntoSerie(p))}
+              data={puntosVista.map((p) => puntoSerie(p))}
               vacio="Este dispositivo aún no tiene lecturas guardadas"
-              unit="%HR"
-              threshold={uHum ? { min: Number(uHum.peligro_min), max: Number(uHum.peligro_max) } : undefined}
+              unit={UNIDAD[vista]}
+              decimals={VARIABLE[vista].decimales}
+              threshold={umbralPeligro}
+              bandas={bandaAdvertencia}
+              fueraDeRango={fueraDeRango}
               tooltip={false}
               minimo={56}
+              label={`Vista previa de ${VARIABLE[vista].etiqueta}`}
             />
+            <div className="ui-umbrales-vista__pie">
+              <span className={`ui-umbrales-vista__resumen is-${resumen.tono}`} role="status">
+                <Icon name={resumen.icono} size={16} />
+                {resumen.texto}
+              </span>
+            </div>
           </Card>
         </>
       )}

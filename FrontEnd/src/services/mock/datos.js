@@ -571,7 +571,7 @@ export const programaciones = [
   },
 ]
 
-// Curvas de las últimas horas para las gráficas (un punto cada 30 min, el último es el valor actual).
+// Curvas base de las últimas horas; la serie las estira a 24 puntos horarios (el último es la lectura actual).
 export const CURVAS = {
   '5:HUM': [52.1, 53.4, 55.0, 57.2, 58.4, 59.6, 59.1, 59.8, 60.9, 64.8, 68.9, 70.4, 71.0, 71.0],
   '2:TEMP': [22.1, 22.6, 23.4, 24.1, 24.8, 25.6, 26.2, 26.9, 27.4, 27.6, 27.2, 27.5, 27.8, 27.8],

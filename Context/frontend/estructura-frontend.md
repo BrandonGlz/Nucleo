@@ -179,6 +179,10 @@ Las gráficas toman el alto libre de su tarjeta con `components/GraficaAjustable
 renglón). `TrendChart` coloca las etiquetas Máx/Mín del umbral por dentro si por fuera chocarían,
 las quita si no hay alto para las dos y no dibuja eje negativo para variables que no bajan de 0.
 
+`TrendChart` acepta `fueraDeRango={{ min, max }}` para pintar en `--chart-danger` los tramos y
+puntos que quedan fuera de una banda (vista previa de Umbrales); las `bandas` aceptan `color` y
+`opacidad` para usar los tonos `--chart-*` en los rellenos.
+
 `design-system/componentes/charts` reúne las gráficas reutilizables: `TrendChart` (series múltiples,
 comparativa punteada y bandas), `BarChart` (vertical u horizontal, meta y selección), `StackedBarChart`,
 `Heatmap`, `ScatterChart`, `Histogram`, `MatrixChart`, `Gauge`, `DonutChart`, `KpiTile` y
