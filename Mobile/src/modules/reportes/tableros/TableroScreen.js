@@ -5,7 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { Cabecera } from '../../../components/Cabecera'
 import { EstadoError } from '../../../components/EstadoError'
 import { Pantalla } from '../../../components/Pantalla'
-import { Aparece, Button, Card, Chip, Icon, IconButton, Input, Skeleton, T, Tabs } from '../../../components/ui'
+import { Aparece, Button, Card, Chip, Icon, IconButton, Skeleton, T, Tabs } from '../../../components/ui'
 import { useAnimaciones } from '../../../context/PreferenciasContext'
 import { TemaFijo, useTema } from '../../../context/TemaContext'
 import { useDatos } from '../../../hooks/useDatos'
@@ -152,64 +152,6 @@ function HojaFiltros({ abierto, areas, dispositivos, filtros, alCerrar, alAplica
   )
 }
 
-function HojaPeriodo({ abierto, filtros, alCerrar, alAplicar }) {
-  const { c } = useTema()
-  const animar = useAnimaciones()
-  const inset = useSafeAreaInsets()
-  const [desde, setDesde] = useState(filtros.desde || '')
-  const [hasta, setHasta] = useState(filtros.hasta || '')
-  const [error, setError] = useState('')
-  useEffect(() => {
-    if (!abierto) return
-    // eslint-disable-next-line react/set-state-in-effect -- al abrir la hoja se parte de las fechas actuales
-    setDesde(filtros.desde || '')
-    setHasta(filtros.hasta || '')
-    setError('')
-  }, [abierto, filtros.desde, filtros.hasta])
-  const valida = /^\d{4}-\d{2}-\d{2}$/
-  const aplicar = () => {
-    if (!valida.test(desde) || !valida.test(hasta)) {
-      setError('Elige las dos fechas (AAAA-MM-DD).')
-      return
-    }
-    const a = new Date(`${desde}T00:00:00`)
-    const b = new Date(`${hasta}T00:00:00`)
-    if (Number.isNaN(a.getTime()) || Number.isNaN(b.getTime())) {
-      setError('La fecha no es válida.')
-      return
-    }
-    if (desde > hasta) {
-      setError('La fecha inicial debe ser anterior a la final.')
-      return
-    }
-    if ((b - a) / 86400000 > 365) {
-      setError('El periodo personalizado no puede pasar de 366 días.')
-      return
-    }
-    alAplicar({ periodo: 'personalizado', desde, hasta })
-    alCerrar()
-  }
-  return (
-    <Modal visible={abierto} transparent animationType={animar ? 'slide' : 'none'} statusBarTranslucent onRequestClose={alCerrar}>
-      <Pressable style={s.fondo} onPress={alCerrar} accessibilityLabel="Cerrar periodo personalizado" />
-      <View style={[s.hoja, { backgroundColor: c.background }]}>
-        <View style={[s.asa, { backgroundColor: c.border }]} />
-        <View style={s.hojaCabeza}>
-          <T peso={700} size={18}>Periodo personalizado</T>
-          <IconButton icon="x" label="Cerrar periodo" variant="ghost" size="sm" onPress={alCerrar} />
-        </View>
-        <View style={{ padding: 16, paddingBottom: 16 + inset.bottom, gap: 12 }}>
-          <T size={12} color={c.textMuted}>Hasta 366 días. La fecha final incluye el día completo.</T>
-          <Input label="Desde" accessibilityLabel="Desde" value={desde} onChangeText={setDesde} placeholder="AAAA-MM-DD" autoCapitalize="none" />
-          <Input label="Hasta" accessibilityLabel="Hasta" value={hasta} onChangeText={setHasta} placeholder="AAAA-MM-DD" autoCapitalize="none" />
-          {error ? <T size={12} color={c.danger}>{error}</T> : null}
-          <Button onPress={aplicar}>Aplicar periodo</Button>
-        </View>
-      </View>
-    </Modal>
-  )
-}
-
 function ChipCruzado({ etiqueta, onQuitar }) {
   const { c } = useTema()
   return (
@@ -241,7 +183,6 @@ export function TableroScreen({ navigation, route }) {
   })
   const [cruzado, setCruzado] = useState(null)
   const [filtrosAbiertos, setFiltrosAbiertos] = useState(false)
-  const [periodoAbierto, setPeriodoAbierto] = useState(false)
   const [hallazgos, setHallazgos] = useState({})
   const [generando, setGenerando] = useState({})
   const [errorHallazgos, setErrorHallazgos] = useState({})
@@ -388,9 +329,11 @@ export function TableroScreen({ navigation, route }) {
             value={etiquetaPeriodo ? filtros.periodo : ''}
             onChange={cambiarPeriodo}
           />
-          <Button variant={etiquetaPeriodo ? 'secondary' : 'primary'} size="sm" icon="calendar" onPress={() => setPeriodoAbierto(true)}>
-            {textoPeriodo}
-          </Button>
+          {/* El periodo personalizado está retirado por ahora (igual que en la web): solo se muestra
+              el rango si el tablero ya trae uno guardado. */}
+          {!etiquetaPeriodo && (
+            <T size={12} peso={600} color={c.textSecondary}>{textoPeriodo}</T>
+          )}
         </View>
       </View>
 
@@ -464,15 +407,6 @@ export function TableroScreen({ navigation, route }) {
         filtros={filtros}
         alCerrar={() => setFiltrosAbiertos(false)}
         alAplicar={aplicarFiltros}
-      />
-      <HojaPeriodo
-        abierto={periodoAbierto}
-        filtros={filtros}
-        alCerrar={() => setPeriodoAbierto(false)}
-        alAplicar={(cambios) => {
-          setFiltros((f) => ({ ...f, ...cambios }))
-          setCruzado(null)
-        }}
       />
     </Pantalla>
   )
