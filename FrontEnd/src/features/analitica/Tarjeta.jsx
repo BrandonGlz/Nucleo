@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Card, EmptyState, Icon, Skeleton } from '../../design-system/componentes/index.js'
 import { MenuAcciones } from '../../components/MenuAcciones'
 import { ContenidoTarjeta } from './Tarjetas'
+import { variablesTarjeta } from './colores'
 
 function Cargando({ alto }) {
   return (
@@ -40,6 +41,8 @@ export function Tarjeta({
   alTerminarPrevisualizacion,
   paso = { x: 30, y: 20 },
   impresion = false,
+  actualizando = false,
+  indice = 0,
 }) {
   const [altoCuerpo, setAltoCuerpo] = useState(0)
   const [gesto, setGesto] = useState(null)
@@ -185,6 +188,8 @@ export function Tarjeta({
         gridColumn: `${tarjeta.x + 1} / span ${tarjeta.w}`,
         gridRow: `${tarjeta.y + 1} / span ${tarjeta.h}`,
         '--tarjeta-alto': `${tarjeta.h}`,
+        '--tarjeta-indice': indice,
+        ...variablesTarjeta(tarjeta),
         ...estiloGesto,
         ...desplazamiento,
       }}
@@ -197,7 +202,7 @@ export function Tarjeta({
         <h3 title={tarjeta.titulo}>{tarjeta.titulo}</h3>
         {!impresion && !editor && menu.length ? <MenuAcciones items={menu} label={`Opciones de ${tarjeta.titulo}`} /> : null}
       </div>
-      <div className="ui-analitica__tarjeta-cuerpo" ref={cuerpo}>
+      <div className={`ui-analitica__tarjeta-cuerpo${actualizando ? ' is-actualizando' : ''}`} ref={cuerpo}>
         {cargando && !datos ? (
           <Cargando alto={altoFinal} />
         ) : datos?.error ? (
@@ -211,7 +216,12 @@ export function Tarjeta({
             )}
           </div>
         ) : datos?.sin_datos ? (
-          <EmptyState compact icon="activity" title="Sin datos en el periodo" />
+          // En tarjetas bajas (KPI) el ícono no cabe: solo el texto.
+          altoFinal < 120 ? (
+            <p className="ui-analitica__sin-datos">Sin datos en el periodo</p>
+          ) : (
+            <EmptyState compact icon="activity" title="Sin datos en el periodo" />
+          )
         ) : (
           <ContenidoTarjeta
             tarjeta={tarjeta}

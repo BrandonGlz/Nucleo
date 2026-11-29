@@ -1225,6 +1225,7 @@ export function AnaliticaPage() {
               pagina={paginaActual}
               datosPagina={datosPagina}
               cargando={!datosPagina}
+              actualizando={consulta.estado === 'cargando' && Boolean(datosPagina)}
               cruzado={cruzado}
               alSeleccionar={seleccionarCruzado}
               alQuitarFiltro={() => setCruzado(null)}

@@ -757,16 +757,19 @@ def gestion_atencion_grupos(consulta, por="area", inicio=None, fin=None, variabl
     campo = campos[por]
     totales = {
         fila[campo]: int(fila["total"])
-        for fila in alertas.values(campo).annotate(total=Count("num"))
+        for fila in alertas.order_by().values(campo).annotate(total=Count("num"))
     }
+    # Los nombres solo cuando se agrupa por responsable: con otra agrupación partirían cada área
+    # (o dispositivo) en una fila por persona que atendió, todas con la misma etiqueta.
+    nombres = (
+        ("atendida_por__nombre", "atendida_por__primer_apellido", "atendida_por__segundo_apellido")
+        if por == "responsable"
+        else ()
+    )
     filas = (
         alertas.filter(fecha_atencion__isnull=False)
-        .values(
-            campo,
-            "atendida_por__nombre",
-            "atendida_por__primer_apellido",
-            "atendida_por__segundo_apellido",
-        )
+        .order_by()
+        .values(campo, *nombres)
         .annotate(
             total=Count("num"),
             media=Avg(

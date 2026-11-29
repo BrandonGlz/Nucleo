@@ -3,6 +3,7 @@ import { Button, Icon, IconButton, Input, Tabs, Toggle } from '../../design-syst
 import { Desplegable } from '../../components/Desplegable'
 import { useSalida } from '../../hooks/useSalida'
 import { FAMILIAS, ICONOS_TIPO, LIMITES, TIPOS, metaSugerida, variablePermitida, variablesDe } from './catalogo'
+import { CLAVES_PALETA, PALETA, colorPorOmision } from './colores'
 import { acomodar } from './editorRejilla'
 import { Lienzo } from './Lienzo'
 import { PaginasEditor } from './PaginasEditor'
@@ -49,6 +50,41 @@ function PanelAgregar({ alAgregar, alArrastrar }) {
   )
 }
 
+// Muestras de la paleta de Núcleo para un color de la tarjeta (borde, fondo o letra).
+const NOMBRE_SIN_COLOR = { borde: 'Automático', fondo: 'Blanco', texto: 'Automático' }
+function Muestras({ etiqueta, rol, valor, porOmision, alCambiar }) {
+  const tono = (clave) => (rol === 'fondo' ? PALETA[clave].suave : rol === 'texto' ? PALETA[clave].tinta : PALETA[clave].fuerte)
+  const sinColor = rol === 'fondo' ? '#ffffff' : rol === 'texto' ? '#121413' : PALETA[porOmision]?.fuerte
+  return (
+    <div className="ui-editor__muestras" role="group" aria-label={etiqueta}>
+      <span className="ui-editor__muestras-etiqueta">{etiqueta}</span>
+      <div className="ui-editor__muestras-fila">
+        <button
+          type="button"
+          className={`ui-editor__muestra ui-editor__muestra--auto${!valor ? ' is-activa' : ''}`}
+          style={{ '--muestra': sinColor }}
+          aria-pressed={!valor}
+          title={rol === 'borde' ? `${NOMBRE_SIN_COLOR[rol]} (${PALETA[porOmision]?.nombre})` : NOMBRE_SIN_COLOR[rol]}
+          aria-label={NOMBRE_SIN_COLOR[rol]}
+          onClick={() => alCambiar(null)}
+        />
+        {CLAVES_PALETA.map((clave) => (
+          <button
+            key={clave}
+            type="button"
+            className={`ui-editor__muestra${rol === 'fondo' ? ' ui-editor__muestra--suave' : ''}${valor === clave ? ' is-activa' : ''}`}
+            style={{ '--muestra': tono(clave) }}
+            aria-pressed={valor === clave}
+            title={PALETA[clave].nombre}
+            aria-label={PALETA[clave].nombre}
+            onClick={() => alCambiar(clave)}
+          />
+        ))}
+      </div>
+    </div>
+  )
+}
+
 function FormularioTarjeta({ tarjeta, alCambiar, alQuitar, alRedimensionar, alValidar }) {
   const definicion = TIPOS[tarjeta.tipo]
   const opciones = tarjeta.opciones || {}
@@ -73,6 +109,12 @@ function FormularioTarjeta({ tarjeta, alCambiar, alQuitar, alRedimensionar, alVa
     cambiar({ opciones: { [clave]: valor } })
   }
   const cambiarMeta = (cambios) => cambiar({ meta: { ...(tarjeta.meta || {}), ...cambios } })
+  const colores = tarjeta.colores || {}
+  const cambiarColor = (rol, clave) => {
+    const nuevos = { ...colores, [rol]: clave || undefined }
+    Object.keys(nuevos).forEach((k) => nuevos[k] == null && delete nuevos[k])
+    cambiar({ colores: Object.keys(nuevos).length ? nuevos : undefined })
+  }
   const cambiarTamano = (clave, valor) => {
     const n = Number(valor)
     if (!Number.isInteger(n)) return
@@ -206,6 +248,12 @@ function FormularioTarjeta({ tarjeta, alCambiar, alQuitar, alRedimensionar, alVa
           )}
         </div>
       )}
+      <section className="ui-editor__colores">
+        <h4>Colores</h4>
+        <Muestras etiqueta="Borde y gráficas" rol="borde" valor={colores.borde} porOmision={colorPorOmision(tarjeta)} alCambiar={(c) => cambiarColor('borde', c)} />
+        <Muestras etiqueta="Fondo" rol="fondo" valor={colores.fondo} alCambiar={(c) => cambiarColor('fondo', c)} />
+        <Muestras etiqueta="Letra" rol="texto" valor={colores.texto} alCambiar={(c) => cambiarColor('texto', c)} />
+      </section>
       <div className="ui-editor__pie">
         <span className="ui-muted">Tamaño mínimo: {definicion.minimo[0]} × {definicion.minimo[1]}</span>
         <Button variant="secondary" size="sm" icon="trash-2" onClick={() => alQuitar(tarjeta.id)}>Quitar tarjeta</Button>

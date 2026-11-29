@@ -12,7 +12,7 @@ import {
   StackedBarChart,
   TrendChart,
 } from '../../design-system/componentes/index.js'
-import { duracionLegible } from '../../utils/formato'
+import { duracionLegible, fechaCorta } from '../../utils/formato'
 import { puntosChart, semaforoDe, tonoDe, variacionParaTile } from './datos'
 
 const bandaDeUmbrales = (umbrales) =>
@@ -119,15 +119,20 @@ function Ranking({ datos, alto, alSeleccionar, cruzado }) {
   )
 }
 
+// Las categorías por día o semana llegan como fecha ISO: en la gráfica van como «7 nov».
+const etiquetaCategoria = (texto) => (/^\d{4}-\d{2}-\d{2}/.test(texto || '') ? fechaCorta(texto) : texto)
+
 function Apiladas({ datos, alto, alSeleccionar, cruzado }) {
   const filas = (datos.categorias || []).map((categoria, i) => ({
-    label: categoria.etiqueta,
+    label: etiquetaCategoria(categoria.etiqueta),
     dimension: categoria.dimension,
     dimensionValor: categoria.dimension_valor,
     segmentos: (datos.series || []).map((serie) => ({
       label: serie.nombre,
       value: serie.valores?.[i] || 0,
-      tono: tonoDe(serie.nombre) || undefined,
+      // «Descartada» es neutral: gris, nunca el negro del texto.
+      tono: tonoDe(serie.nombre) === 'neutral' ? undefined : tonoDe(serie.nombre) || undefined,
+      color: tonoDe(serie.nombre) === 'neutral' ? 'var(--offline)' : undefined,
       dimension: serie.dimension || categoria.dimension,
       dimensionValor: serie.dimension_valor ?? categoria.dimension_valor,
     })),

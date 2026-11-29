@@ -196,7 +196,11 @@
 
 .ui-analitica__tarjeta {
   min-width: 0; min-height: 0; padding: 0; display: flex; flex-direction: column; container: tarjeta / size;
-  border-radius: var(--radius-md); border: 1px solid var(--border); box-shadow: var(--shadow-sm); overflow: hidden;
+  border-radius: var(--radius-md); overflow: hidden;
+  /* Borde del color representativo (o el elegido) y fondo blanco o el suave elegido. */
+  border: 1.5px solid color-mix(in srgb, var(--tarjeta-color, var(--border)) 70%, #ffffff);
+  background: var(--tarjeta-fondo, var(--surface));
+  box-shadow: 0 1px 2px rgba(18, 20, 19, 0.04), 0 6px 18px -10px color-mix(in srgb, var(--tarjeta-color, #121413) 45%, transparent);
 }
 .ui-analitica__tarjeta-cabeza {
   flex: none; display: flex; align-items: center; justify-content: space-between; gap: 4px;
@@ -204,7 +208,33 @@
 }
 .ui-analitica__tarjeta-cabeza h3 {
   margin: 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-  color: var(--text-secondary); font-size: 12px; line-height: 15px; font-weight: 600;
+  color: var(--text-primary); font-size: 12px; line-height: 15px; font-weight: 700;
+  display: flex; align-items: center; gap: 6px;
+}
+/* Punto del color de la tarjeta antes del título. */
+.ui-analitica__tarjeta-cabeza h3::before {
+  content: ''; flex: none; width: 7px; height: 7px; border-radius: var(--radius-full);
+  background: var(--tarjeta-color, var(--accent));
+}
+.ui-analitica__sin-datos { margin: auto 0; color: var(--text-muted); font-size: 12px; }
+
+/* Movimiento: las tarjetas entran escalonadas al abrir un tablero o una página, su contenido aparece
+   suave cuando llegan los datos y, al cambiar el periodo, se atenúa mientras se recalcula. */
+@keyframes analitica-tarjeta-entra { from { opacity: 0; transform: translateY(8px) scale(0.985); } to { opacity: 1; transform: none; } }
+@keyframes analitica-contenido-entra { from { opacity: 0; } to { opacity: 1; } }
+.ui-analitica__lienzo:not(.ui-analitica__lienzo--impreso) > .ui-analitica__tarjeta:not(.ui-analitica__tarjeta--editando) {
+  animation: analitica-tarjeta-entra var(--duration-slow, 320ms) var(--ease-standard) both;
+  animation-delay: calc(min(var(--tarjeta-indice, 0), 10) * 35ms);
+}
+.ui-analitica__tarjeta-cuerpo > :not(.ui-analitica__cargando):not(.ui-editor__resize) {
+  animation: analitica-contenido-entra var(--duration-base, 200ms) var(--ease-standard) both;
+}
+.ui-analitica__tarjeta-cuerpo { transition: opacity var(--duration-base, 200ms) var(--ease-standard); }
+.ui-analitica__tarjeta-cuerpo.is-actualizando { opacity: 0.55; }
+@media (prefers-reduced-motion: reduce) {
+  .ui-analitica__lienzo > .ui-analitica__tarjeta,
+  .ui-analitica__tarjeta-cuerpo > * { animation: none !important; }
+  .ui-analitica__tarjeta-cuerpo { transition: none; }
 }
 .ui-analitica__tarjeta-cabeza .ui-menu-acciones { flex: none; }
 .ui-analitica__tarjeta-cabeza .nc-iconbtn { width: 25px; height: 25px; }
@@ -444,7 +474,7 @@
     grid-template-columns: repeat(24, minmax(0, 1fr)); grid-template-rows: repeat(12, minmax(0, 1fr));
     gap: 2mm; padding: 0; border-radius: 0; background: var(--surface); container-type: size;
   }
-  .ui-analitica__tarjeta--impresa { background: var(--surface); border: 1px solid var(--border); box-shadow: none; break-inside: avoid; }
+  .ui-analitica__tarjeta--impresa { background: var(--tarjeta-fondo, var(--surface)); border: 1px solid var(--tarjeta-color, var(--border)); box-shadow: none; break-inside: avoid; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   .ui-analitica__tarjeta--impresa .ui-menu-acciones { display: none !important; }
   .ui-analitica__tarjeta-cabeza h3 { font-size: 7pt; }
   .ui-analitica__tarjeta-cuerpo { padding: 1mm 1.5mm 1.5mm; }
@@ -635,7 +665,8 @@
   gap: 6px; padding: 0; border-radius: 0; background: var(--surface); container-type: size;
 }
 .ui-analitica__impresion--captura .ui-analitica__tarjeta--impresa {
-  background: var(--surface); border: 1px solid var(--border); box-shadow: none; break-inside: avoid;
+  background: var(--tarjeta-fondo, var(--surface)); border: 1.5px solid color-mix(in srgb, var(--tarjeta-color, var(--border)) 70%, #ffffff);
+  box-shadow: none; break-inside: avoid;
 }
 .ui-analitica__impresion--captura .ui-analitica__tarjeta--impresa .ui-menu-acciones { display: none !important; }
 .ui-analitica__impresion--captura .ui-analitica__tarjeta-cabeza h3 { font-size: 11px; }
@@ -653,3 +684,26 @@
 .ui-correo-tablero { display: flex; flex-direction: column; gap: var(--space-3); }
 .ui-correo-tablero__aviso { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--surface-muted); }
 .ui-correo-tablero__aviso p { margin: 0; font-size: 12px; line-height: 17px; }
+
+/* Editor › Colores: muestras de la paleta de Núcleo para borde, fondo y letra. */
+.ui-editor__colores { display: flex; flex-direction: column; gap: var(--space-2); padding-top: var(--space-2); border-top: 1px solid var(--border); }
+.ui-editor__colores h4 { margin: 0; color: var(--text-muted); font-size: 11px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; }
+.ui-editor__muestras { display: flex; flex-direction: column; gap: 6px; }
+.ui-editor__muestras-etiqueta { color: var(--text-secondary); font-size: 12px; font-weight: 600; }
+.ui-editor__muestras-fila { display: flex; flex-wrap: wrap; gap: 6px; }
+.ui-editor__muestra {
+  position: relative; width: 24px; height: 24px; padding: 0; border: 2px solid var(--surface); border-radius: var(--radius-full);
+  background: var(--muestra); box-shadow: 0 0 0 1px var(--border); cursor: pointer;
+  transition: transform var(--duration-fast) var(--ease-standard), box-shadow var(--duration-fast) var(--ease-standard);
+}
+.ui-editor__muestra:hover { transform: scale(1.1); }
+.ui-editor__muestra:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
+.ui-editor__muestra.is-activa { box-shadow: 0 0 0 2px var(--text-primary); }
+.ui-editor__muestra--suave { box-shadow: 0 0 0 1px var(--border-strong); }
+/* «Automático/Blanco»: el color que toma sin elección, cruzado por una diagonal. */
+.ui-editor__muestra--auto::after {
+  content: ''; position: absolute; inset: 3px; border-radius: inherit;
+  background: linear-gradient(135deg, transparent 45%, var(--text-muted) 45% 55%, transparent 55%);
+  opacity: 0.6;
+}
+@media (prefers-reduced-motion: reduce) { .ui-editor__muestra { transition: none; } .ui-editor__muestra:hover { transform: none; } }

@@ -259,6 +259,16 @@ class TarjetasTests(PruebaBase):
         self.assertEqual(atencion["promedio"], 15)
         self.assertEqual(atencion["meta_estado"], "cumple")
 
+    def test_atencion_por_area_es_un_grupo_aunque_atiendan_varias_personas(self):
+        atencion = self.inicio + timedelta(minutes=80)
+        segunda = self._alerta(70, Alerta.Estado.ATENDIDA, atencion=atencion)
+        segunda.atendida_por = self.e.admin
+        segunda.save(update_fields=["atendida_por"])
+        atencion = self._calcular("tiempo_atencion", {"por": "area"})
+        etiquetas = [grupo["etiqueta"] for grupo in atencion["grupos"]]
+        self.assertEqual(len(etiquetas), len(set(etiquetas)))
+        self.assertEqual(atencion["grupos"][0]["atendidas"], 3)
+
     def test_disponibilidad_texto_y_hallazgos(self):
         disponibilidad = self._calcular(
             "disponibilidad",

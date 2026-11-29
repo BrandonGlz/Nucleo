@@ -7,6 +7,7 @@ export function Lienzo({
   pagina,
   datosPagina,
   cargando,
+  actualizando = false,
   cruzado,
   alSeleccionar,
   alQuitarFiltro,
@@ -111,9 +112,11 @@ export function Lienzo({
         onDragLeave={editor ? alSalirArrastre : undefined}
         onDrop={editor ? alSoltar : undefined}
       >
-        {(pagina?.tarjetas || []).map((tarjeta) => (
+        {(pagina?.tarjetas || []).map((tarjeta, indice) => (
           <Tarjeta
             key={tarjeta.id}
+            indice={indice}
+            actualizando={actualizando}
             tarjeta={tarjeta}
             datos={datosPagina?.tarjetas?.[tarjeta.id]}
             cargando={cargando}

@@ -26,3 +26,11 @@ export function TemaFijo({ tema, children }) {
   const valor = useMemo(() => ({ ...padre, c: colors[tema], oscuro: tema === 'dark' }), [padre, tema])
   return <TemaContext.Provider value={valor}>{children}</TemaContext.Provider>
 }
+
+// Cambia algunos colores del tema para una parte de la pantalla (p. ej. el color de una tarjeta de
+// tablero en sus gráficas), sin tocar el resto.
+export function ColoresLocales({ cambios, children }) {
+  const padre = useContext(TemaContext)
+  const valor = useMemo(() => ({ ...padre, c: { ...padre.c, ...cambios } }), [padre, cambios])
+  return <TemaContext.Provider value={valor}>{children}</TemaContext.Provider>
+}

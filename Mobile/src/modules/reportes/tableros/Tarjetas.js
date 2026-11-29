@@ -1,7 +1,9 @@
+import { useMemo } from 'react'
 import { Pressable, StyleSheet, View } from 'react-native'
-import { Button, Card, Icon, IconCircle, Skeleton, Sparkline, T } from '../../../components/ui'
-import { useTema } from '../../../context/TemaContext'
+import { Button, Card, Icon, Skeleton, Sparkline, T } from '../../../components/ui'
+import { ColoresLocales, useTema } from '../../../context/TemaContext'
 import { fechaCorta } from '../../../utils/formato'
+import { coloresTema, estiloTarjeta } from './colores'
 import { Dona, Dispersion, Histograma, Lineas, MapaCalor, MedidorAro } from './Graficas'
 import {
   ICONOS_TIPO,
@@ -485,13 +487,30 @@ function Contenido({ tarjeta, datos, seleccion, alSeleccionar, hallazgos, genera
 }
 
 // Tarjeta apilada: encabezado con el ícono del tipo, estados propios y el contenido de la consulta.
-export function TarjetaTablero({ tarjeta, datos, cargando, seleccion, alSeleccionar, alGenerarHallazgos, generando, hallazgos, errorHallazgos, alReintentar }) {
+export function TarjetaTablero(props) {
   const { c } = useTema()
+  // El color representativo (o el elegido en la web) llega a las gráficas de la tarjeta.
+  const cambios = useMemo(() => coloresTema(props.tarjeta, c), [props.tarjeta, c])
+  return (
+    <ColoresLocales cambios={cambios}>
+      <CuerpoTarjeta {...props} />
+    </ColoresLocales>
+  )
+}
+
+function CuerpoTarjeta({ tarjeta, datos, cargando, seleccion, alSeleccionar, alGenerarHallazgos, generando, hallazgos, errorHallazgos, alReintentar }) {
+  const { c } = useTema()
+  const { borde, fondo } = estiloTarjeta(tarjeta)
   return (
     <View testID={`tarjeta-${tarjeta.tipo}`} accessibilityLabel={`${tarjeta.titulo} (${NOMBRES_TIPO[tarjeta.tipo] || tarjeta.tipo})`}>
-      <Card padding="sm" style={{ borderRadius: 22, gap: 9 }}>
+      <Card
+        padding="sm"
+        style={{ borderRadius: 22, gap: 9, borderWidth: 1.5, borderColor: borde.fuerte + 'B3', backgroundColor: fondo || c.surface }}
+      >
         <View style={s.cabeza}>
-          <IconCircle name={ICONOS_TIPO[tarjeta.tipo] || 'activity'} size="sm" />
+          <View style={[s.iconoColor, { backgroundColor: borde.suave }]}>
+            <Icon name={ICONOS_TIPO[tarjeta.tipo] || 'activity'} size={16} color={borde.fuerte} />
+          </View>
           <T peso={700} size={13} lh={18} numberOfLines={2} style={{ flex: 1 }}>{tarjeta.titulo}</T>
         </View>
         {cargando && !datos ? (
@@ -523,6 +542,7 @@ export function TarjetaTablero({ tarjeta, datos, cargando, seleccion, alSeleccio
 
 const s = StyleSheet.create({
   cabeza: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  iconoColor: { width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
   valorFila: { flexDirection: 'row', alignItems: 'flex-end', gap: 4 },
   meta: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   puntoMeta: { width: 8, height: 8, borderRadius: 4 },

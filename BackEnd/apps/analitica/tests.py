@@ -316,6 +316,24 @@ class ValidarConfTests(PruebaBase):
             self._error(_conf(_tarjeta_base(opciones=[]))),
         )
 
+    def test_guarda_los_colores_de_la_paleta(self):
+        tarjeta = _tarjeta_base(colores={"borde": "azul", "fondo": "verde", "texto": None})
+        normalizada = catalogo.validar_conf(_conf(tarjeta))
+        self.assertEqual(
+            normalizada["paginas"][0]["tarjetas"][0]["colores"],
+            {"borde": "azul", "fondo": "verde"},
+        )
+        sin_colores = catalogo.validar_conf(_conf(_tarjeta_base(colores={})))
+        self.assertNotIn("colores", sin_colores["paginas"][0]["tarjetas"][0])
+
+    def test_rechaza_colores_fuera_de_la_paleta(self):
+        def error(colores):
+            return self._error(_conf(_tarjeta_base(colores=colores)))
+
+        self.assertIn("no es un color de la paleta", error({"borde": "#ff0000"}))
+        self.assertIn("«sombra» no existe", error({"sombra": "azul"}))
+        self.assertIn("colores deben ser un objeto", error("azul"))
+
     def test_normaliza_la_meta(self):
         tarjeta = _tarjeta_base(meta={"valor": 95, "sentido": "mayor"})
         normalizada = catalogo.validar_conf(_conf(tarjeta))

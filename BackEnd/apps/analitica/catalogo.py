@@ -595,6 +595,32 @@ def _opcion(definicion, valor, pagina, tarjeta):
     raise RuntimeError(f"Tipo de opción desconocido en el catálogo: {tipo}")
 
 
+# Paleta de Núcleo para los colores de cada tarjeta (mismas claves en la web, FrontEnd
+# features/analitica/colores.js, y en la app). Sin color elegido, la web usa el de la variable.
+PALETA = ("verde", "azul", "turquesa", "naranja", "ambar", "rojo", "rosa", "morado", "grafito")
+ROLES_COLOR = ("borde", "fondo", "texto")
+
+
+def _colores(valor, pagina, tarjeta):
+    """``{"borde"?, "fondo"?, "texto"?}`` con claves de la paleta; vacío = automáticos."""
+    if valor is None:
+        return {}
+    if not isinstance(valor, dict):
+        _error(pagina, tarjeta, "los colores deben ser un objeto.")
+    desconocidos = set(valor) - set(ROLES_COLOR)
+    if desconocidos:
+        _error(pagina, tarjeta, f"el color «{sorted(desconocidos)[0]}» no existe.")
+    colores = {}
+    for rol in ROLES_COLOR:
+        clave = valor.get(rol)
+        if clave is None:
+            continue
+        if clave not in PALETA:
+            _error(pagina, tarjeta, f"«{clave}» no es un color de la paleta.")
+        colores[rol] = clave
+    return colores
+
+
 def _opciones(tipo, valor, pagina, tarjeta):
     if valor is None:
         valor = {}
@@ -729,6 +755,9 @@ def _tarjeta(tarjeta, indice, pagina, ids):
     }
     if meta is not None:
         normalizada["meta"] = meta
+    colores = _colores(tarjeta.get("colores"), pagina, titulo)
+    if colores:
+        normalizada["colores"] = colores
     return normalizada
 
 
@@ -840,6 +869,9 @@ def validar_tarjeta(tarjeta):
     }
     if meta is not None:
         normalizada["meta"] = meta
+    colores = _colores(tarjeta.get("colores"), None, titulo)
+    if colores:
+        normalizada["colores"] = colores
     return normalizada
 
 
