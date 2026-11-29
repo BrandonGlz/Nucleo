@@ -524,13 +524,19 @@ export function AnaliticaPage() {
     })
   }
 
-  const redimensionarTarjeta = (id, w, h) => {
+  // x/y opcionales: el formulario recorre la tarjeta si con el tamaño nuevo se saldría de la página.
+  // Devuelve false si no hay acomodo posible.
+  const redimensionarTarjeta = (id, w, h, x = null, y = null) => {
+    const actual = paginaEditor?.tarjetas?.find((t) => t.id === id)
+    if (!actual) return false
+    const nx = x ?? actual.x
+    const ny = y ?? actual.y
+    if (!acomodar(paginaEditor.tarjetas, id, nx, ny, w, h)) return false
     actualizarPaginaBorrador((pagina) => {
-      const tarjeta = pagina.tarjetas.find((t) => t.id === id)
-      if (!tarjeta) return
-      const resultado = acomodar(pagina.tarjetas, id, tarjeta.x, tarjeta.y, w, h)
+      const resultado = acomodar(pagina.tarjetas, id, nx, ny, w, h)
       if (resultado) pagina.tarjetas = resultado
     })
+    return true
   }
 
   const validarTarjeta = (id, x, y, w, h) => {

@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Button, Icon, IconButton, Input, Tabs, Toggle } from '../../design-system/componentes/index.js'
 import { Desplegable } from '../../components/Desplegable'
 import { useSalida } from '../../hooks/useSalida'
@@ -88,7 +88,11 @@ function Muestras({ etiqueta, rol, valor, porOmision, alCambiar }) {
   )
 }
 
-function FormularioTarjeta({ tarjeta, alCambiar, alQuitar, alRedimensionar, alValidar }) {
+const ZOOM_MIN = 0.5
+const ZOOM_MAX = 2
+const ZOOM_PASO = 0.1
+
+function FormularioTarjeta({ tarjeta, alCambiar, alQuitar, alRedimensionar }) {
   const definicion = TIPOS[tarjeta.tipo]
   const opciones = tarjeta.opciones || {}
   const [error, setError] = useState('')
@@ -118,15 +122,35 @@ function FormularioTarjeta({ tarjeta, alCambiar, alQuitar, alRedimensionar, alVa
     Object.keys(nuevos).forEach((k) => nuevos[k] == null && delete nuevos[k])
     cambiar({ colores: Object.keys(nuevos).length ? nuevos : undefined })
   }
+  // Ancho y alto se escriben libres (borrador) y se aplican al ser válidos; si la tarjeta se sale
+  // por la derecha o por abajo, se recorre lo necesario y las de abajo se empujan.
+  const [borrador, setBorrador] = useState({ w: null, h: null })
+  const [errorTamano, setErrorTamano] = useState('')
   const cambiarTamano = (clave, valor) => {
+    setBorrador((b) => ({ ...b, [clave]: valor }))
     const n = Number(valor)
-    if (!Number.isInteger(n)) return
+    const [minW, minH] = definicion.minimo
+    const maximo = clave === 'w' ? LIMITES.columnas : LIMITES.filas
+    const minimo = clave === 'w' ? minW : minH
+    if (valor === '' || !Number.isInteger(n)) return setErrorTamano('')
+    if (n < minimo || n > maximo) {
+      setErrorTamano(`${clave === 'w' ? 'El ancho' : 'El alto'} va de ${minimo} a ${maximo}.`)
+      return
+    }
     const w = clave === 'w' ? n : tarjeta.w
     const h = clave === 'h' ? n : tarjeta.h
-    if (w < definicion.minimo[0] || h < definicion.minimo[1]) return
-    if (w > LIMITES.columnas || h > LIMITES.filas) return
-    if (alValidar?.(tarjeta.id, tarjeta.x, tarjeta.y, w, h) === false) return
-    alRedimensionar(tarjeta.id, w, h)
+    const x = Math.min(tarjeta.x, LIMITES.columnas - w)
+    const y = Math.min(tarjeta.y, LIMITES.filas - h)
+    if (alRedimensionar(tarjeta.id, w, h, x, y) === false) {
+      setErrorTamano('No hay espacio en la página: reduce o quita otra tarjeta.')
+      return
+    }
+    setErrorTamano('')
+    setBorrador((b) => ({ ...b, [clave]: null }))
+  }
+  const soltarTamano = (clave) => {
+    setBorrador((b) => ({ ...b, [clave]: null }))
+    setErrorTamano('')
   }
 
   return (
@@ -139,9 +163,10 @@ function FormularioTarjeta({ tarjeta, alCambiar, alQuitar, alRedimensionar, alVa
         error={error}
       />
       <div className="ui-editor__tamano">
-        <Input label="Ancho" type="number" min={definicion.minimo[0]} max={LIMITES.columnas} value={tarjeta.w} onChange={(e) => cambiarTamano('w', e.target.value)} />
-        <Input label="Alto" type="number" min={definicion.minimo[1]} max={LIMITES.filas} value={tarjeta.h} onChange={(e) => cambiarTamano('h', e.target.value)} />
+        <Input label="Ancho" type="number" min={definicion.minimo[0]} max={LIMITES.columnas} value={borrador.w ?? tarjeta.w} onChange={(e) => cambiarTamano('w', e.target.value)} onBlur={() => soltarTamano('w')} />
+        <Input label="Alto" type="number" min={definicion.minimo[1]} max={LIMITES.filas} value={borrador.h ?? tarjeta.h} onChange={(e) => cambiarTamano('h', e.target.value)} onBlur={() => soltarTamano('h')} />
       </div>
+      {errorTamano && <p className="ui-analitica__error" role="alert">{errorTamano}</p>}
       {definicion.opciones.map((opcion) => {
         if (opcion.tipo === 'booleano') {
           return (
@@ -291,6 +316,14 @@ export function EditorTablero({
   const [arrastreTipo, setArrastreTipo] = useState(null)
   const [previsualizacion, setPrevisualizacion] = useState(null)
   const [panelAbierto, setPanelAbierto] = useState(() => window.innerWidth > 1280)
+  const [zoom, setZoom] = useState(1)
+  const cambiarZoom = (delta) => setZoom((z) => Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, Math.round((z + delta) * 100) / 100)))
+  // El aviso de «No cabe» se va solo: no se queda pegado después de soltar la tarjeta.
+  useEffect(() => {
+    if (!aviso) return undefined
+    const t = setTimeout(() => setAviso(''), 3500)
+    return () => clearTimeout(t)
+  }, [aviso])
   const salidaPanel = useSalida(panelAbierto)
   const seleccionada = (pagina?.tarjetas || []).find((t) => t.id === seleccion) || null
   const tabActiva = !seleccionada && pestana === 'tarjeta' ? 'agregar' : pestana
@@ -321,7 +354,7 @@ export function EditorTablero({
     const resultado = acomodar(pagina?.tarjetas || [], id, x, y, w, h)
     if (!resultado) {
       setPrevisualizacion(null)
-      setAviso('No cabe en esta página.')
+      setAviso('No cabe ahí: la página está llena. Achica otra tarjeta para hacer espacio.')
       return false
     }
     setAviso('')
@@ -332,11 +365,25 @@ export function EditorTablero({
     return true
   }
   const terminarPrevisualizacion = () => setPrevisualizacion(null)
+  // Ctrl + rueda acerca o aleja el lienzo, como en otros editores.
+  const alRueda = (e) => {
+    if (!e.ctrlKey) return
+    e.preventDefault()
+    cambiarZoom(e.deltaY < 0 ? ZOOM_PASO : -ZOOM_PASO)
+  }
 
   return (
     <div className={`ui-editor${panelAbierto ? ' is-panel-abierto' : ''}`}>
-      <div className="ui-editor__principal">
+      <div className="ui-editor__principal" onWheel={alRueda}>
+        <div className="ui-editor__zoom" role="group" aria-label="Zoom del lienzo">
+          <IconButton icon="minus" label="Alejar" variant="ghost" size="sm" disabled={zoom <= ZOOM_MIN} onClick={() => cambiarZoom(-ZOOM_PASO)} />
+          <button type="button" className="ui-editor__zoom-valor" title="Ajustar a la pantalla" onClick={() => setZoom(1)}>
+            {Math.round(zoom * 100)} %
+          </button>
+          <IconButton icon="plus" label="Acercar" variant="ghost" size="sm" disabled={zoom >= ZOOM_MAX} onClick={() => cambiarZoom(ZOOM_PASO)} />
+        </div>
         <Lienzo
+          zoom={zoom}
           pagina={pagina}
           datosPagina={datosPagina}
           cargando={cargando}
@@ -389,7 +436,6 @@ export function EditorTablero({
               alCambiar={alCambiarTarjeta}
               alQuitar={alQuitarTarjeta}
               alRedimensionar={alRedimensionarTarjeta}
-              alValidar={alValidarTarjeta}
             />
           )}
           <div className="ui-editor__configurar">

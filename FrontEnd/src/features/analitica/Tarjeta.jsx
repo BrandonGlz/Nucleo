@@ -113,14 +113,22 @@ export function Tarjeta({
       const celY = Math.round((e.clientY - inicio.y) / inicio.pasoY)
       const x = modo === 'mover' ? inicio.cardX + celX : inicio.cardX
       const y = modo === 'mover' ? inicio.cardY + celY : inicio.cardY
-      const w = modo === 'redimensionar-y' ? inicio.cardW : Math.max(1, inicio.cardW + celX)
-      const h = modo === 'redimensionar-x' ? inicio.cardH : Math.max(1, inicio.cardH + celY)
+      // Al mover, el tamaño no cambia (antes crecía o se encogía con el puntero y casi nada «cabía»).
+      const w = modo === 'mover' || modo === 'redimensionar-y' ? inicio.cardW : Math.max(1, inicio.cardW + celX)
+      const h = modo === 'mover' || modo === 'redimensionar-x' ? inicio.cardH : Math.max(1, inicio.cardH + celY)
       const valido = alPrevisualizar
         ? alPrevisualizar(tarjeta.id, x, y, w, h) !== false
         : modo === 'mover'
           ? alValidarTarjeta?.(tarjeta.id, x, y, inicio.cardW, inicio.cardH) !== false
           : alValidarTarjeta?.(tarjeta.id, x, y, w, h) !== false
-      const siguiente = { modo, dx: (x - inicio.cardX) * inicio.pasoX, dy: (y - inicio.cardY) * inicio.pasoY, x, y, w, h, valido }
+      // Al mover, la tarjeta sigue al puntero con libertad y la silueta marca la celda donde quedará.
+      const libre = modo === 'mover'
+      const siguiente = {
+        modo,
+        dx: libre ? e.clientX - inicio.x : (x - inicio.cardX) * inicio.pasoX,
+        dy: libre ? e.clientY - inicio.y : (y - inicio.cardY) * inicio.pasoY,
+        x, y, w, h, valido,
+      }
       inicio.estado = siguiente
       setGesto(siguiente)
     }
@@ -180,7 +188,16 @@ export function Tarjeta({
         transform: `translate3d(${(previsualizacion.x - tarjeta.x) * paso.x}px, ${(previsualizacion.y - tarjeta.y) * paso.y}px, 0)`,
       }
     : undefined
+  const silueta = editor && gesto && (gesto.x !== tarjeta.x || gesto.y !== tarjeta.y || gesto.w !== tarjeta.w || gesto.h !== tarjeta.h) ? (
+    <div
+      className={`ui-editor__silueta${gesto.valido ? '' : ' is-invalida'}`}
+      aria-hidden
+      style={{ gridColumn: `${gesto.x + 1} / span ${gesto.w}`, gridRow: `${gesto.y + 1} / span ${gesto.h}` }}
+    />
+  ) : null
   return (
+    <>
+    {silueta}
     <Card
       ref={tarjetaRef}
       className={`ui-analitica__tarjeta${tarjeta.tipo === 'kpi' && tarjeta.w <= 6 ? ' ui-analitica__tarjeta--kpi-corta' : ''}${editor ? ' ui-analitica__tarjeta--editando' : ''}${seleccionada ? ' is-seleccionada' : ''}${gesto ? ' is-arrastrando' : ''}${gesto && !gesto.valido ? ' is-invalida' : ''}${impresion ? ' ui-analitica__tarjeta--impresa' : ''}`}
@@ -193,12 +210,19 @@ export function Tarjeta({
         ...estiloGesto,
         ...desplazamiento,
       }}
-      onPointerDown={editor ? (e) => { alSeleccionarTarjeta?.(tarjeta.id); e.currentTarget.focus() } : undefined}
+      onPointerDown={editor ? (e) => {
+        // Se arrastra desde cualquier parte de la tarjeta; los botones (menú, asas) conservan su acción.
+        if (e.target.closest('button, a, input, select, textarea, [role="menu"], [role="menuitem"]')) {
+          alSeleccionarTarjeta?.(tarjeta.id)
+          return
+        }
+        empezarGesto(e, 'mover')
+      } : undefined}
       onKeyDown={editor ? alTecla : undefined}
       tabIndex={editor ? 0 : undefined}
       aria-label={editor ? `Editar ${tarjeta.titulo}` : undefined}
     >
-      <div className="ui-analitica__tarjeta-cabeza" onPointerDown={editor ? (e) => empezarGesto(e, 'mover') : undefined}>
+      <div className="ui-analitica__tarjeta-cabeza">
         <h3 title={tarjeta.titulo}>{tarjeta.titulo}</h3>
         {!impresion && !editor && menu.length ? <MenuAcciones items={menu} label={`Opciones de ${tarjeta.titulo}`} /> : null}
       </div>
@@ -261,5 +285,6 @@ export function Tarjeta({
         )}
       </div>
     </Card>
+    </>
   )
 }

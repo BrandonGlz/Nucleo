@@ -493,11 +493,13 @@
 }
 .ui-analitica__lienzo--editor { position: relative; }
 .ui-analitica__lienzo--editor::before {
-  content: ''; position: absolute; z-index: 0; inset: var(--lienzo-margen); pointer-events: none;
+  /* Rejilla real: 24 columnas × 12 filas, una línea por celda (incluye la separación). */
+  content: ''; position: absolute; z-index: 0; pointer-events: none;
+  inset: var(--lienzo-margen) calc(var(--lienzo-margen) - var(--lienzo-gap)) calc(var(--lienzo-margen) - var(--lienzo-gap)) var(--lienzo-margen);
   background-image:
     linear-gradient(to right, var(--border) 1px, transparent 1px),
     linear-gradient(to bottom, var(--border) 1px, transparent 1px);
-  background-size: calc(100% / 12) calc(100% / 6); opacity: 0.7;
+  background-size: calc(100% / 24) calc(100% / 12); opacity: 0.7;
 }
 .ui-analitica__lienzo--editor .ui-analitica__tarjeta { position: relative; z-index: 1; }
 .ui-analitica__tarjeta--editando { cursor: grab; }
@@ -546,6 +548,28 @@
   pointer-events: none; z-index: 2; border: 2px dashed var(--accent-secondary);
   border-radius: var(--radius-lg); background: var(--accent-soft); opacity: 0.72;
 }
+.ui-editor__silueta.is-invalida { border-color: var(--danger); background: var(--danger-soft); }
+/* En el editor la tarjeta entera se arrastra. */
+.ui-analitica__tarjeta--editando { cursor: grab; touch-action: none; user-select: none; }
+.ui-analitica__tarjeta--editando .ui-analitica__tarjeta-cuerpo { pointer-events: none; }
+.ui-analitica__tarjeta--editando .ui-editor__resize { pointer-events: auto; }
+/* Zoom del editor: el área se desplaza cuando el lienzo es más grande que ella. */
+.ui-editor__principal { position: relative; }
+.ui-editor__principal .ui-analitica__area.is-zoom { overflow: auto; align-items: safe center; }
+.ui-editor__principal .ui-analitica__area.is-zoom .ui-analitica__lienzo { max-width: none; max-height: none; }
+/* El zoom vive a la derecha de la barra de páginas, sin tapar tarjetas. */
+.ui-editor__principal .ui-editor__paginas { padding-right: 150px; }
+.ui-editor__zoom {
+  position: absolute; z-index: 6; right: 0; bottom: 0; display: flex; align-items: center; gap: 2px;
+  padding: 3px; border: 1px solid var(--border); border-radius: var(--radius-full);
+  background: var(--surface); box-shadow: var(--shadow-md);
+}
+.ui-editor__zoom-valor {
+  min-width: 52px; height: 28px; padding: 0 6px; border: 0; border-radius: var(--radius-full);
+  background: transparent; color: var(--text-primary); font: inherit; font-size: 12px; font-weight: 600;
+  font-variant-numeric: tabular-nums; cursor: pointer;
+}
+.ui-editor__zoom-valor:hover { background: var(--surface-muted); }
 .ui-analitica__tarjeta--editando.is-arrastrando { transition: none; z-index: 4; cursor: grabbing; }
 .ui-analitica__tarjeta--editando.is-invalida { outline: 2px solid var(--danger); outline-offset: -2px; }
 .ui-analitica__lienzo--editor::before {

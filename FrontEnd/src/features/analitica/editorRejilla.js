@@ -49,7 +49,8 @@ export function opcionesIniciales(tipo) {
 }
 
 // 7.6 · Coloca la tarjeta movida/redimensionada y empuja hacia abajo a las que se cruzan.
-// Devuelve la lista completa con las posiciones nuevas, o null si algo se sale de las 12 filas.
+// Si la página está llena, la que no cabe abajo va al hueco libre más cercano (intercambio).
+// Devuelve la lista completa con las posiciones nuevas, o null si de plano no hay lugar.
 export function acomodar(tarjetas, id, x, y, w, h) {
   const movida = tarjetas.find((t) => t.id === id)
   if (!movida) return null
@@ -89,8 +90,21 @@ export function acomodar(tarjetas, id, x, y, w, h) {
     if (t.w < mw || t.h < mh || t.x < 0 || t.w < 1 || t.h < 1 || t.x + t.w > LIMITES.columnas || t.y < 0) return null
     let ny = t.y
     while (ny + t.h <= LIMITES.filas && !libre(t.x, ny, t.w, t.h)) ny += 1
-    if (ny + t.h > LIMITES.filas) return null
-    fijar(t, t.x, ny, t.w, t.h)
+    if (ny + t.h <= LIMITES.filas) {
+      fijar(t, t.x, ny, t.w, t.h)
+      continue
+    }
+    // Sin lugar abajo (página llena): va al hueco libre más cercano, p. ej. el que dejó la movida.
+    let mejor = null
+    for (let fy = 0; fy + t.h <= LIMITES.filas; fy += 1) {
+      for (let fx = 0; fx + t.w <= LIMITES.columnas; fx += 1) {
+        if (!libre(fx, fy, t.w, t.h)) continue
+        const distancia = Math.abs(fx - t.x) + Math.abs(fy - t.y)
+        if (!mejor || distancia < mejor.distancia) mejor = { fx, fy, distancia }
+      }
+    }
+    if (!mejor) return null
+    fijar(t, mejor.fx, mejor.fy, t.w, t.h)
   }
   return tarjetas.map((t) => ({ ...t, ...posiciones.get(t.id) }))
 }

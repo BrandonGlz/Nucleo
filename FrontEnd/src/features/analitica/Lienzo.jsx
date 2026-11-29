@@ -33,6 +33,7 @@ export function Lienzo({
   alSoltarTipo,
   alCancelarArrastre,
   impresion = false,
+  zoom = 1,
 }) {
   const area = useRef(null)
   const pieRef = useRef(null)
@@ -48,20 +49,27 @@ export function Lienzo({
       const altoPie = hayPie ? (pieRef.current?.offsetHeight || 36) + 10 : 0
       const alto = Math.max(0, nodo.clientHeight - altoPie)
       if (!ancho || !alto) return
-      // El editor conserva 16:9 (la rejilla de diseño); al consultar, el lienzo ocupa el espacio
-      // disponible y solo se limita en proporciones extremas (muy ancho o muy alto).
-      const [minima, maxima] = editor ? [16 / 9, 16 / 9] : [1.25, 2.4]
+      // El lienzo (al consultar y en el editor, igual) ocupa el espacio disponible y solo se limita
+      // en proporciones extremas (muy ancho o muy alto).
+      const [minima, maxima] = [1.25, 2.4]
       const razon = ancho / alto
-      if (razon > maxima) setTam({ ancho: Math.round(alto * maxima), alto: Math.round(alto) })
-      else if (razon < minima) setTam({ ancho: Math.round(ancho), alto: Math.round(ancho / minima) })
-      else setTam({ ancho: Math.round(ancho), alto: Math.round(alto) })
+      // El zoom del editor agranda o achica el lienzo ajustado; el área se desplaza si no cabe.
+      const z = editor ? zoom : 1
+      let final = { ancho, alto }
+      if (razon > maxima) final = { ancho: alto * maxima, alto }
+      else if (razon < minima) final = { ancho, alto: ancho / minima }
+      setTam({ ancho: Math.round(final.ancho * z), alto: Math.round(final.alto * z) })
     }
     observar()
     const observer = new ResizeObserver(observar)
     observer.observe(nodo)
     return () => observer.disconnect()
-  }, [impresion, hayPie, editor])
-  const paso = { x: tam.ancho ? tam.ancho / 24 : 30, y: tam.alto ? tam.alto / 12 : 20 }
+  }, [impresion, hayPie, editor, zoom])
+  // Paso de una celda (columna o fila + separación), con --lienzo-margen 16 y --lienzo-gap 12.
+  const paso = {
+    x: tam.ancho ? (tam.ancho - 32 + 12) / 24 : 30,
+    y: tam.alto ? (tam.alto - 32 + 12) / 12 : 20,
+  }
   const altoTarjeta = (fila) => {
     // Mismos valores que --lienzo-margen (16) y --lienzo-gap (12) en analitica.css.
     const alto = tam.alto || 540
@@ -108,7 +116,7 @@ export function Lienzo({
     alCancelarArrastre?.()
   }
   return (
-    <div className="ui-analitica__area" ref={area}>
+    <div className={`ui-analitica__area${editor && zoom !== 1 ? ' is-zoom' : ''}`} ref={area}>
       <div
         ref={innerRef}
         className={`ui-analitica__lienzo${editor ? ' ui-analitica__lienzo--editor' : ''}${impresion ? ' ui-analitica__lienzo--impreso' : ''}`}
