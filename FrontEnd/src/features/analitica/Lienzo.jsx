@@ -48,19 +48,24 @@ export function Lienzo({
       const altoPie = hayPie ? (pieRef.current?.offsetHeight || 36) + 10 : 0
       const alto = Math.max(0, nodo.clientHeight - altoPie)
       if (!ancho || !alto) return
-      const razon = 16 / 9
-      if (ancho / alto > razon) setTam({ ancho: Math.round(alto * razon), alto: Math.round(alto) })
-      else setTam({ ancho: Math.round(ancho), alto: Math.round(ancho / razon) })
+      // El editor conserva 16:9 (la rejilla de diseño); al consultar, el lienzo ocupa el espacio
+      // disponible y solo se limita en proporciones extremas (muy ancho o muy alto).
+      const [minima, maxima] = editor ? [16 / 9, 16 / 9] : [1.25, 2.4]
+      const razon = ancho / alto
+      if (razon > maxima) setTam({ ancho: Math.round(alto * maxima), alto: Math.round(alto) })
+      else if (razon < minima) setTam({ ancho: Math.round(ancho), alto: Math.round(ancho / minima) })
+      else setTam({ ancho: Math.round(ancho), alto: Math.round(alto) })
     }
     observar()
     const observer = new ResizeObserver(observar)
     observer.observe(nodo)
     return () => observer.disconnect()
-  }, [impresion, hayPie])
+  }, [impresion, hayPie, editor])
   const paso = { x: tam.ancho ? tam.ancho / 24 : 30, y: tam.alto ? tam.alto / 12 : 20 }
   const altoTarjeta = (fila) => {
+    // Mismos valores que --lienzo-margen (16) y --lienzo-gap (12) en analitica.css.
     const alto = tam.alto || 540
-    return Math.round(((alto - 40) / 12) * fila)
+    return Math.round(((alto - 32 - 11 * 12) / 12) * fila + 12 * (fila - 1))
   }
   const celdaDe = (evento) => {
     const tipo = tipoArrastre
