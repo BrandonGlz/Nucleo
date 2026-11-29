@@ -1,5 +1,7 @@
 import { lazy } from 'react'
 import { AccesoPage } from './acceso/AccesoPage'
+import { ResolverEnlace } from '../navegacion/ResolverEnlace'
+import { conNombreLegible } from '../navegacion/conNombreLegible'
 
 // Cada sección se descarga al abrirla: la primera carga solo trae el marco y el acceso.
 const AgentePage = lazy(() => import('./agente/AgentePage').then((m) => ({ default: m.AgentePage })))
@@ -29,13 +31,16 @@ export const modulos = [
   { ruta: '/organizaciones', titulo: 'Organizaciones', Pagina: OrganizacionesPage, seccion: 'Plataforma', icono: 'building-2', roles: ['ADMINPLAT'] },
   { ruta: '/panel', titulo: 'Panel', Pagina: PanelPage, seccion: 'Monitoreo', icono: 'layout-dashboard' },
   { ruta: '/dispositivos', titulo: 'Dispositivos', Pagina: DispositivosPage, seccion: 'Monitoreo', icono: 'cpu' },
-  { ruta: '/dispositivos/:num', titulo: 'Detalle de dispositivo', Pagina: DetalleDispositivo },
+  { ruta: '/dispositivos/:num', titulo: 'Detalle de dispositivo', Pagina: conNombreLegible(DetalleDispositivo) },
   { ruta: '/mediciones', titulo: 'Histórico', Pagina: MedicionesPage, seccion: 'Monitoreo', icono: 'history' },
+  { ruta: '/mediciones/:nombre', titulo: 'Histórico', Pagina: ResolverEnlace },
   { ruta: '/alertas', titulo: 'Alertas', Pagina: AlertasPage, seccion: 'Monitoreo', icono: 'bell' },
   { ruta: '/reportes', titulo: 'Reportes', Pagina: ReportesPage, seccion: 'Análisis', icono: 'file-text', roles: ['ADMIN', 'SUPER', 'ANALISTA'] },
   { ruta: '/analitica', titulo: 'Analítica', Pagina: AnaliticaPage, seccion: 'Análisis', icono: 'layout-dashboard', roles: ['ADMIN', 'SUPER', 'ANALISTA'] },
+  { ruta: '/analitica/:nombre', titulo: 'Analítica', Pagina: ResolverEnlace, roles: ['ADMIN', 'SUPER', 'ANALISTA'] },
   { ruta: '/agente', titulo: 'Nico AI', Pagina: AgentePage, seccion: 'Análisis', icono: 'sparkles' },
   { ruta: '/umbrales', titulo: 'Umbrales', Pagina: UmbralesPage, seccion: 'Configuración', icono: 'sliders-horizontal' },
+  { ruta: '/umbrales/:nombre', titulo: 'Umbrales', Pagina: ResolverEnlace },
   { ruta: '/usuarios', titulo: 'Usuarios', Pagina: UsuariosPage, seccion: 'Configuración', icono: 'users', roles: ['ADMIN', 'SUPER'] },
   { ruta: '/areas', titulo: 'Empresa y áreas', Pagina: AreasPage, seccion: 'Áreas', icono: 'map-pin', roles: ['ADMIN', 'SUPER', 'ANALISTA', 'OPER'] },
   // Alta a partir de una solicitud de acceso (enlace del correo que Nico manda a los administradores).

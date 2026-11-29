@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useState } from 'react'
+import { busquedaReal } from '../navegacion/busqueda'
 import { EVENTO } from '../services/tiempoReal'
 
 const FORZABLES = ['cargando', 'vacio', 'error', 'sinConexion']
 // ?estado=cargando|vacio|error|sinConexion fuerza un estado para revisar el diseño.
 export const estadoForzado = () => {
-  const e = new URLSearchParams(window.location.search).get('estado')
+  const e = new URLSearchParams(busquedaReal()).get('estado')
   return FORZABLES.includes(e) ? e : null
 }
 

@@ -42,7 +42,7 @@ POST /auth/login/              {"correo", "password", "codigo"?, "token_expo"?, 
                                envía token_expo y plataforma (ANDROID o IOS) juntos para
                                registrar su teléfono
 POST /auth/recuperar/          {"correo"}; siempre 204. Si la cuenta existe y está activa, manda
-                               el enlace {NUCLEO_URL_WEB}/restablecer?uid=…&token=… (1 h, un solo
+                               el enlace {NUCLEO_URL_WEB}/restablecer/<uid>.<token> (1 h, un solo
                                uso); máximo 5 por hora por IP
 POST /auth/restablecer/        {"uid", "token", "password"}; 204 y cierra todas las sesiones
 GET  /auth/2fa/                {"activo", "obligatorio", "codigos_restantes"}

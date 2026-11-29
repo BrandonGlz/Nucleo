@@ -1,6 +1,7 @@
 // Imitan cada endpoint con un retraso de 300–600 ms y devuelven la forma del contrato.
 // Los errores llevan `status` como ApiError de services/api/client.js.
 import { ApiError } from '../api/client'
+import { busquedaReal } from '../../navegacion/busqueda'
 import { cifrasHoja } from '../cifrasReporte'
 import { periodo } from '../../utils/formato'
 import { PLATAFORMA } from './consola'
@@ -309,7 +310,7 @@ export async function actualizarDispositivo(num, cambios) {
 export async function ultimasLecturas(num) {
   await esperar()
   // Revisión de estados: ?nico=sin-lecturas deja el resumen sin datos.
-  if (new URLSearchParams(window.location.search).get('nico') === 'sin-lecturas') return []
+  if (new URLSearchParams(busquedaReal()).get('nico') === 'sin-lecturas') return []
   iniciarVivo()
   return copia(db.ultimas[Number(num)] ?? noEncontrado())
 }
@@ -1023,7 +1024,7 @@ export async function estadoAgente({ alcance = 'DISPOSITIVO', area = null } = {}
   if (alcance === 'DISPOSITIVO') {
     // Revisión de estados: ?nico=pruebas simula el modo de pruebas del administrador y
     // ?nico=sin-puente el ESP32 puente desconectado.
-    const modo = new URLSearchParams(window.location.search).get('nico')
+    const modo = new URLSearchParams(busquedaReal()).get('nico')
     if (modo === 'pruebas') {
       return {
         ...base,
@@ -1057,7 +1058,7 @@ export async function estadoAgente({ alcance = 'DISPOSITIVO', area = null } = {}
 
 export async function preguntarAgente(pregunta, dispositivo, { alcance = 'DISPOSITIVO', area = null } = {}) {
   await esperar()
-  if (new URLSearchParams(window.location.search).get('agente') === 'caido') {
+  if (new URLSearchParams(busquedaReal()).get('agente') === 'caido') {
     throw new ApiError('La API respondió con el estado 503.', 503)
   }
   const d = db.dispositivos.find((x) => x.num === Number(dispositivo)) ?? db.dispositivos[4]

@@ -1,15 +1,18 @@
 import { useState } from 'react'
-import { Link, useNavigate, useSearchParams } from 'react-router-dom'
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { Button, Input, Logo } from '../../design-system/componentes/index.js'
 import nicoAsoma from '../../assets/nico/nico-asoma.webp'
 import * as auth from '../../services/auth'
 
-// Sin sesión: /recuperar pide el enlace por correo y /restablecer?uid&token (el enlace del correo)
+// Sin sesión: /recuperar pide el enlace por correo y /restablecer/<uid>.<token> (el enlace del correo)
 // guarda la contraseña nueva. Usa el mismo marco que la pantalla de acceso.
 export function RecuperarPage() {
   const [busqueda] = useSearchParams()
-  const uid = busqueda.get('uid')
-  const token = busqueda.get('token')
+  const { codigo = '' } = useParams()
+  // El enlace del correo trae un solo código «uid.token»; los enlaces viejos, ?uid=&token=.
+  const punto = codigo.indexOf('.')
+  const uid = punto > 0 ? codigo.slice(0, punto) : busqueda.get('uid')
+  const token = punto > 0 ? codigo.slice(punto + 1) : busqueda.get('token')
   return (
     <div className="acceso">
       <div className="acceso__anillo" aria-hidden="true">

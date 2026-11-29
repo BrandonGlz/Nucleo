@@ -1,6 +1,7 @@
 /* eslint-disable react/set-state-in-effect -- el tablero y los filtros se inicializan al llegar la API */
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom'
+import { busquedaReal } from '../../navegacion/busqueda'
 import { Button, Card, EmptyState, Input, Skeleton } from '../../design-system/componentes/index.js'
 import { confirmar } from '../../components/confirmacion'
 import { Desplegable } from '../../components/Desplegable'
@@ -288,7 +289,7 @@ export function AnaliticaPage() {
 
   useEffect(() => {
     if (tablerosConsulta.estado === 'listo' && !tablerosOrg.length) {
-      if (window.location.search) setSearchParams(new URLSearchParams(), { replace: true })
+      if (busquedaReal()) setSearchParams(new URLSearchParams(), { replace: true })
       return
     }
     if (!tableroNum || !paginaId || filtros.periodo == null) return

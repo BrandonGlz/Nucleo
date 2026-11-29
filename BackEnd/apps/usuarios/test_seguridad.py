@@ -121,8 +121,7 @@ class RecuperarPasswordTests(PruebaBase):
 
     def enlace(self):
         cuerpo = mail.outbox[-1].body
-        uid = re.search(r"uid=([\w-]+)", cuerpo).group(1)
-        token = re.search(r"token=([\w-]+)", cuerpo).group(1)
+        uid, token = re.search(r"/restablecer/([\w-]+)\.([\w-]+)", cuerpo).groups()
         return uid, token
 
     def test_responde_igual_si_el_correo_no_existe(self):

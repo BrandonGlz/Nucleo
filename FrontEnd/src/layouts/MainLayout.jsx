@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { NavLink, Outlet, useNavigate } from 'react-router-dom'
+import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { Avatar, Icon, IconButton, Logo, LogoMark } from '../design-system/componentes/index.js'
 import { AgenteProvider } from '../context/AgenteContext'
 import { AvisosProvider, useAvisos } from '../context/AvisosContext'
@@ -7,6 +7,7 @@ import { useSesion } from '../context/SesionContext'
 import { useLatido } from '../hooks/useLatido'
 import { MenuMovilContext, useEsMovil, useMenuMovil } from '../hooks/useMenuMovil'
 import { modulos, puedeVer } from '../features'
+import { actualizarVisible } from '../navegacion/historial'
 import { limiteAlerta, nombreCompleto, ROL, tituloAlerta, valorAlerta } from '../utils/convertir'
 import { haceCuanto, hora } from '../utils/formato'
 import { etiquetarTablas } from '../utils/tablasMovil'
@@ -165,6 +166,10 @@ export function MainLayout() {
     () => ({ abierto, abrir: () => setAbiertoMenu(true), cerrar: () => setAbiertoMenu(false) }),
     [abierto],
   )
+
+  // Con sesión, la dirección visible lleva el nombre del dispositivo o tablero (ver historial.js).
+  const ubicacion = useLocation()
+  useEffect(() => actualizarVisible(), [ubicacion])
 
   // Tablas que en el celular se ven como tarjetas: cada celda lleva el nombre de su columna.
   useEffect(() => etiquetarTablas(principal.current), [])

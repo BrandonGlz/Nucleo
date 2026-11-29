@@ -7,7 +7,7 @@ import { EstadoError } from '../../../components/EstadoError'
 import { Pantalla } from '../../../components/Pantalla'
 import { Aparece, Button, Card, Chip, Icon, IconButton, Input, Skeleton, T, Tabs } from '../../../components/ui'
 import { useAnimaciones } from '../../../context/PreferenciasContext'
-import { useTema } from '../../../context/TemaContext'
+import { TemaFijo, useTema } from '../../../context/TemaContext'
 import { useDatos } from '../../../hooks/useDatos'
 import { colors } from '../../../theme'
 import * as analiticaApi from '../../../services/analitica'
@@ -68,8 +68,9 @@ function OrdenFilas({ tarjetas, datos, propiedades }) {
     }
     filas.push([actual])
   }
+  // El tablero es un documento, como en la web: tarjetas, gráficas y KPIs siempre en claro.
   return (
-    <>
+    <TemaFijo tema="light">
       {filas.map((fila, indice) => (
         <Aparece key={fila[0].id} indice={indice}>
           <View style={s.filaTarjetas}>
@@ -81,7 +82,7 @@ function OrdenFilas({ tarjetas, datos, propiedades }) {
           </View>
         </Aparece>
       ))}
-    </>
+    </TemaFijo>
   )
 }
 

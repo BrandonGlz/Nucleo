@@ -1,9 +1,10 @@
 import { StrictMode, Suspense, lazy } from 'react'
 import { createRoot } from 'react-dom/client'
-import { BrowserRouter } from 'react-router-dom'
+import { unstable_HistoryRouter as HistoryRouter } from 'react-router-dom'
 import App from './App.jsx'
 import { ProveedorConfirmacion } from './components/Confirmar'
 import { SesionProvider } from './context/SesionContext'
+import { crearHistorial } from './navegacion/historial'
 import './design-system/estilos/index.css'
 import './styles/fluido.css'
 import './styles/global.css'
@@ -21,9 +22,12 @@ const CONSOLAS = {
 const consola = Object.entries(CONSOLAS).find(([prefijo]) => HOST.startsWith(prefijo))?.[1]
 if (consola) document.title = consola.titulo
 
+// La barra de direcciones muestra solo el módulo; la ruta completa vive en el historial.
+const historial = crearHistorial()
+
 createRoot(document.getElementById('root')).render(
   <StrictMode>
-    <BrowserRouter>
+    <HistoryRouter history={historial}>
       <SesionProvider>
         <ProveedorConfirmacion>
           {consola ? (
@@ -35,6 +39,6 @@ createRoot(document.getElementById('root')).render(
           )}
         </ProveedorConfirmacion>
       </SesionProvider>
-    </BrowserRouter>
+    </HistoryRouter>
   </StrictMode>,
 )

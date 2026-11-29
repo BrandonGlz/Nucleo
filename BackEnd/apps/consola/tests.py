@@ -129,7 +129,7 @@ class UsuariosConsolaTests(PruebaBase):
         r = self.c.post(f"/api/v1/consola/usuarios/{self.e.analista.pk}/restablecer/")
         self.assertEqual(r.status_code, 200)
         self.assertEqual(mail.outbox[-1].to, [self.e.analista.correo])
-        self.assertIn("/restablecer?uid=", mail.outbox[-1].body)
+        self.assertIn("/restablecer/", mail.outbox[-1].body)
 
     def test_quitar_2fa_y_cerrar_sesiones(self):
         SegundoFactor.objects.create(usuario=self.e.analista, secreto="ABC", activo=True)

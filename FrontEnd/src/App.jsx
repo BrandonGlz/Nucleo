@@ -11,7 +11,7 @@ import { HomePage } from './pages/HomePage'
 function Protegida({ modulo, children }) {
   const { usuario, rol, segundoFactorPendiente } = useSesion()
   const location = useLocation()
-  if (!usuario) return <Navigate to="/acceso" replace state={{ desde: location.pathname }} />
+  if (!usuario) return <Navigate to="/acceso" replace state={{ desde: `${location.pathname}${location.search}` }} />
   const pendiente = segundoFactorPendiente || usuario.debe_cambiar_password
   if (pendiente && modulo && modulo.ruta !== '/perfil') return <Navigate to="/perfil" replace />
   if (modulo && !puedeVer(modulo, rol)) return <Navigate to={inicioDe(rol)} replace />
@@ -20,13 +20,17 @@ function Protegida({ modulo, children }) {
 
 function App() {
   const { usuario, rol } = useSesion()
+  const location = useLocation()
+  // Al iniciar sesión se vuelve a donde se quería entrar (p. ej. un enlace compartido).
+  const destinoAcceso = location.state?.desde || inicioDe(rol)
   return (
     <Routes>
       <Route path="/" element={<Navigate to={usuario ? inicioDe(rol) : '/acceso'} replace />} />
-      <Route path={acceso.ruta} element={usuario ? <Navigate to={inicioDe(rol)} replace /> : <acceso.Pagina />} />
+      <Route path={acceso.ruta} element={usuario ? <Navigate to={destinoAcceso} replace /> : <acceso.Pagina />} />
       <Route path="/estado" element={<HomePage />} />
-      {/* Recuperar la contraseña: pedir el enlace (/recuperar) y usarlo (/restablecer?uid&token) */}
-      {['/recuperar', '/restablecer'].map((ruta) => (
+      {/* Recuperar la contraseña: pedir el enlace (/recuperar) y usarlo (/restablecer/<uid>.<token>;
+          la barra muestra solo /restablecer) */}
+      {['/recuperar', '/restablecer', '/restablecer/:codigo'].map((ruta) => (
         <Route
           key={ruta}
           path={ruta}

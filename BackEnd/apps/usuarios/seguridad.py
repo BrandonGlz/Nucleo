@@ -239,7 +239,9 @@ def _usuario_de_uid(uid):
 def enlace_recuperacion(usuario):
     uid = urlsafe_base64_encode(force_bytes(usuario.pk))
     token = default_token_generator.make_token(usuario)
-    return f"{settings.NUCLEO_URL_WEB.rstrip('/')}/restablecer?uid={uid}&token={token}"
+    # Un solo código en la ruta (uid y token unidos por «.», que no aparece en ninguno de los dos):
+    # bynucleo.com/restablecer/<código>; la web lo lee y deja la barra en /restablecer.
+    return f"{settings.NUCLEO_URL_WEB.rstrip('/')}/restablecer/{uid}.{token}"
 
 
 class RecuperarPasswordView(APIView):
