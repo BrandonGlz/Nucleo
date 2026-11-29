@@ -14,6 +14,18 @@ function Cargando({ alto }) {
   )
 }
 
+// Asas de tamaño: los 4 lados y las 4 esquinas.
+const ASAS = [
+  ['izq', 'Ajustar el lado izquierdo'],
+  ['der', 'Ajustar el lado derecho'],
+  ['arr', 'Ajustar el lado de arriba'],
+  ['aba', 'Ajustar el lado de abajo'],
+  ['izq-arr', 'Ajustar la esquina superior izquierda'],
+  ['der-arr', 'Ajustar la esquina superior derecha'],
+  ['izq-aba', 'Ajustar la esquina inferior izquierda'],
+  ['der-aba', 'Ajustar la esquina inferior derecha'],
+]
+
 export function Tarjeta({
   tarjeta,
   datos,
@@ -111,11 +123,29 @@ export function Tarjeta({
     const mover = (e) => {
       const celX = Math.round((e.clientX - inicio.x) / inicio.pasoX)
       const celY = Math.round((e.clientY - inicio.y) / inicio.pasoY)
-      const x = modo === 'mover' ? inicio.cardX + celX : inicio.cardX
-      const y = modo === 'mover' ? inicio.cardY + celY : inicio.cardY
-      // Al mover, el tamaño no cambia (antes crecía o se encogía con el puntero y casi nada «cabía»).
-      const w = modo === 'mover' || modo === 'redimensionar-y' ? inicio.cardW : Math.max(1, inicio.cardW + celX)
-      const h = modo === 'mover' || modo === 'redimensionar-x' ? inicio.cardH : Math.max(1, inicio.cardH + celY)
+      // Redimensionar por cualquiera de los 4 lados o esquinas: «izq»/«arr» mueven el origen y
+      // achican/agrandan desde ahí; «der»/«aba» cambian solo el tamaño. Mover no cambia el tamaño.
+      const lados = modo === 'mover' ? '' : modo
+      let x = inicio.cardX
+      let y = inicio.cardY
+      let w = inicio.cardW
+      let h = inicio.cardH
+      if (modo === 'mover') {
+        x += celX
+        y += celY
+      }
+      if (lados.includes('der')) w = Math.max(1, inicio.cardW + celX)
+      if (lados.includes('aba')) h = Math.max(1, inicio.cardH + celY)
+      if (lados.includes('izq')) {
+        const d = Math.min(celX, inicio.cardW - 1)
+        x = inicio.cardX + d
+        w = inicio.cardW - d
+      }
+      if (lados.includes('arr')) {
+        const d = Math.min(celY, inicio.cardH - 1)
+        y = inicio.cardY + d
+        h = inicio.cardH - d
+      }
       const valido = alPrevisualizar
         ? alPrevisualizar(tarjeta.id, x, y, w, h) !== false
         : modo === 'mover'
@@ -139,7 +169,7 @@ export function Tarjeta({
       alTerminarPrevisualizacion?.()
       if (!estado?.valido) return
       if (modo === 'mover') alMoverTarjeta?.(tarjeta.id, estado.x, estado.y)
-      else alRedimensionarTarjeta?.(tarjeta.id, estado.w, estado.h)
+      else alRedimensionarTarjeta?.(tarjeta.id, estado.w, estado.h, estado.x, estado.y)
     }
     gestoRef.current = { mover, terminar }
     window.addEventListener('pointermove', mover)
@@ -169,19 +199,11 @@ export function Tarjeta({
     }
   }
 
-  const escala = gesto && gesto.modo !== 'mover'
-    ? `scale(${gesto.w / tarjeta.w}, ${gesto.h / tarjeta.h})`
-    : null
-  const origen = gesto?.modo === 'redimensionar-x'
-    ? 'right center'
-    : gesto?.modo === 'redimensionar-y'
-      ? 'center bottom'
-      : 'bottom right'
+  // Al redimensionar, la tarjeta no se deforma ni se escala (antes crecía desde la esquina contraria
+  // y parecía irse al otro lado): se queda en su lugar y la silueta marca el tamaño nuevo.
   const estiloGesto = gesto?.modo === 'mover'
     ? { transform: `translate3d(${gesto.dx}px, ${gesto.dy}px, 0)` }
-    : escala
-      ? { transform: escala, transformOrigin: origen }
-      : undefined
+    : undefined
   const desplazamiento = !gesto && !movida && previsualizacion &&
     (previsualizacion.x !== tarjeta.x || previsualizacion.y !== tarjeta.y)
     ? {
@@ -200,7 +222,7 @@ export function Tarjeta({
     {silueta}
     <Card
       ref={tarjetaRef}
-      className={`ui-analitica__tarjeta${tarjeta.tipo === 'kpi' && tarjeta.w <= 6 ? ' ui-analitica__tarjeta--kpi-corta' : ''}${editor ? ' ui-analitica__tarjeta--editando' : ''}${seleccionada ? ' is-seleccionada' : ''}${gesto ? ' is-arrastrando' : ''}${gesto && !gesto.valido ? ' is-invalida' : ''}${impresion ? ' ui-analitica__tarjeta--impresa' : ''}`}
+      className={`ui-analitica__tarjeta${tarjeta.tipo === 'kpi' && tarjeta.w <= 6 ? ' ui-analitica__tarjeta--kpi-corta' : ''}${editor ? ' ui-analitica__tarjeta--editando' : ''}${seleccionada ? ' is-seleccionada' : ''}${gesto ? (gesto.modo === 'mover' ? ' is-arrastrando' : ' is-redimensionando') : ''}${gesto && !gesto.valido ? ' is-invalida' : ''}${impresion ? ' ui-analitica__tarjeta--impresa' : ''}`}
       style={{
         gridColumn: `${tarjeta.x + 1} / span ${tarjeta.w}`,
         gridRow: `${tarjeta.y + 1} / span ${tarjeta.h}`,
@@ -263,24 +285,15 @@ export function Tarjeta({
         )}
         {editor && (
           <>
-            <button
-              type="button"
-              className="ui-editor__resize ui-editor__resize--derecha"
-              aria-label={`Cambiar ancho de ${tarjeta.titulo}`}
-              onPointerDown={(e) => empezarGesto(e, 'redimensionar-x')}
-            />
-            <button
-              type="button"
-              className="ui-editor__resize ui-editor__resize--abajo"
-              aria-label={`Cambiar alto de ${tarjeta.titulo}`}
-              onPointerDown={(e) => empezarGesto(e, 'redimensionar-y')}
-            />
-            <button
-              type="button"
-              className="ui-editor__resize ui-editor__resize--esquina"
-              aria-label={`Redimensionar ${tarjeta.titulo}`}
-              onPointerDown={(e) => empezarGesto(e, 'redimensionar')}
-            />
+            {ASAS.map(([lados, nombre]) => (
+              <button
+                key={lados}
+                type="button"
+                className={`ui-editor__resize ui-editor__resize--${lados}`}
+                aria-label={`${nombre} de ${tarjeta.titulo}`}
+                onPointerDown={(e) => empezarGesto(e, lados)}
+              />
+            ))}
           </>
         )}
       </div>
