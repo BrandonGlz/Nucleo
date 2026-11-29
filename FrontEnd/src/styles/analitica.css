@@ -690,21 +690,27 @@
 /* Editor › Colores: muestras de la paleta de Núcleo para borde, fondo y letra. */
 .ui-editor__colores { display: flex; flex-direction: column; gap: var(--space-2); padding-top: var(--space-2); border-top: 1px solid var(--border); }
 .ui-editor__colores h4 { margin: 0; color: var(--text-muted); font-size: 11px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; }
-.ui-editor__muestras { display: flex; flex-direction: column; gap: 6px; }
-.ui-editor__muestras-etiqueta { color: var(--text-secondary); font-size: 12px; font-weight: 600; }
-.ui-editor__muestras-fila { display: flex; flex-wrap: wrap; gap: 6px; }
+.ui-editor__colores { gap: var(--space-3); }
+.ui-editor__muestras { display: flex; flex-direction: column; gap: 8px; }
+.ui-editor__muestras-etiqueta {
+  display: flex; align-items: baseline; justify-content: space-between; gap: 8px;
+  color: var(--text-secondary); font-size: 12px; font-weight: 600;
+}
+.ui-editor__muestras-etiqueta small { color: var(--text-muted); font-size: 11px; font-weight: 500; }
+/* Cinco por fila con aire entre ellas: más fácil de apuntar que una tira apretada. */
+.ui-editor__muestras-fila { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px 8px; justify-items: center; }
 .ui-editor__muestra {
-  position: relative; width: 24px; height: 24px; padding: 0; border: 2px solid var(--surface); border-radius: var(--radius-full);
+  position: relative; width: 32px; height: 32px; padding: 0; border: 2px solid var(--surface); border-radius: var(--radius-full);
   background: var(--muestra); box-shadow: 0 0 0 1px var(--border); cursor: pointer;
   transition: transform var(--duration-fast) var(--ease-standard), box-shadow var(--duration-fast) var(--ease-standard);
 }
 .ui-editor__muestra:hover { transform: scale(1.1); }
 .ui-editor__muestra:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
-.ui-editor__muestra.is-activa { box-shadow: 0 0 0 2px var(--text-primary); }
+.ui-editor__muestra.is-activa { box-shadow: 0 0 0 2px var(--text-primary); transform: scale(1.06); }
 .ui-editor__muestra--suave { box-shadow: 0 0 0 1px var(--border-strong); }
 /* «Automático/Blanco»: el color que toma sin elección, cruzado por una diagonal. */
 .ui-editor__muestra--auto::after {
-  content: ''; position: absolute; inset: 3px; border-radius: inherit;
+  content: ''; position: absolute; inset: 4px; border-radius: inherit;
   background: linear-gradient(135deg, transparent 45%, var(--text-muted) 45% 55%, transparent 55%);
   opacity: 0.6;
 }

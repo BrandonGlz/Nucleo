@@ -57,7 +57,10 @@ function Muestras({ etiqueta, rol, valor, porOmision, alCambiar }) {
   const sinColor = rol === 'fondo' ? '#ffffff' : rol === 'texto' ? '#121413' : PALETA[porOmision]?.fuerte
   return (
     <div className="ui-editor__muestras" role="group" aria-label={etiqueta}>
-      <span className="ui-editor__muestras-etiqueta">{etiqueta}</span>
+      <span className="ui-editor__muestras-etiqueta">
+        {etiqueta}
+        <small>{valor ? PALETA[valor].nombre : rol === 'borde' ? `Automático · ${PALETA[porOmision]?.nombre}` : NOMBRE_SIN_COLOR[rol]}</small>
+      </span>
       <div className="ui-editor__muestras-fila">
         <button
           type="button"
