@@ -181,6 +181,24 @@ function HojaFiltros({
   )
 }
 
+// Hoy / 7 días / 30 días. En escritorio va en la cabecera, junto a «Nuevo tablero»; en el móvil,
+// en la barra del tablero.
+export function SelectorPeriodo({ filtros, alCambiarFiltros, className = '' }) {
+  const etiquetaPeriodo = PERIODOS_BARRA.find(([id]) => id === filtros.periodo)?.[1] || ''
+  return (
+    <PeriodFilter
+      className={`ui-analitica__periodo-slider ${className}`.trim()}
+      label="Periodo"
+      options={PERIODOS_BARRA.map(([, etiqueta]) => etiqueta)}
+      value={etiquetaPeriodo}
+      onChange={(etiqueta) => {
+        const periodo = PERIODOS_BARRA.find(([, valor]) => valor === etiqueta)?.[0]
+        if (periodo) alCambiarFiltros({ periodo, desde: '', hasta: '' })
+      }}
+    />
+  )
+}
+
 export function BarraFiltros({
   tablero,
   tableros,
@@ -303,27 +321,15 @@ export function BarraFiltros({
             </div>
           ) : null}
           <div className="ui-analitica__periodo">
-            <PeriodFilter
-              className="ui-analitica__periodo-slider"
-              label="Periodo"
-              options={PERIODOS_BARRA.map(([, etiqueta]) => etiqueta)}
-              value={etiquetaPeriodo}
-              onChange={(etiqueta) => {
-                const periodo = PERIODOS_BARRA.find(([, valor]) => valor === etiqueta)?.[0]
-                if (periodo) alCambiarFiltros({ periodo, desde: '', hasta: '' })
-              }}
-            />
-            <Button
-              variant="secondary"
-              size="sm"
-              icon="calendar"
-              className={`ui-analitica__personalizado${etiquetaPeriodo ? '' : ' is-activo'}`}
-              aria-label={etiquetaPeriodo ? 'Elegir periodo personalizado' : `Periodo personalizado: ${textoPersonalizado}`}
-              title={etiquetaPeriodo ? 'Elegir periodo personalizado' : textoPersonalizado}
-              onClick={() => setRangoAbierto(true)}
-            >
-              {textoPersonalizado}
-            </Button>
+            {/* En escritorio, Hoy/7/30 viven en la cabecera de la página (SelectorPeriodo). */}
+            {esMovil && <SelectorPeriodo filtros={filtros} alCambiarFiltros={alCambiarFiltros} />}
+            {/* «Personalizado» está retirado por ahora: solo se muestra el rango si un tablero ya
+                trae uno guardado, para que se sepa qué periodo se está viendo. */}
+            {!etiquetaPeriodo && (
+              <Badge tone="neutral" className="ui-analitica__personalizado is-activo" title={textoPersonalizado}>
+                {textoPersonalizado}
+              </Badge>
+            )}
           </div>
           <FiltroMultiple
             label="Áreas"

@@ -88,11 +88,34 @@ function Muestras({ etiqueta, rol, valor, porOmision, alCambiar }) {
   )
 }
 
+// Sección plegable del panel «Tarjeta»: cabecera con resumen y contenido que se abre o se oculta.
+// Las que están abiertas se recuerdan al cambiar de tarjeta.
+function Seccion({ id, titulo, icono, resumen, abiertas, alAlternar, children }) {
+  const abierta = abiertas.includes(id)
+  return (
+    <section className={`ui-editor__seccion${abierta ? ' is-abierta' : ''}`}>
+      <button
+        type="button"
+        className="ui-editor__seccion-cabeza"
+        aria-expanded={abierta}
+        aria-controls={`seccion-${id}`}
+        onClick={() => alAlternar(id)}
+      >
+        <span className="ui-editor__seccion-icono"><Icon name={icono} size={15} /></span>
+        <span className="ui-editor__seccion-titulo">{titulo}</span>
+        {resumen && <small className="ui-editor__seccion-resumen">{resumen}</small>}
+        <Icon name="chevron-down" size={16} className="ui-editor__seccion-flecha" />
+      </button>
+      {abierta && <div className="ui-editor__seccion-cuerpo" id={`seccion-${id}`}>{children}</div>}
+    </section>
+  )
+}
+
 const ZOOM_MIN = 0.5
 const ZOOM_MAX = 2
 const ZOOM_PASO = 0.1
 
-function FormularioTarjeta({ tarjeta, alCambiar, alQuitar, alRedimensionar }) {
+function FormularioTarjeta({ tarjeta, alCambiar, alQuitar, alRedimensionar, abiertas, alAlternar }) {
   const definicion = TIPOS[tarjeta.tipo]
   const opciones = tarjeta.opciones || {}
   const [error, setError] = useState('')
@@ -153,73 +176,96 @@ function FormularioTarjeta({ tarjeta, alCambiar, alQuitar, alRedimensionar }) {
     setErrorTamano('')
   }
 
+  const renderOpcion = (opcion) => {
+    if (opcion.tipo === 'booleano') {
+      return (
+        <Toggle
+          key={opcion.clave}
+          label={opcion.etiqueta}
+          checked={Boolean(opciones[opcion.clave])}
+          onChange={(valor) => cambiarOpcion(opcion.clave, valor)}
+        />
+      )
+    }
+    if (opcion.tipo === 'uno') {
+      return (
+        <Desplegable
+          key={opcion.clave}
+          label={opcion.etiqueta}
+          value={opciones[opcion.clave]}
+          onChange={(valor) => cambiarOpcion(opcion.clave, valor)}
+          options={(opcion.clave === 'variable' ? variablesDe(tarjeta.tipo, opciones) : opcion.valores).map(([valor, etiqueta]) => ({ value: valor, label: etiqueta }))}
+        />
+      )
+    }
+    if (opcion.tipo === 'numero') {
+      return (
+        <Input
+          key={opcion.clave}
+          label={opcion.etiqueta}
+          type="number"
+          min={opcion.minimo}
+          max={opcion.maximo}
+          value={opciones[opcion.clave]}
+          onChange={(e) => {
+            const n = Number(e.target.value)
+            if (Number.isInteger(n) && n >= opcion.minimo && n <= opcion.maximo) {
+              setError('')
+              cambiarOpcion(opcion.clave, n)
+            }
+          }}
+        />
+      )
+    }
+    return (
+      <Input
+        key={opcion.clave}
+        label={opcion.etiqueta}
+        value={opciones[opcion.clave] || ''}
+        maxLength={opcion.max}
+        onChange={(e) => cambiarOpcion(opcion.clave, e.target.value)}
+      />
+    )
+  }
+  // Opciones repartidas: datos (qué se calcula) y «Mostrar» (interruptores de lo que se ve).
+  const datos = definicion.opciones.filter((o) => o.tipo !== 'booleano')
+  const visibles = definicion.opciones.filter((o) => o.tipo === 'booleano')
+  const etiquetaDe = (o) => {
+    const valor = opciones[o.clave]
+    const par = (o.clave === 'variable' ? variablesDe(tarjeta.tipo, opciones) : o.valores || []).find(([v]) => v === valor)
+    return par ? par[1] : valor
+  }
+  const resumenDatos = datos.slice(0, 2).map(etiquetaDe).filter((v) => v !== '' && v != null).join(' · ')
+  const resumenColores = [colores.borde ? PALETA[colores.borde].nombre : `Auto · ${PALETA[colorPorOmision(tarjeta)].nombre}`, colores.fondo && `fondo ${PALETA[colores.fondo].nombre.toLowerCase()}`].filter(Boolean).join(', ')
+
   return (
     <div className="ui-editor__form" key={tarjeta.id}>
-      <Input
-        label="Título"
-        value={tarjeta.titulo}
-        maxLength={LIMITES.titulo}
-        onChange={(e) => cambiar({ titulo: e.target.value })}
-        error={error}
-      />
-      <div className="ui-editor__tamano">
-        <Input label="Ancho" type="number" min={definicion.minimo[0]} max={LIMITES.columnas} value={borrador.w ?? tarjeta.w} onChange={(e) => cambiarTamano('w', e.target.value)} onBlur={() => soltarTamano('w')} />
-        <Input label="Alto" type="number" min={definicion.minimo[1]} max={LIMITES.filas} value={borrador.h ?? tarjeta.h} onChange={(e) => cambiarTamano('h', e.target.value)} onBlur={() => soltarTamano('h')} />
-      </div>
-      {errorTamano && <p className="ui-analitica__error" role="alert">{errorTamano}</p>}
-      {definicion.opciones.map((opcion) => {
-        if (opcion.tipo === 'booleano') {
-          return (
-            <Toggle
-              key={opcion.clave}
-              label={opcion.etiqueta}
-              checked={Boolean(opciones[opcion.clave])}
-              onChange={(valor) => cambiarOpcion(opcion.clave, valor)}
-            />
-          )
-        }
-        if (opcion.tipo === 'uno') {
-          return (
-            <Desplegable
-              key={opcion.clave}
-              label={opcion.etiqueta}
-              value={opciones[opcion.clave]}
-              onChange={(valor) => cambiarOpcion(opcion.clave, valor)}
-              options={(opcion.clave === 'variable' ? variablesDe(tarjeta.tipo, opciones) : opcion.valores).map(([valor, etiqueta]) => ({ value: valor, label: etiqueta }))}
-            />
-          )
-        }
-        if (opcion.tipo === 'numero') {
-          return (
-            <Input
-              key={opcion.clave}
-              label={opcion.etiqueta}
-              type="number"
-              min={opcion.minimo}
-              max={opcion.maximo}
-              value={opciones[opcion.clave]}
-              onChange={(e) => {
-                const n = Number(e.target.value)
-                if (Number.isInteger(n) && n >= opcion.minimo && n <= opcion.maximo) {
-                  setError('')
-                  cambiarOpcion(opcion.clave, n)
-                }
-              }}
-            />
-          )
-        }
-        return (
-          <Input
-            key={opcion.clave}
-            label={opcion.etiqueta}
-            value={opciones[opcion.clave] || ''}
-            maxLength={opcion.max}
-            onChange={(e) => cambiarOpcion(opcion.clave, e.target.value)}
-          />
-        )
-      })}
+      <Seccion id="general" titulo="General" icono="type" resumen={`${tarjeta.w} × ${tarjeta.h}`} abiertas={abiertas} alAlternar={alAlternar}>
+        <Input
+          label="Título"
+          value={tarjeta.titulo}
+          maxLength={LIMITES.titulo}
+          onChange={(e) => cambiar({ titulo: e.target.value })}
+          error={error}
+        />
+        <div className="ui-editor__tamano">
+          <Input label="Ancho" type="number" min={definicion.minimo[0]} max={LIMITES.columnas} value={borrador.w ?? tarjeta.w} onChange={(e) => cambiarTamano('w', e.target.value)} onBlur={() => soltarTamano('w')} />
+          <Input label="Alto" type="number" min={definicion.minimo[1]} max={LIMITES.filas} value={borrador.h ?? tarjeta.h} onChange={(e) => cambiarTamano('h', e.target.value)} onBlur={() => soltarTamano('h')} />
+        </div>
+        {errorTamano && <p className="ui-analitica__error" role="alert">{errorTamano}</p>}
+      </Seccion>
+      {datos.length > 0 && (
+        <Seccion id="datos" titulo="Datos" icono="sliders-horizontal" resumen={resumenDatos} abiertas={abiertas} alAlternar={alAlternar}>
+          {datos.map(renderOpcion)}
+        </Seccion>
+      )}
+      {visibles.length > 0 && (
+        <Seccion id="mostrar" titulo="Mostrar" icono="eye" resumen={`${visibles.filter((o) => opciones[o.clave]).length} de ${visibles.length} activas`} abiertas={abiertas} alAlternar={alAlternar}>
+          {visibles.map(renderOpcion)}
+        </Seccion>
+      )}
       {definicion.meta && (
-        <div className="ui-editor__meta">
+        <Seccion id="meta" titulo="Meta" icono="target" resumen={tarjeta.meta ? `${tarjeta.meta.sentido === 'menor' ? '≤' : '≥'} ${tarjeta.meta.valor}` : 'Sin meta'} abiertas={abiertas} alAlternar={alAlternar}>
           <Toggle
             label="Mostrar meta"
             checked={Boolean(tarjeta.meta)}
@@ -274,14 +320,13 @@ function FormularioTarjeta({ tarjeta, alCambiar, alQuitar, alRedimensionar }) {
               </div>
             </>
           )}
-        </div>
+        </Seccion>
       )}
-      <section className="ui-editor__colores">
-        <h4>Colores</h4>
+      <Seccion id="colores" titulo="Colores" icono="palette" resumen={resumenColores} abiertas={abiertas} alAlternar={alAlternar}>
         <Muestras etiqueta="Borde y gráficas" rol="borde" valor={colores.borde} porOmision={colorPorOmision(tarjeta)} alCambiar={(c) => cambiarColor('borde', c)} />
         <Muestras etiqueta="Fondo" rol="fondo" valor={colores.fondo} alCambiar={(c) => cambiarColor('fondo', c)} />
         <Muestras etiqueta="Letra" rol="texto" valor={colores.texto} alCambiar={(c) => cambiarColor('texto', c)} />
-      </section>
+      </Seccion>
       <div className="ui-editor__pie">
         <span className="ui-muted">Tamaño mínimo: {definicion.minimo[0]} × {definicion.minimo[1]}</span>
         <Button variant="secondary" size="sm" icon="trash-2" onClick={() => alQuitar(tarjeta.id)}>Quitar tarjeta</Button>
@@ -317,6 +362,8 @@ export function EditorTablero({
   const [previsualizacion, setPrevisualizacion] = useState(null)
   const [panelAbierto, setPanelAbierto] = useState(() => window.innerWidth > 1280)
   const [zoom, setZoom] = useState(1)
+  const [abiertas, setAbiertas] = useState(['general', 'datos'])
+  const alternarSeccion = (id) => setAbiertas((a) => (a.includes(id) ? a.filter((x) => x !== id) : [...a, id]))
   const cambiarZoom = (delta) => setZoom((z) => Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, Math.round((z + delta) * 100) / 100)))
   // El aviso de «No cabe» se va solo: no se queda pegado después de soltar la tarjeta.
   useEffect(() => {
@@ -436,6 +483,8 @@ export function EditorTablero({
               alCambiar={alCambiarTarjeta}
               alQuitar={alQuitarTarjeta}
               alRedimensionar={alRedimensionarTarjeta}
+              abiertas={abiertas}
+              alAlternar={alternarSeccion}
             />
           )}
           <div className="ui-editor__configurar">

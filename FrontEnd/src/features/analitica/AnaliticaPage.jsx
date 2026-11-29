@@ -18,7 +18,7 @@ import { EVENTO, escucharPanel } from '../../services/tiempoReal'
 import { guardarArchivo } from '../../services/seguridad'
 import { pagina } from '../../utils/convertir'
 import { fechaLarga, periodo as periodoTexto } from '../../utils/formato'
-import { BarraFiltros } from './BarraFiltros'
+import { BarraFiltros, SelectorPeriodo } from './BarraFiltros'
 import { LIMITES, TIPOS, metaSugerida } from './catalogo'
 import { EditorTablero } from './EditorTablero'
 import { Lienzo } from './Lienzo'
@@ -1143,7 +1143,7 @@ export function AnaliticaPage() {
       </Pantalla>
     )
   }
-  const acciones = puedeEditar ? (
+  const botonesEdicion = puedeEditar ? (
     editando ? (
       <>
         <Button icon="save" onClick={guardarEdicion} disabled={guardando || !sucio}>{guardando ? 'Guardando…' : 'Guardar'}</Button>
@@ -1152,7 +1152,12 @@ export function AnaliticaPage() {
     ) : (
       <Button className="ui-analitica__nuevo-tablero" icon="plus" onClick={() => setNuevoAbierto(true)}>Nuevo tablero</Button>
     )
-  ) : undefined
+  ) : null
+  // En escritorio el periodo (Hoy/7/30) va en la cabecera y deja libre la barra del tablero.
+  const periodoCabecera = !esMovil && tablero && filtros.periodo != null ? (
+    <SelectorPeriodo filtros={filtros} alCambiarFiltros={cambiarFiltros} className="ui-analitica__periodo-cabecera" />
+  ) : null
+  const acciones = periodoCabecera || botonesEdicion ? <>{periodoCabecera}{botonesEdicion}</> : undefined
   return (
     <Pantalla eyebrow={eyebrow} titulo="Analítica" acciones={acciones}>
       <Card className={`ui-analitica${listaAbierta ? ' is-lista-abierta' : ''}`}>
