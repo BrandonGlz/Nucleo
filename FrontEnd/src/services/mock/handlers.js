@@ -308,6 +308,8 @@ export async function actualizarDispositivo(num, cambios) {
 }
 export async function ultimasLecturas(num) {
   await esperar()
+  // Revisión de estados: ?nico=sin-lecturas deja el resumen sin datos.
+  if (new URLSearchParams(window.location.search).get('nico') === 'sin-lecturas') return []
   iniciarVivo()
   return copia(db.ultimas[Number(num)] ?? noEncontrado())
 }
@@ -1018,7 +1020,28 @@ export async function sugerenciasAgente(dispositivo) {
 export async function estadoAgente({ alcance = 'DISPOSITIVO', area = null } = {}) {
   await esperar()
   const base = { puente: false, activos: [], disponibles: [], exige_puente: false }
-  if (alcance === 'DISPOSITIVO') return base
+  if (alcance === 'DISPOSITIVO') {
+    // Revisión de estados: ?nico=pruebas simula el modo de pruebas del administrador y
+    // ?nico=sin-puente el ESP32 puente desconectado.
+    const modo = new URLSearchParams(window.location.search).get('nico')
+    if (modo === 'pruebas') {
+      return {
+        ...base,
+        puente: true,
+        disponibles: db.dispositivos.map((d) => d.num),
+        exige_puente: true,
+      }
+    }
+    if (modo === 'sin-puente') {
+      return {
+        ...base,
+        puente: true,
+        exige_puente: true,
+        motivo: 'El equipo puente está desconectado. Como administrador puedes probar a Nico; los demás usuarios no podrán usarlo hasta que vuelva.',
+      }
+    }
+    return base
+  }
   if (['ADMIN', 'ADMINPLAT'].includes(rolMock())) return { ...base, disponible: true, motivo: '' }
   const areas = alcance === 'ORGANIZACION' ? db.areas : db.areas.filter((a) => a.num === Number(area))
   if (alcance === 'AREA' && !areas.length) return { ...base, disponible: false, motivo: 'El área no existe.' }

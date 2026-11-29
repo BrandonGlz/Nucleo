@@ -3168,6 +3168,7 @@ article.ui-hoja,
   min-height: 0;
   display: flex;
   flex-direction: column;
+  container: chat / inline-size;
 }
 .ui-ia-barra {
   display: flex;
@@ -3276,7 +3277,7 @@ article.ui-hoja,
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: center;
+  justify-content: safe center;
   gap: 8px;
   padding: 24px;
   overflow-y: auto;
@@ -6936,48 +6937,206 @@ button.ui-link.ui-marca__quitar { color: var(--text-muted); }
   width: 100%;
   max-width: 720px;
   display: grid;
-  grid-template-columns: 1.6fr 1fr 1fr;
-  gap: 0;
+  grid-template-columns: minmax(0, 1.7fr) minmax(170px, 1fr);
+  gap: 10px;
   margin-top: 8px;
-  border-top: 1px solid var(--border);
-  border-bottom: 1px solid var(--border);
   text-align: left;
 }
-.ui-ia-resumen__bloque {
+.ui-ia-resumen__tarjeta,
+.ui-ia-resumen__panel {
+  min-width: 0;
   display: flex;
   flex-direction: column;
-  gap: 4px;
-  min-width: 0;
-  padding: 9px 14px;
+  gap: 10px;
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  background: var(--surface);
+  box-shadow: none;
 }
-.ui-ia-resumen__bloque + .ui-ia-resumen__bloque {
-  border-left: 1px solid var(--border);
+.ui-ia-resumen__lecturas {
+  grid-row: span 2;
+  justify-content: space-between;
 }
-.ui-ia-resumen__bloque strong {
-  font-size: 18px;
-  line-height: 1.2;
-}
-.ui-ia-resumen__variable {
+.ui-ia-resumen__cabecera {
   display: flex;
-  flex-wrap: wrap;
-  gap: 4px 12px;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+.ui-ia-resumen__cabecera-texto,
+.ui-ia-resumen__panel-texto,
+.ui-ia-resumen__dato-texto {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  gap: 1px;
+}
+.ui-ia-resumen__cabecera-texto strong {
+  color: var(--text-primary);
+  font-size: 13px;
+  line-height: 17px;
+}
+.ui-ia-resumen__cabecera-texto span {
+  color: var(--text-muted);
+  font-size: 11px;
+  line-height: 14px;
+}
+.ui-ia-resumen__icono {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 30px;
+  height: 30px;
+  border-radius: var(--radius-full);
+  background: var(--surface-muted);
+  color: var(--text-secondary);
+}
+.ui-ia-resumen__icono--accent {
+  background: var(--accent-soft);
+  color: var(--accent-secondary);
+}
+.ui-ia-resumen__icono--success {
+  background: var(--success-soft);
+  color: var(--success);
+}
+.ui-ia-resumen__icono--warning {
+  background: var(--warning-soft);
+  color: var(--warning);
+}
+.ui-ia-resumen__icono--danger {
+  background: var(--danger-soft);
+  color: var(--danger);
+}
+.ui-ia-resumen__variables {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(88px, 1fr));
+  gap: 6px;
 }
 .ui-ia-resumen__dato {
-  display: inline-flex;
-  align-items: baseline;
-  gap: 4px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  min-width: 0;
+  padding: 8px 9px;
+  border-radius: 12px;
+  background: var(--surface-muted);
 }
-.ui-ia-resumen__dato strong {
-  font-size: 14px;
+.ui-ia-resumen__dato-icono {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: var(--radius-full);
+  background: var(--surface);
+  color: var(--accent-secondary);
 }
-.ui-ia-resumen__dato small {
-  font-size: 10.5px;
+.ui-ia-resumen__dato-texto {
+  max-width: 100%;
+}
+.ui-ia-resumen__dato-nombre {
+  max-width: 100%;
+  overflow: hidden;
   color: var(--text-muted);
+  font-size: 11px;
+  line-height: 14px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
-@media (max-width: 620px) {
-  .ui-ia-resumen { grid-template-columns: 1fr; }
-  .ui-ia-resumen__bloque + .ui-ia-resumen__bloque { border-left: 0; border-top: 1px solid var(--border); }
-  .ui-ia-divisor { display: none; }
+.ui-ia-resumen__dato-texto strong {
+  color: var(--text-primary);
+  font-size: 14px;
+  line-height: 18px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.ui-ia-resumen__dato-texto strong small {
+  margin-left: 2px;
+  color: var(--text-muted);
+  font-size: 11px;
+  font-weight: 600;
+}
+.ui-ia-resumen__hora {
+  color: var(--text-muted);
+  font-size: 11px;
+  line-height: 13px;
+  white-space: nowrap;
+}
+.ui-ia-resumen__vacio {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 12px;
+}
+.ui-ia-resumen__panel {
+  flex-direction: row;
+  align-items: center;
+  justify-content: flex-start;
+}
+.ui-ia-resumen__panel-nombre {
+  color: var(--text-muted);
+  font-size: 11px;
+  line-height: 14px;
+}
+.ui-ia-resumen__panel-texto strong {
+  color: var(--text-primary);
+  font-size: 22px;
+  line-height: 26px;
+  font-variant-numeric: tabular-nums;
+}
+.ui-ia-resumen__panel-texto small {
+  color: var(--text-muted);
+  font-size: 11px;
+  line-height: 13px;
+}
+.ui-ia-resumen__panel-texto .ui-ia-resumen__estado {
+  font-size: 14px;
+  line-height: 18px;
+  overflow-wrap: break-word;
+  white-space: normal;
+}
+.ui-ia-resumen__estado--success {
+  color: var(--success);
+}
+.ui-ia-resumen__estado--warning {
+  color: var(--warning);
+}
+.ui-ia-resumen__estado--danger {
+  color: var(--danger);
+}
+@container chat (max-width: 620px) {
+  .ui-ia-resumen {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .ui-ia-resumen__lecturas {
+    grid-column: 1 / -1;
+    grid-row: auto;
+  }
+}
+@container chat (max-width: 330px) {
+  .ui-ia-resumen {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .ui-ia-resumen__lecturas {
+    grid-column: auto;
+  }
+  .ui-ia-divisor {
+    display: none;
+  }
+}
+
+/* Escritorio bajo: el inicio de Nico AI cabe sin scroll interno. */
+@media (min-width: 901px) and (max-height: 820px) {
+  .ui-ia-inicio { padding: 14px 24px; gap: 6px; }
+  .ui-ia-inicio .ui-ia-marca--grande { width: 44px; height: 44px; }
+  .ui-ia-inicio h2 { margin-top: 6px; font-size: 28px; }
+  .ui-ia-inicio > p { font-size: 15px; }
+  .ui-ia-inicio__compositor { margin-top: 10px; }
+  .ui-ia-sugerencias { margin-top: 8px; }
+  .ui-ia-sugerencias button { padding: 10px 12px; }
 }
 
 /* Etapa 9.6 · Fuente de la respuesta y acción «Ver en Histórico». */

@@ -12,7 +12,7 @@ import {
   ThumbsDown,
   ThumbsUp,
 } from 'lucide-react'
-import { Button, Icon, Skeleton, TrendChart } from '../../design-system/componentes/index.js'
+import { Button, Card, Icon, Skeleton, TrendChart } from '../../design-system/componentes/index.js'
 import { Desplegable } from '../../components/Desplegable'
 import { useCierre, useSalida } from '../../hooks/useSalida'
 import { CONSULTA_MOVIL, useEsMovil } from '../../hooks/useMenuMovil'
@@ -271,26 +271,41 @@ function VisorReporte({ resumen, cerrar: quitar, ampliado, ampliar }) {
   )
 }
 
-// Misma rejilla de tres bloques que el resumen cargado, con sus etiquetas reales.
+// Misma silueta que el resumen cargado: tarjeta de lecturas y dos tarjetas de estado.
 function EsqueletoResumen() {
   return (
     <div className="ui-ia-resumen" aria-busy="true" aria-label="Cargando resumen del equipo">
-      <div className="ui-ia-resumen__bloque">
-        <span className="ui-eyebrow">Últimas lecturas</span>
-        <span className="ui-ia-resumen__variable">
-          <Skeleton width={72} height={15} />
-          <Skeleton width={62} height={15} />
-          <Skeleton width={68} height={15} />
-        </span>
+      <div className="ui-ia-resumen__tarjeta ui-ia-resumen__lecturas">
+        <div className="ui-ia-resumen__cabecera">
+          <Skeleton variant="circle" width={30} />
+          <span className="ui-ia-resumen__cabecera-texto">
+            <Skeleton width={92} height={12} />
+            <Skeleton width={64} height={9} />
+          </span>
+        </div>
+        <div className="ui-ia-resumen__variables">
+          {[0, 1, 2].map((n) => (
+            <div key={n} className="ui-ia-resumen__dato">
+              <Skeleton variant="circle" width={26} />
+              <span className="ui-ia-resumen__dato-texto">
+                <Skeleton width={54} height={9} />
+                <Skeleton width={62} height={14} />
+                <Skeleton width={36} height={9} />
+              </span>
+            </div>
+          ))}
+        </div>
       </div>
-      <div className="ui-ia-resumen__bloque">
-        <span className="ui-eyebrow">Pendientes · este dispositivo</span>
-        <Skeleton width={28} height={18} />
-      </div>
-      <div className="ui-ia-resumen__bloque">
-        <span className="ui-eyebrow">Conexión</span>
-        <Skeleton width={74} height={18} />
-      </div>
+      {[0, 1].map((n) => (
+        <div key={n} className="ui-ia-resumen__panel">
+          <Skeleton variant="circle" width={30} />
+          <span className="ui-ia-resumen__panel-texto">
+            <Skeleton width={62} height={9} />
+            <Skeleton width={38} height={20} />
+            <Skeleton width={50} height={9} />
+          </span>
+        </div>
+      ))}
     </div>
   )
 }
@@ -862,6 +877,17 @@ export function AgentePage({ eyebrow = 'Pregunta sobre los sensores de tu organi
     !enHilo &&
     (ag.cargandoDispositivos ||
       (Boolean(dispositivoAgente) && resumen?.num !== dispositivoAgente.num))
+  // La tarjeta de conexión resume el estado efectivo de Nico: el puente manda y el estado
+  // del dispositivo solo se usa cuando el agente está activo.
+  const estadoResumen = ag.modoPruebas
+    ? { texto: 'Modo de pruebas', nombre: 'clock', tono: 'warning' }
+    : !ag.agenteActivo
+      ? { texto: 'Sin conexión', nombre: 'wifi-off', tono: 'danger' }
+      : resumen?.estado === 'Calentando'
+        ? { texto: 'Calentando', nombre: 'clock', tono: 'warning' }
+        : resumen?.estado === 'Sin conexión'
+          ? { texto: 'Sin conexión', nombre: 'wifi-off', tono: 'danger' }
+          : { texto: resumen?.estado ?? 'En línea', nombre: 'signal', tono: 'success' }
 
   useEffect(() => {
     const el = hilo.current
@@ -1206,39 +1232,68 @@ export function AgentePage({ eyebrow = 'Pregunta sobre los sensores de tu organi
                 {ag.alcance === 'AREA' ? nombreArea : ag.alcance === 'ORGANIZACION' ? 'toda la organización' : nombreAgente}
               </p>
               {/* El resumen es del dispositivo elegido; con alcance de área u organización no aplica. */}
-              {ag.alcance === 'DISPOSITIVO' && resumenCargando && <EsqueletoResumen />}
-              {ag.alcance === 'DISPOSITIVO' && !resumenCargando && (
-              <div className="ui-ia-resumen" aria-label="Resumen del equipo">
-                <div className="ui-ia-resumen__bloque">
-                  <span className="ui-eyebrow">Últimas lecturas</span>
-                  {resumen?.lecturas?.length ? (
-                    <span className="ui-ia-resumen__variable">
-                      {['TEMP', 'HUM', 'AIRE'].map((codigo) => {
-                        const lectura = resumen.lecturas.find((l) => l.variable === codigo)
-                        if (!lectura) return null
-                        return (
-                          <span key={codigo} className="ui-ia-resumen__dato">
-                            <strong className="ui-num">
-                              {Number(lectura.valor).toFixed(VARIABLE[codigo].decimales)} {UNIDAD[codigo]}
-                            </strong>
-                            <small>{hora(lectura.fecha_hora)}</small>
-                          </span>
-                        )
-                      })}
+              {ag.alcance === 'DISPOSITIVO' && dispositivoAgente && resumenCargando && <EsqueletoResumen />}
+              {ag.alcance === 'DISPOSITIVO' && dispositivoAgente && !resumenCargando && (
+                <div className="ui-ia-resumen" aria-label="Resumen del equipo">
+                  <Card className="ui-ia-resumen__tarjeta ui-ia-resumen__lecturas">
+                    <header className="ui-ia-resumen__cabecera">
+                      <span className="ui-ia-resumen__icono ui-ia-resumen__icono--accent" aria-hidden>
+                        <Icon name="activity" size={15} />
+                      </span>
+                      <span className="ui-ia-resumen__cabecera-texto">
+                        <strong>Últimas lecturas</strong>
+                        <span>del equipo</span>
+                      </span>
+                    </header>
+                    {resumen?.lecturas?.length ? (
+                      <div className="ui-ia-resumen__variables">
+                        {['TEMP', 'HUM', 'AIRE'].map((codigo) => {
+                          const lectura = resumen.lecturas.find((l) => l.variable === codigo)
+                          return (
+                            <div key={codigo} className="ui-ia-resumen__dato">
+                              <span className="ui-ia-resumen__dato-icono" aria-hidden>
+                                <Icon name={VARIABLE[codigo].icono} size={14} />
+                              </span>
+                              <span className="ui-ia-resumen__dato-texto">
+                                <span className="ui-ia-resumen__dato-nombre">{VARIABLE[codigo].corta}</span>
+                                <strong className="ui-num">
+                                  {lectura ? Number(lectura.valor).toFixed(VARIABLE[codigo].decimales) : '—'}
+                                  {lectura ? <> <small>{UNIDAD[codigo]}</small></> : null}
+                                </strong>
+                                <span className="ui-ia-resumen__hora">{lectura ? hora(lectura.fecha_hora) : 'Sin lectura'}</span>
+                              </span>
+                            </div>
+                          )
+                        })}
+                      </div>
+                    ) : (
+                      <p className="ui-ia-resumen__vacio">
+                        <Icon name="activity" size={15} />
+                        Sin lecturas recientes
+                      </p>
+                    )}
+                  </Card>
+                  <Card className="ui-ia-resumen__panel">
+                    <span className={`ui-ia-resumen__icono${(resumen?.pendientes ?? 0) ? ' ui-ia-resumen__icono--warning' : ''}`} aria-hidden>
+                      <Icon name="bell" size={15} />
                     </span>
-                  ) : (
-                    <strong className="ui-muted">Sin lecturas recientes</strong>
-                  )}
+                    <span className="ui-ia-resumen__panel-texto">
+                      <span className="ui-ia-resumen__panel-nombre">Pendientes</span>
+                      <strong className="ui-num">{resumen?.pendientes ?? 0}</strong>
+                      <small>este dispositivo</small>
+                    </span>
+                  </Card>
+                  <Card className="ui-ia-resumen__panel">
+                    <span className={`ui-ia-resumen__icono ui-ia-resumen__icono--${estadoResumen.tono}`} aria-hidden>
+                      <Icon name={estadoResumen.nombre} size={15} />
+                    </span>
+                    <span className="ui-ia-resumen__panel-texto">
+                      <span className="ui-ia-resumen__panel-nombre">Conexión</span>
+                      <strong className={`ui-ia-resumen__estado ui-ia-resumen__estado--${estadoResumen.tono}`}>{estadoResumen.texto}</strong>
+                      <small>de Nico AI</small>
+                    </span>
+                  </Card>
                 </div>
-                <div className="ui-ia-resumen__bloque">
-                  <span className="ui-eyebrow">Pendientes · este dispositivo</span>
-                  <strong className="ui-num">{resumen?.pendientes ?? 0}</strong>
-                </div>
-                <div className="ui-ia-resumen__bloque">
-                  <span className="ui-eyebrow">Conexión</span>
-                  <strong>{resumen?.estado ?? 'Sin conexión'}</strong>
-                </div>
-              </div>
               )}
               <div className="ui-ia-inicio__compositor">{compositor}</div>
               <div className="ui-ia-sugerencias">
