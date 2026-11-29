@@ -167,21 +167,25 @@ Organizaciones y usuarios
 │                                           SUPER solo "puente_nico" de sus áreas. Trae
 │                                           puente_nico (num del ESP de Nico del área, con
 │                                           puente_ia, de la misma organización; null = sin
-│                                           asignar) y puente_nico_nombre (solo lectura)
+│                                           asignar), puente_nico_nombre, puente_nico_estado,
+│                                           supervisor_nombre, dispositivos_count y usuarios_count
+│                                           (solo lectura)
 └── /usuarios/                              ADMIN y SUPER; la baja marca la cuenta Inactiva;
                                             el rol ADMINPLAT no se asigna desde aquí; POST exige
                                             password; acceso_agente permite el agente a un OPER
 
 Dispositivos
 ├── /dispositivos/                          Alta y baja: ADMIN; PATCH del intervalo: ADMIN y SUPER;
-│                                           PATCH del área: ADMIN (quita al operador de otra área);
+│                                           PATCH del área y del operador: ADMIN (el operador debe
+│                                           ser un OPER activo del área; al mover de área se quita);
 │                                           estados LINEA, CALENT, SINCONEX, BATBAJA, MANT, BAJA;
-│                                           solo lectura: version_firmware y version_reportada_en
-│                                           (las informa el ESP en /puente/firmware/) y
-│                                           version_firmware_publicada (null si no hay ninguna);
-│                                           voltaje_bateria e intervalo_reportado_seg (del
-│                                           mensaje del ESP, firmware 1.1.5+) y
-│                                           configuracion_pendiente (el ESP mide con otro
+│                                           solo lectura: puente_ia (lo marca la consola al
+│                                           flashear el ESP de Nico), operador_nombre,
+│                                           version_firmware y version_reportada_en (las informa el
+│                                           ESP en /puente/firmware/) y version_firmware_publicada
+│                                           (null si no hay ninguna); voltaje_bateria e
+│                                           intervalo_reportado_seg (del mensaje del ESP, firmware
+│                                           1.1.5+) y configuracion_pendiente (el ESP mide con otro
 │                                           intervalo: su configuración se le reenvía sola)
 ├── GET /dispositivos/{num}/ultimas-lecturas/    Última lectura de cada variable
 └── /sensores/                              Escritura: ADMIN y SUPER; filtro ?dispositivo=

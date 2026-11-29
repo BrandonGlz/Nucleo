@@ -97,11 +97,11 @@ organización responde promedios, máximos, mínimos, alertas y lecturas del alc
 (`agente.responder_alcance`) y, para otras preguntas, pide elegir un dispositivo.
 
 - Cada área tiene un **ESP de Nico** (`Area.puente_nico`, un dispositivo con `puente_ia`), que el
-  ADMIN elige en «Empresa y áreas»; el SUPER puede cambiar solo ese campo de sus áreas.
+  ADMIN elige en «Organización › Núcleos»; el SUPER puede cambiar solo ese campo de sus áreas.
 - `puente.revisar_alcance(usuario, area=…, organizacion=…)` devuelve `None` si se puede usar o el
   motivo: un área usa su `puente_nico`; la organización, cualquier área visible con su puente en
   línea. ADMIN y ADMINPLAT no lo exigen. Motivos: «Esta área no tiene un ESP de Nico asignado.
-  Pídele a un administrador que lo elija en Empresa y áreas.» o «El ESP de Nico de <área> está
+  Pídele a un administrador que lo elija en Organización › Núcleos.» o «El ESP de Nico de <área> está
   sin conexión.» Con motivo, `POST /agente/` responde 503 `{detail, inactivo, motivo}`.
 - `GET /agente/estado/?area=` u `?organizacion=1` agrega `disponible` y `motivo`; los clientes
   muestran el aviso y deshabilitan el campo.

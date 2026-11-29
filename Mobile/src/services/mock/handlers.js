@@ -244,7 +244,7 @@ export async function estadoAgente({ alcance = 'DISPOSITIVO', area = null } = {}
   const primera = candidatas[0]
   const motivo = primera?.dispositivo?.puente_ia
     ? `El ESP de Nico de ${primera.area.nombre} está sin conexión.`
-    : 'Esta área no tiene un ESP de Nico asignado. Pídele a un administrador que lo elija en Empresa y áreas.'
+    : 'Esta área no tiene un ESP de Nico asignado. Pídele a un administrador que lo elija en Organización.'
   return { ...base, disponible: false, motivo }
 }
 

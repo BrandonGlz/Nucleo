@@ -395,6 +395,6 @@
     "alertas": "Eso no lo puedo hacer desde el chat. Puedes atender o descartar la alerta en el panel de Alertas.",
     "dispositivos": "No puedo modificar dispositivos ni su intervalo de muestreo. Se cambian en Dispositivos, en la plataforma.",
     "usuarios": "No puedo modificar usuarios. Se gestionan en Usuarios, en la plataforma.",
-    "areas": "No puedo modificar áreas. Se gestionan en Empresa y áreas, en la plataforma."
+    "areas": "No puedo modificar áreas. Se gestionan en Organización, en la plataforma."
   }
 }

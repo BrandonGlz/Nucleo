@@ -22,3 +22,7 @@ export async function cambiarArea(num, area) {
   if (USAR_MOCKS) return mock.actualizarDispositivo(num, { area })
   return pedir(DISPOSITIVO(num), { metodo: 'PATCH', cuerpo: { area } })
 }
+export async function cambiarOperador(num, operador) {
+  if (USAR_MOCKS) return mock.actualizarDispositivo(num, { operador })
+  return pedir(DISPOSITIVO(num), { metodo: 'PATCH', cuerpo: { operador } })
+}

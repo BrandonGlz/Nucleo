@@ -86,7 +86,7 @@ CASOS = [
     {
         "pregunta": "si si tengo uno",
         "anterior": "como esta la temperatura del departamento de ventas",
-        "contiene": ["revise de nuevo", "ventas", "empresa y areas"],
+        "contiene": ["revise de nuevo", "ventas", "organizacion"],
         "no_contiene": ["promedio", "se mantuvo"],
     },
     {

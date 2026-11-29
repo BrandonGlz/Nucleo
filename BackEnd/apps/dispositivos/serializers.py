@@ -32,6 +32,7 @@ class SensorSerializer(serializers.ModelSerializer):
 
 class DispositivoSerializer(ValoresPorDefectoDeBaseMixin, serializers.ModelSerializer):
     sensores = SensorSerializer(many=True, read_only=True)
+    operador_nombre = serializers.SerializerMethodField()
     # Versión de firmware publicada para la actualización remota (null si no hay ninguna): con
     # version_firmware el cliente sabe si el equipo está al día.
     version_firmware_publicada = serializers.SerializerMethodField()
@@ -53,6 +54,8 @@ class DispositivoSerializer(ValoresPorDefectoDeBaseMixin, serializers.ModelSeria
             "voltaje_bateria",
             "intervalo_reportado_seg",
             "configuracion_pendiente",
+            "puente_ia",
+            "operador_nombre",
             "ultima_conexion",
             "ultimo_arranque",
             "fecha_alta",
@@ -72,11 +75,16 @@ class DispositivoSerializer(ValoresPorDefectoDeBaseMixin, serializers.ModelSeria
             "fecha_alta",
             "version_firmware",
             "version_reportada_en",
+            "puente_ia",
+            "operador_nombre",
         ]
 
     def get_configuracion_pendiente(self, dispositivo):
         reportado = dispositivo.intervalo_reportado_seg
         return reportado is not None and reportado != dispositivo.intervalo_muestreo_seg
+
+    def get_operador_nombre(self, dispositivo):
+        return dispositivo.operador.get_full_name() if dispositivo.operador_id else ""
 
     def get_version_firmware_publicada(self, dispositivo):
         # Se lee una vez por respuesta (es un archivo), no una por dispositivo de la lista.
@@ -109,6 +117,8 @@ class DispositivoSerializer(ValoresPorDefectoDeBaseMixin, serializers.ModelSeria
         if operador is not None:
             if operador.rol_id != roles.OPERADOR:
                 raise serializers.ValidationError({"operador": "El usuario no es un operador."})
+            if operador.estado_usuario_id != roles.USUARIO_ACTIVO:
+                raise serializers.ValidationError({"operador": "El operador no está activo."})
             if operador.organizacion_id != actor.organizacion_id or (
                 area and operador.area_id != area.pk
             ):

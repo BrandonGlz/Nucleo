@@ -2,6 +2,7 @@ import { lazy } from 'react'
 import { AccesoPage } from './acceso/AccesoPage'
 import { ResolverEnlace } from '../navegacion/ResolverEnlace'
 import { conNombreLegible } from '../navegacion/conNombreLegible'
+import { redirigirA } from '../navegacion/Redirigir'
 
 // Cada sección se descarga al abrirla: la primera carga solo trae el marco y el acceso.
 const AgentePage = lazy(() => import('./agente/AgentePage').then((m) => ({ default: m.AgentePage })))
@@ -42,7 +43,9 @@ export const modulos = [
   { ruta: '/umbrales', titulo: 'Umbrales', Pagina: UmbralesPage, seccion: 'Configuración', icono: 'sliders-horizontal' },
   { ruta: '/umbrales/:nombre', titulo: 'Umbrales', Pagina: ResolverEnlace },
   { ruta: '/usuarios', titulo: 'Usuarios', Pagina: UsuariosPage, seccion: 'Configuración', icono: 'users', roles: ['ADMIN', 'SUPER'] },
-  { ruta: '/areas', titulo: 'Empresa y áreas', Pagina: AreasPage, seccion: 'Áreas', icono: 'map-pin', roles: ['ADMIN', 'SUPER', 'ANALISTA', 'OPER'] },
+  { ruta: '/organizacion', titulo: 'Organización', Pagina: AreasPage, seccion: 'Organización', icono: 'building-2', roles: ['ADMIN', 'SUPER', 'ANALISTA', 'OPER'] },
+  // Dirección anterior del módulo («Empresa y áreas»): enlaces guardados siguen funcionando.
+  { ruta: '/areas', titulo: 'Organización', Pagina: redirigirA('/organizacion'), roles: ['ADMIN', 'SUPER', 'ANALISTA', 'OPER'] },
   // Alta a partir de una solicitud de acceso (enlace del correo que Nico manda a los administradores).
   { ruta: '/solicitudes/:num', titulo: 'Solicitud de acceso', Pagina: SolicitudPage, roles: ['ADMIN', 'ADMINPLAT'] },
   { ruta: '/perfil', titulo: 'Mi perfil', Pagina: PerfilPage },

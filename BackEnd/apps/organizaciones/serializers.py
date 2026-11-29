@@ -85,6 +85,10 @@ class OrganizacionSerializer(ValoresPorDefectoDeBaseMixin, serializers.ModelSeri
 
 class AreaSerializer(serializers.ModelSerializer):
     puente_nico_nombre = serializers.SerializerMethodField()
+    puente_nico_estado = serializers.SerializerMethodField()
+    supervisor_nombre = serializers.SerializerMethodField()
+    dispositivos_count = serializers.SerializerMethodField()
+    usuarios_count = serializers.SerializerMethodField()
 
     class Meta:
         model = Area
@@ -95,11 +99,40 @@ class AreaSerializer(serializers.ModelSerializer):
             "descripcion",
             "puente_nico",
             "puente_nico_nombre",
+            "puente_nico_estado",
+            "supervisor_nombre",
+            "dispositivos_count",
+            "usuarios_count",
         ]
-        read_only_fields = ["num", "organizacion", "puente_nico_nombre"]
+        read_only_fields = [
+            "num",
+            "organizacion",
+            "puente_nico_nombre",
+            "puente_nico_estado",
+            "supervisor_nombre",
+            "dispositivos_count",
+            "usuarios_count",
+        ]
 
     def get_puente_nico_nombre(self, area):
         return area.puente_nico.nombre if area.puente_nico_id else ""
+
+    def get_puente_nico_estado(self, area):
+        return area.puente_nico.estado_dispositivo_id if area.puente_nico_id else None
+
+    def get_supervisor_nombre(self, area):
+        supervisor = (
+            area.usuarios.filter(rol_id=roles.SUPERVISOR)
+            .order_by("nombre", "primer_apellido")
+            .first()
+        )
+        return supervisor.get_full_name() if supervisor else ""
+
+    def get_dispositivos_count(self, area):
+        return area.dispositivos.count()
+
+    def get_usuarios_count(self, area):
+        return area.usuarios.count()
 
     def validate(self, datos):
         actor = self.context["request"].user

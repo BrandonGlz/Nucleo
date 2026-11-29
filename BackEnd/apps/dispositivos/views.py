@@ -26,7 +26,7 @@ class DispositivoViewSet(viewsets.ModelViewSet):
     def get_queryset(self):
         return (
             dispositivos_visibles(self.request.user)
-            .select_related("area", "estado_dispositivo")
+            .select_related("area", "estado_dispositivo", "operador")
             .prefetch_related("sensores")
         )
 

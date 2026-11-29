@@ -103,7 +103,7 @@ FrontEnd/
 
 El menú lateral se agrupa en Monitoreo (Panel, Dispositivos, Histórico, Alertas),
 Análisis (Reportes para ADMIN, SUPER y ANALISTA; Nico AI), Configuración (Umbrales; Usuarios para
-ADMIN y SUPER) y Áreas (Empresa y áreas, ADMIN y SUPER). El administrador de plataforma solo ve
+ADMIN y SUPER) y Organización (Empresa, Áreas y Núcleos para los roles de la organización). El administrador de plataforma solo ve
 Plataforma › Organizaciones (`puedeVer` / `inicioDe`). Auditoría e Integraciones se mudaron a la
 consola de administración. Histórico y Alertas tienen **Exportar CSV** con los filtros de la
 pantalla. `/dispositivos/:num`, `/perfil`, `/notificaciones` y `/solicitudes/:num` (ADMIN y
@@ -238,8 +238,11 @@ componentes con `utils/convertir.js`.
   conserva formatos viejos en `nucleo.reportes.formatos`, Reportes le ofrece subirlos a la
   organización o descartarlos; ANALISTA no ve ese aviso y su navegador no se toca.
 - Reportes muestra el historial de envíos de cada reporte (`envios`) y filtra por periodo con
-  `?desde=&hasta=`. «Empresa y áreas» deja elegir el ESP de Nico de cada área
-  (`puente_nico`; el SUPER solo ese campo en las suyas).
+  `?desde=&hasta=`. «Organización» (`/organizacion`; `/areas` redirige) tiene las pestañas Empresa, Áreas y Núcleos; la
+  pestaña vive en `?pestana=empresa|areas|nucleos` (en `history.state.masked` con las direcciones
+  limpias). Áreas muestra tarjetas con supervisor, conteos y ESP de Nico; Núcleos lista los
+  dispositivos con su área, operador y ESP, con filtros y las acciones de cambiar área, asignar o
+  quitar operador y marcar el ESP del área (`puente_nico`; el SUPER solo ese campo en las suyas).
 - Nico AI (`features/agente/AgentePage.jsx` y `context/AgenteContext.jsx`): un selector de
   alcance (dispositivo, área u organización para ADMIN y SUPER) que manda `alcance`/`area`;
   con `motivo` de `/agente/estado/` muestra el aviso y deshabilita el campo. Cada respuesta

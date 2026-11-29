@@ -199,6 +199,55 @@ class CambioDeAreaTests(PruebaBase):
         self.assertIsNotNone(r.json()["next"])
 
 
+class AsignacionDeOperadorTests(PruebaBase):
+    def setUp(self):
+        self.e = Escenario()
+        self.url = f"/api/v1/dispositivos/{self.e.dispositivo.pk}/"
+        self.admin = cliente_de(self.e.admin)
+
+    def test_expone_puente_ia_y_no_deja_cambiarlo(self):
+        self.assertFalse(self.admin.get(self.url).json()["puente_ia"])
+        self.e.dispositivo.puente_ia = True
+        self.e.dispositivo.save(update_fields=["puente_ia"])
+        self.assertTrue(self.admin.get(self.url).json()["puente_ia"])
+
+        r = self.admin.patch(self.url, {"puente_ia": False}, format="json")
+        self.assertEqual(r.status_code, 200, r.content)
+        self.assertTrue(r.json()["puente_ia"])
+        self.assertEqual(r.json()["operador_nombre"], self.e.operador.get_full_name())
+
+    def test_el_admin_asigna_y_quita_un_operador_del_area(self):
+        otro = self.e.usuario(roles.OPERADOR, "oper2")
+        r = self.admin.patch(self.url, {"operador": otro.pk}, format="json")
+        self.assertEqual(r.status_code, 200, r.content)
+        self.assertEqual(r.json()["operador"], otro.pk)
+
+        r = self.admin.patch(self.url, {"operador": None}, format="json")
+        self.assertEqual(r.status_code, 200, r.content)
+        self.assertIsNone(r.json()["operador"])
+
+    def test_rechaza_un_operador_de_otra_area(self):
+        ajeno = self.e.usuario(roles.OPERADOR, "ajeno", area=self.e.otra_area)
+        r = self.admin.patch(self.url, {"operador": ajeno.pk}, format="json")
+        self.assertEqual(r.status_code, 400, r.content)
+        self.assertIn("operador", r.json())
+
+    def test_rechaza_un_operador_inactivo(self):
+        inactivo = self.e.usuario(roles.OPERADOR, "inactivo")
+        inactivo.estado_usuario_id = roles.USUARIO_INACTIVO
+        inactivo.save(update_fields=["estado_usuario"])
+        r = self.admin.patch(self.url, {"operador": inactivo.pk}, format="json")
+        self.assertEqual(r.status_code, 400, r.content)
+        self.assertIn("operador", r.json())
+
+    def test_el_supervisor_no_cambia_area_ni_operador(self):
+        supervisor = cliente_de(self.e.supervisor)
+        r = supervisor.patch(self.url, {"area": self.e.otra_area.pk}, format="json")
+        self.assertEqual(r.status_code, 400, r.content)
+        r = supervisor.patch(self.url, {"operador": self.e.operador.pk}, format="json")
+        self.assertEqual(r.status_code, 400, r.content)
+
+
 class FirmwareOTATests(PruebaBase):
     """Publicación del firmware y su descarga por el ESP con la clave del puente."""
 

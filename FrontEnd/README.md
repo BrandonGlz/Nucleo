@@ -21,7 +21,7 @@ Ambos hablan solo con la API REST; el navegador no se conecta al broker MQTT.
   CSV, historial de envíos y filtro por periodo) y Nico AI, por dispositivo, área u
   organización, con la fuente de cada respuesta, alertas que se atienden desde el chat,
   historial de conversaciones y reportes que muestra en el chat con la descarga del PDF.
-- **Configuración:** Umbrales, Usuarios (ADMIN y SUPER) y Empresa y áreas (ADMIN; el SUPER elige el ESP de Nico de sus áreas).
+- **Configuración:** Umbrales, Usuarios (ADMIN y SUPER) y Organización (ADMIN; el SUPER elige el ESP de Nico de sus áreas).
 - **Plataforma:** Organizaciones (solo ADMINPLAT): alta, edición, suspensión, baja y
   primer administrador. Esa cuenta entra directo ahí y no ve los demás módulos.
 - **Cuenta:** Mi perfil (foto, seguridad, verificación en dos pasos) y Notificaciones, a las

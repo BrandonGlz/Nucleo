@@ -206,9 +206,25 @@ export async function primerAdministrador(num, datos) {
   const { password: _p, ...resto } = datos
   return { num: 1000 + Number(num), rol: 'ADMIN', organizacion: Number(num), ...resto }
 }
+// Resumen que la API entrega con cada área para las tarjetas de Organización.
+function areaConResumen(area) {
+  const dispositivos = db.dispositivos.filter((d) => d.area === Number(area.num))
+  const usuarios = db.usuarios.filter((u) => u.area === Number(area.num))
+  const supervisor = usuarios.find((u) => u.rol === 'SUPER')
+  const puente = db.dispositivos.find((d) => d.num === Number(area.puente_nico))
+  return {
+    ...area,
+    puente_nico_nombre: puente?.nombre ?? '',
+    puente_nico_estado: puente?.estado_dispositivo ?? null,
+    supervisor_nombre: supervisor ? `${supervisor.nombre} ${supervisor.primer_apellido}` : '',
+    dispositivos_count: dispositivos.length,
+    usuarios_count: usuarios.length,
+  }
+}
+
 export async function areas() {
   await esperar()
-  return pagina(copia(db.areas))
+  return pagina(copia(db.areas.map(areaConResumen)))
 }
 export async function crearArea(datos) {
   await esperar()
@@ -216,9 +232,9 @@ export async function crearArea(datos) {
   if (!nombre || db.areas.some((a) => a.nombre.toLowerCase() === nombre.toLowerCase())) {
     throw new ApiError('La API respondió con el estado 400.', 400)
   }
-  const nueva = { num: Math.max(0, ...db.areas.map((a) => a.num)) + 1, organizacion: 1, nombre, descripcion: datos.descripcion ?? '', puente_nico: null, puente_nico_nombre: '' }
+  const nueva = { num: Math.max(0, ...db.areas.map((a) => a.num)) + 1, organizacion: 1, nombre, descripcion: datos.descripcion ?? '', puente_nico: null }
   db.areas.push(nueva)
-  return copia(nueva)
+  return copia(areaConResumen(nueva))
 }
 export async function actualizarArea(num, cambios) {
   await esperar()
@@ -241,7 +257,7 @@ export async function actualizarArea(num, cambios) {
     }
   }
   Object.assign(a, cambios, nombre ? { nombre } : {})
-  return copia({ ...a, puente_nico_nombre: db.dispositivos.find((d) => d.num === a.puente_nico)?.nombre ?? '' })
+  return copia(areaConResumen(a))
 }
 // Un área con dispositivos o usuarios no se puede borrar (409), como en la API.
 export async function eliminarArea(num) {
@@ -278,15 +294,24 @@ export async function actualizarUsuario(num, cambios) {
 }
 
 // Dispositivos
+const conOperadorNombre = (dispositivo) => {
+  const operador = db.usuarios.find((u) => u.num === dispositivo.operador)
+  return {
+    ...dispositivo,
+    operador_nombre: operador ? `${operador.nombre} ${operador.primer_apellido}` : '',
+  }
+}
+
 export async function dispositivos() {
   await esperar()
   iniciarVivo()
-  return pagina(copia(db.dispositivos))
+  return pagina(copia(db.dispositivos.map(conOperadorNombre)))
 }
 export async function dispositivo(num) {
   await esperar()
   iniciarVivo()
-  return copia(db.dispositivos.find((d) => d.num === Number(num)) ?? noEncontrado())
+  const dispositivo = db.dispositivos.find((d) => d.num === Number(num)) ?? noEncontrado()
+  return copia(conOperadorNombre(dispositivo))
 }
 export async function actualizarDispositivo(num, cambios) {
   await esperar()
@@ -298,6 +323,15 @@ export async function actualizarDispositivo(num, cambios) {
     const op = db.usuarios.find((u) => u.num === d.operador)
     if (op && op.area !== d.area) d.operador = null
   }
+  if ('operador' in cambios) {
+    const operador = cambios.operador == null ? null : db.usuarios.find((u) => u.num === Number(cambios.operador))
+    if (operador && (operador.rol !== 'OPER' || operador.estado_usuario !== 'ACT' || operador.area !== d.area)) {
+      throw new ApiError('La API respondió con el estado 400.', 400, {
+        operador: ['El operador no pertenece al área.'],
+      })
+    }
+    d.operador = operador?.num ?? null
+  }
   if (cambios.intervalo_muestreo_seg != null) {
     const s = Number(cambios.intervalo_muestreo_seg)
     if (!(s >= 5 && s <= 120)) {
@@ -305,7 +339,7 @@ export async function actualizarDispositivo(num, cambios) {
     }
     d.intervalo_muestreo_seg = s
   }
-  return copia(d)
+  return copia(conOperadorNombre(d))
 }
 export async function ultimasLecturas(num) {
   await esperar()
@@ -1052,7 +1086,7 @@ export async function estadoAgente({ alcance = 'DISPOSITIVO', area = null } = {}
   const primera = candidatas[0]
   const motivo = primera?.dispositivo?.puente_ia
     ? `El ESP de Nico de ${primera.area.nombre} está sin conexión.`
-    : `Esta área no tiene un ESP de Nico asignado. Pídele a un administrador que lo elija en Empresa y áreas.`
+    : `Esta área no tiene un ESP de Nico asignado. Pídele a un administrador que lo elija en Organización.`
   return { ...base, disponible: false, motivo }
 }
 

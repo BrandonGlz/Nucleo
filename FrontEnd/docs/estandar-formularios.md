@@ -45,9 +45,9 @@ El ancho nunca pasa de `100vw − 32 px`.
 | Reportes · Versiones del formato | Mediano | Ancho estándar. |
 | Perfil · Códigos de recuperación | Mediano | Ancho estándar. |
 | Perfil · Confirmar código | Chico | Ancho estándar. |
-| Empresa y áreas · Datos de la empresa | Grande | Datos en dos columnas y marca a la derecha; botones de logo. |
-| Empresa y áreas · Editar/Agregar área | Mediano | Nombre y descripción en dos columnas. |
-| Empresa y áreas · Eliminar área | Chico | Ancho estándar. |
+| Organización · Datos de la empresa | Grande | Datos en dos columnas y marca a la derecha; botones de logo. |
+| Organización · Editar/Agregar área | Mediano | Nombre y descripción en dos columnas. |
+| Organización · Eliminar área | Chico | Ancho estándar. |
 | Organizaciones · Editar/Nueva | Mediano | Ancho estándar. |
 | Organizaciones · Primer administrador | Mediano | Ancho estándar. |
 | Organizaciones · Cambiar estado | Chico | Ancho estándar. |

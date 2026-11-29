@@ -23,7 +23,7 @@ reportes, y expone una API REST que consumen la web y la app móvil.
   - Web React: Panel (gráficas de temperatura, humedad y aire por periodo), Dispositivos
     (estado, batería, señal y «Calentando»), Detalle de dispositivo, Histórico (tabla del
     periodo, sin gráfica), Alertas (atender o descartar con nota obligatoria), Reportes, Nico AI,
-    Umbrales, Usuarios, Empresa y áreas, Mi perfil (con foto) y Notificaciones (campana con
+    Umbrales, Usuarios, Organización, Mi perfil (con foto) y Notificaciones (campana con
     alertas y avisos de dispositivos, usuarios, reportes y Nico AI), con tema claro u oscuro y
     tamaños fluidos (`styles/fluido.css`).
   - Solicitud de acceso sin cuenta (`/solicitar-acceso`) que un administrador aprueba en

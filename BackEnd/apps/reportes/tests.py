@@ -1159,13 +1159,13 @@ class NicoAprendeTests(PruebaBase):
         hechos = (
             "Revisé de nuevo y no hay un área «ventas» registrada en tu organización, así que no "
             "tengo lecturas suyas. Si el área existe, un administrador debe darla de alta en "
-            "Empresa y áreas y asignarle un dispositivo."
+            "Organización y asignarle un dispositivo."
         )
         self.assertFalse(puente._fiel("¡Hola! Estoy bien.", hechos, "si, si tengo"))
         self.assertTrue(
             puente._fiel(
                 "Entiendo, pero «Ventas» no aparece registrada en tu organización; si existe, un "
-                "administrador debe darla de alta en Empresa y áreas.",
+                "administrador debe darla de alta en Organización.",
                 hechos,
                 "si, si tengo",
             )
@@ -1195,7 +1195,7 @@ class NicoAprendeTests(PruebaBase):
             vistos.append(trabajo["cuerpo"]["messages"][-1]["content"])
             return (
                 "Entiendo, pero «ventas» no aparece registrada en tu organización; si existe, "
-                "un administrador debe darla de alta en Empresa y áreas."
+                "un administrador debe darla de alta en Organización."
             )
 
         hilo = self._esp(responder)

@@ -106,7 +106,7 @@ class AreaViewSet(viewsets.ModelViewSet):
     roles_escritura = (roles.ADMIN, roles.SUPERVISOR)
 
     def get_queryset(self):
-        return areas_visibles(self.request.user)
+        return areas_visibles(self.request.user).select_related("puente_nico")
 
     def perform_create(self, serializer):
         serializer.save(organizacion=self.request.user.organizacion)

@@ -303,7 +303,7 @@ def motivo_area(area):
     if area.puente_nico_id is None:
         return (
             "Esta área no tiene un ESP de Nico asignado. Pídele a un administrador "
-            "que lo elija en Empresa y áreas."
+            "que lo elija en Organización."
         )
     return f"El ESP de Nico de {area.nombre} está sin conexión."
 
@@ -641,10 +641,10 @@ CONVERSAR = (
     "que no esté en ellos.\n"
     "Ejemplo:\n"
     "Hechos: No hay un área «bodega 2» registrada en tu organización. Un administrador puede "
-    "darla de alta en Empresa y áreas.\n"
+    "darla de alta en Organización.\n"
     "Usuario: pero sí existe\n"
     "Respuesta: Entiendo, pero «bodega 2» no aparece registrada en tu organización; si existe, "
-    "un administrador puede darla de alta en Empresa y áreas."
+    "un administrador puede darla de alta en Organización."
 )
 # Palabras de enlace que la IA puede usar aunque no estén en los hechos.
 NEUTRAS = frozenset(

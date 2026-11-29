@@ -13,7 +13,7 @@ import { haceCuanto, hora } from '../utils/formato'
 import { etiquetarTablas } from '../utils/tablasMovil'
 import { fotoDe } from '../utils/foto'
 
-const SECCIONES = ['Plataforma', 'Monitoreo', 'Análisis', 'Áreas', 'Configuración']
+const SECCIONES = ['Plataforma', 'Monitoreo', 'Análisis', 'Organización', 'Configuración']
 
 // Menú compacto (solo íconos): se alterna con el logo y se recuerda en este navegador.
 const CLAVE_COMPACTO = 'nucleo.menu-compacto'

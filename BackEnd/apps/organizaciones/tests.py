@@ -190,3 +190,37 @@ class ColorDeReportesTests(PruebaBase):
             with mock.patch.object(pdf, "_dibujar_logo", wraps=pdf._dibujar_logo):
                 datos = pdf.construir(reporte)
         self.assertTrue(datos.startswith(b"%PDF"))
+
+
+class ResumenDeAreaTests(PruebaBase):
+    """9.1 · Las tarjetas de áreas reciben supervisión, conteos y estado del ESP."""
+
+    def setUp(self):
+        self.e = Escenario()
+        self.e.dispositivo.puente_ia = True
+        self.e.dispositivo.save(update_fields=["puente_ia"])
+        self.e.area.puente_nico = self.e.dispositivo
+        self.e.area.save(update_fields=["puente_nico"])
+
+    def _areas(self, cliente):
+        respuesta = cliente.get("/api/v1/areas/")
+        self.assertEqual(respuesta.status_code, 200, respuesta.content)
+        return respuesta.json()["results"]
+
+    def _area(self, cliente):
+        return next(area for area in self._areas(cliente) if area["num"] == self.e.area.num)
+
+    def test_el_admin_recibe_el_resumen_del_area(self):
+        area = self._area(cliente_de(self.e.admin))
+        self.assertEqual(area["dispositivos_count"], 1)
+        self.assertEqual(area["usuarios_count"], 3)
+        self.assertEqual(area["supervisor_nombre"], self.e.supervisor.get_full_name())
+        self.assertEqual(area["puente_nico_estado"], self.e.dispositivo.estado_dispositivo_id)
+        self.assertEqual(area["puente_nico_nombre"], self.e.dispositivo.nombre)
+
+    def test_el_supervisor_ve_su_area_con_el_mismo_resumen(self):
+        cliente = cliente_de(self.e.supervisor)
+        self.assertEqual([area["num"] for area in self._areas(cliente)], [self.e.area.num])
+        area = self._area(cliente)
+        self.assertEqual(area["usuarios_count"], 3)
+        self.assertEqual(area["supervisor_nombre"], self.e.supervisor.get_full_name())

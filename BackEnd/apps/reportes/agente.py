@@ -728,7 +728,7 @@ def insiste_fuera(dispositivo, pregunta, anterior, usuario=None):
         return (
             f"Revisé de nuevo y no hay un área «{nombre}» registrada en tu organización, así que "
             f"no tengo lecturas suyas. {areas} Si el área existe, un administrador debe darla de "
-            "alta en Empresa y áreas y asignarle un dispositivo; después podrás consultarla con "
+            "alta en Organización y asignarle un dispositivo; después podrás consultarla con "
             "el agente de ese dispositivo."
         ).replace("  ", " ")
     if tipo == "otra_area":
