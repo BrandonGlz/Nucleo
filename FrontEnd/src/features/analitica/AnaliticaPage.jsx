@@ -19,6 +19,7 @@ import { guardarArchivo } from '../../services/seguridad'
 import { pagina } from '../../utils/convertir'
 import { fechaLarga, periodo as periodoTexto } from '../../utils/formato'
 import { BarraFiltros, SelectorPeriodo } from './BarraFiltros'
+import { ControlZoom } from './ControlZoom'
 import { LIMITES, TIPOS, metaSugerida } from './catalogo'
 import { EditorTablero } from './EditorTablero'
 import { Lienzo } from './Lienzo'
@@ -187,6 +188,8 @@ function EsqueletoAnalitica({ listaAbierta }) {
 export function AnaliticaPage() {
   const { organizacion, rol } = useSesion()
   const esMovil = useEsMovil()
+  // Zoom del lienzo, el mismo al ver y al personalizar.
+  const [zoom, setZoom] = useState(1)
   const [searchParams, setSearchParams] = useSearchParams()
   const [inicial] = useState(() => leerUrl(searchParams))
   const [tableroNum, setTableroNum] = useState(inicial.tablero)
@@ -472,6 +475,8 @@ export function AnaliticaPage() {
       if (opciones) tarjeta.opciones = { ...tarjeta.opciones, ...opciones }
       if (meta === null) delete tarjeta.meta
       else if (meta) tarjeta.meta = { ...tarjeta.meta, ...meta }
+      if (cambios.apariencia === null) delete tarjeta.apariencia
+      if (cambios.colores === undefined && 'colores' in cambios) delete tarjeta.colores
     })
   }
 
@@ -710,6 +715,7 @@ export function AnaliticaPage() {
       setImpresion({
         modo: 'captura',
         accion,
+        lienzo: tablero?.conf?.lienzo || null,
         paginas: paginasDatos,
         tablero: tablero?.nombre,
         organizacion,
@@ -756,6 +762,7 @@ export function AnaliticaPage() {
         )
         setImpresion({
           modo: 'print',
+          lienzo: tablero?.conf?.lienzo || null,
           paginas: paginasDatos,
           tablero: tablero?.nombre,
           organizacion,
@@ -1224,6 +1231,15 @@ export function AnaliticaPage() {
               alQuitarTarjeta={quitarTarjeta}
               alValidarTarjeta={validarTarjeta}
               alCambiarTarjeta={cambiarTarjeta}
+              zoom={zoom}
+              alCambiarZoom={setZoom}
+              lienzo={borrador?.lienzo || null}
+              alCambiarLienzo={(lienzo) => setBorrador((previo) => {
+                const siguiente = { ...previo }
+                if (lienzo) siguiente.lienzo = lienzo
+                else delete siguiente.lienzo
+                return siguiente
+              })}
               alAgregarTarjeta={agregarTarjeta}
               alConfigurar={abrirConfiguracion}
               alAgregarPagina={agregarPagina}
@@ -1247,7 +1263,15 @@ export function AnaliticaPage() {
               errorHallazgos={errorHallazgos}
               alReintentar={consulta.refrescar}
               innerRef={lienzo}
-              pie={paginas.length > 1 ? <PaginasTablero paginas={paginas} actual={paginaActual?.id} onCambiar={cambiarPagina} /> : null}
+              pie={paginas.length > 1 || !esMovil ? (
+                <>
+                  {paginas.length > 1 ? <PaginasTablero paginas={paginas} actual={paginaActual?.id} onCambiar={cambiarPagina} /> : <span />}
+                  {!esMovil && <ControlZoom zoom={zoom} alCambiar={setZoom} className="ui-analitica__zoom-vista" />}
+                </>
+              ) : null}
+              zoom={esMovil ? 1 : zoom}
+              lienzo={tablero?.conf?.lienzo || null}
+              alCambiarZoom={esMovil ? undefined : setZoom}
             />
           )}
           </div>

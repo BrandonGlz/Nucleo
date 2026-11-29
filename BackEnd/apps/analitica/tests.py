@@ -334,6 +334,32 @@ class ValidarConfTests(PruebaBase):
         self.assertIn("«sombra» no existe", error({"sombra": "azul"}))
         self.assertIn("colores deben ser un objeto", error("azul"))
 
+    def test_guarda_la_apariencia_sin_los_valores_por_omision(self):
+        apariencia = {"borde": "grueso", "esquinas": "suaves", "titulo": "oculto"}
+        tarjeta = _tarjeta_base(apariencia=apariencia)
+        normalizada = catalogo.validar_conf(_conf(tarjeta))
+        self.assertEqual(
+            normalizada["paginas"][0]["tarjetas"][0]["apariencia"],
+            {"borde": "grueso", "titulo": "oculto"},
+        )
+        def error(apariencia):
+            return self._error(_conf(_tarjeta_base(apariencia=apariencia)))
+
+        self.assertIn("«brillo» no existe", error({"brillo": "x"}))
+        self.assertIn("no es un valor válido", error({"borde": "x"}))
+
+    def test_guarda_el_lienzo(self):
+        lienzo = {"formato": "16:9", "fondo": "puntos", "cuadro": "normal", "color": "azul"}
+        conf = {**_conf(), "lienzo": lienzo}
+        self.assertEqual(
+            catalogo.validar_conf(conf)["lienzo"],
+            {"formato": "16:9", "fondo": "puntos", "color": "azul"},
+        )
+        por_omision = catalogo.validar_conf({**_conf(), "lienzo": {"fondo": "blanco"}})
+        self.assertNotIn("lienzo", por_omision)
+        self.assertIn("Lienzo", self._error({**_conf(), "lienzo": {"formato": "carta"}}))
+        self.assertIn("paleta", self._error({**_conf(), "lienzo": {"color": "#fff"}}))
+
     def test_normaliza_la_meta(self):
         tarjeta = _tarjeta_base(meta={"valor": 95, "sentido": "mayor"})
         normalizada = catalogo.validar_conf(_conf(tarjeta))

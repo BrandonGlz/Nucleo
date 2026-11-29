@@ -621,6 +621,55 @@ def _colores(valor, pagina, tarjeta):
     return colores
 
 
+# Apariencia de cada tarjeta y del lienzo: cada clave admite unos valores fijos; el primero es el
+# de por omisión y no se guarda (así los tableros sin personalizar no cambian).
+APARIENCIA_TARJETA = {
+    "borde": ("normal", "sin", "fino", "grueso"),
+    "esquinas": ("suaves", "rectas", "redondas"),
+    "sombra": ("suave", "sin", "marcada"),
+    "titulo": ("visible", "oculto"),
+    "letra_titulo": ("normal", "chica", "grande"),
+    "alinear": ("izquierda", "centro"),
+}
+APARIENCIA_LIENZO = {
+    "formato": ("auto", "16:9", "4:3", "a4", "cuadrado"),
+    "fondo": ("blanco", "cuadricula", "puntos", "renglones"),
+    "cuadro": ("normal", "fina", "amplia"),
+    "separacion": ("normal", "compacta", "amplia"),
+}
+
+
+def _apariencia(valor, permitidos, error):
+    """Normaliza ``{clave: valor}`` contra ``permitidos``; omite los valores por omisión."""
+    if valor is None:
+        return {}
+    if not isinstance(valor, dict):
+        error("la apariencia debe ser un objeto.")
+    resultado = {}
+    for clave, dato in valor.items():
+        if clave not in permitidos:
+            error(f"la opción de apariencia «{clave}» no existe.")
+        if dato not in permitidos[clave]:
+            error(f"«{dato}» no es un valor válido para «{clave}».")
+        if dato != permitidos[clave][0]:
+            resultado[clave] = dato
+    return resultado
+
+
+def _lienzo(valor):
+    def error(texto):
+        raise ValidationError(f"Lienzo: {texto}")
+
+    lienzo = _apariencia({k: v for k, v in (valor or {}).items() if k != "color"}
+                         if isinstance(valor, dict) else valor, APARIENCIA_LIENZO, error)
+    color = valor.get("color") if isinstance(valor, dict) else None
+    if color is not None:
+        if color not in PALETA:
+            error(f"«{color}» no es un color de la paleta.")
+        lienzo["color"] = color
+    return lienzo
+
+
 def _opciones(tipo, valor, pagina, tarjeta):
     if valor is None:
         valor = {}
@@ -758,6 +807,11 @@ def _tarjeta(tarjeta, indice, pagina, ids):
     colores = _colores(tarjeta.get("colores"), pagina, titulo)
     if colores:
         normalizada["colores"] = colores
+    apariencia = _apariencia(
+        tarjeta.get("apariencia"), APARIENCIA_TARJETA, lambda t: _error(pagina, titulo, t)
+    )
+    if apariencia:
+        normalizada["apariencia"] = apariencia
     return normalizada
 
 
@@ -828,7 +882,11 @@ def validar_conf(conf):
         _pagina(pagina, indice, ids_paginas, ids_tarjetas)
         for indice, pagina in enumerate(paginas_crudas, start=1)
     ]
-    return {"esquema": VERSION_ESQUEMA, "filtros": filtros, "paginas": paginas}
+    normalizada = {"esquema": VERSION_ESQUEMA, "filtros": filtros, "paginas": paginas}
+    lienzo = _lienzo(conf.get("lienzo"))
+    if lienzo:
+        normalizada["lienzo"] = lienzo
+    return normalizada
 
 
 def validar_tarjeta(tarjeta):
@@ -872,6 +930,11 @@ def validar_tarjeta(tarjeta):
     colores = _colores(tarjeta.get("colores"), None, titulo)
     if colores:
         normalizada["colores"] = colores
+    apariencia = _apariencia(
+        tarjeta.get("apariencia"), APARIENCIA_TARJETA, lambda t: _error(None, titulo, t)
+    )
+    if apariencia:
+        normalizada["apariencia"] = apariencia
     return normalizada
 
 

@@ -1,6 +1,7 @@
 import { forwardRef } from 'react'
 import { LogoMark } from '../../design-system/componentes/index.js'
 import { Tarjeta } from './Tarjeta'
+import { PALETA } from './colores'
 
 // 7.8 · Cabecera de las descargas y del correo: marca, organización, tablero, página,
 // periodo y filtros activos. Se usa igual en la impresión (PDF) y en la captura PNG.
@@ -24,7 +25,7 @@ function CabeceraExportacion({ organizacion, tablero, pagina, indice, total, per
 }
 
 export const Impresion = forwardRef(function Impresion(
-  { paginas, tablero, organizacion, filtros, periodo, hallazgos, captura = false },
+  { paginas, tablero, organizacion, filtros, periodo, hallazgos, captura = false, lienzo = null },
   ref,
 ) {
   return (
@@ -44,7 +45,12 @@ export const Impresion = forwardRef(function Impresion(
             periodo={periodo}
             filtros={filtros}
           />
-          <div className="ui-analitica__lienzo ui-analitica__lienzo--impreso">
+          <div
+            className="ui-analitica__lienzo ui-analitica__lienzo--impreso"
+            data-fondo={lienzo?.fondo || 'blanco'}
+            data-cuadro={lienzo?.cuadro || 'normal'}
+            style={PALETA[lienzo?.color] ? { '--lienzo-fondo': PALETA[lienzo.color].suave } : undefined}
+          >
             {paginaActual.tarjetas.map((tarjeta) => (
               <Tarjeta
                 key={tarjeta.id}

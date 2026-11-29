@@ -52,6 +52,7 @@ export function Tarjeta({
   alPrevisualizar,
   alTerminarPrevisualizacion,
   paso = { x: 30, y: 20 },
+  escala = 1,
   impresion = false,
   actualizando = false,
   indice = 0,
@@ -115,8 +116,9 @@ export function Tarjeta({
       cardY: tarjeta.y,
       cardW: tarjeta.w,
       cardH: tarjeta.h,
-      pasoX: Math.max(1, paso.x),
-      pasoY: Math.max(1, paso.y),
+      // El puntero se mueve en píxeles de pantalla; con zoom, una celda mide paso × escala.
+      pasoX: Math.max(1, paso.x * escala),
+      pasoY: Math.max(1, paso.y * escala),
       modo,
       estado: null,
     }
@@ -155,8 +157,8 @@ export function Tarjeta({
       const libre = modo === 'mover'
       const siguiente = {
         modo,
-        dx: libre ? e.clientX - inicio.x : (x - inicio.cardX) * inicio.pasoX,
-        dy: libre ? e.clientY - inicio.y : (y - inicio.cardY) * inicio.pasoY,
+        dx: libre ? (e.clientX - inicio.x) / escala : (x - inicio.cardX) * paso.x,
+        dy: libre ? (e.clientY - inicio.y) / escala : (y - inicio.cardY) * paso.y,
         x, y, w, h, valido,
       }
       inicio.estado = siguiente
@@ -240,6 +242,12 @@ export function Tarjeta({
         }
         empezarGesto(e, 'mover')
       } : undefined}
+      data-titulo={tarjeta.apariencia?.titulo}
+      data-letra-titulo={tarjeta.apariencia?.letra_titulo}
+      data-alinear={tarjeta.apariencia?.alinear}
+      data-borde={tarjeta.apariencia?.borde}
+      data-esquinas={tarjeta.apariencia?.esquinas}
+      data-sombra={tarjeta.apariencia?.sombra}
       onKeyDown={editor ? alTecla : undefined}
       tabIndex={editor ? 0 : undefined}
       aria-label={editor ? `Editar ${tarjeta.titulo}` : undefined}

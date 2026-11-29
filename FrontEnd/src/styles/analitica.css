@@ -149,13 +149,13 @@
   flex: 1; min-height: 0; display: flex; flex-direction: column; align-items: center;
   justify-content: flex-start; gap: var(--space-3); overflow: hidden;
 }
-/* Separación entre tarjetas y margen al borde del lienzo (Lienzo.jsx usa los mismos valores). */
+/* Separación entre tarjetas y margen al borde del lienzo: Lienzo.jsx los pone según «Separación». */
 .ui-analitica__lienzo {
   --lienzo-gap: 12px; --lienzo-margen: 16px;
   width: var(--lienzo-ancho, 100%); height: var(--lienzo-alto, auto); max-width: 100%; max-height: 100%;
   aspect-ratio: 16 / 9; display: grid; grid-template-columns: repeat(24, minmax(0, 1fr));
   grid-template-rows: repeat(12, minmax(0, 1fr)); gap: var(--lienzo-gap); padding: var(--lienzo-margen);
-  border-radius: var(--radius-lg); background: var(--background); container-type: size; flex: none;
+  border-radius: var(--radius-lg); background-color: var(--lienzo-fondo, var(--background)); container-type: size; flex: none;
 }
 /* El tablero es un documento, como la hoja de Reportes: lienzo, tarjetas, gráficas y KPIs siempre
    en la paleta clara (copia de los tokens :root de design-system/estilos/colors.css; si cambian
@@ -474,7 +474,8 @@
   .ui-analitica__lienzo--impreso {
     width: 100%; height: auto; max-height: none; aspect-ratio: 16 / 9; display: grid;
     grid-template-columns: repeat(24, minmax(0, 1fr)); grid-template-rows: repeat(12, minmax(0, 1fr));
-    gap: 2mm; padding: 0; border-radius: 0; background: var(--surface); container-type: size;
+    gap: 2mm; padding: 0; border-radius: 0; background-color: var(--lienzo-fondo, var(--surface)); container-type: size;
+    --lienzo-gap: 2mm; -webkit-print-color-adjust: exact; print-color-adjust: exact;
   }
   .ui-analitica__tarjeta--impresa { background: var(--tarjeta-fondo, var(--surface)); border: 1px solid var(--tarjeta-color, var(--border)); box-shadow: none; break-inside: avoid; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   .ui-analitica__tarjeta--impresa .ui-menu-acciones { display: none !important; }
@@ -564,8 +565,12 @@
 .ui-analitica__tarjeta--editando .ui-editor__resize { pointer-events: auto; }
 /* Zoom del editor: el área se desplaza cuando el lienzo es más grande que ella. */
 .ui-editor__principal { position: relative; }
-.ui-editor__principal .ui-analitica__area.is-zoom { overflow: auto; align-items: safe center; }
-.ui-editor__principal .ui-analitica__area.is-zoom .ui-analitica__lienzo { max-width: none; max-height: none; }
+.ui-analitica__area.is-zoom { overflow: auto; align-items: safe center; }
+.ui-analitica__area.is-zoom .ui-analitica__lienzo { max-width: none; max-height: none; }
+/* Al ver el tablero, el zoom va a la derecha de las páginas y el pie no se va con el desplazamiento. */
+.ui-analitica__area > .ui-analitica__pie { justify-content: space-between; align-items: center; gap: var(--space-2); }
+.ui-analitica__area.is-zoom > .ui-analitica__pie { position: sticky; left: 0; bottom: 0; z-index: 5; }
+.ui-editor__zoom.ui-analitica__zoom-vista { position: static; flex: none; box-shadow: none; }
 /* El zoom vive a la derecha de la barra de páginas, sin tapar tarjetas. */
 .ui-editor__principal .ui-editor__paginas { padding-right: 150px; }
 .ui-editor__zoom {
@@ -697,7 +702,7 @@
 .ui-analitica__impresion--captura .ui-analitica__lienzo--impreso {
   width: 100%; height: auto; max-height: none; aspect-ratio: 16 / 9; display: grid;
   grid-template-columns: repeat(24, minmax(0, 1fr)); grid-template-rows: repeat(12, minmax(0, 1fr));
-  gap: 6px; padding: 0; border-radius: 0; background: var(--surface); container-type: size;
+  gap: 6px; padding: 0; border-radius: 0; background-color: var(--lienzo-fondo, var(--surface)); container-type: size; --lienzo-gap: 6px;
 }
 .ui-analitica__impresion--captura .ui-analitica__tarjeta--impresa {
   background: var(--tarjeta-fondo, var(--surface)); border: 1.5px solid color-mix(in srgb, var(--tarjeta-color, var(--border)) 70%, #ffffff);
@@ -778,3 +783,53 @@
   .ui-editor__seccion-cuerpo { animation: none; }
   .ui-editor__seccion-flecha { transition: none; }
 }
+
+/* Lienzo › Fondo: cuadrícula, puntos o renglones alineados a las celdas (24 × 12; «fina» = media
+   celda, «amplia» = dos celdas). El patrón se dibuja en el área de contenido, sin el margen. */
+.ui-analitica__lienzo { --lienzo-trazo: rgba(18, 20, 19, 0.09); --celdas-x: 24; --celdas-y: 12; }
+.ui-analitica__lienzo[data-cuadro='fina'] { --celdas-x: 48; --celdas-y: 24; }
+.ui-analitica__lienzo[data-cuadro='amplia'] { --celdas-x: 12; --celdas-y: 6; }
+.ui-analitica__lienzo[data-fondo='cuadricula'],
+.ui-analitica__lienzo[data-fondo='puntos'],
+.ui-analitica__lienzo[data-fondo='renglones'] {
+  background-origin: content-box; background-clip: border-box;
+  background-size: calc((100% + var(--lienzo-gap)) / var(--celdas-x)) calc((100% + var(--lienzo-gap)) / var(--celdas-y));
+}
+.ui-analitica__lienzo[data-fondo='cuadricula'] {
+  background-image:
+    linear-gradient(to right, var(--lienzo-trazo) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--lienzo-trazo) 1px, transparent 1px);
+}
+.ui-analitica__lienzo[data-fondo='puntos'] {
+  background-image: radial-gradient(circle at 1px 1px, rgba(18, 20, 19, 0.22) 1.2px, transparent 1.6px);
+}
+.ui-analitica__lienzo[data-fondo='renglones'] {
+  background-image: linear-gradient(to bottom, var(--lienzo-trazo) 1px, transparent 1px);
+}
+/* En el editor, la rejilla de diseño sigue la densidad elegida. */
+.ui-analitica__lienzo--editor::before { background-size: calc(100% / var(--celdas-x)) calc(100% / var(--celdas-y)); }
+
+/* Apariencia de cada tarjeta (Personalizar › Tarjeta › Apariencia). */
+.ui-analitica__tarjeta[data-borde='sin'] { border-color: transparent; }
+.ui-analitica__tarjeta[data-borde='fino'] { border-width: 1px; }
+.ui-analitica__tarjeta[data-borde='grueso'] { border-width: 2.5px; border-color: var(--tarjeta-color, var(--border)); }
+.ui-analitica__tarjeta[data-esquinas='rectas'] { border-radius: 4px; }
+.ui-analitica__tarjeta[data-esquinas='redondas'] { border-radius: 22px; }
+.ui-analitica__tarjeta[data-sombra='sin'] { box-shadow: none; }
+.ui-analitica__tarjeta[data-sombra='marcada'] {
+  box-shadow: 0 2px 4px rgba(18, 20, 19, 0.06), 0 14px 30px -12px color-mix(in srgb, var(--tarjeta-color, #121413) 60%, transparent);
+}
+.ui-analitica__tarjeta[data-titulo='oculto'] .ui-analitica__tarjeta-cabeza { position: absolute; top: 0; right: 0; z-index: 2; padding: 4px; min-height: 0; }
+.ui-analitica__tarjeta[data-titulo='oculto'] .ui-analitica__tarjeta-cabeza h3 { display: none; }
+.ui-analitica__tarjeta[data-titulo='oculto'] { position: relative; }
+.ui-analitica__tarjeta[data-titulo='oculto'] .ui-analitica__tarjeta-cuerpo { padding-top: 8px; }
+.ui-analitica__tarjeta[data-letra-titulo='chica'] .ui-analitica__tarjeta-cabeza h3 { font-size: 11px; }
+.ui-analitica__tarjeta[data-letra-titulo='grande'] .ui-analitica__tarjeta-cabeza h3 { font-size: 15px; line-height: 19px; }
+.ui-analitica__tarjeta[data-letra-titulo='grande'] .ui-analitica__tarjeta-cabeza { min-height: 26px; }
+.ui-analitica__tarjeta[data-alinear='centro'] .ui-analitica__tarjeta-cabeza h3 { flex: 1; justify-content: center; }
+
+/* El zoom en la vista: las páginas no ocupan todo el ancho, el control queda a la derecha. */
+.ui-analitica__pie > .ui-analitica__paginas { width: auto; flex: 1; min-width: 0; }
+.ui-editor__nota { margin: 0; font-size: 11px; line-height: 1.4; }
+.ui-analitica__area > .ui-analitica__pie { margin-top: auto; }
+.ui-analitica__area.is-zoom > .ui-analitica__pie { padding-top: 6px; background: var(--surface); }

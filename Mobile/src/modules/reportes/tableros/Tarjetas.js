@@ -501,18 +501,31 @@ export function TarjetaTablero(props) {
 function CuerpoTarjeta({ tarjeta, datos, cargando, seleccion, alSeleccionar, alGenerarHallazgos, generando, hallazgos, errorHallazgos, alReintentar }) {
   const { c } = useTema()
   const { borde, fondo } = estiloTarjeta(tarjeta)
+  // Apariencia elegida en la web (borde, esquinas, título); el lienzo no aplica a la lista de la app.
+  const ap = tarjeta.apariencia || {}
+  const anchoBorde = { sin: 0, fino: 1, grueso: 2.5 }[ap.borde] ?? 1.5
+  const radio = { rectas: 6, redondas: 28 }[ap.esquinas] ?? 22
+  const letraTitulo = { chica: 12, grande: 16 }[ap.letra_titulo] ?? 13
   return (
     <View testID={`tarjeta-${tarjeta.tipo}`} accessibilityLabel={`${tarjeta.titulo} (${NOMBRES_TIPO[tarjeta.tipo] || tarjeta.tipo})`}>
       <Card
         padding="sm"
-        style={{ borderRadius: 22, gap: 9, borderWidth: 1.5, borderColor: borde.fuerte + 'B3', backgroundColor: fondo || c.surface }}
+        style={{
+          borderRadius: radio,
+          gap: 9,
+          borderWidth: anchoBorde,
+          borderColor: ap.borde === 'grueso' ? borde.fuerte : borde.fuerte + 'B3',
+          backgroundColor: fondo || c.surface,
+        }}
       >
-        <View style={s.cabeza}>
-          <View style={[s.iconoColor, { backgroundColor: borde.suave }]}>
-            <Icon name={ICONOS_TIPO[tarjeta.tipo] || 'activity'} size={16} color={borde.fuerte} />
+        {ap.titulo !== 'oculto' && (
+          <View style={s.cabeza}>
+            <View style={[s.iconoColor, { backgroundColor: borde.suave }]}>
+              <Icon name={ICONOS_TIPO[tarjeta.tipo] || 'activity'} size={16} color={borde.fuerte} />
+            </View>
+            <T peso={700} size={letraTitulo} lh={letraTitulo + 5} numberOfLines={2} style={{ flex: 1, textAlign: ap.alinear === 'centro' ? 'center' : 'left' }}>{tarjeta.titulo}</T>
           </View>
-          <T peso={700} size={13} lh={18} numberOfLines={2} style={{ flex: 1 }}>{tarjeta.titulo}</T>
-        </View>
+        )}
         {cargando && !datos ? (
           <Cargando />
         ) : datos?.error ? (

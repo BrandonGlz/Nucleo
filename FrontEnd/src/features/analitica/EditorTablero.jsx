@@ -3,8 +3,10 @@ import { Button, Icon, IconButton, Input, Tabs, Toggle } from '../../design-syst
 import { Desplegable } from '../../components/Desplegable'
 import { useSalida } from '../../hooks/useSalida'
 import { FAMILIAS, ICONOS_TIPO, LIMITES, TIPOS, metaSugerida, variablePermitida, variablesDe } from './catalogo'
+import { APARIENCIA_LIENZO, APARIENCIA_TARJETA, conCambio, etiquetaDe, valorDe } from './apariencia'
 import { CLAVES_PALETA, PALETA, colorPorOmision } from './colores'
 import { acomodar } from './editorRejilla'
+import { ControlZoom } from './ControlZoom'
 import { Lienzo } from './Lienzo'
 import { PaginasEditor } from './PaginasEditor'
 
@@ -51,6 +53,49 @@ function PanelAgregar({ alAgregar, alArrastrar }) {
 }
 
 // Muestras de la paleta de Núcleo para un color de la tarjeta (borde, fondo o letra).
+// Desplegables de una lista de apariencia (tarjeta o lienzo).
+function OpcionesApariencia({ lista, apariencia, alCambiar, solo }) {
+  return lista
+    .filter((o) => !solo || solo.includes(o.clave))
+    .map((o) => (
+      <Desplegable
+        key={o.clave}
+        label={o.etiqueta}
+        value={valorDe(lista, apariencia, o.clave)}
+        onChange={(valor) => alCambiar(o.clave, valor)}
+        options={o.valores.map(([value, label]) => ({ value, label }))}
+      />
+    ))
+}
+
+// Pestaña «Lienzo»: proporción, fondo, cuadrícula, separación y color de fondo del tablero entero.
+function FormularioLienzo({ lienzo, alCambiar, abiertas, alAlternar }) {
+  const cambiar = (clave, valor) => alCambiar(conCambio(APARIENCIA_LIENZO, lienzo, clave, valor))
+  const fondo = valorDe(APARIENCIA_LIENZO, lienzo, 'fondo')
+  return (
+    <div className="ui-editor__form">
+      <Seccion id="lienzo-formato" titulo="Dimensiones" icono="layout-dashboard" resumen={etiquetaDe(APARIENCIA_LIENZO, lienzo, 'formato')} abiertas={abiertas} alAlternar={alAlternar}>
+        <OpcionesApariencia lista={APARIENCIA_LIENZO} apariencia={lienzo} alCambiar={cambiar} solo={['formato', 'separacion']} />
+        <p className="ui-muted ui-editor__nota">La rejilla siempre es de 24 columnas × 12 filas; la proporción cambia la forma de cada celda.</p>
+      </Seccion>
+      <Seccion id="lienzo-fondo" titulo="Fondo" icono="layout-grid" resumen={`${etiquetaDe(APARIENCIA_LIENZO, lienzo, 'fondo')}${lienzo?.color ? ` · ${PALETA[lienzo.color].nombre}` : ''}`} abiertas={abiertas} alAlternar={alAlternar}>
+        <OpcionesApariencia lista={APARIENCIA_LIENZO} apariencia={lienzo} alCambiar={cambiar} solo={fondo === 'blanco' ? ['fondo'] : ['fondo', 'cuadro']} />
+        <Muestras
+          etiqueta="Color del lienzo"
+          rol="fondo"
+          valor={lienzo?.color}
+          alCambiar={(clave) => {
+            const nuevo = { ...(lienzo || {}) }
+            if (clave) nuevo.color = clave
+            else delete nuevo.color
+            alCambiar(Object.keys(nuevo).length ? nuevo : undefined)
+          }}
+        />
+      </Seccion>
+    </div>
+  )
+}
+
 const NOMBRE_SIN_COLOR = { borde: 'Automático', fondo: 'Blanco', texto: 'Automático' }
 function Muestras({ etiqueta, rol, valor, porOmision, alCambiar }) {
   const tono = (clave) => (rol === 'fondo' ? PALETA[clave].suave : rol === 'texto' ? PALETA[clave].tinta : PALETA[clave].fuerte)
@@ -110,10 +155,6 @@ function Seccion({ id, titulo, icono, resumen, abiertas, alAlternar, children })
     </section>
   )
 }
-
-const ZOOM_MIN = 0.5
-const ZOOM_MAX = 2
-const ZOOM_PASO = 0.1
 
 function FormularioTarjeta({ tarjeta, alCambiar, alQuitar, alRedimensionar, abiertas, alAlternar }) {
   const definicion = TIPOS[tarjeta.tipo]
@@ -236,6 +277,9 @@ function FormularioTarjeta({ tarjeta, alCambiar, alQuitar, alRedimensionar, abie
     return par ? par[1] : valor
   }
   const resumenDatos = datos.slice(0, 2).map(etiquetaDe).filter((v) => v !== '' && v != null).join(' · ')
+  const resumenApariencia = Object.keys(tarjeta.apariencia || {}).length
+    ? `${Object.keys(tarjeta.apariencia).length} ${Object.keys(tarjeta.apariencia).length === 1 ? 'cambio' : 'cambios'}`
+    : 'Por omisión'
   const resumenColores = [colores.borde ? PALETA[colores.borde].nombre : `Auto · ${PALETA[colorPorOmision(tarjeta)].nombre}`, colores.fondo && `fondo ${PALETA[colores.fondo].nombre.toLowerCase()}`].filter(Boolean).join(', ')
 
   return (
@@ -322,6 +366,13 @@ function FormularioTarjeta({ tarjeta, alCambiar, alQuitar, alRedimensionar, abie
           )}
         </Seccion>
       )}
+      <Seccion id="apariencia" titulo="Apariencia" icono="layout-grid" resumen={resumenApariencia} abiertas={abiertas} alAlternar={alAlternar}>
+        <OpcionesApariencia
+          lista={APARIENCIA_TARJETA}
+          apariencia={tarjeta.apariencia}
+          alCambiar={(clave, valor) => cambiar({ apariencia: conCambio(APARIENCIA_TARJETA, tarjeta.apariencia, clave, valor) ?? null })}
+        />
+      </Seccion>
       <Seccion id="colores" titulo="Colores" icono="palette" resumen={resumenColores} abiertas={abiertas} alAlternar={alAlternar}>
         <Muestras etiqueta="Borde y gráficas" rol="borde" valor={colores.borde} porOmision={colorPorOmision(tarjeta)} alCambiar={(c) => cambiarColor('borde', c)} />
         <Muestras etiqueta="Fondo" rol="fondo" valor={colores.fondo} alCambiar={(c) => cambiarColor('fondo', c)} />
@@ -355,16 +406,19 @@ export function EditorTablero({
   alMoverPagina,
   alEliminarPagina,
   alConfigurar,
+  zoom = 1,
+  alCambiarZoom,
+  lienzo = null,
+  alCambiarLienzo,
 }) {
   const [pestana, setPestana] = useState('agregar')
   const [aviso, setAviso] = useState('')
   const [arrastreTipo, setArrastreTipo] = useState(null)
   const [previsualizacion, setPrevisualizacion] = useState(null)
   const [panelAbierto, setPanelAbierto] = useState(() => window.innerWidth > 1280)
-  const [zoom, setZoom] = useState(1)
-  const [abiertas, setAbiertas] = useState(['general', 'datos'])
+  // Todas las secciones empiezan cerradas; las que se abren se recuerdan al cambiar de tarjeta.
+  const [abiertas, setAbiertas] = useState([])
   const alternarSeccion = (id) => setAbiertas((a) => (a.includes(id) ? a.filter((x) => x !== id) : [...a, id]))
-  const cambiarZoom = (delta) => setZoom((z) => Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, Math.round((z + delta) * 100) / 100)))
   // El aviso de «No cabe» se va solo: no se queda pegado después de soltar la tarjeta.
   useEffect(() => {
     if (!aviso) return undefined
@@ -412,25 +466,14 @@ export function EditorTablero({
     return true
   }
   const terminarPrevisualizacion = () => setPrevisualizacion(null)
-  // Ctrl + rueda acerca o aleja el lienzo, como en otros editores.
-  const alRueda = (e) => {
-    if (!e.ctrlKey) return
-    e.preventDefault()
-    cambiarZoom(e.deltaY < 0 ? ZOOM_PASO : -ZOOM_PASO)
-  }
-
   return (
     <div className={`ui-editor${panelAbierto ? ' is-panel-abierto' : ''}`}>
-      <div className="ui-editor__principal" onWheel={alRueda}>
-        <div className="ui-editor__zoom" role="group" aria-label="Zoom del lienzo">
-          <IconButton icon="minus" label="Alejar" variant="ghost" size="sm" disabled={zoom <= ZOOM_MIN} onClick={() => cambiarZoom(-ZOOM_PASO)} />
-          <button type="button" className="ui-editor__zoom-valor" title="Ajustar a la pantalla" onClick={() => setZoom(1)}>
-            {Math.round(zoom * 100)} %
-          </button>
-          <IconButton icon="plus" label="Acercar" variant="ghost" size="sm" disabled={zoom >= ZOOM_MAX} onClick={() => cambiarZoom(ZOOM_PASO)} />
-        </div>
+      <div className="ui-editor__principal">
+        <ControlZoom zoom={zoom} alCambiar={alCambiarZoom} />
         <Lienzo
           zoom={zoom}
+          alCambiarZoom={alCambiarZoom}
+          lienzo={lienzo}
           pagina={pagina}
           datosPagina={datosPagina}
           cargando={cargando}
@@ -467,6 +510,7 @@ export function EditorTablero({
               items={[
                 { id: 'agregar', label: 'Agregar' },
                 { id: 'tarjeta', label: 'Tarjeta', disabled: !seleccionada },
+                { id: 'lienzo', label: 'Lienzo' },
               ]}
               value={tabActiva}
               onChange={setPestana}
@@ -475,7 +519,9 @@ export function EditorTablero({
             <IconButton className="ui-editor__panel-cerrar" icon="x" label="Cerrar propiedades" variant="ghost" size="sm" onClick={() => setPanelAbierto(false)} />
           </div>
           {aviso && <p className="ui-analitica__error" role="alert">{aviso}</p>}
-          {pestana === 'agregar' || !seleccionada ? (
+          {tabActiva === 'lienzo' ? (
+            <FormularioLienzo lienzo={lienzo} alCambiar={alCambiarLienzo} abiertas={abiertas} alAlternar={alternarSeccion} />
+          ) : tabActiva === 'agregar' ? (
             <PanelAgregar alAgregar={agregar} alArrastrar={setArrastreTipo} />
           ) : (
             <FormularioTarjeta
