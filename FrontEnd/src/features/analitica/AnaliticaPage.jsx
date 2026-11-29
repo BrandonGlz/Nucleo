@@ -9,10 +9,12 @@ import { EstadoError } from '../../components/EstadoError'
 import { Pantalla } from '../../components/Pantalla'
 import { useSesion } from '../../context/SesionContext'
 import { useDatos } from '../../hooks/useDatos'
+import { useEsMovil } from '../../hooks/useMenuMovil'
 import * as dispositivosApi from '../../services/dispositivos'
 import * as organizacionesApi from '../../services/organizaciones'
 import * as analiticaApi from '../../services/analitica'
 import { EVENTO, escucharPanel } from '../../services/tiempoReal'
+import { guardarArchivo } from '../../services/seguridad'
 import { pagina } from '../../utils/convertir'
 import { fechaLarga, periodo as periodoTexto } from '../../utils/formato'
 import { BarraFiltros } from './BarraFiltros'
@@ -21,16 +23,18 @@ import { EditorTablero } from './EditorTablero'
 import { Lienzo } from './Lienzo'
 import { ListaTableros } from './ListaTableros'
 import { PaginasTablero } from './PaginasTablero'
-import { Tarjeta } from './Tarjeta'
-import { cabeTarjeta, clonar, nuevoIdPagina, nuevoIdTarjeta, opcionesIniciales, primerHueco } from './editorRejilla'
-import { exportarPng, nombrePng } from './exportar'
-import { PERIODOS, VARIABLES, filtrosDelTablero, leerUrl, parametrosUrl, rangoDePeriodo, variableElegida } from './datos'
+import { ModalCorreoTablero, ModalEnviosTablero } from './Envios'
+import { Impresion } from './Impresion'
+import { acomodar, clonar, nuevoIdPagina, nuevoIdTarjeta, opcionesIniciales, primerHueco } from './editorRejilla'
+import { generarPng, nombrePng } from './exportar'
+import { PERIODOS_BARRA, filtrosDelTablero, leerUrl, parametrosUrl, rangoDePeriodo, variableElegida } from './datos'
 
 const TABLERO_EJECUTIVO = 'Ejecutivo'
 
 function useConsulta({ tarjetas, filtros, cruzado, activo, incluyeAhora, clavePagina, retraso = 0, enVivo = true, mantener = false }) {
   const [res, setRes] = useState({ estado: 'cargando', datos: null, error: null })
   const [vuelta, setVuelta] = useState(0)
+  const sinCacheRef = useRef(false)
   const tarjetasJson = JSON.stringify(tarjetas)
   const filtrosJson = JSON.stringify(filtros)
   const cruzadoJson = JSON.stringify(cruzado)
@@ -50,8 +54,10 @@ function useConsulta({ tarjetas, filtros, cruzado, activo, incluyeAhora, clavePa
       error: null,
     }))
     const consultar = () => {
+      const sinCache = sinCacheRef.current
+      sinCacheRef.current = false
       analiticaApi
-        .consultar({ tarjetas, filtros, cruzado, signal: control.signal })
+        .consultar({ tarjetas, filtros, cruzado, signal: control.signal, sinCache })
         .then((datos) => vivo && setRes({ estado: 'listo', datos, error: null }))
         .catch((error) => {
           if (error.name === 'AbortError') return
@@ -93,44 +99,13 @@ function useConsulta({ tarjetas, filtros, cruzado, activo, incluyeAhora, clavePa
       document.removeEventListener('visibilitychange', alVolver)
     }
   }, [activo, incluyeAhora, enVivo])
-  return { ...res, refrescar: () => setVuelta((v) => v + 1) }
-}
-
-function textoFiltros(filtros) {
-  const partes = []
-  if (filtros.periodo) partes.push(filtros.periodo)
-  if (filtros.variable) partes.push(variableElegida(filtros.variable))
-  if (filtros.areas.length) partes.push(`${filtros.areas.length} área(s)`)
-  if (filtros.dispositivos.length) partes.push(`${filtros.dispositivos.length} dispositivo(s)`)
-  return partes.join(' · ')
-}
-
-function Impresion({ paginas, tablero, organizacion, filtros, periodo, hallazgos }) {
-  return (
-    <div className="ui-analitica__impresion" aria-hidden="true">
-      {paginas.map(({ pagina: paginaActual, datos }) => (
-        <section key={paginaActual.id} className="ui-analitica__hoja-impresa">
-          <header>
-            <strong>{organizacion} · {tablero} · {paginaActual.nombre}</strong>
-            <span>{periodo} · {textoFiltros(filtros)}</span>
-          </header>
-          <div className="ui-analitica__lienzo ui-analitica__lienzo--impreso">
-            {paginaActual.tarjetas.map((tarjeta) => (
-              <Tarjeta
-                key={tarjeta.id}
-                tarjeta={tarjeta}
-                datos={datos?.tarjetas?.[tarjeta.id]}
-                cargando={!datos}
-                alto={Math.max(70, tarjeta.h * 58)}
-                hallazgos={hallazgos?.[tarjeta.id]}
-                impresion
-              />
-            ))}
-          </div>
-        </section>
-      ))}
-    </div>
-  )
+  return {
+    ...res,
+    refrescar: (opciones = {}) => {
+      sinCacheRef.current = Boolean(opciones.sinCache)
+      setVuelta((v) => v + 1)
+    },
+  }
 }
 
 // Silueta del tablero predeterminado: 4 KPI, tendencia y medidor, y la fila de tres tarjetas.
@@ -210,6 +185,7 @@ function EsqueletoAnalitica({ listaAbierta }) {
 
 export function AnaliticaPage() {
   const { organizacion, rol } = useSesion()
+  const esMovil = useEsMovil()
   const [searchParams, setSearchParams] = useSearchParams()
   const [inicial] = useState(() => leerUrl(searchParams))
   const [tableroNum, setTableroNum] = useState(inicial.tablero)
@@ -229,6 +205,12 @@ export function AnaliticaPage() {
   const [impresion, setImpresion] = useState(null)
   const [pendientePrint, setPendientePrint] = useState(false)
   const [versionesAbiertas, setVersionesAbiertas] = useState(false)
+  const [verArchivados, setVerArchivados] = useState(false)
+  const [modalCorreo, setModalCorreo] = useState(null)
+  const [modalEnvios, setModalEnvios] = useState(null)
+  const [enviosHistorial, setEnviosHistorial] = useState(null)
+  const [cargandoEnvios, setCargandoEnvios] = useState(false)
+  const [errorEnvios, setErrorEnvios] = useState('')
   const [versiones, setVersiones] = useState(null)
   const [editando, setEditando] = useState(false)
   const [borrador, setBorrador] = useState(null)
@@ -240,12 +222,14 @@ export function AnaliticaPage() {
   const [errorConfig, setErrorConfig] = useState('')
   const [erroresConfig, setErroresConfig] = useState({})
   const lienzo = useRef(null)
+  const impresionRef = useRef(null)
+  const capturaRef = useRef(null)
   const guardiaHistorial = useRef(false)
   const editorRef = useRef({ editando: false, sucio: false })
   const navigate = useNavigate()
   const location = useLocation()
 
-  const tablerosConsulta = useDatos(() => analiticaApi.tableros().then(pagina), [])
+  const tablerosConsulta = useDatos(() => analiticaApi.tableros({ archivados: verArchivados }).then(pagina), [verArchivados])
   const catalogos = useDatos(
     () => Promise.all([organizacionesApi.areas(), dispositivosApi.lista()]).then(([areas, dispositivos]) => ({ areas: pagina(areas), dispositivos: pagina(dispositivos) })),
     [],
@@ -290,7 +274,6 @@ export function AnaliticaPage() {
       setFiltros((f) => ({
         ...filtrosDelTablero(elegido),
         ...(f.periodo ? { periodo: f.periodo } : {}),
-        ...(f.variable != null ? { variable: f.variable } : {}),
         areas: f.areas ?? [],
         dispositivos: f.dispositivos ?? [],
         desde: f.desde ?? '',
@@ -301,8 +284,7 @@ export function AnaliticaPage() {
     const paginasValidas = editando ? borrador?.paginas : elegido.conf?.paginas
     if (paginasValidas && !paginasValidas.some((p) => p.id === paginaId)) setPaginaId(paginasValidas[0]?.id || null)
     if (filtros.periodo == null) setFiltros((f) => ({ ...f, periodo: elegido.conf?.filtros?.periodo || '30d' }))
-    if (filtros.variable == null) setFiltros((f) => ({ ...f, variable: elegido.conf?.filtros?.variable || 'TEMP' }))
-  }, [tablerosOrg, tableroNum, paginaId, filtros.periodo, filtros.variable, editando, borrador])
+  }, [tablerosOrg, tableroNum, paginaId, filtros.periodo, editando, borrador])
 
   useEffect(() => {
     if (tablerosConsulta.estado === 'listo' && !tablerosOrg.length) {
@@ -400,7 +382,7 @@ export function AnaliticaPage() {
       let meta = objetivo
       if (objetivo.es_plantilla) {
         meta = await analiticaApi.crearTablero({ desde: objetivo.num })
-        const lista = pagina(await analiticaApi.tableros())
+        const lista = pagina(await analiticaApi.tableros({ archivados: verArchivados }))
         tablerosConsulta.actualizar(() => lista)
       }
       const conf = JSON.parse(JSON.stringify(meta.conf))
@@ -418,7 +400,7 @@ export function AnaliticaPage() {
       setListaAbierta(false)
       setEditando(true)
     } catch (error) {
-      setAviso(mensajeError(error))
+      setAviso({ texto: mensajeError(error), error: true })
     }
   }
 
@@ -437,7 +419,7 @@ export function AnaliticaPage() {
         descripcion: metaBorrador.descripcion,
       }
       const respuesta = await analiticaApi.actualizarTablero(tablero.num, cambios)
-      const lista = pagina(await analiticaApi.tableros())
+      const lista = pagina(await analiticaApi.tableros({ archivados: verArchivados }))
       tablerosConsulta.actualizar(() => lista)
       const actual = lista.find((t) => t.num === respuesta.num) || respuesta
       salirEdicion()
@@ -492,20 +474,29 @@ export function AnaliticaPage() {
     })
   }
 
-  const agregarTarjeta = (tipo) => {
+  const agregarTarjeta = (tipo, destino = null) => {
     const pagina = paginaEditor
     const definicion = TIPOS[tipo]
     if (!pagina || !definicion) return { error: 'Ese tipo de tarjeta no existe.' }
     if (pagina.tarjetas.length >= LIMITES.tarjetas) return { error: 'Esta página ya tiene 12 tarjetas.' }
     const [w, h] = definicion.minimo
-    const hueco = primerHueco(pagina.tarjetas, w, h, tipo)
-    if (!hueco) return { error: 'No hay espacio en esta página.' }
+    let x
+    let y
+    if (destino) {
+      x = Math.max(0, Math.min(LIMITES.columnas - w, Number(destino.x) || 0))
+      y = Math.max(0, Math.min(LIMITES.filas - h, Number(destino.y) || 0))
+    } else {
+      const hueco = primerHueco(pagina.tarjetas, w, h, tipo)
+      if (!hueco) return { error: 'No hay espacio en esta página.' }
+      x = hueco.x
+      y = hueco.y
+    }
     const id = nuevoIdTarjeta(borrador)
     const tarjeta = {
       id,
       tipo,
-      x: hueco.x,
-      y: hueco.y,
+      x,
+      y,
       w,
       h,
       titulo: definicion.nombre,
@@ -513,8 +504,11 @@ export function AnaliticaPage() {
     }
     const meta = metaSugerida(tipo, tarjeta.opciones)
     if (meta) tarjeta.meta = meta
+    const resultado = destino ? acomodar([...pagina.tarjetas, tarjeta], id, x, y, w, h) : null
+    if (destino && !resultado) return { error: 'No cabe en esta página.' }
     actualizarPaginaBorrador((actual) => {
-      actual.tarjetas.push(tarjeta)
+      if (resultado) actual.tarjetas = resultado
+      else actual.tarjetas.push(tarjeta)
     })
     setSeleccion(id)
     return { id }
@@ -524,8 +518,8 @@ export function AnaliticaPage() {
     actualizarPaginaBorrador((pagina) => {
       const tarjeta = pagina.tarjetas.find((t) => t.id === id)
       if (!tarjeta) return
-      tarjeta.x = x
-      tarjeta.y = y
+      const resultado = acomodar(pagina.tarjetas, id, x, y, tarjeta.w, tarjeta.h)
+      if (resultado) pagina.tarjetas = resultado
     })
   }
 
@@ -533,16 +527,18 @@ export function AnaliticaPage() {
     actualizarPaginaBorrador((pagina) => {
       const tarjeta = pagina.tarjetas.find((t) => t.id === id)
       if (!tarjeta) return
-      tarjeta.w = w
-      tarjeta.h = h
+      const resultado = acomodar(pagina.tarjetas, id, tarjeta.x, tarjeta.y, w, h)
+      if (resultado) pagina.tarjetas = resultado
     })
   }
 
   const validarTarjeta = (id, x, y, w, h) => {
     const pagina = paginaEditor
-    const tarjeta = pagina?.tarjetas?.find((t) => t.id === id)
-    if (!pagina || !tarjeta) return false
-    return cabeTarjeta(pagina.tarjetas, id, x, y, w, h, tarjeta.tipo)
+    if (!pagina) return false
+    const cabe = acomodar(pagina.tarjetas, id, x, y, w, h) !== null
+    if (!cabe) setErrorEditor('No cabe en esta página.')
+    else if (errorEditor === 'No cabe en esta página.') setErrorEditor('')
+    return cabe
   }
 
   const quitarTarjeta = async (id) => {
@@ -573,8 +569,8 @@ export function AnaliticaPage() {
     setPaginaId(siguiente.conf?.paginas?.[0]?.id || null)
     setFiltros(filtrosDelTablero(siguiente))
     setCruzado(null)
-    // En el celular la lista es una vista: al elegir un tablero se vuelve al lienzo.
-    if (window.innerWidth < 901) setListaAbierta(false)
+    // En tabletas angostas y el celular la lista es una vista: al elegir se vuelve al lienzo.
+    if (window.innerWidth < 1024) setListaAbierta(false)
   }
   const cambiarPagina = (id) => {
     setPaginaId(id)
@@ -679,21 +675,225 @@ export function AnaliticaPage() {
     return String(cruzado.valor)
   }, [cruzado, areas, dispositivos])
 
+  const nombreDimensionCruzado = { area: 'Área', dispositivo: 'Dispositivo', variable: 'Variable', nivel: 'Nivel', estado: 'Estado', tipo: 'Tipo' }[cruzado?.dimension] || 'Filtro'
+  const resumenFiltros = useMemo(() => {
+    const partes = []
+    if (filtros.areas.length) {
+      const nombres = filtros.areas.map((num) => areas.find((a) => a.num === num)?.nombre).filter(Boolean)
+      if (nombres.length) partes.push(`Áreas: ${nombres.join(', ')}`)
+    }
+    if (filtros.dispositivos.length) {
+      const nombres = filtros.dispositivos.map((num) => dispositivos.find((d) => d.num === num)?.nombre).filter(Boolean)
+      if (nombres.length) partes.push(`Dispositivos: ${nombres.join(', ')}`)
+    }
+    if (cruzado) partes.push(`${nombreDimensionCruzado}: ${etiquetaCruzado}`)
+    return partes.join(' · ')
+  }, [filtros.areas, filtros.dispositivos, areas, dispositivos, cruzado, etiquetaCruzado, nombreDimensionCruzado])
+
+  const periodoExportacion = datosPagina
+    ? periodoTexto(datosPagina.periodo.inicio, datosPagina.periodo.fin)
+    : rangoConsulta
+      ? periodoTexto(rangoConsulta.inicio, rangoConsulta.fin)
+      : ''
+
+  // 7.7/7.8 · Captura las páginas con su cabecera sin descargarlas (PNG y correo).
+  const capturarPaginas = (paginasDatos, accion) =>
+    new Promise((resolve, reject) => {
+      capturaRef.current = { resolve, reject }
+      setImpresion({
+        modo: 'captura',
+        accion,
+        paginas: paginasDatos,
+        tablero: tablero?.nombre,
+        organizacion,
+        filtros: resumenFiltros,
+        periodo: periodoExportacion,
+      })
+    })
+
+  useEffect(() => {
+    if (impresion?.modo !== 'captura' || !impresionRef.current) return undefined
+    let vivo = true
+    const timer = setTimeout(async () => {
+      try {
+        const nodos = [...impresionRef.current.querySelectorAll('.ui-analitica__hoja-impresa')]
+        if (!nodos.length) throw new Error('No hay páginas para exportar.')
+        const blobs = []
+        for (const nodo of nodos) blobs.push(await generarPng(nodo))
+        if (vivo) capturaRef.current?.resolve({ blobs, accion: impresion.accion })
+      } catch (error) {
+        if (vivo) capturaRef.current?.reject(error)
+      } finally {
+        if (vivo) {
+          capturaRef.current = null
+          setImpresion(null)
+        }
+      }
+    }, 450)
+    return () => {
+      vivo = false
+      clearTimeout(timer)
+    }
+  }, [impresion])
+
   const exportar = async (tipo) => {
     try {
       setAviso('')
       if (tipo === 'png') {
-        await exportarPng(lienzo.current, nombrePng(tablero?.nombre, paginaActual?.nombre))
+        const datos = datosPagina || (await analiticaApi.consultar({ tarjetas: paginaActual.tarjetas, filtros, cruzado }))
+        const { blobs } = await capturarPaginas([{ pagina: paginaActual, datos }], 'png')
+        guardarArchivo(blobs[0], nombrePng(tablero?.nombre, paginaActual?.nombre))
       } else {
         const paginasDatos = await Promise.all(
           paginas.map((p) => analiticaApi.consultar({ tarjetas: p.tarjetas, filtros, cruzado }).then((datos) => ({ pagina: p, datos }))),
         )
-        setImpresion({ paginas: paginasDatos, tablero: tablero?.nombre, organizacion, filtros, periodo: datosPagina ? periodoTexto(datosPagina.periodo.inicio, datosPagina.periodo.fin) : '' })
+        setImpresion({
+          modo: 'print',
+          paginas: paginasDatos,
+          tablero: tablero?.nombre,
+          organizacion,
+          filtros: resumenFiltros,
+          periodo: periodoExportacion,
+        })
         setPendientePrint(true)
       }
     } catch (error) {
-      setAviso(error.message || 'No se pudo exportar.')
+      setAviso({ texto: error.message || 'No se pudo exportar.', error: true })
     }
+  }
+
+  const enviarTableroPorCorreo = async ({ destinatarios, asunto }) => {
+    const paginasDatos = await Promise.all(
+      paginas.map((p) => analiticaApi.consultar({ tarjetas: p.tarjetas, filtros, cruzado }).then((datos) => ({ pagina: p, datos }))),
+    )
+    const { blobs } = await capturarPaginas(paginasDatos, 'correo')
+    const formulario = new FormData()
+    formulario.append('destinatarios', JSON.stringify(destinatarios))
+    formulario.append('filtros', JSON.stringify(filtros))
+    if (asunto) formulario.append('asunto', asunto)
+    blobs.forEach((blob, indice) => formulario.append('paginas', blob, `pagina-${indice + 1}.png`))
+    await analiticaApi.enviarTablero(modalCorreo.num, formulario)
+    setModalCorreo(null)
+    setAviso('Tablero enviado por correo.')
+  }
+
+  const abrirHistorialEnvios = async (destino) => {
+    if (!destino) return
+    setModalEnvios(destino)
+    setEnviosHistorial(null)
+    setErrorEnvios('')
+    setCargandoEnvios(true)
+    try {
+      setEnviosHistorial(await analiticaApi.enviosTablero(destino.num))
+    } catch {
+      setErrorEnvios('No se pudo cargar el historial de envíos.')
+    } finally {
+      setCargandoEnvios(false)
+    }
+  }
+
+  const actualizarAhora = () => {
+    consulta.refrescar({ sinCache: true })
+    setAviso('Actualizado ahora.')
+  }
+
+  const cambiarPredeterminado = async (destino) => {
+    if (!destino) return
+    try {
+      await analiticaApi.predeterminarTablero(destino.num)
+      const lista = pagina(await analiticaApi.tableros({ archivados: verArchivados }))
+      tablerosConsulta.actualizar(() => lista)
+      setAviso(`«${destino.nombre}» es el tablero predeterminado.`)
+    } catch (error) {
+      setAviso({ texto: mensajeError(error), error: true })
+    }
+  }
+
+  const archivarTablero = async (destino) => {
+    if (!destino) return
+    const ok = await confirmar({
+      titulo: 'Archivar tablero',
+      mensaje: `¿Archivar «${destino.nombre}»? Dejará de aparecer en la lista y podrás restaurarlo.`,
+      confirmar: 'Archivar',
+      peligro: true,
+    })
+    if (!ok) return
+    try {
+      await analiticaApi.eliminarTablero(destino.num)
+      const todas = pagina(await analiticaApi.tableros({ archivados: true }))
+      const activos = todas.filter((t) => !t.es_plantilla && t.activo)
+      // Si era el último tablero activo, muestra los archivados para poder restaurarlo.
+      if (!activos.length) setVerArchivados(true)
+      tablerosConsulta.actualizar(() => todas.filter((t) => t.es_plantilla || t.activo || !activos.length))
+      if (tablero?.num === destino.num) {
+        const siguiente = activos.find((t) => t.predeterminado) || activos.find((t) => t.nombre === TABLERO_EJECUTIVO) || activos[0]
+        salirEdicion()
+        setConfigAbierta(false)
+        setVersionesAbiertas(false)
+        setTableroNum(siguiente?.num || null)
+        setPaginaId(siguiente?.conf?.paginas?.[0]?.id || null)
+        setFiltros(siguiente ? filtrosDelTablero(siguiente) : filtrosDelTablero(null))
+      }
+      setAviso(activos.length ? 'Tablero archivado.' : 'Tablero archivado. Se muestran los archivados para restaurarlo.')
+    } catch (error) {
+      setAviso({ texto: mensajeError(error), error: true })
+    }
+  }
+
+  const restaurarTableroArchivado = async (destino) => {
+    if (!destino) return
+    try {
+      await analiticaApi.restaurarArchivo(destino.num)
+      const lista = pagina(await analiticaApi.tableros({ archivados: verArchivados }))
+      tablerosConsulta.actualizar(() => lista)
+      setAviso(`«${destino.nombre}» se restauró.`)
+    } catch (error) {
+      setAviso({ texto: mensajeError(error), error: true })
+    }
+  }
+
+  const personalizarTablero = async (destino) => {
+    if (!destino) return
+    if (destino.num !== tablero?.num) {
+      setTableroNum(destino.num)
+      setPaginaId(destino.conf?.paginas?.[0]?.id || null)
+      setFiltros(filtrosDelTablero(destino))
+    }
+    await iniciarEdicion(destino)
+  }
+
+  const duplicarTablero = async (destino) => {
+    if (!destino) return
+    try {
+      const creado = await analiticaApi.crearTablero({ desde: destino.num })
+      const lista = pagina(await analiticaApi.tableros({ archivados: verArchivados }))
+      tablerosConsulta.actualizar(() => lista)
+      const copia = lista.find((t) => t.num === creado.num) || creado
+      setTableroNum(copia.num)
+      setPaginaId(copia.conf?.paginas?.[0]?.id || null)
+      setFiltros(filtrosDelTablero(copia))
+      setAviso(`Se creó una copia de «${destino.nombre}».`)
+      if (!esMovil) await iniciarEdicion(copia)
+    } catch (error) {
+      setAviso({ texto: mensajeError(error), error: true })
+    }
+  }
+
+  const accionTablero = (accion, destino) => {
+    if (accion === 'personalizar') personalizarTablero(destino)
+    else if (accion === 'duplicar') duplicarTablero(destino)
+    else if (accion === 'envios') abrirHistorialEnvios(destino)
+    else if (accion === 'actualizar') {
+      if (destino.num !== tablero?.num) {
+        setTableroNum(destino.num)
+        setPaginaId(destino.conf?.paginas?.[0]?.id || null)
+        setFiltros(filtrosDelTablero(destino))
+      }
+      consulta.refrescar({ sinCache: true })
+      setAviso('Actualizado ahora.')
+    } else if (accion === 'predeterminar') cambiarPredeterminado(destino)
+    else if (accion === 'archivar') archivarTablero(destino)
+    else if (accion === 'restaurar') restaurarTableroArchivado(destino)
   }
   const cambiarFiltrosTablero = (cambios) => {
     setBorrador((previo) => {
@@ -710,7 +910,7 @@ export function AnaliticaPage() {
     setErrorConfig('')
     try {
       await analiticaApi.predeterminarTablero(tablero.num)
-      const lista = pagina(await analiticaApi.tableros())
+      const lista = pagina(await analiticaApi.tableros({ archivados: verArchivados }))
       tablerosConsulta.actualizar(() => lista)
       setAviso('Tablero marcado como predeterminado.')
     } catch (error) {
@@ -728,7 +928,7 @@ export function AnaliticaPage() {
     if (!ok) return
     try {
       const actual = await analiticaApi.restaurarTablero(tablero.num, numero)
-      const lista = pagina(await analiticaApi.tableros())
+      const lista = pagina(await analiticaApi.tableros({ archivados: verArchivados }))
       tablerosConsulta.actualizar(() => lista)
       setVersionesAbiertas(false)
       setConfigAbierta(false)
@@ -739,33 +939,6 @@ export function AnaliticaPage() {
       setAviso(`Versión ${numero} restaurada.`)
     } catch (error) {
       setErrorEditor(mensajeError(error))
-    }
-  }
-
-  const eliminarTableroActual = async () => {
-    if (!tablero) return
-    const ok = await confirmar({
-      titulo: 'Eliminar tablero',
-      mensaje: `¿Eliminar «${tablero.nombre}»? Se archivará y dejará de aparecer en la lista.`,
-      confirmar: 'Eliminar',
-      peligro: true,
-    })
-    if (!ok) return
-    try {
-      await analiticaApi.eliminarTablero(tablero.num)
-      const lista = pagina(await analiticaApi.tableros())
-      tablerosConsulta.actualizar(() => lista)
-      const organizacionLista = lista.filter((t) => !t.es_plantilla)
-      const siguiente = organizacionLista.find((t) => t.predeterminado) || organizacionLista.find((t) => t.nombre === TABLERO_EJECUTIVO) || organizacionLista[0]
-      salirEdicion()
-      setConfigAbierta(false)
-      setVersionesAbiertas(false)
-      setTableroNum(siguiente?.num || null)
-      setPaginaId(siguiente?.conf?.paginas?.[0]?.id || null)
-      setFiltros(siguiente ? filtrosDelTablero(siguiente) : filtrosDelTablero(null))
-      setAviso('Tablero eliminado.')
-    } catch (error) {
-      setErrorConfig(mensajeError(error))
     }
   }
 
@@ -783,7 +956,7 @@ export function AnaliticaPage() {
       setAviso('')
       await analiticaApi.descargarCsvTarjeta({ tarjeta, filtros, cruzado })
     } catch (error) {
-      setAviso(error.message || 'No se pudo descargar el CSV.')
+      setAviso({ texto: error.message || 'No se pudo descargar el CSV.', error: true })
     }
   }
   const crearNuevo = async () => {
@@ -796,14 +969,20 @@ export function AnaliticaPage() {
     setErrorNuevo('')
     try {
       const creado = await analiticaApi.crearTablero({ nombre, desde: desdeNuevo ? Number(desdeNuevo) : undefined })
-      const lista = pagina(await analiticaApi.tableros())
+      const lista = pagina(await analiticaApi.tableros({ archivados: verArchivados }))
       tablerosConsulta.actualizar(() => lista)
       const actual = lista.find((t) => t.num === creado.num) || creado
       setNuevoAbierto(false)
       setNombreNuevo('')
       setDesdeNuevo('')
-      // 7.3 · Crear desde una plantilla (o en blanco) abre directo el editor de la copia.
-      await iniciarEdicion(actual)
+      // 7.3 · Crear desde una plantilla (o en blanco) abre el editor; en el celular solo se muestra.
+      if (esMovil) {
+        setTableroNum(actual.num)
+        setPaginaId(actual.conf?.paginas?.[0]?.id || null)
+        setFiltros(filtrosDelTablero(actual))
+      } else {
+        await iniciarEdicion(actual)
+      }
     } catch {
       setErrorNuevo('No se pudo crear el tablero.')
     } finally {
@@ -909,6 +1088,7 @@ export function AnaliticaPage() {
   }, [editando, sucio, navigate, location.pathname, location.search])
 
   const puedeEditar = ['ADMIN', 'SUPER'].includes(rol)
+  const puedeEnviar = ['ADMIN', 'SUPER', 'ANALISTA'].includes(rol)
   const nTableros = tablerosOrg.length
   const eyebrow = tablerosConsulta.estado === 'listo'
     ? [organizacion, `${nTableros} ${nTableros === 1 ? 'tablero' : 'tableros'}`].filter(Boolean).join(' · ')
@@ -975,6 +1155,10 @@ export function AnaliticaPage() {
           onSelect={seleccionarTablero}
           abierta={listaAbierta}
           alCerrar={() => setListaAbierta(false)}
+          archivados={verArchivados}
+          alAlternarArchivados={() => setVerArchivados((v) => !v)}
+          alAccion={accionTablero}
+          puedeEditar={puedeEditar}
         />
         <section className="ui-analitica__vista">
           <div className="ui-analitica__panel">
@@ -993,15 +1177,23 @@ export function AnaliticaPage() {
             alCambiarFiltros={cambiarFiltros}
             alQuitarCruzado={() => setCruzado(null)}
             alExportar={exportar}
-            alRefrescar={consulta.refrescar}
+            alRefrescar={actualizarAhora}
             alVerVersiones={verVersiones}
+            alEnviar={() => setModalCorreo(tablero)}
+            alPredeterminar={() => cambiarPredeterminado(tablero)}
+            alArchivar={() => archivarTablero(tablero)}
             generado={generado}
             actualizando={consulta.estado === 'cargando' && !datosPagina}
             puedeEditar={puedeEditar}
+            puedeEnviar={puedeEnviar}
             editando={editando}
             alEditar={() => iniciarEdicion()}
           />
-          {aviso && <div className="ui-analitica__aviso" role="status">{aviso}</div>}
+          {aviso && (typeof aviso === 'string' ? (
+            <div className="ui-analitica__aviso ui-analitica__aviso--ok" role="status">{aviso}</div>
+          ) : (
+            <div className="ui-analitica__aviso" role="alert">{aviso.texto}</div>
+          ))}
           {errorEditor && <div className="ui-analitica__aviso" role="alert">{errorEditor}</div>}
           {consulta.error && !datosPagina ? (
             <EstadoError reintentar={consulta.refrescar} />
@@ -1048,7 +1240,31 @@ export function AnaliticaPage() {
           </div>
         </section>
       </Card>
-      {impresion && <Impresion {...impresion} hallazgos={hallazgos} />}
+      {impresion && (
+        <Impresion
+          {...impresion}
+          ref={impresionRef}
+          hallazgos={hallazgos}
+          captura={impresion.modo === 'captura'}
+        />
+      )}
+      {modalCorreo && (
+        <ModalCorreoTablero
+          tablero={modalCorreo}
+          paginas={paginas.length}
+          alCerrar={() => setModalCorreo(null)}
+          alEnviar={enviarTableroPorCorreo}
+        />
+      )}
+      {modalEnvios && (
+        <ModalEnviosTablero
+          tablero={modalEnvios}
+          envios={enviosHistorial}
+          cargando={cargandoEnvios}
+          error={errorEnvios}
+          alCerrar={() => setModalEnvios(null)}
+        />
+      )}
       {configAbierta && tablero && borrador && (
         <Modal
           titulo="Configurar tablero"
@@ -1065,13 +1281,12 @@ export function AnaliticaPage() {
                 label="Periodo por omisión"
                 value={borrador.filtros?.periodo || '7d'}
                 onChange={(valor) => cambiarFiltrosTablero({ periodo: valor })}
-                options={PERIODOS.filter(([valor]) => valor !== 'personalizado').map(([value, label]) => ({ value, label }))}
-              />
-              <Desplegable
-                label="Variable por omisión"
-                value={borrador.filtros?.variable ?? 'TEMP'}
-                onChange={(valor) => cambiarFiltrosTablero({ variable: valor })}
-                options={VARIABLES.map(([value, label]) => ({ value, label }))}
+                options={[
+                  ...PERIODOS_BARRA.map(([value, label]) => ({ value, label })),
+                  ...(PERIODOS_BARRA.some(([value]) => value === (borrador.filtros?.periodo || '7d'))
+                    ? []
+                    : [{ value: borrador.filtros?.periodo || '7d', label: 'Personalizado (heredado)' }]),
+                ]}
               />
             </div>
             {errorConfig && <p className="ui-analitica__error" role="alert">{errorConfig}</p>}
@@ -1082,7 +1297,6 @@ export function AnaliticaPage() {
               <Button variant="secondary" size="sm" icon="history" onClick={() => { setConfigAbierta(false); verVersiones() }}>
                 Versiones
               </Button>
-              <Button variant="secondary" size="sm" icon="trash-2" onClick={eliminarTableroActual}>Eliminar tablero</Button>
             </div>
           </div>
         </Modal>

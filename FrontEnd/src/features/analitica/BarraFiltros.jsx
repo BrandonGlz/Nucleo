@@ -5,8 +5,9 @@ import { Desplegable } from '../../components/Desplegable'
 import { Modal } from '../../components/Modal'
 import { MenuAcciones } from '../../components/MenuAcciones'
 import { useSalida } from '../../hooks/useSalida'
+import { useEsMovil } from '../../hooks/useMenuMovil'
 import { haceCuanto, periodo as periodoTexto } from '../../utils/formato'
-import { PERIODOS_BARRA, VARIABLES, rangoDePeriodo } from './datos'
+import { PERIODOS_BARRA, rangoDePeriodo } from './datos'
 
 function Opciones({ todos, options, value, onChange }) {
   return (
@@ -136,7 +137,6 @@ function HojaFiltros({
   filtros,
   areas,
   dispositivos,
-  variablePorDefecto,
   cruzado,
   etiquetaCruzado,
   alCambiarFiltros,
@@ -145,7 +145,6 @@ function HojaFiltros({
 }) {
   if (!abierto && !saliendo) return null
   const dispos = dispositivos.filter((d) => !filtros.areas.length || filtros.areas.includes(d.area))
-  const variableActiva = Boolean(filtros.variable && filtros.variable !== variablePorDefecto)
   return (
     <div className={`ui-analitica__hoja${saliendo ? ' is-saliendo' : ''}`} role="dialog" aria-modal="true" aria-label="Filtros">
       <button type="button" className="ui-analitica__hoja-fondo" aria-label="Cerrar filtros" onClick={cerrar} />
@@ -171,27 +170,6 @@ function HojaFiltros({
             <h4>Dispositivos</h4>
             <div className="ui-analitica__opciones" role="listbox" aria-label="Dispositivos" aria-multiselectable="true">
               <Opciones todos="Todos" options={dispos.map((d) => ({ value: d.num, label: d.nombre }))} value={filtros.dispositivos} onChange={(valor) => alCambiarFiltros({ dispositivos: valor })} />
-            </div>
-          </section>
-          <section className="ui-analitica__hoja-grupo">
-            <h4>Variable</h4>
-            <div className="ui-analitica__opciones" role="listbox" aria-label="Variable">
-              {VARIABLES.map(([value, label]) => {
-                const elegido = (filtros.variable || '') === value
-                return (
-                  <button
-                    key={value || 'todas'}
-                    type="button"
-                    role="option"
-                    aria-selected={elegido || (!variableActiva && value === variablePorDefecto)}
-                    className={`ui-analitica__opcion${elegido ? ' is-elegida' : ''}`}
-                    onClick={() => alCambiarFiltros({ variable: value })}
-                  >
-                    <span>{label}</span>
-                    {elegido && <Check size={16} />}
-                  </button>
-                )
-              })}
             </div>
           </section>
         </div>
@@ -220,12 +198,17 @@ export function BarraFiltros({
   alExportar,
   alRefrescar,
   alVerVersiones,
+  alEnviar,
+  alPredeterminar,
+  alArchivar,
   generado,
   actualizando,
   puedeEditar = false,
+  puedeEnviar = false,
   editando = false,
   alEditar,
 }) {
+  const esMovil = useEsMovil()
   const [rangoAbierto, setRangoAbierto] = useState(false)
   const [hojaAbierta, setHojaAbierta] = useState(false)
   const salidaHoja = useSalida(hojaAbierta)
@@ -244,9 +227,7 @@ export function BarraFiltros({
   }, [hojaAbierta])
   const areasSeleccionadas = filtros.areas.map((num) => areas.find((a) => a.num === num)?.nombre).filter(Boolean)
   const dispositivosFiltrados = dispositivos.filter((d) => !filtros.areas.length || filtros.areas.includes(d.area))
-  const variablePorDefecto = tablero?.conf?.filtros?.variable || 'TEMP'
-  const variableActiva = Boolean(filtros.variable && filtros.variable !== variablePorDefecto)
-  const filtrosActivos = (filtros.areas.length ? 1 : 0) + (filtros.dispositivos.length ? 1 : 0) + (variableActiva ? 1 : 0) + (cruzado ? 1 : 0)
+  const filtrosActivos = (filtros.areas.length ? 1 : 0) + (filtros.dispositivos.length ? 1 : 0) + (cruzado ? 1 : 0)
   const nombreDimension = { area: 'Área', dispositivo: 'Dispositivo', variable: 'Variable', nivel: 'Nivel', estado: 'Estado', tipo: 'Tipo' }[cruzado?.dimension] || 'Filtro'
   const textoCruzado = cruzado ? `${nombreDimension}: ${etiquetaCruzado || cruzado.valor}` : ''
   // 7.4 · El deslizable solo muestra los tres periodos de la interfaz. Los periodos viejos
@@ -258,6 +239,42 @@ export function BarraFiltros({
     : rangoActual
       ? periodoTexto(rangoActual.inicio, rangoActual.fin)
       : 'Personalizado'
+  const esPlantilla = Boolean(tablero?.es_plantilla)
+  const archivado = Boolean(tablero && !tablero.activo)
+  const accionesTablero = [
+    puedeEditar && !archivado && !esMovil && {
+      label: esPlantilla ? 'Duplicar para editar' : 'Personalizar',
+      icon: esPlantilla ? 'copy' : 'sliders-horizontal',
+      onClick: alEditar,
+    },
+    puedeEnviar && !esPlantilla && !archivado && {
+      label: 'Enviar por correo',
+      icon: 'send',
+      onClick: alEnviar,
+    },
+    { label: 'Actualizar ahora', icon: 'refresh-cw', onClick: alRefrescar },
+    puedeEditar && !esPlantilla && !archivado && {
+      label: tablero?.predeterminado ? 'Ya es el predeterminado' : 'Hacer predeterminado',
+      icon: 'star',
+      disabled: Boolean(tablero?.predeterminado),
+      onClick: alPredeterminar,
+    },
+    { label: 'Ver versiones', icon: 'history', onClick: alVerVersiones },
+  ].filter(Boolean)
+  const accionArchivar = puedeEditar && !esPlantilla && !archivado
+    ? { label: 'Archivar tablero', icon: 'circle-x', peligro: true, onClick: alArchivar }
+    : null
+  const accionesMenu = [
+    { seccion: 'Tablero' },
+    ...accionesTablero,
+    ...(accionArchivar ? [{ seccion: 'Archivo' }, accionArchivar] : []),
+  ]
+  const accionesMovil = [
+    { seccion: 'Descargas' },
+    { label: 'Imagen de esta página (PNG)', icon: 'image', onClick: () => alExportar('png') },
+    { label: 'PDF de todas las páginas', icon: 'file-text', onClick: () => alExportar('pdf') },
+    ...accionesMenu,
+  ]
   return (
     <>
       <div className={`ui-analitica__barra${cruzado ? ' is-cruzado' : ''}`}>
@@ -273,15 +290,16 @@ export function BarraFiltros({
             onClick={alAlternarLista}
           />
           {tablero ? (
-            <div className="ui-analitica__tablero-bar">
+            <div className="ui-analitica__tablero-bar" title={tablero.version ? `${tablero.nombre} · Versión ${tablero.version}` : tablero.nombre}>
               <Desplegable
                 size="sm"
                 icon="layout-dashboard"
                 value={tablero.num}
                 onChange={(num) => alCambiarTablero(tableros.find((t) => t.num === Number(num)))}
-                options={tableros.map((t) => ({ value: t.num, label: t.nombre }))}
+                options={tableros.filter((t) => t.activo || t.num === tablero.num).map((t) => ({ value: t.num, label: t.nombre }))}
                 placeholder="Tablero"
               />
+              {tablero.version ? <Badge tone="neutral" className="ui-analitica__version-badge">Versión {tablero.version}</Badge> : null}
             </div>
           ) : null}
           <div className="ui-analitica__periodo">
@@ -322,16 +340,6 @@ export function BarraFiltros({
             value={filtros.dispositivos}
             onChange={(valor) => alCambiarFiltros({ dispositivos: valor })}
           />
-          <div className="ui-analitica__variable">
-            <Desplegable
-              size="sm"
-              icon="activity"
-              value={filtros.variable || ''}
-              onChange={(valor) => alCambiarFiltros({ variable: valor })}
-              options={VARIABLES.map(([value, label]) => ({ value, label }))}
-              placeholder="Variable"
-            />
-          </div>
           {areasSeleccionadas.length > 0 && (
             <Badge tone="neutral" className="ui-analitica__resumen-filtros">Áreas: {areasSeleccionadas.length}</Badge>
           )}
@@ -355,33 +363,36 @@ export function BarraFiltros({
             <MenuAcciones
               label="Más acciones de Analítica"
               icon="ellipsis"
-              items={[
-                { label: 'Versiones', icon: 'history', onClick: alVerVersiones },
-                { label: 'Actualizar', icon: 'history', onClick: alRefrescar },
-                { label: 'Imagen de esta página (PNG)', icon: 'download', onClick: () => alExportar('png') },
-                { label: 'PDF de todas las páginas', icon: 'file-text', onClick: () => alExportar('pdf') },
-              ]}
+              items={accionesMovil}
             />
           </div>
         </div>
         {!editando && (
           <div className="ui-analitica__barra-grupo ui-analitica__barra-acciones">
-            {puedeEditar && (
-              <Button className="ui-analitica__editar" variant="secondary" size="sm" icon="pencil" aria-label={tablero?.es_plantilla ? 'Duplicar para editar' : 'Editar'} title={tablero?.es_plantilla ? 'Duplicar para editar' : 'Editar'} onClick={alEditar}>
-                {tablero?.es_plantilla ? 'Duplicar para editar' : 'Editar'}
-              </Button>
-            )}
             <span className="ui-analitica__actualizado">{actualizando ? 'Actualizando…' : generado ? `Actualizado ${haceCuanto(generado).toLowerCase()}` : 'Cargando…'}</span>
-            <IconButton icon="history" label="Actualizar" variant="secondary" size="sm" onClick={alRefrescar} />
-            <MenuAcciones
-              texto="Exportar"
-              icon="download"
-              label="Exportar Analítica"
-              items={[
-                { label: 'Imagen de esta página (PNG)', icon: 'download', onClick: () => alExportar('png') },
-                { label: 'PDF de todas las páginas', icon: 'file-text', onClick: () => alExportar('pdf') },
-              ]}
-            />
+            <Button
+              className="ui-analitica__descarga"
+              variant="secondary"
+              size="sm"
+              icon="image"
+              aria-label="Descargar PNG de esta página"
+              title="Descargar PNG de esta página"
+              onClick={() => alExportar('png')}
+            >
+              <span className="ui-analitica__descarga-texto">PNG</span>
+            </Button>
+            <Button
+              className="ui-analitica__descarga"
+              variant="secondary"
+              size="sm"
+              icon="file-text"
+              aria-label="Descargar PDF de todas las páginas"
+              title="Descargar PDF de todas las páginas"
+              onClick={() => alExportar('pdf')}
+            >
+              <span className="ui-analitica__descarga-texto">PDF</span>
+            </Button>
+            <MenuAcciones label="Opciones del tablero" items={accionesMenu} />
           </div>
         )}
       </div>
@@ -398,7 +409,6 @@ export function BarraFiltros({
         filtros={filtros}
         areas={areas}
         dispositivos={dispositivos}
-        variablePorDefecto={variablePorDefecto}
         cruzado={cruzado}
         etiquetaCruzado={textoCruzado}
         alCambiarFiltros={alCambiarFiltros}

@@ -95,7 +95,7 @@ class TarjetasTests(PruebaBase):
             "kpi",
             {
                 "indicador": "alertas",
-                "variable": "filtro",
+                "variable": "todas",
                 "nivel": "",
                 "comparar": False,
                 "sparkline": True,
@@ -171,7 +171,7 @@ class TarjetasTests(PruebaBase):
             "ranking",
             {
                 "metrica": "alertas",
-                "variable": "filtro",
+                "variable": "todas",
                 "por": "dispositivo",
                 "sentido": "peores",
                 "n": 5,
@@ -180,6 +180,32 @@ class TarjetasTests(PruebaBase):
         self.assertEqual(len(ranking["filas"]), 1)
         self.assertEqual(ranking["filas"][0]["valor"], 3)
         self.assertEqual(ranking["filas"][0]["dimension_valor"], self.e.dispositivo.num)
+
+    def test_barras_y_ranking_con_todas_las_variables(self):
+        barras = self._calcular(
+            "barras",
+            {
+                "metrica": "lecturas",
+                "variable": "todas",
+                "por": "area",
+                "orientacion": "horizontal",
+                "orden": "desc",
+                "limite": 10,
+            },
+        )
+        self.assertGreater(sum(barra["valor"] for barra in barras["barras"]), 0)
+
+        ranking = self._calcular(
+            "ranking",
+            {
+                "metrica": "lecturas",
+                "variable": "todas",
+                "por": "dispositivo",
+                "sentido": "peores",
+                "n": 5,
+            },
+        )
+        self.assertGreater(sum(fila["valor"] for fila in ranking["filas"]), 0)
 
     def test_matriz_dona_y_dispersion(self):
         matriz = self._calcular(
@@ -261,7 +287,7 @@ class TarjetasTests(PruebaBase):
                 "tipo": "tendencia",
                 "titulo": "Origen",
                 "opciones": {
-                    "variable": "filtro",
+                    "variable": "TEMP",
                     "estadistico": "promedio",
                     "agrupar": "total",
                     "estilo": "linea",

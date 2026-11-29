@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { EmptyState } from '../../design-system/componentes/index.js'
 import { Tarjeta } from './Tarjeta'
+import { LIMITES, TIPOS } from './catalogo'
 
 export function Lienzo({
   pagina,
@@ -24,11 +25,18 @@ export function Lienzo({
   alRedimensionarTarjeta,
   alQuitarTarjeta,
   alValidarTarjeta,
+  previsualizacion = null,
+  alPrevisualizar,
+  alTerminarPrevisualizacion,
+  tipoArrastre = null,
+  alSoltarTipo,
+  alCancelarArrastre,
   impresion = false,
 }) {
   const area = useRef(null)
   const pieRef = useRef(null)
   const [tam, setTam] = useState({ ancho: 0, alto: 0 })
+  const [destino, setDestino] = useState(null)
   const hayPie = Boolean(pie)
   useEffect(() => {
     const nodo = area.current
@@ -48,10 +56,50 @@ export function Lienzo({
     observer.observe(nodo)
     return () => observer.disconnect()
   }, [impresion, hayPie])
-  const paso = { x: tam.ancho ? tam.ancho / 12 : 60, y: tam.alto ? tam.alto / 6 : 40 }
+  const paso = { x: tam.ancho ? tam.ancho / 24 : 30, y: tam.alto ? tam.alto / 12 : 20 }
   const altoTarjeta = (fila) => {
     const alto = tam.alto || 540
-    return Math.round(((alto - 40) / 6) * fila)
+    return Math.round(((alto - 40) / 12) * fila)
+  }
+  const celdaDe = (evento) => {
+    const tipo = tipoArrastre
+    if (!tipo || !TIPOS[tipo]) return null
+    const nodo = evento.currentTarget
+    const rect = nodo.getBoundingClientRect()
+    const estilo = getComputedStyle(nodo)
+    const padL = parseFloat(estilo.paddingLeft) || 0
+    const padT = parseFloat(estilo.paddingTop) || 0
+    const padR = parseFloat(estilo.paddingRight) || 0
+    const padB = parseFloat(estilo.paddingBottom) || 0
+    const gapX = parseFloat(estilo.columnGap) || 0
+    const gapY = parseFloat(estilo.rowGap) || 0
+    const columnas = LIMITES.columnas
+    const filas = LIMITES.filas
+    const cw = (rect.width - padL - padR - gapX * (columnas - 1)) / columnas
+    const ch = (rect.height - padT - padB - gapY * (filas - 1)) / filas
+    if (cw <= 0 || ch <= 0) return null
+    const [w, h] = TIPOS[tipo].minimo
+    const x = Math.max(0, Math.min(columnas - w, Math.floor((evento.clientX - rect.left - padL) / (cw + gapX))))
+    const y = Math.max(0, Math.min(filas - h, Math.floor((evento.clientY - rect.top - padT) / (ch + gapY))))
+    return { x, y, w, h }
+  }
+  const alArrastrarSobre = (evento) => {
+    if (!tipoArrastre) return
+    evento.preventDefault()
+    evento.dataTransfer.dropEffect = 'copy'
+    setDestino(celdaDe(evento))
+  }
+  const alSalirArrastre = (evento) => {
+    if (evento.currentTarget.contains(evento.relatedTarget)) return
+    setDestino(null)
+  }
+  const alSoltar = (evento) => {
+    if (!tipoArrastre) return
+    evento.preventDefault()
+    const celda = celdaDe(evento)
+    setDestino(null)
+    if (celda) alSoltarTipo?.(tipoArrastre, celda.x, celda.y)
+    alCancelarArrastre?.()
   }
   return (
     <div className="ui-analitica__area" ref={area}>
@@ -59,6 +107,9 @@ export function Lienzo({
         ref={innerRef}
         className={`ui-analitica__lienzo${editor ? ' ui-analitica__lienzo--editor' : ''}${impresion ? ' ui-analitica__lienzo--impreso' : ''}`}
         style={tam.ancho ? { '--lienzo-ancho': `${tam.ancho}px`, '--lienzo-alto': `${tam.alto}px` } : undefined}
+        onDragOver={editor ? alArrastrarSobre : undefined}
+        onDragLeave={editor ? alSalirArrastre : undefined}
+        onDrop={editor ? alSoltar : undefined}
       >
         {(pagina?.tarjetas || []).map((tarjeta) => (
           <Tarjeta
@@ -83,10 +134,24 @@ export function Lienzo({
             alRedimensionarTarjeta={alRedimensionarTarjeta}
             alQuitarTarjeta={alQuitarTarjeta}
             alValidarTarjeta={alValidarTarjeta}
+            previsualizacion={previsualizacion?.posiciones?.[tarjeta.id] || null}
+            movida={previsualizacion?.movida === tarjeta.id}
+            alPrevisualizar={alPrevisualizar}
+            alTerminarPrevisualizacion={alTerminarPrevisualizacion}
             paso={paso}
             impresion={impresion}
           />
         ))}
+        {editor && tipoArrastre && destino && (
+          <div
+            className="ui-editor__silueta"
+            aria-hidden
+            style={{
+              gridColumn: `${destino.x + 1} / span ${destino.w}`,
+              gridRow: `${destino.y + 1} / span ${destino.h}`,
+            }}
+          />
+        )}
         {!pagina?.tarjetas?.length && (
           <div className="ui-analitica__lienzo-vacio">
             <EmptyState compact icon="layout-dashboard" title="Tablero sin tarjetas" message="Este tablero todavía no tiene tarjetas." />

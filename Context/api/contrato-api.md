@@ -288,25 +288,45 @@ Analítica (ADMIN, SUPER y ANALISTA leen; ADMIN y SUPER escriben)
 │                                           Predeterminado de la organización (no plantillas)
 ├── POST /tableros-analitica/{num}/restaurar/
 │                                           {"numero"} → crea una versión nueva igual a esa
+├── POST /tableros-analitica/{num}/restaurar-archivo/
+│                                           Devuelve a la lista un tablero archivado (400 si su
+│                                           nombre choca con uno activo)
+├── GET /tableros-analitica/destinatarios/  Usuarios activos de la organización a su
+│                                           alcance [{num, nombre, primer_apellido, correo}]
+├── POST /tableros-analitica/{num}/enviar/  multipart: destinatarios (JSON [num] o repetidos),
+│                                           asunto?, filtros? (JSON) y paginas (1–8 PNG ≤ 5 MB).
+│                                           Valida alcance y destinatarios activos de la organización,
+│                                           manda el correo con la plantilla de Núcleo y registra el
+│                                           intento; devuelve {envio, correos}. ADMIN, SUPER y ANALISTA
+├── GET /tableros-analitica/{num}/envios/   Últimos 10 envíos [{num, fecha, origen,
+│                                           enviado_por_nombre, destinatarios, filtros, resultado,
+│                                           resultado_texto, error, paginas}]
 └── GET /tableros-analitica/{num}/versiones/
                                             [{numero, fecha, creada_por_nombre}]
-                                            En conf: esquema, filtros {periodo, variable} y
-                                            paginas [{id, nombre, tarjetas [{id, tipo, x, y, w,
-                                            h, titulo, opciones, meta?}]}] en una rejilla 12 × 6
+                                            En conf: esquema 2, filtros {periodo} y paginas
+                                            [{id, nombre, tarjetas [{id, tipo, x, y, w, h,
+                                            titulo, opciones, meta?}]}] en una rejilla 24 × 12.
+                                            La variable va en las opciones de cada tarjeta:
+                                            «todas» solo donde suma o promedia variables; en el
+                                            resto es obligatoria (TEMP, HUM o AIRE)
 
 Consultas en vivo de Analítica (ADMIN, SUPER y ANALISTA)
-├── POST /analitica/consulta/               {"tarjetas": [máx. 12], "filtros": {...}, "cruzado": {...}|null}
-│                                           → {generado, periodo {inicio, fin}, previo {inicio, fin},
-│                                              intervalo (15m|1h|1d|1sem), tarjetas: {id: datos|{error}}}
+├── POST /analitica/consulta/               {"tarjetas": [máx. 12], "filtros": {...}, "cruzado": {...}|null,
+│                                           "sin_cache"?} → {generado, periodo {inicio, fin},
+│                                           previo {inicio, fin}, intervalo (15m|1h|1d|1sem),
+│                                           tarjetas: {id: datos|{error}}}
 │                                           Los filtros: periodo hoy|24h|7d|30d|mes|mes_anterior|90d|
 │                                           personalizado; desde y hasta (ISO o AAAA-MM-DD; el «hasta»
 │                                           sin hora incluye el día, fin exclusivo) hasta 366 días;
-│                                           areas [num] y dispositivos [num] visibles; variable
-│                                           ""|TEMP|HUM|AIRE ("" = Todas). Un área o dispositivo
-│                                           ajeno responde 403. Caché 60 s por usuario y consulta.
-│                                           cruzado {dimension: area|dispositivo|variable|nivel|estado,
-│                                           valor, origen?}; el origen es el id de la tarjeta que no
-│                                           se filtra. Un error de una tarjeta no tumba las demás.
+│                                           areas [num] y dispositivos [num] visibles. Un área o
+│                                           dispositivo ajeno responde 403. Caché 60 s por usuario y
+│                                           consulta; sin_cache=true la omite y recalcula.
+│                                           variable ""|TEMP|HUM|AIRE se acepta por compatibilidad con
+│                                           versiones viejas, pero la web ya no la manda: cada tarjeta
+│                                           elige la suya. cruzado {dimension: area|dispositivo|variable|
+│                                           nivel|estado, valor, origen?}; el origen es el id de la
+│                                           tarjeta que no se filtra. Un error de una tarjeta no tumba
+│                                           las demás.
 ├── POST /analitica/consulta/csv/           {"tarjeta": {...}, "filtros": {...}, "cruzado"?} → CSV de
 │                                           esa tarjeta, con BOM y fórmulas neutralizadas; el archivo
 │                                           se llama analitica_<título>_<AAAAMMDD>_<AAAAMMDD>.csv.

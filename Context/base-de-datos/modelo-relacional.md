@@ -35,7 +35,8 @@ usuario ── notificacion_nico, preferencia_avisos_nico (consola de Nico AI)
 formato_reporte ─┬─ version_formato ─── reporte
                  ├─ programacion_reporte (formato_num)
                  └─ area (formato_reporte_num)
-tablero_analitica ─── version_tablero
+tablero_analitica ─┬─ version_tablero
+                   └─ envio_tablero
 
 umbral ── alerta ── notificacion ─┬─ usuario
                                   └─ telefono_push (solo canal PUSH)
@@ -144,6 +145,13 @@ version_tablero
                num, tablero_num (PROTECT), numero (≥ 1), conf JSONB, creada_por (opcional),
                fecha
                UNIQUE (tablero_num, numero)
+               conf: esquema 2, filtros {periodo} y paginas [{id, nombre, tarjetas [{id, tipo, x,
+               y, w, h, titulo, opciones, meta?}]}] en rejilla 24 × 12; la variable va por tarjeta
+envio_tablero  num, tablero_num (CASCADE), fecha (def. now()), origen (MANUAL),
+               enviado_por (opcional, SET NULL), destinatarios JSONB ([{num, nombre}] congelados
+               al enviar), filtros JSONB, resultado (OK, FALLO), error, paginas (def. 0)
+               CHECK origen en MANUAL; CHECK resultado en OK, FALLO
+               ÍNDICE (tablero_num, fecha DESC); la API muestra los 10 más recientes
 programacion_reporte
                num, organizacion_num, area_num (opcional), areas (INTEGER[], vacío = toda la
                organización; varias áreas dejan area_num nula), creada_por, formato_num

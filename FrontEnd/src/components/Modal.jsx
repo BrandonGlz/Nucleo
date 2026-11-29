@@ -11,6 +11,7 @@ export function Modal({
   children,
   acciones,
   autoFocusCancelar = false,
+  textoCancelar = 'Cancelar',
   cerrarConEscape = false,
   tamano = 'mediano',
 }) {
@@ -45,7 +46,7 @@ export function Modal({
         <div className="ui-modal__cuerpo">{children}</div>
         <div className="ui-acciones ui-separado ui-modal__acciones">
           <Button variant="ghost" autoFocus={autoFocusCancelar} onClick={cerrarAnimado}>
-            Cancelar
+            {textoCancelar}
           </Button>
           {acciones}
         </div>

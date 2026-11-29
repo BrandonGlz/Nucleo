@@ -432,7 +432,7 @@ function Contenido({ tarjeta, datos, seleccion, alSeleccionar, hallazgos, genera
   if (datos.bajo_demanda || tarjeta.tipo === 'hallazgos') {
     return <Hallazgos hallazgos={hallazgos} generando={generando} error={errorHallazgos} alGenerar={alGenerar} />
   }
-  if (tarjeta.tipo === 'kpi') return <Kpi datos={datos} compacto={tarjeta.w <= 3} />
+  if (tarjeta.tipo === 'kpi') return <Kpi datos={datos} compacto={tarjeta.w <= 6} />
   if (tarjeta.tipo === 'tendencia') {
     return (
       <View style={{ gap: 2 }}>

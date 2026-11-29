@@ -155,7 +155,11 @@ def kpi(tarjeta, consulta):
 
     if indicador in ("lecturas", "promedio", "minimo", "maximo"):
         info = consulta.info_variable(variable)
-        unidad, decimales = info["unidad"], info["decimales"]
+        unidad, decimales = (
+            ("", 0)
+            if indicador == "lecturas"
+            else (info["unidad"], info["decimales"])
+        )
         actual = consultas.resumen(consulta, variable)[indicador]
         if comparar:
             previo = consultas.resumen(
@@ -195,39 +199,41 @@ def kpi(tarjeta, consulta):
     elif indicador == "alertas":
         unidad, decimales = "", 0
         nivel = opciones.get("nivel") or None
-        actual = consultas.alertas_total(consulta, nivel=nivel)
+        actual = consultas.alertas_total(consulta, nivel=nivel, variable=variable)
         if comparar:
             previo = consultas.alertas_total(
                 consulta,
                 inicio=consulta.previo_inicio,
                 fin=consulta.previo_fin,
                 nivel=nivel,
+                variable=variable,
             )
         if con_sparkline:
-            puntos = consultas.serie_alertas(consulta, nivel=nivel)
+            puntos = consultas.serie_alertas(consulta, nivel=nivel, variable=variable)
             sparkline = _puntos(puntos, 0) if puntos else None
         sentido = "menor"
     elif indicador == "alertas_pendientes":
         unidad, decimales = "", 0
-        actual = consultas.alertas_total(consulta, estado="PENDIENTE")
+        actual = consultas.alertas_total(consulta, estado="PENDIENTE", variable=variable)
         if comparar:
             previo = consultas.alertas_total(
                 consulta,
                 inicio=consulta.previo_inicio,
                 fin=consulta.previo_fin,
                 estado="PENDIENTE",
+                variable=variable,
             )
         if con_sparkline:
-            puntos = consultas.serie_alertas(consulta, estado="PENDIENTE")
+            puntos = consultas.serie_alertas(consulta, estado="PENDIENTE", variable=variable)
             sparkline = _puntos(puntos, 0) if puntos else None
         sentido = "menor"
     elif indicador == "tiempo_atencion":
         unidad, decimales = "min", 0
-        gestion = consultas.gestion_atencion(consulta)
+        gestion = consultas.gestion_atencion(consulta, variable=variable)
         actual = gestion["tiempo_medio_min"]
         if comparar:
             previo = consultas.gestion_atencion(
-                consulta, consulta.previo_inicio, consulta.previo_fin
+                consulta, consulta.previo_inicio, consulta.previo_fin, variable=variable
             )["tiempo_medio_min"]
         sentido = "menor"
     else:
@@ -354,10 +360,10 @@ def medidor(tarjeta, consulta):
 
 
 def _variable_metrica(tarjeta, consulta):
-    metrica = tarjeta["opciones"]["metrica"]
     if tarjeta["opciones"].get("por") == "variable":
         return None
-    if metrica in ("disponibilidad", "tiempo_atencion", "alertas"):
+    # Alertas y atención sí aceptan una variable fija; disponibilidad no la usa.
+    if tarjeta["opciones"]["metrica"] == "disponibilidad":
         return None
     return consulta.variable_efectiva(tarjeta)
 
@@ -620,7 +626,8 @@ def mapa_calor(tarjeta, consulta):
     """Hora del día por día de la semana, en la zona del servidor."""
     opciones = tarjeta["opciones"]
     if opciones.get("alertas"):
-        datos = consultas.mapa_calor_alertas(consulta)
+        variable = consulta.variable_efectiva(tarjeta)
+        datos = consultas.mapa_calor_alertas(consulta, variable=variable)
         unidad, decimales = "", 0
         sin_datos = not any(valor for fila in datos["valores"] for valor in fila)
     else:

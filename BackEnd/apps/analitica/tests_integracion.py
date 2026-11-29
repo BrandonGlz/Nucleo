@@ -44,7 +44,7 @@ class VariacionYCruzadoTests(PruebaBase):
         datos.update(filtros_datos or {})
         return filtros.resolver_filtros(self.e.admin, datos, cruzado)
 
-    def _kpi(self, indicador="promedio", variable="filtro"):
+    def _kpi(self, indicador="promedio", variable="TEMP"):
         return catalogo.validar_tarjeta(
             {
                 "id": "t1",
@@ -68,21 +68,21 @@ class VariacionYCruzadoTests(PruebaBase):
         self.assertEqual(datos["variacion"]["pct"], 100.0)
         self.assertEqual(datos["variacion"]["sentido"], "sube")
 
-    def test_variable_filtro_y_variable_fija(self):
+    def test_la_variable_de_la_tarjeta_manda_sobre_el_filtro_global(self):
         filtro = self._consulta({"variable": "HUM"})
-        self.assertEqual(tarjetas.calcular(self._kpi(), filtro)["valor"], 60.0)
-        fija = tarjetas.calcular(self._kpi(variable="TEMP"), filtro)
-        self.assertEqual(fija["valor"], 20.0)
+        self.assertEqual(tarjetas.calcular(self._kpi(variable="TEMP"), filtro)["valor"], 20.0)
+        self.assertEqual(tarjetas.calcular(self._kpi(variable="HUM"), filtro)["valor"], 60.0)
 
     def test_filtro_cruzado_en_una_tarjeta_con_datos(self):
         consulta = self._consulta(
             {},
             {"dimension": "variable", "valor": "HUM", "origen": "origen"},
         )
-        no_origen = tarjetas.calcular(self._kpi(), consulta)
-        self.assertEqual(no_origen["valor"], 60.0)
-        origen = tarjetas.calcular({**self._kpi(), "id": "origen"}, consulta)
-        self.assertEqual(origen["valor"], 20.0)
+        tarjeta = self._kpi(indicador="lecturas", variable="todas")
+        no_origen = tarjetas.calcular(tarjeta, consulta)
+        self.assertEqual(no_origen["valor"], 1)
+        origen = tarjetas.calcular({**tarjeta, "id": "origen"}, consulta)
+        self.assertEqual(origen["valor"], 2)
 
     def test_el_periodo_anterior_de_la_tendencia_se_alinea(self):
         tarjeta = catalogo.validar_tarjeta(

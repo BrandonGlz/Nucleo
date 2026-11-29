@@ -1,4 +1,3 @@
-import { guardarArchivo } from '../../services/seguridad'
 import fuente400 from '../../design-system/fuentes/PlusJakartaSans-400.woff2?url'
 import fuente500 from '../../design-system/fuentes/PlusJakartaSans-500.woff2?url'
 import fuente600 from '../../design-system/fuentes/PlusJakartaSans-600.woff2?url'
@@ -56,7 +55,8 @@ function estilosEnLinea(origen, destino) {
   }
 }
 
-export async function exportarPng(nodo, nombre = 'analitica.png') {
+// Genera el PNG de un nodo (lienzo o página con su cabecera) sin descargarlo.
+export async function generarPng(nodo) {
   if (!nodo) throw new Error('No hay un lienzo para exportar.')
   await document.fonts?.ready
   const ancho = Math.round(nodo.getBoundingClientRect().width)
@@ -78,29 +78,24 @@ export async function exportarPng(nodo, nombre = 'analitica.png') {
   envoltorio.appendChild(clon)
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${ancho}" height="${alto}" viewBox="0 0 ${ancho} ${alto}"><style>${estilos}</style><foreignObject x="0" y="0" width="${ancho}" height="${alto}">${new XMLSerializer().serializeToString(envoltorio)}</foreignObject></svg>`
   const url = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`
-  try {
-    const imagen = new Image()
-    imagen.decoding = 'async'
-    await new Promise((resolver, rechazar) => {
-      imagen.onload = resolver
-      imagen.onerror = () => rechazar(new Error('No se pudo dibujar el lienzo para PNG.'))
-      imagen.src = url
-    })
-    const canvas = document.createElement('canvas')
-    canvas.width = ancho * 2
-    canvas.height = alto * 2
-    const contexto = canvas.getContext('2d')
-    contexto.scale(2, 2)
-    contexto.drawImage(imagen, 0, 0, ancho, alto)
-    const salida = await new Promise((resolver, rechazar) => {
-      canvas.toBlob((resultado) => (resultado ? resolver(resultado) : rechazar(new Error('El navegador no pudo generar el PNG.'))), 'image/png')
-    })
-    guardarArchivo(salida, nombre)
-    return salida
-  } finally {
-    // La URL es un data URL: no hay objeto que revocar.
-  }
+  const imagen = new Image()
+  imagen.decoding = 'async'
+  await new Promise((resolver, rechazar) => {
+    imagen.onload = resolver
+    imagen.onerror = () => rechazar(new Error('No se pudo dibujar el lienzo para PNG.'))
+    imagen.src = url
+  })
+  const canvas = document.createElement('canvas')
+  canvas.width = ancho * 2
+  canvas.height = alto * 2
+  const contexto = canvas.getContext('2d')
+  contexto.scale(2, 2)
+  contexto.drawImage(imagen, 0, 0, ancho, alto)
+  return new Promise((resolver, rechazar) => {
+    canvas.toBlob((resultado) => (resultado ? resolver(resultado) : rechazar(new Error('El navegador no pudo generar el PNG.'))), 'image/png')
+  })
 }
+
 
 export function nombrePng(tablero, pagina) {
   const limpiar = (texto) => String(texto || 'analitica').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')

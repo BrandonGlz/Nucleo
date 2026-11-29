@@ -2,7 +2,7 @@
 
 from rest_framework import serializers
 
-from apps.analitica.models import TableroAnalitica, VersionTablero
+from apps.analitica.models import EnvioTablero, TableroAnalitica, VersionTablero
 
 
 class VersionTableroSerializer(serializers.ModelSerializer):
@@ -74,3 +74,29 @@ class SolicitudTableroSerializer(SolicitudCambioTableroSerializer):
 
 class SolicitudRestaurarSerializer(serializers.Serializer):
     numero = serializers.IntegerField(min_value=1)
+
+
+class EnvioTableroSerializer(serializers.ModelSerializer):
+    """Un intento de envío con los nombres congelados al momento de mandarlo."""
+
+    enviado_por_nombre = serializers.SerializerMethodField()
+    resultado_texto = serializers.CharField(source="get_resultado_display", read_only=True)
+
+    class Meta:
+        model = EnvioTablero
+        fields = [
+            "num",
+            "fecha",
+            "origen",
+            "enviado_por_nombre",
+            "destinatarios",
+            "filtros",
+            "resultado",
+            "resultado_texto",
+            "error",
+            "paginas",
+        ]
+        read_only_fields = fields
+
+    def get_enviado_por_nombre(self, envio):
+        return envio.enviado_por.get_full_name() if envio.enviado_por_id else ""

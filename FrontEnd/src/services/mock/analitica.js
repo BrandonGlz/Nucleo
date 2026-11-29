@@ -2,6 +2,7 @@
 // Context/api/contrato-api.md para que la pantalla se pruebe sin backend.
 import { ApiError } from '../api/client'
 import * as db from './datos'
+import { usuarios as usuariosDelMock } from './handlers'
 
 const esperar = (signal) =>
   new Promise((resolver, rechazar) => {
@@ -38,25 +39,26 @@ const META_TIEMPO = { valor: 30, sentido: 'menor', tolerancia: 5 }
 const META_ALERTAS = { valor: 10, sentido: 'menor', tolerancia: 5 }
 
 function tarjeta(id, tipo, x, y, w, h, titulo, opciones, meta) {
-  return { id, tipo, x, y, w, h, titulo, opciones, ...(meta ? { meta } : {}) }
+  // Las plantillas del mock usan la rejilla fina 24 × 12 del esquema 2.
+  return { id, tipo, x: x * 2, y: y * 2, w: w * 2, h: h * 2, titulo, opciones, ...(meta ? { meta } : {}) }
 }
-const kpi = (id, x, y, w, titulo, indicador, variable = 'filtro', meta) =>
+const kpi = (id, x, y, w, titulo, indicador, variable = 'todas', meta) =>
   tarjeta(id, 'kpi', x, y, w, 1, titulo, { indicador, variable, nivel: '', comparar: true, sparkline: true }, meta)
 const tendencia = (id, x, y, w, h, titulo, variable, agrupar = 'total', umbrales = true) =>
   tarjeta(id, 'tendencia', x, y, w, h, titulo, { variable, estadistico: 'promedio', agrupar, estilo: 'linea', comparar: true, umbrales })
 const barras = (id, x, y, w, h, titulo, metrica, variable, por, meta) =>
   tarjeta(id, 'barras', x, y, w, h, titulo, { metrica, variable, por, orientacion: 'horizontal', orden: 'desc', limite: 10 }, meta)
 const paginaConf = (id, nombre, tarjetas) => ({ id, nombre, tarjetas })
-const conf = (periodo, paginas) => ({ esquema: 1, filtros: { periodo, variable: 'TEMP' }, paginas })
+const conf = (periodo, paginas) => ({ esquema: 2, filtros: { periodo }, paginas })
 
 function plantillaEjecutivo() {
   return conf('30d', [
     paginaConf('p1', 'Resumen', [
-      kpi('t1', 0, 0, 3, 'Cumplimiento', 'cumplimiento', 'filtro', META_CUMPLIMIENTO),
-      kpi('t2', 3, 0, 2, 'Disponibilidad', 'disponibilidad', 'filtro', META_DISPONIBILIDAD),
-      kpi('t3', 5, 0, 2, 'Alertas', 'alertas', 'filtro', META_ALERTAS),
-      kpi('t4', 7, 0, 2, 'Tiempo de atención', 'tiempo_atencion', 'filtro', META_TIEMPO),
-      kpi('t5', 9, 0, 3, 'Dispositivos en línea', 'dispositivos_en_linea'),
+      kpi('t1', 0, 0, 3, 'Cumplimiento', 'cumplimiento', 'todas', META_CUMPLIMIENTO),
+      kpi('t2', 3, 0, 2, 'Disponibilidad', 'disponibilidad', 'TEMP', META_DISPONIBILIDAD),
+      kpi('t3', 5, 0, 2, 'Alertas', 'alertas', 'todas', META_ALERTAS),
+      kpi('t4', 7, 0, 2, 'Tiempo de atención', 'tiempo_atencion', 'TEMP', META_TIEMPO),
+      kpi('t5', 9, 0, 3, 'Dispositivos en línea', 'dispositivos_en_linea', 'TEMP'),
       tendencia('t6', 0, 1, 8, 3, 'Temperatura por área', 'TEMP', 'area'),
       tarjeta('t7', 'alertas_dona', 8, 1, 4, 3, 'Alertas por estado', { por: 'estado' }),
       barras('t8', 0, 4, 6, 2, 'Cumplimiento por área', 'cumplimiento', 'TEMP', 'area', META_CUMPLIMIENTO),
@@ -95,13 +97,13 @@ function plantillaAmbiental() {
 function plantillaAlertas() {
   return conf('30d', [
     paginaConf('p1', 'Alertas', [
-      kpi('t1', 0, 0, 4, 'Alertas', 'alertas', 'filtro', META_ALERTAS),
+      kpi('t1', 0, 0, 4, 'Alertas', 'alertas', 'todas', META_ALERTAS),
       kpi('t2', 4, 0, 4, 'Alertas pendientes', 'alertas_pendientes'),
-      kpi('t3', 8, 0, 4, 'Tiempo de atención', 'tiempo_atencion', 'filtro', META_TIEMPO),
+      kpi('t3', 8, 0, 4, 'Tiempo de atención', 'tiempo_atencion', 'TEMP', META_TIEMPO),
       tarjeta('t4', 'barras_apiladas', 0, 1, 8, 3, 'Alertas por estado y día', { serie: 'alertas_estado', por: 'dia', porcentaje: false }),
       tarjeta('t5', 'alertas_dona', 8, 1, 4, 3, 'Alertas por nivel', { por: 'nivel' }),
       tarjeta('t6', 'tiempo_atencion', 0, 4, 4, 2, 'Tiempo de atención por área', { por: 'area' }, META_TIEMPO),
-      tarjeta('t7', 'ranking', 4, 4, 4, 2, 'Dispositivos con más alertas', { metrica: 'alertas', variable: 'filtro', por: 'dispositivo', sentido: 'peores', n: 5 }),
+      tarjeta('t7', 'ranking', 4, 4, 4, 2, 'Dispositivos con más alertas', { metrica: 'alertas', variable: 'todas', por: 'dispositivo', sentido: 'peores', n: 5 }),
       tarjeta('t8', 'mapa_calor', 8, 4, 4, 2, 'Alertas por hora y día', { variable: 'TEMP', estadistico: 'promedio', alertas: true }),
     ]),
   ])
@@ -109,11 +111,11 @@ function plantillaAlertas() {
 function plantillaOperacion() {
   return conf('7d', [
     paginaConf('p1', 'Operación', [
-      kpi('t1', 0, 0, 4, 'Dispositivos en línea', 'dispositivos_en_linea'),
-      kpi('t2', 4, 0, 4, 'Disponibilidad', 'disponibilidad', 'filtro', META_DISPONIBILIDAD),
+      kpi('t1', 0, 0, 4, 'Dispositivos en línea', 'dispositivos_en_linea', 'TEMP'),
+      kpi('t2', 4, 0, 4, 'Disponibilidad', 'disponibilidad', 'TEMP', META_DISPONIBILIDAD),
       kpi('t3', 8, 0, 4, 'Lecturas', 'lecturas'),
       tarjeta('t4', 'disponibilidad', 0, 1, 8, 5, 'Disponibilidad por dispositivo', { limite: 10, orden: 'asc' }, META_DISPONIBILIDAD),
-      tarjeta('t5', 'medidor', 8, 1, 4, 2, 'Disponibilidad', { indicador: 'disponibilidad', variable: 'filtro' }, META_DISPONIBILIDAD),
+      tarjeta('t5', 'medidor', 8, 1, 4, 2, 'Disponibilidad', { indicador: 'disponibilidad', variable: 'TEMP' }, META_DISPONIBILIDAD),
       tarjeta('t6', 'barras_apiladas', 8, 3, 4, 3, 'Lecturas dentro de rango', { serie: 'lecturas_rango', por: 'dia', porcentaje: false }),
     ]),
   ])
@@ -132,13 +134,13 @@ function tableroOrganizacion() {
     fecha_creacion: '2026-11-20T18:00:00Z',
     conf: conf('7d', [
       paginaConf('p1', 'Resumen', [
-        kpi('m1', 0, 0, 3, 'Cumplimiento', 'cumplimiento', 'filtro', META_CUMPLIMIENTO),
-        kpi('m2', 3, 0, 3, 'Disponibilidad', 'disponibilidad', 'filtro', META_DISPONIBILIDAD),
-        kpi('m3', 6, 0, 3, 'Alertas', 'alertas', 'filtro', META_ALERTAS),
-        kpi('m4', 9, 0, 3, 'Tiempo de atención', 'tiempo_atencion', 'filtro', META_TIEMPO),
+        kpi('m1', 0, 0, 3, 'Cumplimiento', 'cumplimiento', 'todas', META_CUMPLIMIENTO),
+        kpi('m2', 3, 0, 3, 'Disponibilidad', 'disponibilidad', 'TEMP', META_DISPONIBILIDAD),
+        kpi('m3', 6, 0, 3, 'Alertas', 'alertas', 'todas', META_ALERTAS),
+        kpi('m4', 9, 0, 3, 'Tiempo de atención', 'tiempo_atencion', 'TEMP', META_TIEMPO),
         tendencia('m5', 0, 1, 8, 3, 'Temperatura', 'TEMP'),
         tarjeta('m6', 'medidor', 8, 1, 4, 2, 'Cumplimiento', { indicador: 'cumplimiento', variable: 'TEMP' }, META_CUMPLIMIENTO),
-        tarjeta('m7', 'barras', 0, 4, 6, 2, 'Cumplimiento por área', { metrica: 'cumplimiento', variable: 'filtro', por: 'area', orientacion: 'horizontal', orden: 'desc', limite: 8 }, META_CUMPLIMIENTO),
+        tarjeta('m7', 'barras', 0, 4, 6, 2, 'Cumplimiento por área', { metrica: 'cumplimiento', variable: 'todas', por: 'area', orientacion: 'horizontal', orden: 'desc', limite: 8 }, META_CUMPLIMIENTO),
         tarjeta('m8', 'alertas_dona', 6, 4, 3, 2, 'Alertas por nivel', { por: 'nivel' }),
         tarjeta('m9', 'texto', 9, 4, 3, 2, 'Nota', { nota: 'Los datos se calculan en vivo con el alcance y los filtros elegidos.' }),
       ]),
@@ -210,9 +212,9 @@ function nombreLibre(base) {
   }
 }
 
-export async function tableros() {
+export async function tableros({ archivados = false } = {}) {
   await esperar()
-  return pagina(copia(TABLEROS.filter((t) => t.activo)))
+  return pagina(copia(TABLEROS.filter((t) => t.es_plantilla || t.activo || archivados)))
 }
 
 export async function versionesTablero(num) {
@@ -272,6 +274,61 @@ export async function eliminarTablero(num) {
   t.activo = false
   t.predeterminado = false
   return null
+}
+
+const ENVIOS = new Map()
+
+export async function enviarTablero(num, formulario) {
+  await esperar()
+  const t = TABLEROS.find((item) => item.num === Number(num))
+  if (!t) throw new ApiError('Tablero no encontrado.', 404)
+  if (t.es_plantilla) throw new ApiError('Las plantillas no se envían; duplica la que quieras compartir.', 403)
+  const destinatarios = JSON.parse(String(formulario.get('destinatarios') || '[]'))
+  const filtros = JSON.parse(String(formulario.get('filtros') || '{}'))
+  if (!destinatarios.length) throw new ApiError('Elige al menos un destinatario.', 400)
+  const lista = ENVIOS.get(t.num) || []
+  const envio = {
+    num: Math.max(0, ...lista.map((e) => e.num)) + 1,
+    fecha: iso(new Date()),
+    origen: 'MANUAL',
+    enviado_por_nombre: USUARIO_DEMO,
+    destinatarios: destinatarios.map((numero) => ({ num: numero, nombre: `Usuario ${numero}` })),
+    filtros,
+    resultado: 'OK',
+    resultado_texto: 'Enviado',
+    error: '',
+    paginas: formulario.getAll('paginas').length,
+  }
+  lista.unshift(envio)
+  ENVIOS.set(t.num, lista)
+  return { envio, correos: destinatarios.map((numero) => `usuario${numero}@nucleo.mx`) }
+}
+
+export async function destinatariosTablero() {
+  await esperar()
+  const { results } = await usuariosDelMock()
+  return copia(
+    results
+      .filter((persona) => persona.estado_usuario === 'ACT')
+      .map(({ num, nombre, primer_apellido, correo }) => ({ num, nombre, primer_apellido, correo })),
+  )
+}
+
+export async function enviosTablero(num) {
+  await esperar()
+  return copia(ENVIOS.get(Number(num)) || [])
+}
+
+export async function restaurarArchivo(num) {
+  await esperar()
+  const t = TABLEROS.find((item) => item.num === Number(num))
+  if (!t) throw new ApiError('Tablero no encontrado.', 404)
+  if (TABLEROS.some((item) => item.num !== t.num && item.activo && !item.es_plantilla && item.nombre === t.nombre)) {
+    throw new ApiError('Ya existe un tablero activo con ese nombre.', 400)
+  }
+  t.activo = true
+  t.predeterminado = false
+  return copia(t)
 }
 
 export async function predeterminarTablero(num) {
@@ -351,8 +408,10 @@ const dispositivosVisibles = (filtros, cruzado, tarjeta) => {
 }
 const variableDe = (tarjeta, filtros) => {
   const elegida = tarjeta.opciones?.variable
-  if (elegida && elegida !== 'filtro') return elegida
-  return filtros.variable || 'TEMP'
+  if (elegida === 'todas' || !elegida) return null
+  // Compatibilidad con versiones viejas que aún guardaban «filtro».
+  if (elegida === 'filtro') return filtros.variable || 'TEMP'
+  return elegida
 }
 const cruzadoActivo = (tarjeta, cruzado) => Boolean(cruzado && cruzado.origen !== tarjeta.id)
 const factorCruzado = (tarjeta, cruzado) => (cruzadoActivo(tarjeta, cruzado) ? 0.82 : 1)

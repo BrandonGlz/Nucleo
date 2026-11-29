@@ -9,9 +9,9 @@ import math
 
 from django.core.exceptions import ValidationError
 
-VERSION_ESQUEMA = 1
-COLUMNAS = 12
-FILAS = 6
+VERSION_ESQUEMA = 2
+COLUMNAS = 24
+FILAS = 12
 PAGINAS_MAX = 8
 TARJETAS_MAX = 12
 TITULO_MAX = 60
@@ -25,7 +25,6 @@ PERIODOS = ("hoy", "24h", "7d", "30d", "mes", "mes_anterior", "90d", "personaliz
 PERIODO_POR_OMISION = "7d"
 # La variable vacía es «Todas» en el filtro global.
 VARIABLES = ("", "TEMP", "HUM", "AIRE")
-VARIABLE_POR_OMISION = "TEMP"
 VARIABLE_FIJA = "TEMP"
 
 FAMILIAS = [
@@ -36,13 +35,31 @@ FAMILIAS = [
     {"id": "otras", "nombre": "Otras"},
 ]
 
-OPCION_VARIABLE = {
+# 7.5 · Cada tarjeta elige su variable. «todas» solo vale donde sumar o promediar
+# variables tiene sentido; en las de unidad fija la variable es obligatoria.
+OPCION_VARIABLE_TODAS = {
     "clave": "variable",
     "tipo": "uno",
     "etiqueta": "Variable",
-    "valores": ["filtro", "TEMP", "HUM", "AIRE"],
-    "por_omision": "filtro",
+    "valores": ["todas", "TEMP", "HUM", "AIRE"],
+    "por_omision": "todas",
 }
+OPCION_VARIABLE_FIJA = {
+    "clave": "variable",
+    "tipo": "uno",
+    "etiqueta": "Variable",
+    "valores": ["TEMP", "HUM", "AIRE"],
+    "por_omision": "TEMP",
+}
+OPCION_VARIABLE_MAPA = {
+    "clave": "variable",
+    "tipo": "uno",
+    "etiqueta": "Variable",
+    "valores": ["todas", "TEMP", "HUM", "AIRE"],
+    "por_omision": "TEMP",
+}
+INDICADORES_CON_TODAS = ("alertas", "alertas_pendientes", "cumplimiento", "lecturas")
+METRICAS_CON_TODAS = ("cumplimiento", "alertas", "lecturas")
 
 METRICAS = [
     "promedio",
@@ -63,14 +80,14 @@ METAS_SUGERIDAS = {
     "alertas": {"valor": 10, "sentido": "menor", "tolerancia": 5},
 }
 
-# Catálogo de la versión 1: id, nombre, familia, descripción de una línea, tamaño mínimo,
+# Catálogo del esquema 2: id, nombre, familia, descripción de una línea, tamaño mínimo,
 # si admite meta y opciones con sus valores válidos y su valor por omisión.
 TIPOS = {
     "kpi": {
         "nombre": "KPI",
         "familia": "kpis",
         "descripcion": "Un valor grande con variación, tendencia y semáforo.",
-        "minimo": [2, 1],
+        "minimo": [4, 2],
         "meta": True,
         "opciones": [
             {
@@ -91,7 +108,7 @@ TIPOS = {
                 ],
                 "por_omision": "cumplimiento",
             },
-            OPCION_VARIABLE,
+            OPCION_VARIABLE_TODAS,
             {
                 "clave": "nivel",
                 "tipo": "uno",
@@ -117,10 +134,10 @@ TIPOS = {
         "nombre": "Tendencia",
         "familia": "kpis",
         "descripcion": "Serie de tiempo con comparación y bandas de umbral.",
-        "minimo": [4, 2],
+        "minimo": [8, 4],
         "meta": False,
         "opciones": [
-            OPCION_VARIABLE,
+            OPCION_VARIABLE_FIJA,
             {
                 "clave": "estadistico",
                 "tipo": "uno",
@@ -160,7 +177,7 @@ TIPOS = {
         "nombre": "Medidor",
         "familia": "kpis",
         "descripcion": "Medio aro con el valor y la marca de la meta.",
-        "minimo": [2, 2],
+        "minimo": [4, 4],
         "meta": True,
         "opciones": [
             {
@@ -170,14 +187,14 @@ TIPOS = {
                 "valores": ["cumplimiento", "disponibilidad"],
                 "por_omision": "cumplimiento",
             },
-            OPCION_VARIABLE,
+            OPCION_VARIABLE_FIJA,
         ],
     },
     "barras": {
         "nombre": "Barras",
         "familia": "comparativos",
         "descripcion": "Compara categorías con una línea de meta.",
-        "minimo": [3, 2],
+        "minimo": [6, 4],
         "meta": True,
         "opciones": [
             {
@@ -187,7 +204,7 @@ TIPOS = {
                 "valores": METRICAS,
                 "por_omision": "cumplimiento",
             },
-            OPCION_VARIABLE,
+            OPCION_VARIABLE_TODAS,
             {
                 "clave": "por",
                 "tipo": "uno",
@@ -223,7 +240,7 @@ TIPOS = {
         "nombre": "Barras apiladas",
         "familia": "comparativos",
         "descripcion": "Composición por categoría, en cantidades o 100 %.",
-        "minimo": [4, 2],
+        "minimo": [8, 4],
         "meta": False,
         "opciones": [
             {
@@ -252,7 +269,7 @@ TIPOS = {
         "nombre": "Ranking",
         "familia": "comparativos",
         "descripcion": "Los mejores o peores, con barra fina y variación.",
-        "minimo": [3, 2],
+        "minimo": [6, 4],
         "meta": False,
         "opciones": [
             {
@@ -262,7 +279,7 @@ TIPOS = {
                 "valores": METRICAS,
                 "por_omision": "cumplimiento",
             },
-            OPCION_VARIABLE,
+            OPCION_VARIABLE_TODAS,
             {
                 "clave": "por",
                 "tipo": "uno",
@@ -290,7 +307,7 @@ TIPOS = {
         "nombre": "Matriz",
         "familia": "comparativos",
         "descripcion": "Filas por variable, con celdas coloreadas.",
-        "minimo": [4, 2],
+        "minimo": [8, 4],
         "meta": False,
         "opciones": [
             {
@@ -313,10 +330,10 @@ TIPOS = {
         "nombre": "Mapa de calor",
         "familia": "patrones",
         "descripcion": "Hora del día por día de la semana.",
-        "minimo": [4, 2],
+        "minimo": [8, 4],
         "meta": False,
         "opciones": [
-            OPCION_VARIABLE,
+            OPCION_VARIABLE_MAPA,
             {
                 "clave": "estadistico",
                 "tipo": "uno",
@@ -336,7 +353,7 @@ TIPOS = {
         "nombre": "Dispersión",
         "familia": "patrones",
         "descripcion": "Dos variables, un punto por hora y dispositivo.",
-        "minimo": [4, 3],
+        "minimo": [8, 6],
         "meta": False,
         "opciones": [
             {
@@ -359,15 +376,15 @@ TIPOS = {
         "nombre": "Histograma",
         "familia": "patrones",
         "descripcion": "Distribución de una variable en cubetas.",
-        "minimo": [3, 2],
+        "minimo": [6, 4],
         "meta": False,
-        "opciones": [OPCION_VARIABLE],
+        "opciones": [OPCION_VARIABLE_FIJA],
     },
     "alertas_dona": {
         "nombre": "Dona de alertas",
         "familia": "alertas",
         "descripcion": "Dona con el total de alertas al centro.",
-        "minimo": [2, 2],
+        "minimo": [4, 4],
         "meta": False,
         "opciones": [
             {
@@ -383,7 +400,7 @@ TIPOS = {
         "nombre": "Tiempo de atención",
         "familia": "alertas",
         "descripcion": "Minutos promedio hasta atender o descartar.",
-        "minimo": [3, 2],
+        "minimo": [6, 4],
         "meta": True,
         "opciones": [
             {
@@ -399,7 +416,7 @@ TIPOS = {
         "nombre": "Disponibilidad",
         "familia": "alertas",
         "descripcion": "Tiempo con datos por dispositivo y sus huecos.",
-        "minimo": [4, 2],
+        "minimo": [8, 4],
         "meta": True,
         "opciones": [
             {
@@ -423,7 +440,7 @@ TIPOS = {
         "nombre": "Texto",
         "familia": "otras",
         "descripcion": "Un título de sección y una nota.",
-        "minimo": [2, 1],
+        "minimo": [4, 2],
         "meta": False,
         "opciones": [
             {
@@ -439,7 +456,7 @@ TIPOS = {
         "nombre": "Hallazgos de Nico AI",
         "familia": "otras",
         "descripcion": "Hallazgos redactados por Nico AI sobre la página.",
-        "minimo": [3, 2],
+        "minimo": [6, 4],
         "meta": False,
         "opciones": [],
     },
@@ -450,7 +467,7 @@ def conf_vacia():
     """Configuración inicial de un tablero recién creado, con una página vacía."""
     return {
         "esquema": VERSION_ESQUEMA,
-        "filtros": {"periodo": PERIODO_POR_OMISION, "variable": VARIABLE_POR_OMISION},
+        "filtros": {"periodo": PERIODO_POR_OMISION},
         "paginas": [{"id": "p1", "nombre": "Página 1", "tarjetas": []}],
     }
 
@@ -516,17 +533,14 @@ def _filtros(valor):
         valor = {}
     if not isinstance(valor, dict):
         raise ValidationError("Los filtros del tablero deben ser un objeto.")
-    desconocidas = set(valor) - {"periodo", "variable"}
+    desconocidas = set(valor) - {"periodo"}
     if desconocidas:
         clave = sorted(desconocidas)[0]
-        raise ValidationError(f"El filtro «{clave}» no existe; solo se admiten periodo y variable.")
+        raise ValidationError(f"El filtro «{clave}» no existe; solo se admite periodo.")
     periodo = valor.get("periodo", PERIODO_POR_OMISION)
     if periodo not in PERIODOS:
         raise ValidationError(f"El periodo «{periodo}» no es válido para el tablero.")
-    variable = valor.get("variable", VARIABLE_POR_OMISION)
-    if variable not in VARIABLES:
-        raise ValidationError(f"La variable «{variable}» no es válida para el tablero.")
-    return {"periodo": periodo, "variable": variable}
+    return {"periodo": periodo}
 
 
 def _validar_id(valor, pagina, tarjeta, que):
@@ -601,6 +615,23 @@ def _opciones(tipo, valor, pagina, tarjeta):
             omision = definicion["por_omision"]
             normalizadas[clave] = list(omision) if isinstance(omision, list) else omision
     return normalizadas
+
+
+def _validar_variable(tipo, opciones, pagina, tarjeta):
+    """«Todas» solo vale donde la tarjeta puede sumar o promediar variables."""
+    if opciones.get("variable") != "todas":
+        return
+    if tipo == "kpi" and opciones.get("indicador") in INDICADORES_CON_TODAS:
+        return
+    if tipo in ("barras", "ranking") and opciones.get("metrica") in METRICAS_CON_TODAS:
+        return
+    if tipo == "mapa_calor" and opciones.get("alertas"):
+        return
+    _error(
+        pagina,
+        tarjeta,
+        "«variable» no admite «Todas» en esta tarjeta; elige una variable.",
+    )
 
 
 def _meta(valor, tipo, pagina, tarjeta):
@@ -683,6 +714,7 @@ def _tarjeta(tarjeta, indice, pagina, ids):
         )
 
     opciones = _opciones(tipo, tarjeta.get("opciones"), pagina, titulo)
+    _validar_variable(tipo, opciones, pagina, titulo)
     meta = _meta(tarjeta.get("meta"), tipo, pagina, titulo)
 
     normalizada = {
@@ -798,6 +830,7 @@ def validar_tarjeta(tarjeta):
         titulo = TIPOS[tipo]["nombre"]
 
     opciones = _opciones(tipo, tarjeta.get("opciones"), None, titulo)
+    _validar_variable(tipo, opciones, None, titulo)
     meta = _meta(tarjeta.get("meta"), tipo, None, titulo)
     normalizada = {
         "id": identificador,

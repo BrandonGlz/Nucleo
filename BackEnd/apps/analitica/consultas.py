@@ -223,7 +223,13 @@ def _base_agregada(consulta, variable=None, inicio=None, fin=None):
 
 
 def _agregados(consulta, variable, inicio=None, fin=None):
-    """Resumen y series por estadístico de una variable desde ``_base_agregada``."""
+    """Resumen y series por estadístico de una variable desde ``_base_agregada``.
+
+    Con ``variable=None`` («Todas») suma los conteos de todas las variables; solo lo usan
+    los indicadores que admiten «Todas» (lecturas).
+    """
+    if variable is None:
+        return _agregados_todas(consulta, inicio, fin)
     datos = _base_agregada(consulta, variable, inicio, fin).get(variable)
     if not datos:
         return {
@@ -248,6 +254,34 @@ def _agregados(consulta, variable, inicio=None, fin=None):
         series["maximo"].append({"x": _iso(tramo), "y": _numero(maximo)})
         series["lecturas"].append({"x": _iso(tramo), "y": int(count or 0)})
     return {"resumen": resumen, "series": series}
+
+
+def _agregados_todas(consulta, inicio=None, fin=None):
+    """Suma los agregados de todas las variables del alcance (sin filtro de variable)."""
+    datos = _base_agregada(consulta, None, inicio, fin)
+    total = None
+    por_tramo = {}
+    for por_variable in datos.values():
+        if por_variable["total"]:
+            total = _combinar(total, *por_variable["total"])
+        for dispositivo in por_variable["por_dispositivo"].values():
+            for tramo, agregado in dispositivo.items():
+                por_tramo[tramo] = _combinar(por_tramo.get(tramo), *agregado)
+    if total is None:
+        return {
+            "resumen": {"lecturas": 0, "promedio": None, "minimo": None, "maximo": None},
+            "series": {"promedio": [], "minimo": [], "maximo": [], "lecturas": []},
+        }
+    series = {"promedio": [], "minimo": [], "maximo": [], "lecturas": []}
+    for tramo in sorted(por_tramo):
+        count, suma, minimo, maximo = por_tramo[tramo]
+        series["promedio"].append(
+            {"x": _iso(tramo), "y": _numero(suma / count) if count else None}
+        )
+        series["minimo"].append({"x": _iso(tramo), "y": _numero(minimo)})
+        series["maximo"].append({"x": _iso(tramo), "y": _numero(maximo)})
+        series["lecturas"].append({"x": _iso(tramo), "y": int(count or 0)})
+    return {"resumen": _resumen_de(total), "series": series}
 
 
 def resumen(consulta, variable, inicio=None, fin=None):
@@ -399,7 +433,7 @@ def serie_lecturas(consulta, variable, inicio=None, fin=None):
     return _agregados(consulta, variable, inicio, fin)["series"]["lecturas"]
 
 
-def serie_alertas(consulta, inicio=None, fin=None, estado=None, nivel=None):
+def serie_alertas(consulta, inicio=None, fin=None, estado=None, nivel=None, variable=None):
     """Conteo de alertas por intervalo para el sparkline de un KPI.
 
     Son pocas filas (las alertas, no las lecturas), así que el agrupado se hace en Python
@@ -412,6 +446,7 @@ def serie_alertas(consulta, inicio=None, fin=None, estado=None, nivel=None):
         fin=fin,
         estado=estado,
         nivel=nivel,
+        variable=variable,
     ).values_list("fecha_hora", flat=True)
     conteo = {}
     intervalo = consulta.intervalo
@@ -692,15 +727,19 @@ def alertas_total(consulta, inicio=None, fin=None, nivel=None, estado=None, vari
     ).count()
 
 
-def gestion_atencion(consulta, inicio=None, fin=None):
+def gestion_atencion(consulta, inicio=None, fin=None, variable=None):
     """Totales y tiempo medio de atención, igual que ``reportes.calculos.gestion_alertas``."""
-    alertas = consulta.alertas(inicio=inicio or consulta.inicio, fin=fin or consulta.fin)
+    alertas = consulta.alertas(
+        inicio=inicio or consulta.inicio,
+        fin=fin or consulta.fin,
+        variable=variable,
+    )
     datos = calculos.gestion_alertas(alertas)
     datos["atendidas"] = alertas.filter(fecha_atencion__isnull=False).count()
     return datos
 
 
-def gestion_atencion_grupos(consulta, por="area", inicio=None, fin=None):
+def gestion_atencion_grupos(consulta, por="area", inicio=None, fin=None, variable=None):
     """Minutos promedio y totales por área, dispositivo o responsable."""
     campos = {
         "area": "umbral__dispositivo__area_id",
@@ -710,7 +749,11 @@ def gestion_atencion_grupos(consulta, por="area", inicio=None, fin=None):
     }
     if por not in campos:
         raise ValueError(f"Agrupación de atención desconocida: {por}")
-    alertas = consulta.alertas(inicio=inicio or consulta.inicio, fin=fin or consulta.fin)
+    alertas = consulta.alertas(
+        inicio=inicio or consulta.inicio,
+        fin=fin or consulta.fin,
+        variable=variable,
+    )
     campo = campos[por]
     totales = {
         fila[campo]: int(fila["total"])
@@ -1097,14 +1140,14 @@ def mapa_calor(consulta, variable, estadistico="promedio", inicio=None, fin=None
     }
 
 
-def mapa_calor_alertas(consulta, inicio=None, fin=None):
+def mapa_calor_alertas(consulta, inicio=None, fin=None, variable=None):
     """Alertas por hora del día × día de la semana, en la zona del servidor."""
     inicio = inicio or consulta.inicio
     fin = fin or consulta.fin
     valores_matriz = [[0 for _ in HORAS] for _ in DIAS]
     zona = timezone.get_current_timezone()
     filas = (
-        consulta.alertas(inicio=inicio, fin=fin)
+        consulta.alertas(inicio=inicio, fin=fin, variable=variable)
         .annotate(
             dia=ExtractIsoWeekDay("fecha_hora", tzinfo=zona),
             hora=ExtractHour("fecha_hora", tzinfo=zona),
@@ -1247,25 +1290,33 @@ def histograma(consulta, variable, inicio=None, fin=None):
 
 
 def _agregado_por_entidad(consulta, variable, agrupar, inicio, fin):
-    """Agregados [count, suma, mínimo, máximo] por área, dispositivo o variable."""
+    """Agregados [count, suma, mínimo, máximo] por área, dispositivo o variable.
+
+    Con ``variable=None`` («Todas») suma las variables del alcance; lo usan las tarjetas
+    de barras y ranking que admiten «Todas» en sus métricas.
+    """
     if agrupar == "variable":
         return {
             codigo: datos["total"]
             for codigo, datos in _base_agregada(consulta, None, inicio, fin).items()
         }
-    if variable not in consulta.variables:
-        return {}
-    datos = _base_agregada(consulta, variable, inicio, fin).get(variable)
-    if not datos:
+    if variable is None:
+        por_variables = list(_base_agregada(consulta, None, inicio, fin).values())
+    elif variable in consulta.variables:
+        datos = _base_agregada(consulta, variable, inicio, fin).get(variable)
+        por_variables = [datos] if datos else []
+    else:
         return {}
     areas = {dispositivo.num: dispositivo.area_id for dispositivo in consulta.dispositivos}
     acumulado = {}
-    for dispositivo_id, por_tramo in datos["por_dispositivo"].items():
-        grupo = areas.get(dispositivo_id) if agrupar == "area" else dispositivo_id
-        total = None
-        for agregado in por_tramo.values():
-            total = _combinar(total, *agregado)
-        acumulado[grupo] = _combinar(acumulado.get(grupo), *total)
+    for datos in por_variables:
+        for dispositivo_id, por_tramo in datos["por_dispositivo"].items():
+            grupo = areas.get(dispositivo_id) if agrupar == "area" else dispositivo_id
+            total = None
+            for agregado in por_tramo.values():
+                total = _combinar(total, *agregado)
+            if total is not None:
+                acumulado[grupo] = _combinar(acumulado.get(grupo), *total)
     return acumulado
 
 
@@ -1333,7 +1384,7 @@ def _valores_alertas(consulta, variable, agrupar, inicio, fin):
 
 
 def _valores_atencion(consulta, variable, agrupar, inicio, fin):
-    filas = gestion_atencion_grupos(consulta, agrupar, inicio, fin)
+    filas = gestion_atencion_grupos(consulta, agrupar, inicio, fin, variable=variable)
     return [
         {
             "etiqueta": fila["etiqueta"],

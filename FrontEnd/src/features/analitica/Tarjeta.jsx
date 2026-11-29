@@ -34,7 +34,11 @@ export function Tarjeta({
   alRedimensionarTarjeta,
   alQuitarTarjeta,
   alValidarTarjeta,
-  paso = { x: 60, y: 40 },
+  previsualizacion = null,
+  movida = false,
+  alPrevisualizar,
+  alTerminarPrevisualizacion,
+  paso = { x: 30, y: 20 },
   impresion = false,
 }) {
   const [altoCuerpo, setAltoCuerpo] = useState(0)
@@ -104,14 +108,16 @@ export function Tarjeta({
     const mover = (e) => {
       const celX = Math.round((e.clientX - inicio.x) / inicio.pasoX)
       const celY = Math.round((e.clientY - inicio.y) / inicio.pasoY)
-      const x = inicio.cardX + celX
-      const y = inicio.cardY + celY
-      const w = Math.max(1, inicio.cardW + celX)
-      const h = Math.max(1, inicio.cardH + celY)
-      const valido = modo === 'mover'
-        ? alValidarTarjeta?.(tarjeta.id, x, y, tarjeta.w, tarjeta.h) !== false
-        : alValidarTarjeta?.(tarjeta.id, tarjeta.x, tarjeta.y, w, h) !== false
-      const siguiente = { modo, dx: celX * inicio.pasoX, dy: celY * inicio.pasoY, x, y, w, h, valido }
+      const x = modo === 'mover' ? inicio.cardX + celX : inicio.cardX
+      const y = modo === 'mover' ? inicio.cardY + celY : inicio.cardY
+      const w = modo === 'redimensionar-y' ? inicio.cardW : Math.max(1, inicio.cardW + celX)
+      const h = modo === 'redimensionar-x' ? inicio.cardH : Math.max(1, inicio.cardH + celY)
+      const valido = alPrevisualizar
+        ? alPrevisualizar(tarjeta.id, x, y, w, h) !== false
+        : modo === 'mover'
+          ? alValidarTarjeta?.(tarjeta.id, x, y, inicio.cardW, inicio.cardH) !== false
+          : alValidarTarjeta?.(tarjeta.id, x, y, w, h) !== false
+      const siguiente = { modo, dx: (x - inicio.cardX) * inicio.pasoX, dy: (y - inicio.cardY) * inicio.pasoY, x, y, w, h, valido }
       inicio.estado = siguiente
       setGesto(siguiente)
     }
@@ -119,6 +125,7 @@ export function Tarjeta({
       const estado = inicio.estado
       limpiarGesto()
       setGesto(null)
+      alTerminarPrevisualizacion?.()
       if (!estado?.valido) return
       if (modo === 'mover') alMoverTarjeta?.(tarjeta.id, estado.x, estado.y)
       else alRedimensionarTarjeta?.(tarjeta.id, estado.w, estado.h)
@@ -151,20 +158,35 @@ export function Tarjeta({
     }
   }
 
+  const escala = gesto && gesto.modo !== 'mover'
+    ? `scale(${gesto.w / tarjeta.w}, ${gesto.h / tarjeta.h})`
+    : null
+  const origen = gesto?.modo === 'redimensionar-x'
+    ? 'right center'
+    : gesto?.modo === 'redimensionar-y'
+      ? 'center bottom'
+      : 'bottom right'
   const estiloGesto = gesto?.modo === 'mover'
     ? { transform: `translate3d(${gesto.dx}px, ${gesto.dy}px, 0)` }
-    : gesto?.modo === 'redimensionar'
-      ? { transform: `scale(${gesto.w / tarjeta.w}, ${gesto.h / tarjeta.h})`, transformOrigin: 'bottom right' }
+    : escala
+      ? { transform: escala, transformOrigin: origen }
       : undefined
+  const desplazamiento = !gesto && !movida && previsualizacion &&
+    (previsualizacion.x !== tarjeta.x || previsualizacion.y !== tarjeta.y)
+    ? {
+        transform: `translate3d(${(previsualizacion.x - tarjeta.x) * paso.x}px, ${(previsualizacion.y - tarjeta.y) * paso.y}px, 0)`,
+      }
+    : undefined
   return (
     <Card
       ref={tarjetaRef}
-      className={`ui-analitica__tarjeta${tarjeta.tipo === 'kpi' && tarjeta.w <= 3 ? ' ui-analitica__tarjeta--kpi-corta' : ''}${editor ? ' ui-analitica__tarjeta--editando' : ''}${seleccionada ? ' is-seleccionada' : ''}${gesto ? ' is-arrastrando' : ''}${gesto && !gesto.valido ? ' is-invalida' : ''}${impresion ? ' ui-analitica__tarjeta--impresa' : ''}`}
+      className={`ui-analitica__tarjeta${tarjeta.tipo === 'kpi' && tarjeta.w <= 6 ? ' ui-analitica__tarjeta--kpi-corta' : ''}${editor ? ' ui-analitica__tarjeta--editando' : ''}${seleccionada ? ' is-seleccionada' : ''}${gesto ? ' is-arrastrando' : ''}${gesto && !gesto.valido ? ' is-invalida' : ''}${impresion ? ' ui-analitica__tarjeta--impresa' : ''}`}
       style={{
         gridColumn: `${tarjeta.x + 1} / span ${tarjeta.w}`,
         gridRow: `${tarjeta.y + 1} / span ${tarjeta.h}`,
         '--tarjeta-alto': `${tarjeta.h}`,
         ...estiloGesto,
+        ...desplazamiento,
       }}
       onPointerDown={editor ? (e) => { alSeleccionarTarjeta?.(tarjeta.id); e.currentTarget.focus() } : undefined}
       onKeyDown={editor ? alTecla : undefined}
@@ -206,12 +228,26 @@ export function Tarjeta({
           />
         )}
         {editor && (
-          <button
-            type="button"
-            className="ui-editor__resize"
-            aria-label={`Redimensionar ${tarjeta.titulo}`}
-            onPointerDown={(e) => empezarGesto(e, 'redimensionar')}
-          />
+          <>
+            <button
+              type="button"
+              className="ui-editor__resize ui-editor__resize--derecha"
+              aria-label={`Cambiar ancho de ${tarjeta.titulo}`}
+              onPointerDown={(e) => empezarGesto(e, 'redimensionar-x')}
+            />
+            <button
+              type="button"
+              className="ui-editor__resize ui-editor__resize--abajo"
+              aria-label={`Cambiar alto de ${tarjeta.titulo}`}
+              onPointerDown={(e) => empezarGesto(e, 'redimensionar-y')}
+            />
+            <button
+              type="button"
+              className="ui-editor__resize ui-editor__resize--esquina"
+              aria-label={`Redimensionar ${tarjeta.titulo}`}
+              onPointerDown={(e) => empezarGesto(e, 'redimensionar')}
+            />
+          </>
         )}
       </div>
     </Card>

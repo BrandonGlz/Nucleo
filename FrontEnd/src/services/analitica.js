@@ -1,13 +1,13 @@
-import { ANALITICA_CONSULTA, ANALITICA_CONSULTA_CSV, ANALITICA_HALLAZGOS, TABLEROS_ANALITICA, TABLERO_ANALITICA, TABLERO_PREDETERMINAR, TABLERO_RESTAURAR, TABLERO_VERSIONES } from '../api'
-import { API_BASE_URL, OPCIONES_SESION } from './api/client'
+import { ANALITICA_CONSULTA, ANALITICA_CONSULTA_CSV, ANALITICA_HALLAZGOS, TABLEROS_ANALITICA, TABLERO_ANALITICA, TABLERO_ENVIAR, TABLERO_DESTINATARIOS, TABLERO_ENVIOS, TABLERO_PREDETERMINAR, TABLERO_RESTAURAR, TABLERO_RESTAURAR_ARCHIVO, TABLERO_VERSIONES } from '../api'
+import { API_BASE_URL, OPCIONES_SESION, apiRequest } from './api/client'
 import { USAR_MOCKS, pedir } from './config'
 import * as mock from './mock/analitica'
 import { guardarArchivo } from './seguridad'
 
 // Tableros de Analítica: plantillas del sistema y tableros activos de la organización.
-export async function tableros() {
-  if (USAR_MOCKS) return mock.tableros()
-  return pedir(TABLEROS_ANALITICA)
+export async function tableros({ archivados = false } = {}) {
+  if (USAR_MOCKS) return mock.tableros({ archivados })
+  return pedir(TABLEROS_ANALITICA, { params: archivados ? { archivados: 1 } : {} })
 }
 
 export async function versionesTablero(num) {
@@ -40,10 +40,31 @@ export async function restaurarTablero(num, numero) {
   return pedir(TABLERO_RESTAURAR(num), { metodo: 'POST', cuerpo: { numero } })
 }
 
+export async function restaurarArchivo(num) {
+  if (USAR_MOCKS) return mock.restaurarArchivo(num)
+  return pedir(TABLERO_RESTAURAR_ARCHIVO(num), { metodo: 'POST' })
+}
+
+export async function destinatariosTablero() {
+  if (USAR_MOCKS) return mock.destinatariosTablero()
+  return pedir(TABLERO_DESTINATARIOS)
+}
+
+export async function enviosTablero(num) {
+  if (USAR_MOCKS) return mock.enviosTablero(num)
+  return pedir(TABLERO_ENVIOS(num))
+}
+
+export async function enviarTablero(num, formulario) {
+  if (USAR_MOCKS) return mock.enviarTablero(num, formulario)
+  // FormData: el navegador pone el límite multipart; no se fija Content-Type.
+  return apiRequest(TABLERO_ENVIAR(num), { method: 'POST', body: formulario })
+}
+
 // Calcula las tarjetas de una página en vivo. Recibe las tarjetas (no el tablero) para que el
 // editor pueda consultar lo que aún no se guarda y para cancelar con AbortController.
-export async function consultar({ tarjetas, filtros, cruzado = null, signal }) {
-  const cuerpo = { tarjetas, filtros, cruzado }
+export async function consultar({ tarjetas, filtros, cruzado = null, signal, sinCache = false }) {
+  const cuerpo = { tarjetas, filtros, cruzado, ...(sinCache ? { sin_cache: true } : {}) }
   if (USAR_MOCKS) return mock.consulta(cuerpo, { signal })
   return pedir(ANALITICA_CONSULTA, { metodo: 'POST', cuerpo, signal })
 }

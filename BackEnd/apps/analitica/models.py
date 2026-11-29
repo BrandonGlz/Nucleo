@@ -1,4 +1,4 @@
-"""Tableros de analítica con versiones.
+"""Tableros de analítica con versiones y envíos por correo.
 
 Un tablero es la configuración visual (páginas y tarjetas) de un tablero de KPIs. Cada
 cambio de esa configuración crea una ``VersionTablero`` nueva; nunca se edita una versión.
@@ -116,3 +116,64 @@ class VersionTablero(models.Model):
 
     def __str__(self):
         return f"{self.tablero.nombre} · versión {self.numero}"
+
+
+class EnvioTablero(models.Model):
+    """Un intento de envío del tablero por correo, con sus destinatarios y resultado.
+
+    Los PNG los genera la web; el servidor solo valida, guarda el intento y manda el
+    correo. El historial no depende del correo y conserva los nombres al momento de enviar.
+    """
+
+    class Origen(models.TextChoices):
+        MANUAL = "MANUAL", "Manual"
+
+    class Resultado(models.TextChoices):
+        OK = "OK", "Enviado"
+        FALLO = "FALLO", "Falló"
+
+    num = models.AutoField(primary_key=True)
+    tablero = models.ForeignKey(
+        TableroAnalitica,
+        on_delete=models.CASCADE,
+        db_column="tablero_num",
+        related_name="envios",
+    )
+    fecha = models.DateTimeField(db_default=Now(), editable=False)
+    origen = models.CharField(max_length=10, choices=Origen.choices, default=Origen.MANUAL)
+    enviado_por = models.ForeignKey(
+        "usuarios.Usuario",
+        on_delete=models.SET_NULL,
+        db_column="enviado_por",
+        related_name="envios_tablero",
+        null=True,
+        blank=True,
+    )
+    # [{num, nombre}] congelado al enviar, igual que EnvioReporte.
+    destinatarios = models.JSONField(default=list, blank=True)
+    filtros = models.JSONField(default=dict, blank=True)
+    resultado = models.CharField(max_length=5, choices=Resultado.choices)
+    error = models.TextField(null=True, blank=True)
+    paginas = models.PositiveSmallIntegerField(default=0)
+
+    class Meta:
+        db_table = "envio_tablero"
+        ordering = ["-fecha", "-num"]
+        verbose_name = "envío de tablero"
+        verbose_name_plural = "envíos de tablero"
+        indexes = [
+            models.Index(fields=["tablero", "-fecha"], name="ix_envio_tablero_fecha"),
+        ]
+        constraints = [
+            models.CheckConstraint(
+                condition=Q(origen__in=["MANUAL"]),
+                name="ck_envio_tablero_origen",
+            ),
+            models.CheckConstraint(
+                condition=Q(resultado__in=["OK", "FALLO"]),
+                name="ck_envio_tablero_resultado",
+            ),
+        ]
+
+    def __str__(self):
+        return f"Envío del tablero {self.tablero_id} · {self.get_resultado_display()}"

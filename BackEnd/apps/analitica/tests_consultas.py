@@ -201,6 +201,13 @@ class AgregacionesTests(PruebaBase):
         self.assertEqual(por_variable["TEMP"], 20.0)
         self.assertEqual(por_variable["HUM"], 55.0)
 
+        lecturas = consultas.valores_por_entidad(self.consulta, "lecturas", None, "area")
+        self.assertEqual(lecturas[0]["valor"], 8)
+        lecturas = consultas.valores_por_entidad(
+            self.consulta, "lecturas", None, "dispositivo"
+        )
+        self.assertEqual(lecturas[0]["valor"], 8)
+
 
 class DisponibilidadHuecosTests(PruebaBase):
     def setUp(self):

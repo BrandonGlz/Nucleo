@@ -47,3 +47,50 @@ export function opcionesIniciales(tipo) {
     definicion.opciones.map((o) => [o.clave, Array.isArray(o.porOmision) ? [...o.porOmision] : o.porOmision]),
   )
 }
+
+// 7.6 · Coloca la tarjeta movida/redimensionada y empuja hacia abajo a las que se cruzan.
+// Devuelve la lista completa con las posiciones nuevas, o null si algo se sale de las 12 filas.
+export function acomodar(tarjetas, id, x, y, w, h) {
+  const movida = tarjetas.find((t) => t.id === id)
+  if (!movida) return null
+  const [minW, minH] = minimoDe(movida.tipo)
+  if (
+    !Number.isInteger(x) || !Number.isInteger(y) || !Number.isInteger(w) || !Number.isInteger(h) ||
+    x < 0 || y < 0 || w < minW || h < minH ||
+    x + w > LIMITES.columnas || y + h > LIMITES.filas
+  ) return null
+  const ocupadas = new Set()
+  const marcar = (tx, ty, tw, th, valor) => {
+    for (let col = tx; col < tx + tw; col += 1) {
+      for (let fil = ty; fil < ty + th; fil += 1) ocupadas.add(`${col},${fil}`)
+    }
+    return valor
+  }
+  const libre = (tx, ty, tw, th) => {
+    for (let col = tx; col < tx + tw; col += 1) {
+      for (let fil = ty; fil < ty + th; fil += 1) {
+        if (ocupadas.has(`${col},${fil}`)) return false
+      }
+    }
+    return true
+  }
+  const posiciones = new Map()
+  const fijar = (t, tx, ty, tw, th) => {
+    posiciones.set(t.id, { x: tx, y: ty, w: tw, h: th })
+    marcar(tx, ty, tw, th)
+  }
+  fijar(movida, x, y, w, h)
+  const otras = tarjetas
+    .filter((t) => t.id !== id)
+    .slice()
+    .sort((a, b) => a.y - b.y || a.x - b.x)
+  for (const t of otras) {
+    const [mw, mh] = minimoDe(t.tipo)
+    if (t.w < mw || t.h < mh || t.x < 0 || t.w < 1 || t.h < 1 || t.x + t.w > LIMITES.columnas || t.y < 0) return null
+    let ny = t.y
+    while (ny + t.h <= LIMITES.filas && !libre(t.x, ny, t.w, t.h)) ny += 1
+    if (ny + t.h > LIMITES.filas) return null
+    fijar(t, t.x, ny, t.w, t.h)
+  }
+  return tarjetas.map((t) => ({ ...t, ...posiciones.get(t.id) }))
+}

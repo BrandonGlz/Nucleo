@@ -364,11 +364,17 @@ class Consulta:
         return self.restringir(nivel=valor)
 
     def variable_efectiva(self, tarjeta):
+        """Variable de la tarjeta; «todas» se convierte en ``None`` (sin filtro).
+
+        ``filtro`` se conserva solo para leer versiones viejas que aún no migraron.
+        """
         opciones = tarjeta.get("opciones") or {}
         opcion = opciones.get("variable")
-        if opcion not in (None, "filtro"):
-            return opcion
-        return self.variable or VARIABLE_FIJA
+        if opcion == "todas":
+            return self.variable or None
+        if opcion in (None, "", "filtro"):
+            return self.variable or VARIABLE_FIJA
+        return opcion
 
     def variables_solicitadas(self):
         """Variables del alcance en el orden del catálogo."""

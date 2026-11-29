@@ -17,7 +17,7 @@ import { escucharPanel } from '../../../services/tiempoReal'
 import { pagina } from '../../../utils/convertir'
 import { haceCuanto, periodo as periodoTexto } from '../../../utils/formato'
 import { TarjetaTablero } from './Tarjetas'
-import { NOMBRE_VARIABLE, PERIODOS_BARRA, VARIABLES } from './datos'
+import { NOMBRE_VARIABLE, PERIODOS_BARRA } from './datos'
 
 const NOMBRE_DIMENSION = { area: 'Área', dispositivo: 'Dispositivo', variable: 'Variable', nivel: 'Nivel', estado: 'Estado' }
 
@@ -58,9 +58,9 @@ function OrdenFilas({ tarjetas, datos, propiedades }) {
   const filas = []
   for (let i = 0; i < ordenadas.length; i += 1) {
     const actual = ordenadas[i]
-    if (actual.tipo === 'kpi' && actual.w <= 3) {
+    if (actual.tipo === 'kpi' && actual.w <= 6) {
       const siguiente = ordenadas[i + 1]
-      if (siguiente?.tipo === 'kpi' && siguiente.w <= 3) {
+      if (siguiente?.tipo === 'kpi' && siguiente.w <= 6) {
         filas.push([actual, siguiente])
         i += 1
         continue
@@ -85,7 +85,7 @@ function OrdenFilas({ tarjetas, datos, propiedades }) {
   )
 }
 
-// Hoja de filtros: áreas, dispositivos (acotados por las áreas) y variable. Se aplica con «Listo».
+// Hoja de filtros: áreas y dispositivos (acotados por las áreas). Se aplica con «Listo».
 function HojaFiltros({ abierto, areas, dispositivos, filtros, alCerrar, alAplicar }) {
   const { c } = useTema()
   const animar = useAnimaciones()
@@ -136,16 +136,6 @@ function HojaFiltros({ abierto, areas, dispositivos, filtros, alCerrar, alAplica
               {dispositivosVisibles.map((dispositivo) => (
                 <Chip key={dispositivo.num} selected={borrador.dispositivos.includes(dispositivo.num)} onPress={() => alternarDispositivo(dispositivo.num)}>
                   {dispositivo.nombre}
-                </Chip>
-              ))}
-            </View>
-          </View>
-          <View style={{ gap: 8 }}>
-            <T mayus color={c.textMuted}>Variable</T>
-            <View style={s.filtros}>
-              {VARIABLES.map(([valor, etiqueta]) => (
-                <Chip key={valor || 'todas'} selected={(borrador.variable || '') === valor} onPress={() => setBorrador((b) => ({ ...b, variable: valor }))}>
-                  {etiqueta}
                 </Chip>
               ))}
             </View>
@@ -243,7 +233,6 @@ export function TableroScreen({ navigation, route }) {
   const [paginaId, setPaginaId] = useState(paginas[0]?.id || null)
   const [filtros, setFiltros] = useState({
     periodo: tablero?.conf?.filtros?.periodo || '30d',
-    variable: tablero?.conf?.filtros?.variable ?? 'TEMP',
     areas: [],
     dispositivos: [],
     desde: '',
@@ -331,12 +320,10 @@ export function TableroScreen({ navigation, route }) {
     )
   }
 
-  const variablePorDefecto = tablero.conf?.filtros?.variable ?? 'TEMP'
   // Cuenta grupos de filtros activos, como la barra de la web, no cada selección.
   const activos =
     (filtros.areas.length ? 1 : 0) +
-    (filtros.dispositivos.length ? 1 : 0) +
-    ((filtros.variable || '') !== variablePorDefecto ? 1 : 0)
+    (filtros.dispositivos.length ? 1 : 0)
   const seleccionarCruzado = (tarjeta, seleccion) => {
     if (!seleccion?.dimension || seleccion.valor == null) return
     setCruzado((actual) =>

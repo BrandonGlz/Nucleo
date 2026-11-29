@@ -1,15 +1,5 @@
 import { fechaCorta, hora } from '../../utils/formato'
 
-export const PERIODOS = [
-  ['hoy', 'Hoy'],
-  ['24h', 'Últimas 24 h'],
-  ['7d', '7 días'],
-  ['30d', '30 días'],
-  ['mes', 'Este mes'],
-  ['mes_anterior', 'Mes anterior'],
-  ['90d', '90 días'],
-  ['personalizado', 'Personalizado'],
-]
 // 7.4 · La barra solo ofrece estos tres; los demás siguen siendo válidos en la API y se
 // muestran como «Personalizado» con su rango.
 export const PERIODOS_BARRA = [
@@ -48,16 +38,8 @@ export function rangoDePeriodo(periodo, { desde = '', hasta = '' } = {}, ahora =
   return null
 }
 
-export const VARIABLES = [
-  ['', 'Todas'],
-  ['TEMP', 'Temperatura'],
-  ['HUM', 'Humedad'],
-  ['AIRE', 'Calidad del aire'],
-]
-
 export const FILTROS_VACIOS = {
   periodo: null,
-  variable: null,
   areas: [],
   dispositivos: [],
   desde: '',
@@ -77,7 +59,6 @@ export function leerUrl(searchParams) {
     pagina: searchParams.get('pagina') || null,
     filtros: {
       periodo: searchParams.get('periodo') || null,
-      variable: searchParams.has('variable') ? searchParams.get('variable') : null,
       areas: numeros('areas'),
       dispositivos: numeros('dispositivos'),
       desde: searchParams.get('desde') || '',
@@ -95,7 +76,6 @@ export function parametrosUrl({ tablero, pagina, filtros }) {
     if (filtros.desde) params.set('desde', filtros.desde)
     if (filtros.hasta) params.set('hasta', filtros.hasta)
   }
-  if (filtros.variable != null) params.set('variable', filtros.variable)
   if (filtros.areas.length) params.set('areas', filtros.areas.join(','))
   if (filtros.dispositivos.length) params.set('dispositivos', filtros.dispositivos.join(','))
   return params
@@ -104,11 +84,9 @@ export function parametrosUrl({ tablero, pagina, filtros }) {
 export const filtrosDelTablero = (tablero) => ({
   ...FILTROS_VACIOS,
   periodo: tablero?.conf?.filtros?.periodo || '30d',
-  variable: tablero?.conf?.filtros?.variable || 'TEMP',
 })
 
 export const variableElegida = (codigo) => codigo || 'TEMP'
-export const nombreVariable = (codigo) => VARIABLES.find(([id]) => id === (codigo || ''))?.[1] || 'Todas'
 
 // Etiqueta del eje según el intervalo que devuelve la consulta.
 export function etiquetaPunto(iso, intervalo) {

@@ -94,8 +94,8 @@ def _tarjeta_base(**extra):
         "tipo": "kpi",
         "x": 0,
         "y": 0,
-        "w": 2,
-        "h": 1,
+        "w": 4,
+        "h": 2,
         "titulo": "Cumplimiento",
         "opciones": {},
     }
@@ -105,8 +105,8 @@ def _tarjeta_base(**extra):
 
 def _conf(*tarjetas, paginas=None):
     return {
-        "esquema": 1,
-        "filtros": {"periodo": "7d", "variable": "TEMP"},
+        "esquema": 2,
+        "filtros": {"periodo": "7d"},
         "paginas": paginas
         if paginas is not None
         else [{"id": "p1", "nombre": "Resumen", "tarjetas": list(tarjetas)}],
@@ -134,8 +134,8 @@ class ValidarConfTests(PruebaBase):
     def test_normaliza_una_tarjeta_minima(self):
         normalizada = catalogo.validar_conf(_conf(_tarjeta_base()))
 
-        self.assertEqual(normalizada["esquema"], 1)
-        self.assertEqual(normalizada["filtros"], {"periodo": "7d", "variable": "TEMP"})
+        self.assertEqual(normalizada["esquema"], 2)
+        self.assertEqual(normalizada["filtros"], {"periodo": "7d"})
         self.assertEqual(normalizada["paginas"][0]["nombre"], "Resumen")
         tarjeta = normalizada["paginas"][0]["tarjetas"][0]
         self.assertEqual(
@@ -145,12 +145,12 @@ class ValidarConfTests(PruebaBase):
                 "tipo": "kpi",
                 "x": 0,
                 "y": 0,
-                "w": 2,
-                "h": 1,
+                "w": 4,
+                "h": 2,
                 "titulo": "Cumplimiento",
                 "opciones": {
                     "indicador": "cumplimiento",
-                    "variable": "filtro",
+                    "variable": "todas",
                     "nivel": "",
                     "comparar": True,
                     "sparkline": True,
@@ -160,7 +160,7 @@ class ValidarConfTests(PruebaBase):
 
     def test_usa_el_nombre_del_tipo_si_falta_el_titulo(self):
         normalizada = catalogo.validar_conf(
-            _conf(_tarjeta_base(titulo="   ", tipo="texto", w=2, h=1))
+            _conf(_tarjeta_base(titulo="   ", tipo="texto", w=4, h=2))
         )
 
         self.assertEqual(normalizada["paginas"][0]["tarjetas"][0]["titulo"], "Texto")
@@ -175,8 +175,8 @@ class ValidarConfTests(PruebaBase):
                     "tipo": "texto",
                     "x": 0,
                     "y": 0,
-                    "w": 2,
-                    "h": 1,
+                    "w": 4,
+                    "h": 2,
                     "titulo": "  Nota  ",
                     "opciones": {"nota": "  Texto de la nota  "},
                 }
@@ -195,12 +195,15 @@ class ValidarConfTests(PruebaBase):
         self.assertIn("no es válida", self._error([]))
 
     def test_rechaza_un_esquema_desconocido(self):
-        self.assertIn("esquema", self._error({**_conf(), "esquema": 2}))
+        self.assertIn("esquema", self._error({**_conf(), "esquema": 3}))
         self.assertIn("esquema", self._error({**_conf(), "esquema": True}))
 
     def test_rechaza_filtros_invalidos(self):
         self.assertIn("periodo", self._error({**_conf(), "filtros": {"periodo": "1a"}}))
-        self.assertIn("variable", self._error({**_conf(), "filtros": {"variable": "OTRA"}}))
+        self.assertIn(
+            "«variable» no existe",
+            self._error({**_conf(), "filtros": {"variable": "OTRA"}}),
+        )
         self.assertIn(
             "«areas» no existe",
             self._error({**_conf(), "filtros": {"areas": [1]}}),
@@ -211,7 +214,7 @@ class ValidarConfTests(PruebaBase):
 
         self.assertEqual(
             normalizada["filtros"],
-            {"periodo": catalogo.PERIODO_POR_OMISION, "variable": catalogo.VARIABLE_POR_OMISION},
+            {"periodo": catalogo.PERIODO_POR_OMISION},
         )
 
     def test_exige_al_menos_una_pagina(self):
@@ -236,13 +239,13 @@ class ValidarConfTests(PruebaBase):
                 self.assertIn(f"«{campo}»", self._error(_conf(tarjeta)))
 
     def test_rechaza_una_tarjeta_fuera_de_la_rejilla(self):
-        for x, y, w, h in ((11, 0, 2, 1), (0, 5, 2, 2), (-1, 0, 2, 1), (0, 0, 2, 7)):
+        for x, y, w, h in ((23, 0, 4, 2), (0, 11, 4, 2), (-1, 0, 4, 2), (0, 0, 4, 13)):
             with self.subTest(x=x, y=y, w=w, h=h):
                 tarjeta = _tarjeta_base(x=x, y=y, w=w, h=h)
                 self.assertIn("se sale de la rejilla", self._error(_conf(tarjeta)))
 
     def test_rechaza_una_tarjeta_bajo_el_minimo(self):
-        for tipo, w, h in (("kpi", 1, 1), ("tendencia", 4, 1), ("dispersion", 4, 2)):
+        for tipo, w, h in (("kpi", 3, 2), ("tendencia", 8, 3), ("dispersion", 8, 5)):
             with self.subTest(tipo=tipo):
                 tarjeta = _tarjeta_base(tipo=tipo, w=w, h=h)
                 mensaje = self._error(_conf(tarjeta))
@@ -252,7 +255,7 @@ class ValidarConfTests(PruebaBase):
 
     def test_rechaza_dos_tarjetas_encimadas(self):
         una = _tarjeta_base(id="t1", titulo="Primera")
-        otra = _tarjeta_base(id="t2", titulo="Segunda", x=1)
+        otra = _tarjeta_base(id="t2", titulo="Segunda", x=2)
         mensaje = self._error(_conf(una, otra))
 
         self.assertIn("se encima", mensaje)
@@ -378,7 +381,7 @@ class ValidarConfTests(PruebaBase):
     def test_la_configuracion_vacia_es_valida(self):
         normalizada = catalogo.validar_conf(catalogo.conf_vacia())
 
-        self.assertEqual(normalizada["esquema"], 1)
+        self.assertEqual(normalizada["esquema"], 2)
         self.assertEqual(normalizada["paginas"][0]["tarjetas"], [])
 
 
@@ -467,10 +470,10 @@ class PlantillasTests(PruebaBase):
                 self.assertFalse(tablero.descripcion == "")
                 version = tablero.version_actual()
                 self.assertIsNotNone(version)
-                self.assertEqual(version.numero, 1)
+                self.assertEqual(version.numero, 3)
                 self.assertEqual(catalogo.validar_conf(version.conf), version.conf)
 
-    def test_las_paginas_llenan_las_seis_filas(self):
+    def test_las_paginas_llenan_las_doce_filas(self):
         for plantilla, tablero in self.plantillas.items():
             for pagina in tablero.version_actual().conf["paginas"]:
                 with self.subTest(plantilla=plantilla, pagina=pagina["nombre"]):
@@ -478,11 +481,11 @@ class PlantillasTests(PruebaBase):
                     filas = set()
                     for tarjeta in pagina["tarjetas"]:
                         filas.update(range(tarjeta["y"], tarjeta["y"] + tarjeta["h"]))
-                    self.assertEqual(filas, set(range(6)))
+                    self.assertEqual(filas, set(range(12)))
 
     def test_ejecutivo(self):
         conf = self._version("EJECUTIVO").conf
-        self.assertEqual(conf["filtros"], {"periodo": "30d", "variable": "TEMP"})
+        self.assertEqual(conf["filtros"], {"periodo": "30d"})
         self.assertEqual([p["nombre"] for p in conf["paginas"]], ["Resumen", "Tendencias"])
 
         resumen = conf["paginas"][0]["tarjetas"]
@@ -494,39 +497,39 @@ class PlantillasTests(PruebaBase):
         self.assertEqual(
             kpis,
             [
-                (0, 3, "cumplimiento"),
-                (3, 2, "disponibilidad"),
-                (5, 2, "alertas"),
-                (7, 2, "tiempo_atencion"),
-                (9, 3, "dispositivos_en_linea"),
+                (0, 6, "cumplimiento"),
+                (6, 4, "disponibilidad"),
+                (10, 4, "alertas"),
+                (14, 4, "tiempo_atencion"),
+                (18, 6, "dispositivos_en_linea"),
             ],
         )
-        self.assertTrue(all(t["y"] == 0 and t["h"] == 1 for t in resumen if t["tipo"] == "kpi"))
+        self.assertTrue(all(t["y"] == 0 and t["h"] == 2 for t in resumen if t["tipo"] == "kpi"))
         tendencia = next(t for t in resumen if t["tipo"] == "tendencia")
-        self.assertEqual(_caja(tendencia), (0, 1, 8, 3))
+        self.assertEqual(_caja(tendencia), (0, 2, 16, 6))
         self.assertEqual(tendencia["opciones"]["variable"], "TEMP")
         self.assertEqual(tendencia["opciones"]["agrupar"], "area")
         dona = next(t for t in resumen if t["tipo"] == "alertas_dona")
-        self.assertEqual(_caja(dona), (8, 1, 4, 3))
+        self.assertEqual(_caja(dona), (16, 2, 8, 6))
         barras = next(t for t in resumen if t["tipo"] == "barras")
-        self.assertEqual(_caja(barras), (0, 4, 6, 2))
+        self.assertEqual(_caja(barras), (0, 8, 12, 4))
         self.assertEqual(barras["opciones"]["metrica"], "cumplimiento")
         ranking = next(t for t in resumen if t["tipo"] == "ranking")
-        self.assertEqual(_caja(ranking), (6, 4, 6, 2))
+        self.assertEqual(_caja(ranking), (12, 8, 12, 4))
         self.assertEqual(ranking["opciones"]["sentido"], "peores")
 
         tendencias = conf["paginas"][1]["tarjetas"]
         self.assertEqual(
             [(t["y"], t["opciones"]["variable"]) for t in tendencias],
-            [(0, "TEMP"), (2, "HUM"), (4, "AIRE")],
+            [(0, "TEMP"), (4, "HUM"), (8, "AIRE")],
         )
         self.assertTrue(
-            all(t["tipo"] == "tendencia" and t["w"] == 12 and t["h"] == 2 for t in tendencias)
+            all(t["tipo"] == "tendencia" and t["w"] == 24 and t["h"] == 4 for t in tendencias)
         )
 
     def test_ambiental(self):
         conf = self._version("AMBIENTAL").conf
-        self.assertEqual(conf["filtros"], {"periodo": "7d", "variable": "TEMP"})
+        self.assertEqual(conf["filtros"], {"periodo": "7d"})
         self.assertEqual(
             [p["nombre"] for p in conf["paginas"]],
             ["Temperatura", "Humedad", "Calidad del aire", "Relación"],
@@ -543,35 +546,35 @@ class PlantillasTests(PruebaBase):
                 self.assertEqual(
                     [(t["x"], t["w"], t["opciones"]["indicador"]) for t in kpis],
                     [
-                        (0, 3, "promedio"),
-                        (3, 3, "minimo"),
-                        (6, 3, "maximo"),
-                        (9, 3, "cumplimiento"),
+                        (0, 6, "promedio"),
+                        (6, 6, "minimo"),
+                        (12, 6, "maximo"),
+                        (18, 6, "cumplimiento"),
                     ],
                 )
                 self.assertTrue(all(t["opciones"]["variable"] == variable for t in kpis))
                 tendencia = next(t for t in tarjetas if t["tipo"] == "tendencia")
-                self.assertEqual(_caja(tendencia), (0, 1, 8, 3))
+                self.assertEqual(_caja(tendencia), (0, 2, 16, 6))
                 self.assertTrue(tendencia["opciones"]["umbrales"])
                 histograma = next(t for t in tarjetas if t["tipo"] == "histograma")
-                self.assertEqual(_caja(histograma), (8, 1, 4, 3))
+                self.assertEqual(_caja(histograma), (16, 2, 8, 6))
                 mapa = next(t for t in tarjetas if t["tipo"] == "mapa_calor")
-                self.assertEqual(_caja(mapa), (0, 4, 6, 2))
+                self.assertEqual(_caja(mapa), (0, 8, 12, 4))
                 matriz = next(t for t in tarjetas if t["tipo"] == "matriz")
-                self.assertEqual(_caja(matriz), (6, 4, 6, 2))
+                self.assertEqual(_caja(matriz), (12, 8, 12, 4))
                 self.assertEqual(matriz["opciones"], {"filas": "area", "valor": "promedio"})
 
         relacion = conf["paginas"][3]["tarjetas"]
         dispersion = next(t for t in relacion if t["tipo"] == "dispersion")
-        self.assertEqual(_caja(dispersion), (0, 0, 8, 6))
+        self.assertEqual(_caja(dispersion), (0, 0, 16, 12))
         self.assertEqual(dispersion["opciones"], {"x": "TEMP", "y": "HUM"})
         texto = next(t for t in relacion if t["tipo"] == "texto")
-        self.assertEqual(_caja(texto), (8, 0, 4, 6))
+        self.assertEqual(_caja(texto), (16, 0, 8, 12))
         self.assertLessEqual(len(texto["opciones"]["nota"]), catalogo.NOTA_MAX)
 
     def test_alertas(self):
         conf = self._version("ALERTAS").conf
-        self.assertEqual(conf["filtros"], {"periodo": "30d", "variable": "TEMP"})
+        self.assertEqual(conf["filtros"], {"periodo": "30d"})
         self.assertEqual([p["nombre"] for p in conf["paginas"]], ["Alertas"])
         tarjetas = conf["paginas"][0]["tarjetas"]
         self.assertEqual(len(tarjetas), 8)
@@ -583,30 +586,35 @@ class PlantillasTests(PruebaBase):
         self.assertEqual(
             kpis,
             [
-                (0, 4, "alertas"),
-                (4, 4, "alertas_pendientes"),
-                (8, 4, "tiempo_atencion"),
+                (0, 8, "alertas"),
+                (8, 8, "alertas_pendientes"),
+                (16, 8, "tiempo_atencion"),
             ],
+        )
+        self.assertEqual(
+            [t["opciones"]["variable"] for t in tarjetas if t["tipo"] == "kpi"],
+            ["todas", "todas", "TEMP"],
         )
         apiladas = next(t for t in tarjetas if t["tipo"] == "barras_apiladas")
         self.assertEqual(apiladas["opciones"]["serie"], "alertas_estado")
-        self.assertEqual(_caja(apiladas), (0, 1, 8, 3))
+        self.assertEqual(_caja(apiladas), (0, 2, 16, 6))
         dona = next(t for t in tarjetas if t["tipo"] == "alertas_dona")
         self.assertEqual(dona["opciones"]["por"], "nivel")
-        self.assertEqual(_caja(dona), (8, 1, 4, 3))
+        self.assertEqual(_caja(dona), (16, 2, 8, 6))
         tiempo = next(t for t in tarjetas if t["tipo"] == "tiempo_atencion")
-        self.assertEqual(_caja(tiempo), (0, 4, 4, 2))
+        self.assertEqual(_caja(tiempo), (0, 8, 8, 4))
         self.assertEqual(tiempo["meta"]["valor"], 30)
         ranking = next(t for t in tarjetas if t["tipo"] == "ranking")
-        self.assertEqual(_caja(ranking), (4, 4, 4, 2))
+        self.assertEqual(_caja(ranking), (8, 8, 8, 4))
         self.assertEqual(ranking["opciones"]["metrica"], "alertas")
+        self.assertEqual(ranking["opciones"]["variable"], "todas")
         mapa = next(t for t in tarjetas if t["tipo"] == "mapa_calor")
-        self.assertEqual(_caja(mapa), (8, 4, 4, 2))
+        self.assertEqual(_caja(mapa), (16, 8, 8, 4))
         self.assertTrue(mapa["opciones"]["alertas"])
 
     def test_operacion(self):
         conf = self._version("OPERACION").conf
-        self.assertEqual(conf["filtros"], {"periodo": "7d", "variable": "TEMP"})
+        self.assertEqual(conf["filtros"], {"periodo": "7d"})
         self.assertEqual([p["nombre"] for p in conf["paginas"]], ["Operación"])
         tarjetas = conf["paginas"][0]["tarjetas"]
         self.assertEqual(len(tarjetas), 6)
@@ -617,14 +625,19 @@ class PlantillasTests(PruebaBase):
         ]
         self.assertEqual(
             kpis,
-            [(0, 4, "dispositivos_en_linea"), (4, 4, "disponibilidad"), (8, 4, "lecturas")],
+            [(0, 8, "dispositivos_en_linea"), (8, 8, "disponibilidad"), (16, 8, "lecturas")],
+        )
+        self.assertEqual(
+            [t["opciones"]["variable"] for t in tarjetas if t["tipo"] == "kpi"],
+            ["TEMP", "TEMP", "todas"],
         )
         disponibilidad = next(t for t in tarjetas if t["tipo"] == "disponibilidad")
-        self.assertEqual(_caja(disponibilidad), (0, 1, 8, 5))
+        self.assertEqual(_caja(disponibilidad), (0, 2, 16, 10))
         medidor = next(t for t in tarjetas if t["tipo"] == "medidor")
-        self.assertEqual(_caja(medidor), (8, 1, 4, 2))
+        self.assertEqual(_caja(medidor), (16, 2, 8, 4))
+        self.assertEqual(medidor["opciones"]["variable"], "TEMP")
         apiladas = next(t for t in tarjetas if t["tipo"] == "barras_apiladas")
-        self.assertEqual(_caja(apiladas), (8, 3, 4, 3))
+        self.assertEqual(_caja(apiladas), (16, 6, 8, 6))
         self.assertEqual(apiladas["opciones"]["serie"], "lecturas_rango")
 
     def test_la_migracion_no_crea_copias_en_organizaciones(self):
@@ -663,7 +676,7 @@ class TableroAPITests(PruebaBase):
         self.assertEqual(r.json()["nombre"], "Propio")
 
         conf_dos = catalogo.conf_vacia()
-        conf_dos["filtros"] = {"periodo": "30d", "variable": "HUM"}
+        conf_dos["filtros"] = {"periodo": "30d"}
         r = self.admin.patch(
             f"/api/v1/tableros-analitica/{tablero['num']}/",
             {"conf": conf_dos},
@@ -755,7 +768,7 @@ class TableroAPITests(PruebaBase):
     def test_rechaza_una_configuracion_invalida(self):
         r = self.admin.post(
             "/api/v1/tableros-analitica/",
-            {"nombre": "Mala", "conf": {"esquema": 1, "paginas": []}},
+            {"nombre": "Mala", "conf": {"esquema": 2, "paginas": []}},
             format="json",
         )
         self.assertEqual(r.status_code, 400, r.content)
@@ -796,6 +809,90 @@ class TableroAPITests(PruebaBase):
         self.assertNotIn(ajeno.num, [t["num"] for t in visibles])
 
 
+class VariablePorTarjetaTests(PruebaBase):
+    """7.5 · «Todas» solo donde suma o promedia variables; el resto exige una fija."""
+
+    def _error(self, tipo, opciones):
+        tarjeta = _tarjeta_base(tipo=tipo, w=12, h=8, opciones=opciones)
+        with self.assertRaises(ValidationError) as contexto:
+            catalogo.validar_conf(_conf(tarjeta))
+        return " ".join(contexto.exception.messages)
+
+    def test_kpi_acepta_todas_en_los_indicadores_que_lo_permiten(self):
+        for indicador in ("alertas", "alertas_pendientes", "cumplimiento", "lecturas"):
+            with self.subTest(indicador=indicador):
+                normalizada = catalogo.validar_conf(
+                    _conf(
+                        _tarjeta_base(
+                            opciones={"indicador": indicador, "variable": "todas"}
+                        )
+                    )
+                )
+                tarjeta = normalizada["paginas"][0]["tarjetas"][0]
+                self.assertEqual(tarjeta["opciones"]["variable"], "todas")
+
+    def test_kpi_exige_variable_cuando_la_unidad_importa(self):
+        for indicador in ("promedio", "minimo", "maximo", "tiempo_atencion"):
+            with self.subTest(indicador=indicador):
+                self.assertIn(
+                    "no admite «Todas»",
+                    self._error("kpi", {"indicador": indicador, "variable": "todas"}),
+                )
+                normalizada = catalogo.validar_conf(
+                    _conf(_tarjeta_base(opciones={"indicador": indicador, "variable": "HUM"}))
+                )
+                tarjeta = normalizada["paginas"][0]["tarjetas"][0]
+                self.assertEqual(tarjeta["opciones"]["variable"], "HUM")
+
+    def test_ya_no_existe_la_variable_del_filtro(self):
+        self.assertIn(
+            "no admite el valor «filtro»",
+            self._error("tendencia", {"variable": "filtro"}),
+        )
+
+    def test_barras_y_ranking_solo_admiten_todas_en_sus_metricas(self):
+        for metrica in ("cumplimiento", "alertas", "lecturas"):
+            with self.subTest(metrica=metrica):
+                normalizada = catalogo.validar_conf(
+                    _conf(
+                        _tarjeta_base(
+                            tipo="barras",
+                            w=12,
+                            h=8,
+                            opciones={"metrica": metrica, "variable": "todas"},
+                        )
+                    )
+                )
+                tarjeta = normalizada["paginas"][0]["tarjetas"][0]
+                self.assertEqual(tarjeta["opciones"]["variable"], "todas")
+        self.assertIn(
+            "no admite «Todas»",
+            self._error("barras", {"metrica": "disponibilidad", "variable": "todas"}),
+        )
+        self.assertIn(
+            "no admite «Todas»",
+            self._error("ranking", {"metrica": "promedio", "variable": "todas"}),
+        )
+
+    def test_mapa_de_calor_solo_admite_todas_si_cuenta_alertas(self):
+        self.assertIn(
+            "no admite «Todas»",
+            self._error("mapa_calor", {"variable": "todas", "alertas": False}),
+        )
+        normalizada = catalogo.validar_conf(
+            _conf(
+                _tarjeta_base(
+                    tipo="mapa_calor",
+                    w=12,
+                    h=8,
+                    opciones={"variable": "todas", "alertas": True},
+                )
+            )
+        )
+        tarjeta = normalizada["paginas"][0]["tarjetas"][0]
+        self.assertEqual(tarjeta["opciones"]["variable"], "todas")
+
+
 class ValidarConfCasosLimiteTests(PruebaBase):
     def _error(self, conf):
         with self.assertRaises(ValidationError) as contexto:
@@ -834,15 +931,15 @@ class ValidarConfCasosLimiteTests(PruebaBase):
         casos = [
             (_tarjeta_base(opciones={"comparar": "sí"}), "verdadero o falso"),
             (
-                _tarjeta_base(tipo="barras", w=3, h=2, opciones={"limite": 4}),
+                _tarjeta_base(tipo="barras", w=12, h=8, opciones={"limite": 4}),
                 "entre 5 y 20",
             ),
             (
-                _tarjeta_base(tipo="barras", w=3, h=2, opciones={"limite": True}),
+                _tarjeta_base(tipo="barras", w=12, h=8, opciones={"limite": True}),
                 "entre 5 y 20",
             ),
             (
-                _tarjeta_base(tipo="barras", w=3, h=2, opciones={"limite": "10"}),
+                _tarjeta_base(tipo="barras", w=12, h=8, opciones={"limite": "10"}),
                 "entre 5 y 20",
             ),
             (

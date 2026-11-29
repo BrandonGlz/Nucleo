@@ -2,14 +2,26 @@ import { useState } from 'react'
 import { Button, Icon, IconButton, Input, Tabs, Toggle } from '../../design-system/componentes/index.js'
 import { Desplegable } from '../../components/Desplegable'
 import { useSalida } from '../../hooks/useSalida'
-import { FAMILIAS, ICONOS_TIPO, LIMITES, TIPOS, metaSugerida } from './catalogo'
+import { FAMILIAS, ICONOS_TIPO, LIMITES, TIPOS, metaSugerida, variablePermitida, variablesDe } from './catalogo'
+import { acomodar } from './editorRejilla'
 import { Lienzo } from './Lienzo'
 import { PaginasEditor } from './PaginasEditor'
 
-function TipoBoton({ tipo, alAgregar }) {
+function TipoBoton({ tipo, alAgregar, alArrastrar }) {
   const definicion = TIPOS[tipo]
   return (
-    <button type="button" className="ui-editor__tipo" onClick={() => alAgregar(tipo)}>
+    <button
+      type="button"
+      className="ui-editor__tipo"
+      draggable
+      onDragStart={(e) => {
+        e.dataTransfer.setData('text/plain', tipo)
+        e.dataTransfer.effectAllowed = 'copy'
+        alArrastrar?.(tipo)
+      }}
+      onDragEnd={() => alArrastrar?.(null)}
+      onClick={() => alAgregar(tipo)}
+    >
       <span className="ui-editor__tipo-icono"><Icon name={ICONOS_TIPO[tipo] || 'layout-grid'} size={18} /></span>
       <span className="ui-editor__tipo-texto">
         <strong>{definicion.nombre}</strong>
@@ -20,17 +32,16 @@ function TipoBoton({ tipo, alAgregar }) {
   )
 }
 
-function PanelAgregar({ alAgregar, aviso }) {
+function PanelAgregar({ alAgregar, alArrastrar }) {
   return (
     <div className="ui-editor__agregar">
-      {aviso && <p className="ui-analitica__error" role="alert">{aviso}</p>}
       {FAMILIAS.map((familia) => {
         const tipos = Object.entries(TIPOS).filter(([, definicion]) => definicion.familia === familia.id)
         if (!tipos.length) return null
         return (
           <section key={familia.id} className="ui-editor__familia">
             <h4>{familia.nombre}</h4>
-            {tipos.map(([tipo]) => <TipoBoton key={tipo} tipo={tipo} alAgregar={alAgregar} />)}
+            {tipos.map(([tipo]) => <TipoBoton key={tipo} tipo={tipo} alAgregar={alAgregar} alArrastrar={alArrastrar} />)}
           </section>
         )
       })}
@@ -47,6 +58,10 @@ function FormularioTarjeta({ tarjeta, alCambiar, alQuitar, alRedimensionar, alVa
   const cambiar = (cambios) => alCambiar(tarjeta.id, cambios)
   const cambiarOpcion = (clave, valor) => {
     const nuevas = { ...opciones, [clave]: valor }
+    // Si el indicador/métrica deja de admitir «Todas», la tarjeta toma una variable fija.
+    if (['indicador', 'metrica', 'alertas'].includes(clave) && nuevas.variable === 'todas' && !variablePermitida(tarjeta.tipo, nuevas)) {
+      nuevas.variable = 'TEMP'
+    }
     if (tarjeta.meta && (clave === 'indicador' || clave === 'metrica')) {
       const anterior = metaSugerida(tarjeta.tipo, opciones)
       const sugerida = metaSugerida(tarjeta.tipo, nuevas)
@@ -100,7 +115,7 @@ function FormularioTarjeta({ tarjeta, alCambiar, alQuitar, alRedimensionar, alVa
               label={opcion.etiqueta}
               value={opciones[opcion.clave]}
               onChange={(valor) => cambiarOpcion(opcion.clave, valor)}
-              options={opcion.valores.map(([valor, etiqueta]) => ({ value: valor, label: etiqueta }))}
+              options={(opcion.clave === 'variable' ? variablesDe(tarjeta.tipo, opciones) : opcion.valores).map(([valor, etiqueta]) => ({ value: valor, label: etiqueta }))}
             />
           )
         }
@@ -222,6 +237,8 @@ export function EditorTablero({
 }) {
   const [pestana, setPestana] = useState('agregar')
   const [aviso, setAviso] = useState('')
+  const [arrastreTipo, setArrastreTipo] = useState(null)
+  const [previsualizacion, setPrevisualizacion] = useState(null)
   const [panelAbierto, setPanelAbierto] = useState(() => window.innerWidth > 1280)
   const salidaPanel = useSalida(panelAbierto)
   const seleccionada = (pagina?.tarjetas || []).find((t) => t.id === seleccion) || null
@@ -233,8 +250,9 @@ export function EditorTablero({
     setPanelAbierto(true)
   }
 
-  const agregar = (tipo) => {
-    const resultado = alAgregarTarjeta(tipo)
+  const agregar = (tipo, destino = null) => {
+    const resultado = alAgregarTarjeta(tipo, destino)
+    setArrastreTipo(null)
     if (resultado?.error) {
       setAviso(resultado.error)
       return
@@ -246,6 +264,23 @@ export function EditorTablero({
       setPanelAbierto(true)
     }
   }
+
+  // Vista previa del empuje mientras se arrastra o redimensiona una tarjeta.
+  const previsualizar = (id, x, y, w, h) => {
+    const resultado = acomodar(pagina?.tarjetas || [], id, x, y, w, h)
+    if (!resultado) {
+      setPrevisualizacion(null)
+      setAviso('No cabe en esta página.')
+      return false
+    }
+    setAviso('')
+    setPrevisualizacion({
+      movida: id,
+      posiciones: Object.fromEntries(resultado.map((t) => [t.id, { x: t.x, y: t.y, w: t.w, h: t.h }])),
+    })
+    return true
+  }
+  const terminarPrevisualizacion = () => setPrevisualizacion(null)
 
   return (
     <div className={`ui-editor${panelAbierto ? ' is-panel-abierto' : ''}`}>
@@ -261,6 +296,12 @@ export function EditorTablero({
           alRedimensionarTarjeta={alRedimensionarTarjeta}
           alQuitarTarjeta={alQuitarTarjeta}
           alValidarTarjeta={alValidarTarjeta}
+          previsualizacion={previsualizacion}
+          alPrevisualizar={previsualizar}
+          alTerminarPrevisualizacion={terminarPrevisualizacion}
+          tipoArrastre={arrastreTipo}
+          alSoltarTipo={(tipo, x, y) => agregar(tipo, { x, y })}
+          alCancelarArrastre={() => setArrastreTipo(null)}
         />
         <PaginasEditor
           paginas={paginas}
@@ -288,8 +329,9 @@ export function EditorTablero({
             />
             <IconButton className="ui-editor__panel-cerrar" icon="x" label="Cerrar propiedades" variant="ghost" size="sm" onClick={() => setPanelAbierto(false)} />
           </div>
+          {aviso && <p className="ui-analitica__error" role="alert">{aviso}</p>}
           {pestana === 'agregar' || !seleccionada ? (
-            <PanelAgregar alAgregar={agregar} aviso={aviso} />
+            <PanelAgregar alAgregar={agregar} alArrastrar={setArrastreTipo} />
           ) : (
             <FormularioTarjeta
               tarjeta={seleccionada}
