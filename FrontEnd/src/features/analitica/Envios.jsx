@@ -37,7 +37,9 @@ export function ModalCorreoTablero({ tablero, paginas, alCerrar, alEnviar }) {
     try {
       await alEnviar({ destinatarios, asunto: asunto.trim() })
     } catch (e) {
-      setError(e?.datos?.detalle?.[0] || e?.datos?.destinatarios?.[0] || e?.message || 'No se pudo enviar el tablero.')
+      // La API puede mandar cada error como texto o como lista: se toma el mensaje completo.
+      const primero = (v) => (Array.isArray(v) ? v[0] : v)
+      setError(primero(e?.datos?.detalle) || primero(e?.datos?.destinatarios) || primero(e?.datos?.asunto) || e?.message || 'No se pudo enviar el tablero.')
       setEnviando(false)
     }
   }

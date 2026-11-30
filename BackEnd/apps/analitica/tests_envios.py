@@ -2,6 +2,7 @@
 
 from unittest import mock
 
+from django.core import mail
 from django.core.files.uploadedfile import SimpleUploadedFile
 
 from apps.analitica.models import EnvioTablero, TableroAnalitica, VersionTablero
@@ -80,6 +81,18 @@ class EnvioTableroTests(PruebaBase):
         )
         self.assertEqual(envio.enviado_por, self.e.admin)
         self.assertEqual(len(enviar.call_args.kwargs["adjuntos"]), 1)
+
+    def test_arma_el_correo_real_con_sus_imagenes(self):
+        # Sin simular el correo: si falta un ícono o la plantilla falla, el envío no sale.
+        r = self._enviar(asunto="Mi tablero")
+
+        self.assertEqual(r.status_code, 201, r.content)
+        self.assertEqual(len(mail.outbox), 1)
+        self.assertEqual(mail.outbox[0].to, [self.e.analista.correo])
+        self.assertEqual(
+            EnvioTablero.objects.get(tablero=self.tablero).resultado,
+            EnvioTablero.Resultado.OK,
+        )
 
     @mock.patch("apps.analitica.envios.correo.enviar")
     def test_el_analista_puede_enviar(self, enviar):
