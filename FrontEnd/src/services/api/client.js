@@ -80,6 +80,11 @@ export async function apiRequest(path, options = {}) {
       // El rol exige la verificación en dos pasos: la sesión lleva a configurarla (SesionContext).
       window.dispatchEvent(new CustomEvent(EVENTO_SEGUNDO_FACTOR))
     }
+    // 502/504 los da Caddy o Cloudflare cuando la API no contesta (p. ej. el minuto en que un
+    // despliegue reinicia el servidor), no la API: se dice así en vez del código.
+    if (response.status === 502 || response.status === 504) {
+      throw new ApiError('El servidor no respondió (puede estar actualizándose). Intenta de nuevo en un minuto.', response.status, datos)
+    }
     throw new ApiError(`La API respondió con el estado ${response.status}.`, response.status, datos)
   }
 

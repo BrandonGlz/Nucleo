@@ -81,7 +81,10 @@ cae, se cae Núcleo y el vigilante avisa por correo; no hay conmutación automá
 
 - Todo llega por el Cloudflare Tunnel `nucleo` (servicio `cloudflared`, configuración
   `deploy/cloudflared.yml` → `/etc/cloudflared/config.yml`). Usa `protocol: http2` (TCP) en lugar
-  de QUIC porque el servidor va por Wi-Fi y QUIC se corta cuando baja la señal:
+  de QUIC porque el servidor va por Wi-Fi y QUIC se corta cuando baja la señal. Mientras el túnel o
+  Caddy se reinician, Cloudflare contesta 502 a toda la web; por eso `deploy/instalar.sh` solo
+  reinicia `cloudflared` y recarga Caddy si su configuración cambió (o si no están corriendo), con
+  `grace-period: 5s` y `TimeoutStopSec=15` (drop-in `cloudflared.service.d/cierre.conf`):
   - `bynucleo.com` y `www.` → Caddy (`127.0.0.1:8081`), que manda `http://` a `https://` y `www`
     al dominio principal.
   - `app.bynucleo.com` → Caddy, que entrega `deploy/descargas/` (la raíz lleva a `nucleo-<versión>.apk`).

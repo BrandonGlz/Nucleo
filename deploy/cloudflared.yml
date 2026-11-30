@@ -16,6 +16,9 @@ no-autoupdate: true
 # http2 (TCP) en vez de QUIC: el servidor va por Wi-Fi y QUIC se corta con «no recent network activity»
 # cuando la señal baja; por TCP las conexiones aguantan los baches.
 protocol: http2
+# Al detenerse, el túnel deja de recibir peticiones al instante y solo espera las que van en curso:
+# con los 30 s por omisión la web queda en 502 todo ese tiempo.
+grace-period: 5s
 ingress:
   - hostname: bynucleo.com
     service: http://127.0.0.1:8081

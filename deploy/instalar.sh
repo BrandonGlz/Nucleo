@@ -100,6 +100,9 @@ paso "Caddy y servicios de systemd (pide sudo)"
 puente="$(sed -n 's/^IA_PUENTE_CLAVE=//p' "$raiz/BackEnd/.env")"
 plantilla() { sed -e "s#__RAIZ__#$raiz#g" -e "s#__USUARIO__#$usuario#g" "$raiz/deploy/$1" | sudo tee "$2" >/dev/null; }
 sudo install -d /etc/caddy/sitios
+# Huella de la configuración de Caddy antes de reescribirla: si no cambia, no se recarga (abajo).
+huella_caddy() { sudo cat /etc/caddy/Caddyfile /etc/caddy/sitios/*.caddy 2>/dev/null | sha256sum; }
+caddy_antes="$(huella_caddy)"
 if ! grep -q 'import /etc/caddy/sitios/\*.caddy' /etc/caddy/Caddyfile 2>/dev/null; then
   printf '{\n\tauto_https off\n}\n\nimport /etc/caddy/sitios/*.caddy\n' | sudo tee /etc/caddy/Caddyfile >/dev/null
 fi
@@ -132,15 +135,23 @@ sudo systemctl restart "${timers[@]}"
 # Caddy 2.6 de Debian a veces truena al recargar («panic: context: internal error: missing cancel
 # error»): el proceso muere, la unidad se queda en «reloading» y `systemctl reload` espera para
 # siempre. Por eso el reload tiene tiempo máximo y, si falla o Caddy no queda respondiendo, se reinicia.
+# Mientras tanto Caddy no atiende y Cloudflare contesta 502 a la web (2026-11-29: 30 s caído en
+# un despliegue), así que solo se recarga si su configuración cambió o si no está corriendo.
 recargar_caddy() {
-  if sudo timeout 30 systemctl reload caddy && sleep 2 && systemctl is-active --quiet caddy \
+  if sudo timeout 10 systemctl reload caddy && sleep 2 && systemctl is-active --quiet caddy \
     && curl -fsS -o /dev/null -m 5 http://127.0.0.1:2019/config/; then
     return 0
   fi
   echo "Caddy no se recargó bien: se reinicia" >&2
   sudo systemctl restart caddy
 }
-recargar_caddy
+if ! systemctl is-active --quiet caddy; then
+  sudo systemctl restart caddy
+elif [[ "$(huella_caddy)" != "$caddy_antes" ]]; then
+  recargar_caddy
+else
+  echo "Caddy: la configuración no cambió, no se recarga"
+fi
 # Página de descarga del APK (app.bynucleo.com): se regenera por si cambió la plantilla deploy/descarga.html
 if compgen -G "$raiz/deploy/descargas/nucleo-*.apk" >/dev/null; then
   bash "$raiz/deploy/compilar_apk.sh" --indice || true
@@ -168,9 +179,28 @@ systemctl --no-pager --lines=0 status nucleo-mqtt | head -3
 tunel="$(sed -n 's/^CLOUDFLARE_TUNEL=//p' "$raiz/.env")"
 if [[ -n "$tunel" ]] && command -v cloudflared >/dev/null; then
   paso "Cloudflare Tunnel de Núcleo (https://bynucleo.com)"
-  sed "s#__TUNEL__#$tunel#g" "$raiz/deploy/cloudflared.yml" | sudo tee /etc/cloudflared/config.yml >/dev/null
+  # Reiniciar el túnel deja toda la web en 502 de Cloudflare hasta que vuelve a conectar, y el
+  # cierre a veces se cuelga hasta que systemd lo mata (2026-11-29: 90 s sin túnel en un
+  # despliegue). Por eso solo se reinicia si la configuración cambió o si no está corriendo, y
+  # con un tiempo máximo de cierre corto.
+  nueva_conf="$(sed "s#__TUNEL__#$tunel#g" "$raiz/deploy/cloudflared.yml")"
+  conf_cambio=0
+  if [[ "$(sudo cat /etc/cloudflared/config.yml 2>/dev/null)" != "$nueva_conf" ]]; then
+    printf '%s\n' "$nueva_conf" | sudo tee /etc/cloudflared/config.yml >/dev/null
+    conf_cambio=1
+  fi
   [[ -f /etc/systemd/system/cloudflared.service ]] || sudo cloudflared service install
+  sudo install -d /etc/systemd/system/cloudflared.service.d
+  cierre='[Service]\nTimeoutStopSec=15\n'
+  if [[ "$(sudo cat /etc/systemd/system/cloudflared.service.d/cierre.conf 2>/dev/null)" != "$(printf "$cierre")" ]]; then
+    printf "$cierre" | sudo tee /etc/systemd/system/cloudflared.service.d/cierre.conf >/dev/null
+    sudo systemctl daemon-reload
+  fi
   sudo systemctl enable cloudflared >/dev/null
-  sudo systemctl restart cloudflared
+  if (( conf_cambio )) || ! systemctl is-active --quiet cloudflared; then
+    sudo systemctl restart cloudflared
+  else
+    echo "Cloudflare Tunnel: la configuración no cambió, no se reinicia"
+  fi
 fi
 echo "Núcleo listo en http://127.0.0.1:8081"
