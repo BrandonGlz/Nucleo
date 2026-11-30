@@ -598,7 +598,7 @@
 .ui-editor__panel-cabeza .nc-tabs { flex: 1; }
 .ui-editor__panel-toggle, .ui-editor__panel-cerrar { display: none; }
 .ui-editor__panel .nc-tabs { width: 100%; flex: none; }
-.ui-editor__panel .nc-tab { flex: 1; height: 32px; padding: 0 var(--space-2); font-size: 12px; }
+.ui-editor__panel .nc-tab { flex: 1; justify-content: center; height: 32px; padding: 0 var(--space-2); font-size: 12px; }
 .ui-editor__agregar, .ui-editor__form { display: flex; flex-direction: column; gap: var(--space-3); min-height: 0; overflow: auto; }
 .ui-editor__familia { display: flex; flex-direction: column; gap: 4px; }
 .ui-editor__familia h4 {
@@ -786,7 +786,7 @@
 
 /* Lienzo › Fondo: cuadrícula, puntos o renglones alineados a las celdas (24 × 12; «fina» = media
    celda, «amplia» = dos celdas). El patrón se dibuja en el área de contenido, sin el margen. */
-.ui-analitica__lienzo { --lienzo-trazo: rgba(18, 20, 19, 0.09); --celdas-x: 24; --celdas-y: 12; }
+.ui-analitica__lienzo { --lienzo-trazo: rgba(18, 20, 19, 0.13); --celdas-x: 24; --celdas-y: 12; }
 .ui-analitica__lienzo[data-cuadro='fina'] { --celdas-x: 48; --celdas-y: 24; }
 .ui-analitica__lienzo[data-cuadro='amplia'] { --celdas-x: 12; --celdas-y: 6; }
 .ui-analitica__lienzo[data-fondo='cuadricula'],
@@ -833,3 +833,11 @@
 .ui-editor__nota { margin: 0; font-size: 11px; line-height: 1.4; }
 .ui-analitica__area > .ui-analitica__pie { margin-top: auto; }
 .ui-analitica__area.is-zoom > .ui-analitica__pie { padding-top: 6px; background: var(--surface); }
+
+/* En el editor, la guía de diseño (24 × 12) solo aparece mientras se mueve o redimensiona una
+   tarjeta; el resto del tiempo el lienzo muestra el fondo elegido tal como se verá al guardar. */
+.ui-analitica__lienzo--editor::before { opacity: 0; transition: opacity 160ms ease; }
+.ui-analitica__lienzo--editor:has(.is-arrastrando, .is-redimensionando)::before { opacity: 0.3; }
+@media (prefers-reduced-motion: reduce) {
+  .ui-analitica__lienzo--editor::before { transition: none; }
+}
