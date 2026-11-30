@@ -3,7 +3,7 @@ import { EmptyState } from '../../design-system/componentes/index.js'
 import { Tarjeta } from './Tarjeta'
 import { LIMITES, TIPOS } from './catalogo'
 import { ZOOM_PASO, ajustarZoom } from './zoom'
-import { espaciosDe, razonDe } from './apariencia'
+import { AJUSTE_CUADRO, espaciosDe, razonDe } from './apariencia'
 import { PALETA } from './colores'
 
 export function Lienzo({
@@ -189,6 +189,7 @@ export function Lienzo({
             alTerminarPrevisualizacion={alTerminarPrevisualizacion}
             paso={paso}
             escala={escala}
+            ajuste={AJUSTE_CUADRO[lienzo?.cuadro] ?? 1}
             impresion={impresion}
           />
         ))}

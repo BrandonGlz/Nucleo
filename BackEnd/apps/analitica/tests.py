@@ -233,7 +233,7 @@ class ValidarConfTests(PruebaBase):
         self.assertIn("«grafica» no existe", self._error(_conf(_tarjeta_base(tipo="grafica"))))
 
     def test_rechaza_coordenadas_que_no_son_enteras(self):
-        for campo, valor in (("x", "0"), ("y", 1.5), ("w", True), ("h", None)):
+        for campo, valor in (("x", "0"), ("y", 1.25), ("w", True), ("h", None)):
             with self.subTest(campo=campo):
                 tarjeta = _tarjeta_base(**{campo: valor})
                 self.assertIn(f"«{campo}»", self._error(_conf(tarjeta)))
@@ -252,6 +252,21 @@ class ValidarConfTests(PruebaBase):
                 self.assertIn("es más chica que el mínimo de", mensaje)
                 self.assertIn('Página "Resumen"', mensaje)
                 self.assertIn('tarjeta "Cumplimiento"', mensaje)
+
+    def test_acepta_medias_celdas(self):
+        # Cuadrícula «fina»: una tarjeta puede quedar a media celda del borde y de otra.
+        una = _tarjeta_base(id="t1", titulo="Primera", x=0.5, y=0.5, w=4.5)
+        otra = _tarjeta_base(id="t2", titulo="Segunda", x=5, y=0.5, w=4.0)
+        tarjetas = catalogo.validar_conf(_conf(una, otra))["paginas"][0]["tarjetas"]
+
+        posiciones = [(t["x"], t["y"], t["w"]) for t in tarjetas]
+        self.assertEqual(posiciones, [(0.5, 0.5, 4.5), (5, 0.5, 4)])
+        self.assertIsInstance(tarjetas[1]["w"], int)
+
+    def test_rechaza_medias_celdas_encimadas(self):
+        una = _tarjeta_base(id="t1", titulo="Primera", w=4.5)
+        otra = _tarjeta_base(id="t2", titulo="Segunda", x=4)
+        self.assertIn("se encima", self._error(_conf(una, otra)))
 
     def test_rechaza_dos_tarjetas_encimadas(self):
         una = _tarjeta_base(id="t1", titulo="Primera")

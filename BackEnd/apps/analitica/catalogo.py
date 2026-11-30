@@ -524,6 +524,15 @@ def _es_entero(valor):
     return isinstance(valor, int) and not isinstance(valor, bool)
 
 
+def _medio(valor):
+    """Posición o tamaño en la rejilla: entero o media celda (2.5). Devuelve el número o None."""
+    if isinstance(valor, bool) or not isinstance(valor, (int, float)):
+        return None
+    if float(valor * 2).is_integer():
+        return int(valor) if float(valor).is_integer() else float(valor)
+    return None
+
+
 def _es_numero(valor):
     return isinstance(valor, (int, float)) and not isinstance(valor, bool)
 
@@ -765,10 +774,11 @@ def _tarjeta(tarjeta, indice, pagina, ids):
         titulo = TIPOS[tipo]["nombre"]
 
     coordenadas = {}
+    # Las tarjetas se acomodan en celdas o medias celdas (cuadrícula «fina» del lienzo).
     for clave in ("x", "y", "w", "h"):
-        valor = tarjeta.get(clave)
-        if not _es_entero(valor):
-            _error(pagina, titulo, f"«{clave}» debe ser un número entero.")
+        valor = _medio(tarjeta.get(clave))
+        if valor is None:
+            _error(pagina, titulo, f"«{clave}» debe ser un número entero o de media celda.")
         coordenadas[clave] = valor
     x, y, w, h = (coordenadas[clave] for clave in ("x", "y", "w", "h"))
     if (
@@ -842,8 +852,10 @@ def _pagina(pagina, indice, ids_paginas, ids_tarjetas):
     ocupadas = {}
     for posicion, tarjeta_cruda in enumerate(tarjetas_crudas, start=1):
         tarjeta = _tarjeta(tarjeta_cruda, posicion, nombre, ids_tarjetas)
-        for columna in range(tarjeta["x"], tarjeta["x"] + tarjeta["w"]):
-            for fila in range(tarjeta["y"], tarjeta["y"] + tarjeta["h"]):
+        # Se revisa en medias celdas para que las posiciones de media celda no se encimen.
+        x2, y2 = int(tarjeta["x"] * 2), int(tarjeta["y"] * 2)
+        for columna in range(x2, x2 + int(tarjeta["w"] * 2)):
+            for fila in range(y2, y2 + int(tarjeta["h"] * 2)):
                 anterior = ocupadas.get((columna, fila))
                 if anterior is not None:
                     _error(

@@ -2,6 +2,9 @@ import { LIMITES, TIPOS } from './catalogo'
 
 export const clonar = (valor) => JSON.parse(JSON.stringify(valor))
 
+// Posiciones y tamaños válidos: celdas enteras o medias celdas.
+export const esMedio = (n) => Number.isFinite(n) && Number.isInteger(n * 2)
+
 export function minimoDe(tipo) {
   return TIPOS[tipo]?.minimo || [1, 1]
 }
@@ -56,20 +59,21 @@ export function acomodar(tarjetas, id, x, y, w, h) {
   if (!movida) return null
   const [minW, minH] = minimoDe(movida.tipo)
   if (
-    !Number.isInteger(x) || !Number.isInteger(y) || !Number.isInteger(w) || !Number.isInteger(h) ||
+    !esMedio(x) || !esMedio(y) || !esMedio(w) || !esMedio(h) ||
     x < 0 || y < 0 || w < minW || h < minH ||
     x + w > LIMITES.columnas || y + h > LIMITES.filas
   ) return null
+  // La ocupación se lleva en medias celdas: las tarjetas pueden quedar en posiciones de media celda.
   const ocupadas = new Set()
   const marcar = (tx, ty, tw, th, valor) => {
-    for (let col = tx; col < tx + tw; col += 1) {
-      for (let fil = ty; fil < ty + th; fil += 1) ocupadas.add(`${col},${fil}`)
+    for (let col = tx * 2; col < (tx + tw) * 2; col += 1) {
+      for (let fil = ty * 2; fil < (ty + th) * 2; fil += 1) ocupadas.add(`${col},${fil}`)
     }
     return valor
   }
   const libre = (tx, ty, tw, th) => {
-    for (let col = tx; col < tx + tw; col += 1) {
-      for (let fil = ty; fil < ty + th; fil += 1) {
+    for (let col = tx * 2; col < (tx + tw) * 2; col += 1) {
+      for (let fil = ty * 2; fil < (ty + th) * 2; fil += 1) {
         if (ocupadas.has(`${col},${fil}`)) return false
       }
     }
@@ -89,15 +93,15 @@ export function acomodar(tarjetas, id, x, y, w, h) {
     const [mw, mh] = minimoDe(t.tipo)
     if (t.w < mw || t.h < mh || t.x < 0 || t.w < 1 || t.h < 1 || t.x + t.w > LIMITES.columnas || t.y < 0) return null
     let ny = t.y
-    while (ny + t.h <= LIMITES.filas && !libre(t.x, ny, t.w, t.h)) ny += 1
+    while (ny + t.h <= LIMITES.filas && !libre(t.x, ny, t.w, t.h)) ny += 0.5
     if (ny + t.h <= LIMITES.filas) {
       fijar(t, t.x, ny, t.w, t.h)
       continue
     }
     // Sin lugar abajo (página llena): va al hueco libre más cercano, p. ej. el que dejó la movida.
     let mejor = null
-    for (let fy = 0; fy + t.h <= LIMITES.filas; fy += 1) {
-      for (let fx = 0; fx + t.w <= LIMITES.columnas; fx += 1) {
+    for (let fy = 0; fy + t.h <= LIMITES.filas; fy += 0.5) {
+      for (let fx = 0; fx + t.w <= LIMITES.columnas; fx += 0.5) {
         if (!libre(fx, fy, t.w, t.h)) continue
         const distancia = Math.abs(fx - t.x) + Math.abs(fy - t.y)
         if (!mejor || distancia < mejor.distancia) mejor = { fx, fy, distancia }

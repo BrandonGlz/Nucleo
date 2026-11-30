@@ -153,8 +153,8 @@
 .ui-analitica__lienzo {
   --lienzo-gap: 12px; --lienzo-margen: 16px;
   width: var(--lienzo-ancho, 100%); height: var(--lienzo-alto, auto); max-width: 100%; max-height: 100%;
-  aspect-ratio: 16 / 9; display: grid; grid-template-columns: repeat(24, minmax(0, 1fr));
-  grid-template-rows: repeat(12, minmax(0, 1fr)); gap: var(--lienzo-gap); padding: var(--lienzo-margen);
+  aspect-ratio: 16 / 9; display: grid; grid-template-columns: repeat(48, minmax(0, 1fr));
+  grid-template-rows: repeat(24, minmax(0, 1fr)); gap: var(--lienzo-gap); padding: var(--lienzo-margen);
   border-radius: var(--radius-lg); background-color: var(--lienzo-fondo, var(--background)); container-type: size; flex: none;
 }
 /* El tablero es un documento, como la hoja de Reportes: lienzo, tarjetas, gráficas y KPIs siempre
@@ -440,7 +440,7 @@
   .ui-analitica__tarjeta--kpi-corta { width: calc(50% - 5px); }
   .ui-analitica__lienzo--editor {
     display: grid; height: auto !important; aspect-ratio: 16 / 9; container-type: size;
-    grid-template-columns: repeat(24, minmax(0, 1fr)); grid-template-rows: repeat(12, minmax(0, 1fr));
+    grid-template-columns: repeat(48, minmax(0, 1fr)); grid-template-rows: repeat(24, minmax(0, 1fr));
   }
   .ui-analitica__lienzo--editor .ui-analitica__tarjeta { width: auto; min-height: 0; }
   .ui-analitica__tarjeta-cabeza h3 { font-size: 12px; }
@@ -473,7 +473,7 @@
   .ui-analitica__hoja-impresa > header strong { color: var(--text-primary); font-size: 9pt; }
   .ui-analitica__lienzo--impreso {
     width: 100%; height: auto; max-height: none; aspect-ratio: 16 / 9; display: grid;
-    grid-template-columns: repeat(24, minmax(0, 1fr)); grid-template-rows: repeat(12, minmax(0, 1fr));
+    grid-template-columns: repeat(48, minmax(0, 1fr)); grid-template-rows: repeat(24, minmax(0, 1fr));
     gap: 2mm; padding: 0; border-radius: 0; background-color: var(--lienzo-fondo, var(--surface)); container-type: size;
     --lienzo-gap: 2mm; -webkit-print-color-adjust: exact; print-color-adjust: exact;
   }
@@ -701,7 +701,7 @@
 }
 .ui-analitica__impresion--captura .ui-analitica__lienzo--impreso {
   width: 100%; height: auto; max-height: none; aspect-ratio: 16 / 9; display: grid;
-  grid-template-columns: repeat(24, minmax(0, 1fr)); grid-template-rows: repeat(12, minmax(0, 1fr));
+  grid-template-columns: repeat(48, minmax(0, 1fr)); grid-template-rows: repeat(24, minmax(0, 1fr));
   gap: 6px; padding: 0; border-radius: 0; background-color: var(--lienzo-fondo, var(--surface)); container-type: size; --lienzo-gap: 6px;
 }
 .ui-analitica__impresion--captura .ui-analitica__tarjeta--impresa {

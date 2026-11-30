@@ -53,6 +53,7 @@ export function Tarjeta({
   alTerminarPrevisualizacion,
   paso = { x: 30, y: 20 },
   escala = 1,
+  ajuste = 1,
   impresion = false,
   actualizando = false,
   indice = 0,
@@ -125,8 +126,9 @@ export function Tarjeta({
       estado: null,
     }
     const mover = (e) => {
-      const celX = Math.round((e.clientX - inicio.x) / inicio.pasoX)
-      const celY = Math.round((e.clientY - inicio.y) / inicio.pasoY)
+      // Se avanza al ritmo del cuadro del fondo: media celda («fina»), una o dos («amplia»).
+      const celX = Math.round((e.clientX - inicio.x) / (inicio.pasoX * ajuste)) * ajuste
+      const celY = Math.round((e.clientY - inicio.y) / (inicio.pasoY * ajuste)) * ajuste
       // Redimensionar por cualquiera de los 4 lados o esquinas: «izq»/«arr» mueven el origen y
       // achican/agrandan desde ahí; «der»/«aba» cambian solo el tamaño. Mover no cambia el tamaño.
       const lados = modo === 'mover' ? '' : modo
@@ -188,8 +190,8 @@ export function Tarjeta({
       alQuitarTarjeta?.(tarjeta.id)
       return
     }
-    const dx = evento.key === 'ArrowRight' ? 1 : evento.key === 'ArrowLeft' ? -1 : 0
-    const dy = evento.key === 'ArrowDown' ? 1 : evento.key === 'ArrowUp' ? -1 : 0
+    const dx = evento.key === 'ArrowRight' ? ajuste : evento.key === 'ArrowLeft' ? -ajuste : 0
+    const dy = evento.key === 'ArrowDown' ? ajuste : evento.key === 'ArrowUp' ? -ajuste : 0
     if (!dx && !dy) return
     evento.preventDefault()
     if (evento.shiftKey) {
@@ -218,7 +220,7 @@ export function Tarjeta({
     <div
       className={`ui-editor__silueta${gesto.valido ? '' : ' is-invalida'}`}
       aria-hidden
-      style={{ gridColumn: `${gesto.x + 1} / span ${gesto.w}`, gridRow: `${gesto.y + 1} / span ${gesto.h}` }}
+      style={{ gridColumn: `${gesto.x * 2 + 1} / span ${gesto.w * 2}`, gridRow: `${gesto.y * 2 + 1} / span ${gesto.h * 2}` }}
     />
   ) : null
   return (
@@ -228,8 +230,9 @@ export function Tarjeta({
       ref={tarjetaRef}
       className={`ui-analitica__tarjeta${tarjeta.tipo === 'kpi' && tarjeta.w <= 6 ? ' ui-analitica__tarjeta--kpi-corta' : ''}${editor ? ' ui-analitica__tarjeta--editando' : ''}${seleccionada ? ' is-seleccionada' : ''}${gesto ? (gesto.modo === 'mover' ? ' is-arrastrando' : ' is-redimensionando') : ''}${gesto && !gesto.valido ? ' is-invalida' : ''}${impresion ? ' ui-analitica__tarjeta--impresa' : ''}`}
       style={{
-        gridColumn: `${tarjeta.x + 1} / span ${tarjeta.w}`,
-        gridRow: `${tarjeta.y + 1} / span ${tarjeta.h}`,
+        // La rejilla CSS va en medias celdas (48 × 24): una celda ocupa dos pistas.
+        gridColumn: `${tarjeta.x * 2 + 1} / span ${tarjeta.w * 2}`,
+        gridRow: `${tarjeta.y * 2 + 1} / span ${tarjeta.h * 2}`,
         '--tarjeta-alto': `${tarjeta.h}`,
         '--tarjeta-indice': indice,
         ...variablesTarjeta(tarjeta),

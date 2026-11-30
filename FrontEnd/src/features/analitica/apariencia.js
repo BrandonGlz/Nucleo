@@ -42,3 +42,7 @@ export const razonDe = (lienzo) => RAZONES[lienzo?.formato] || null
 // Margen al borde y separación entre tarjetas (px). Lienzo.jsx los usa para medir las celdas.
 const ESPACIOS = { compacta: { margen: 10, gap: 8 }, normal: { margen: 16, gap: 12 }, amplia: { margen: 24, gap: 18 } }
 export const espaciosDe = (lienzo) => ESPACIOS[lienzo?.separacion] || ESPACIOS.normal
+
+// Cuánto avanza una tarjeta al moverla o redimensionarla, en celdas: el mismo cuadro del fondo
+// (fina = media celda, normal = una, amplia = dos), para que la edición respete la cuadrícula.
+export const AJUSTE_CUADRO = { fina: 0.5, normal: 1, amplia: 2 }

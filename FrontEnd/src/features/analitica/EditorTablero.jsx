@@ -196,7 +196,11 @@ function FormularioTarjeta({ tarjeta, alCambiar, alQuitar, alRedimensionar, abie
     const [minW, minH] = definicion.minimo
     const maximo = clave === 'w' ? LIMITES.columnas : LIMITES.filas
     const minimo = clave === 'w' ? minW : minH
-    if (valor === '' || !Number.isInteger(n)) return setErrorTamano('')
+    if (valor === '') return setErrorTamano('')
+    if (!Number.isInteger(n * 2)) {
+      setErrorTamano('Usa celdas enteras o medias (p. ej. 4 o 4.5).')
+      return
+    }
     if (n < minimo || n > maximo) {
       setErrorTamano(`${clave === 'w' ? 'El ancho' : 'El alto'} va de ${minimo} a ${maximo}.`)
       return
@@ -293,8 +297,8 @@ function FormularioTarjeta({ tarjeta, alCambiar, alQuitar, alRedimensionar, abie
           error={error}
         />
         <div className="ui-editor__tamano">
-          <Input label="Ancho" type="number" min={definicion.minimo[0]} max={LIMITES.columnas} value={borrador.w ?? tarjeta.w} onChange={(e) => cambiarTamano('w', e.target.value)} onBlur={() => soltarTamano('w')} />
-          <Input label="Alto" type="number" min={definicion.minimo[1]} max={LIMITES.filas} value={borrador.h ?? tarjeta.h} onChange={(e) => cambiarTamano('h', e.target.value)} onBlur={() => soltarTamano('h')} />
+          <Input label="Ancho" type="number" step={0.5} min={definicion.minimo[0]} max={LIMITES.columnas} value={borrador.w ?? tarjeta.w} onChange={(e) => cambiarTamano('w', e.target.value)} onBlur={() => soltarTamano('w')} />
+          <Input label="Alto" type="number" step={0.5} min={definicion.minimo[1]} max={LIMITES.filas} value={borrador.h ?? tarjeta.h} onChange={(e) => cambiarTamano('h', e.target.value)} onBlur={() => soltarTamano('h')} />
         </div>
         {errorTamano && <p className="ui-analitica__error" role="alert">{errorTamano}</p>}
       </Seccion>
