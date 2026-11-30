@@ -1,12 +1,15 @@
 from datetime import timedelta
+from io import StringIO
 from unittest import mock
 
+from django.core.management import call_command
 from django.db import IntegrityError, transaction
 from django.test import override_settings
 from django.utils import timezone
 
-from apps.dispositivos.models import Dispositivo
-from apps.dispositivos.services import marcar_sin_conexion
+from apps.avisos.models import Aviso
+from apps.dispositivos.models import AvisoVidaSensor, Dispositivo, Sensor
+from apps.dispositivos.services import marcar_sin_conexion, revisar_vida_sensores
 from common import roles
 from common.testing import Escenario, PruebaBase, cliente_de
 
@@ -395,3 +398,158 @@ class AcondicionamientoTests(PruebaBase):
         datos = {"fecha_acondicionamiento": self.hoy.isoformat()}
         r = cliente_de(self.e.admin).patch(self.url, datos)
         self.assertEqual(r.status_code, 200, r.content)
+
+
+class PuestaEnServicioTests(PruebaBase):
+    """Puesta en servicio del sensor y comienzo de las 20 000 h (SRS 3.3.5)."""
+
+    def setUp(self):
+        self.e = Escenario()
+        self.url = f"/api/v1/sensores/{self.e.ccs811.pk}/"
+        self.hoy = timezone.localdate()
+
+    def registrar(self, usuario, fecha):
+        return cliente_de(usuario).patch(
+            self.url, {"fecha_puesta_servicio": fecha.isoformat()}
+        )
+
+    def test_admin_y_supervisor_registran_la_fecha(self):
+        fecha = self.hoy - timedelta(days=100)
+        for usuario in (self.e.admin, self.e.supervisor):
+            r = self.registrar(usuario, fecha)
+            self.assertEqual(r.status_code, 200, r.content)
+            self.assertEqual(r.json()["fecha_puesta_servicio"], fecha.isoformat())
+            self.assertEqual(r.json()["horas_servicio"], 2400)
+            self.assertEqual(r.json()["horas_vida_util"], 20_000)
+
+    def test_sin_fecha_las_horas_van_vacias(self):
+        r = cliente_de(self.e.admin).get(self.url)
+        self.assertIsNone(r.json()["fecha_puesta_servicio"])
+        self.assertIsNone(r.json()["horas_servicio"])
+
+    def test_rechaza_fechas_futuras(self):
+        r = self.registrar(self.e.admin, self.hoy + timedelta(days=1))
+        self.assertEqual(r.status_code, 400)
+        self.assertIn("fecha_puesta_servicio", r.json())
+
+    def test_operador_y_analista_no_la_registran(self):
+        fecha = self.hoy - timedelta(days=10)
+        self.assertEqual(self.registrar(self.e.operador, fecha).status_code, 403)
+        self.assertEqual(self.registrar(self.e.analista, fecha).status_code, 403)
+
+    def test_registrar_el_cambio_reinicia_la_cuenta(self):
+        Sensor.objects.filter(pk=self.e.ccs811.pk).update(
+            fecha_puesta_servicio=self.hoy - timedelta(days=900)
+        )
+        revisar_vida_sensores(hoy=self.hoy)
+        self.assertEqual(AvisoVidaSensor.objects.count(), 1)
+        r = self.registrar(self.e.admin, self.hoy)
+        self.assertEqual(r.status_code, 200, r.content)
+        self.assertEqual(r.json()["horas_servicio"], 0)
+        # La cuenta nueva no avisa hasta dentro de 803 días.
+        self.assertEqual(revisar_vida_sensores(hoy=self.hoy), [])
+        self.assertEqual(revisar_vida_sensores(hoy=self.hoy + timedelta(days=802)), [])
+        self.assertEqual(len(revisar_vida_sensores(hoy=self.hoy + timedelta(days=803))), 2)
+
+
+class AvisosVidaSensorTests(PruebaBase):
+    """Avisos del cambio preventivo: destinatarios, 30 días antes, 20 000 h y no repetir."""
+
+    def setUp(self):
+        self.e = Escenario()
+        self.otro = Escenario("b")
+        self.otro_admin = self.e.usuario(roles.ADMIN, "admin-2", area=None)
+        self.super_otra_area = self.e.usuario(
+            roles.SUPERVISOR, "super-2", area=self.e.otra_area
+        )
+        self.sensor = self.e.ccs811
+
+    def fecha(self, dias):
+        return timezone.localdate() - timedelta(days=dias)
+
+    def poner_en_servicio(self, dias):
+        Sensor.objects.filter(pk=self.sensor.pk).update(
+            fecha_puesta_servicio=self.fecha(dias)
+        )
+        self.sensor.refresh_from_db()
+
+    def avisos(self, usuario):
+        return list(
+            Aviso.objects.filter(usuario=usuario, tipo=Aviso.Tipo.DISPOSITIVO).order_by("num")
+        )
+
+    def test_avisa_30_dias_antes_a_admin_y_supervisores_del_area(self):
+        self.poner_en_servicio(803)
+        creados = revisar_vida_sensores(hoy=timezone.localdate())
+        self.assertEqual(
+            {a.usuario_id for a in creados},
+            {self.e.admin.pk, self.otro_admin.pk, self.e.supervisor.pk},
+        )
+        aviso = self.avisos(self.e.admin)[0]
+        self.assertEqual(aviso.nivel, Aviso.Nivel.ADVERTENCIA)
+        self.assertIn("cumple 20 000 h", aviso.titulo)
+        self.assertIn("faltan 30 días", aviso.detalle)
+        self.assertEqual(aviso.ruta, f"/dispositivos/{self.e.dispositivo.pk}")
+        # El operador y el analista no reciben este aviso; otra área y otra organización tampoco.
+        for usuario in (self.e.operador, self.e.analista, self.super_otra_area):
+            self.assertEqual(self.avisos(usuario), [])
+        for usuario in (self.otro.admin, self.otro.supervisor):
+            self.assertEqual(self.avisos(usuario), [])
+
+    def test_avisa_al_llegar_a_las_20_000_h(self):
+        self.poner_en_servicio(833)
+        revisar_vida_sensores(hoy=timezone.localdate())
+        aviso = self.avisos(self.e.admin)[0]
+        self.assertEqual(aviso.nivel, Aviso.Nivel.PELIGRO)
+        self.assertIn("ya cumplió 20 000 h de uso: cámbialo", aviso.titulo)
+        self.assertIn("20 000 h", aviso.titulo)
+
+    def test_no_avisa_antes_de_los_30_dias(self):
+        self.poner_en_servicio(802)
+        self.assertEqual(revisar_vida_sensores(hoy=timezone.localdate()), [])
+        self.assertEqual(AvisoVidaSensor.objects.count(), 0)
+
+    def test_no_repite_el_aviso_en_cada_revision(self):
+        self.poner_en_servicio(810)
+        self.assertEqual(len(revisar_vida_sensores(hoy=timezone.localdate())), 3)
+        self.assertEqual(revisar_vida_sensores(hoy=timezone.localdate()), [])
+        self.assertEqual(AvisoVidaSensor.objects.count(), 1)
+        self.assertEqual(len(self.avisos(self.e.admin)), 1)
+        # Al llegar a las 20 000 h sí hay otro aviso (es distinto del de 30 días antes).
+        en_el_limite = timezone.localdate() + timedelta(days=23)
+        self.assertEqual(len(revisar_vida_sensores(hoy=en_el_limite)), 3)
+        self.assertEqual(AvisoVidaSensor.objects.count(), 2)
+        self.assertEqual(len(self.avisos(self.e.admin)), 2)
+
+    def test_al_reiniciar_la_cuenta_se_vuelve_a_avisar(self):
+        self.poner_en_servicio(833)
+        revisar_vida_sensores(hoy=timezone.localdate())
+        r = cliente_de(self.e.admin).patch(
+            f"/api/v1/sensores/{self.sensor.pk}/",
+            {"fecha_puesta_servicio": timezone.localdate().isoformat()},
+        )
+        self.assertEqual(r.status_code, 200, r.content)
+        self.sensor.refresh_from_db()
+        self.assertEqual(revisar_vida_sensores(hoy=timezone.localdate()), [])
+        # 803 días después de la fecha nueva vuelve el aviso de 30 días antes.
+        self.assertEqual(
+            len(revisar_vida_sensores(hoy=timezone.localdate() + timedelta(days=803))), 3
+        )
+        self.assertEqual(len(self.avisos(self.e.admin)), 2)
+
+    def test_un_sensor_sin_fecha_no_avisa(self):
+        self.assertEqual(revisar_vida_sensores(hoy=timezone.localdate()), [])
+
+    def test_un_equipo_dado_de_baja_no_avisa(self):
+        self.poner_en_servicio(833)
+        Dispositivo.objects.filter(pk=self.e.dispositivo.pk).update(
+            estado_dispositivo_id=roles.DISPOSITIVO_BAJA
+        )
+        self.assertEqual(revisar_vida_sensores(hoy=timezone.localdate()), [])
+
+    def test_el_comando_diario_crea_los_avisos(self):
+        self.poner_en_servicio(833)
+        salida = StringIO()
+        call_command("revisar_vida_sensores", stdout=salida)
+        self.assertIn("Avisos de cambio de sensor creados: 3", salida.getvalue())
+        self.assertEqual(len(self.avisos(self.e.admin)), 1)

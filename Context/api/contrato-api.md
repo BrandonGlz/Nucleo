@@ -190,7 +190,10 @@ Dispositivos
 ├── GET /dispositivos/{num}/ultimas-lecturas/    Última lectura de cada variable
 └── /sensores/                              Escritura: ADMIN y SUPER; filtro ?dispositivo=;
                                             acondicionamiento del CCS811 con inicio_acondicionamiento y
-                                            fecha_acondicionamiento (≥ 48 h, sin fechas futuras)
+                                            fecha_acondicionamiento (≥ 48 h, sin fechas futuras);
+                                            fecha_puesta_servicio (sin fechas futuras: reinicia la
+                                            cuenta de las 20 000 h del cambio preventivo) y, de solo
+                                            lectura, horas_servicio y horas_vida_util
 
 Umbrales
 └── /umbrales/                              Escritura: ADMIN y SUPER; filtro ?dispositivo=;

@@ -2,13 +2,18 @@ from django.utils import timezone
 from rest_framework import serializers
 
 from apps.dispositivos import firmware
-from apps.dispositivos.models import Dispositivo, Sensor
+from apps.dispositivos.models import HORAS_VIDA_SENSOR, Dispositivo, Sensor
 from common import roles
 from common.scoping import areas_visibles, dispositivos_visibles
 from common.serializers import ValoresPorDefectoDeBaseMixin
 
 
 class SensorSerializer(serializers.ModelSerializer):
+    # Horas de servicio acumuladas desde la puesta en servicio (null si no está registrada) y el
+    # tope del cambio preventivo, para que la web no repita la cuenta (SRS 3.3.5).
+    horas_servicio = serializers.SerializerMethodField()
+    horas_vida_util = serializers.SerializerMethodField()
+
     class Meta:
         model = Sensor
         fields = [
@@ -20,24 +25,40 @@ class SensorSerializer(serializers.ModelSerializer):
             "inicio_acondicionamiento",
             "fecha_acondicionamiento",
             "fecha_calibracion",
+            "fecha_puesta_servicio",
+            "horas_servicio",
+            "horas_vida_util",
         ]
-        read_only_fields = ["num"]
+        read_only_fields = ["num", "horas_servicio", "horas_vida_util"]
+
+    def get_horas_servicio(self, sensor):
+        if not sensor.fecha_puesta_servicio:
+            return None
+        return max(0, (timezone.localdate() - sensor.fecha_puesta_servicio).days) * 24
+
+    def get_horas_vida_util(self, sensor):
+        return HORAS_VIDA_SENSOR
 
     def validate(self, attrs):
         # Acondicionamiento del CCS811: al menos 48 h (dos días) entre inicio y fin, sin fechas
-        # futuras.
+        # futuras. La puesta en servicio tampoco puede ser futura.
         def valor(campo):
             if campo in attrs:
                 return attrs[campo]
             return getattr(self.instance, campo, None)
 
         inicio, fin = valor("inicio_acondicionamiento"), valor("fecha_acondicionamiento")
+        servicio = valor("fecha_puesta_servicio")
         hoy = timezone.localdate()
         errores = {}
         if "inicio_acondicionamiento" in attrs and inicio and inicio > hoy:
             errores["inicio_acondicionamiento"] = "La fecha de inicio no puede ser futura."
         if "fecha_acondicionamiento" in attrs and fin and fin > hoy:
             errores["fecha_acondicionamiento"] = "La fecha de fin no puede ser futura."
+        if "fecha_puesta_servicio" in attrs and servicio and servicio > hoy:
+            errores["fecha_puesta_servicio"] = (
+                "La fecha de puesta en servicio no puede ser futura."
+            )
         if inicio and fin and (fin - inicio).days < 2 and not errores:
             errores["fecha_acondicionamiento"] = (
                 "El acondicionamiento dura al menos 48 horas (dos días)."

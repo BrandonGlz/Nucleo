@@ -25,6 +25,8 @@
   consumidor, genera la alerta y se emite el evento por Redis hasta un WebSocket abierto.
 - Uso sin capacitación (SRS 3.4): prueba con personas de otros equipos que no conocían el sistema,
   en [`uso-sin-capacitacion.md`](uso-sin-capacitacion.md).
+- Navegadores (SRS 3.3.6): Edge, Safari (WebKit), Chrome y Firefox en computadora y teléfono contra
+  producción, en [`navegadores.md`](navegadores.md).
 - Infraestructura: validación de Compose, healthcheck de PostgreSQL y
   TimescaleDB, bases y extensiones, y persistencia de los volúmenes.
 

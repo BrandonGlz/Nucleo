@@ -6,6 +6,11 @@ from django.db.models.functions import Now
 
 from common import roles
 
+# Cambio preventivo de cada sensor a las 20 000 horas de uso (SRS 3.3.5): 20 000 h ≈ 833 días.
+HORAS_VIDA_SENSOR = 20_000
+DIAS_VIDA_SENSOR = 833
+DIAS_AVISO_SENSOR = 30
+
 
 class Dispositivo(models.Model):
     """Dispositivo instalado en un área.
@@ -96,7 +101,8 @@ class Sensor(models.Model):
     """Sensor físico montado en un dispositivo (DHT22 y CCS811).
 
     Registra su estado, el inicio y el fin del acondicionamiento de 48 horas del CCS811 antes de
-    su primera puesta en servicio y su última calibración.
+    su primera puesta en servicio, su última calibración y la puesta en servicio desde la que se
+    cuentan las 20 000 horas de su cambio preventivo.
     """
 
     num = models.AutoField(primary_key=True)
@@ -118,6 +124,9 @@ class Sensor(models.Model):
     inicio_acondicionamiento = models.DateField(null=True, blank=True)
     fecha_acondicionamiento = models.DateField(null=True, blank=True)  # fin de las 48 h
     fecha_calibracion = models.DateField(null=True, blank=True)
+    # Puesta en servicio actual: las 20 000 h del cambio preventivo se cuentan desde aquí y al
+    # registrar un cambio se pone la fecha nueva (la cuenta vuelve a cero).
+    fecha_puesta_servicio = models.DateField(null=True, blank=True)
 
     class Meta:
         db_table = "sensor"
@@ -133,3 +142,45 @@ class Sensor(models.Model):
 
     def __str__(self):
         return f"{self.modelo} · {self.dispositivo.codigo_mqtt}"
+
+
+class AvisoVidaSensor(models.Model):
+    """Aviso ya enviado por el cambio preventivo de un sensor (SRS 3.3.5).
+
+    La llave incluye la puesta en servicio: al registrar un cambio empieza una cuenta nueva y
+    los dos avisos (30 días antes y al cumplir las 20 000 h) se vuelven a enviar una sola vez.
+    """
+
+    class Tipo(models.TextChoices):
+        PROXIMO = "PROXIMO", "Faltan 30 días"
+        CUMPLIDO = "CUMPLIDO", "Cumplió 20 000 h"
+
+    num = models.BigAutoField(primary_key=True)
+    sensor = models.ForeignKey(
+        Sensor,
+        on_delete=models.CASCADE,
+        db_column="sensor_num",
+        related_name="avisos_vida",
+    )
+    fecha_puesta_servicio = models.DateField()
+    tipo = models.CharField(max_length=10, choices=Tipo.choices)
+    enviado_en = models.DateTimeField(db_default=Now(), editable=False)
+
+    class Meta:
+        db_table = "aviso_vida_sensor"
+        ordering = ["sensor", "-fecha_puesta_servicio", "tipo"]
+        verbose_name = "aviso de vida del sensor"
+        verbose_name_plural = "avisos de vida de los sensores"
+        constraints = [
+            models.UniqueConstraint(
+                fields=["sensor", "fecha_puesta_servicio", "tipo"],
+                name="uq_aviso_vida_sensor",
+            ),
+            models.CheckConstraint(
+                condition=Q(tipo__in=["PROXIMO", "CUMPLIDO"]),
+                name="ck_aviso_vida_sensor_tipo",
+            ),
+        ]
+
+    def __str__(self):
+        return f"{self.sensor} · {self.tipo} · {self.fecha_puesta_servicio}"

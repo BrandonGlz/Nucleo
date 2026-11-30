@@ -109,6 +109,15 @@ const SENSORES = [
   ['CCS811', 'eCO₂ y compuestos orgánicos'],
 ]
 const estadoSensor = (disp, i) => (disp === 5 && i === 1 ? 'CALIB' : disp === 11 && i === 1 ? 'FALLA' : 'OPERA')
+// Puesta en servicio para ver los tres estados del cambio preventivo (SRS 3.3.5): al día, a menos
+// de 30 días y vencido; el equipo 3 tiene el CCS811 sin la fecha registrada.
+const puestaEnServicio = (disp, modelo) => {
+  if (modelo !== 'CCS811') return '2026-08-03'
+  if (disp === 3) return null
+  if (disp === 5) return '2024-09-01'
+  if (disp === 11) return '2024-08-01'
+  return '2026-08-10'
+}
 // Firmware publicado para la actualización remota (el mismo que muestra la consola) y el que informó cada
 // equipo: uno se quedó atrás y otro aún no lo informa.
 const FIRMWARE_PUBLICADO = '1.4.2'
@@ -129,6 +138,7 @@ export const dispositivos = DISP.map(([num, area, nombre, codigo, bat, seg, inte
     inicio_acondicionamiento: modelo === 'CCS811' && num !== 3 ? '2026-08-08' : null,
     fecha_acondicionamiento: modelo === 'CCS811' && num !== 3 ? '2026-08-10' : null,
     fecha_calibracion: estadoSensor(num, i) === 'CALIB' ? '2026-03-03' : '2026-08-12',
+    fecha_puesta_servicio: puestaEnServicio(num, modelo),
   })),
 }))
 

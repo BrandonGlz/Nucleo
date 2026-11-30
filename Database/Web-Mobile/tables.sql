@@ -1,6 +1,6 @@
 \set ON_ERROR_STOP on
 
--- Modelo relacional de Núcleo para web y móvil: 16 tablas de negocio. Equivale a lo
+-- Modelo relacional de Núcleo para web y móvil: 21 tablas de negocio. Equivale a lo
 -- que crean las migraciones de Django en nucleo_db. Las lecturas no están aquí:
 -- viven en TimescaleDB (Database/IoT) y no hay llaves foráneas entre las dos bases.
 
@@ -113,7 +113,20 @@ CREATE TABLE sensor (
     inicio_acondicionamiento DATE,
     fecha_acondicionamiento DATE,
     fecha_calibracion DATE,
+    fecha_puesta_servicio DATE,
     UNIQUE (dispositivo_num, modelo)
+);
+
+-- Marca de cada aviso del cambio preventivo a las 20 000 h: la puesta en servicio forma
+-- parte de la llave para que al registrar un cambio se vuelva a avisar una sola vez.
+CREATE TABLE aviso_vida_sensor (
+    num BIGSERIAL PRIMARY KEY,
+    sensor_num INTEGER NOT NULL REFERENCES sensor(num) ON DELETE CASCADE,
+    fecha_puesta_servicio DATE NOT NULL,
+    tipo VARCHAR(10) NOT NULL,
+    enviado_en TIMESTAMPTZ NOT NULL DEFAULT now(),
+    CHECK (tipo IN ('PROXIMO', 'CUMPLIDO')),
+    UNIQUE (sensor_num, fecha_puesta_servicio, tipo)
 );
 
 -- ---------- Operación ----------

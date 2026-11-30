@@ -111,7 +111,7 @@ plantilla nucleo.caddy /etc/caddy/sitios/nucleo.caddy
 sudo install -d /etc/systemd/system/caddy.service.d
 printf '[Service]\nMemoryHigh=200M\nMemoryMax=256M\n' | sudo tee /etc/systemd/system/caddy.service.d/memoria.conf >/dev/null
 servicios=(nucleo-daphne nucleo-mqtt nucleo-sin-conexion nucleo-reportes-cola)
-temporizados=(nucleo-reportes nucleo-respaldo nucleo-prueba-restauracion nucleo-recursos)
+temporizados=(nucleo-reportes nucleo-respaldo nucleo-prueba-restauracion nucleo-recursos nucleo-vida-sensores)
 for unidad in "${servicios[@]}" "${temporizados[@]}" nucleo-aviso@; do
   plantilla "$unidad.service" "/etc/systemd/system/$unidad.service"
 done
@@ -125,7 +125,7 @@ sudo systemctl daemon-reload
 remotos=()
 if [[ -e /etc/nucleo-respaldo-remoto ]]; then
   remotos=(nucleo-respaldo.timer nucleo-prueba-restauracion.timer)
-  temporizados=(nucleo-reportes nucleo-recursos)
+  temporizados=(nucleo-reportes nucleo-recursos nucleo-vida-sensores)
 fi
 timers=("${temporizados[@]/%/.timer}")
 sudo systemctl enable "${servicios[@]}" "${timers[@]}" caddy

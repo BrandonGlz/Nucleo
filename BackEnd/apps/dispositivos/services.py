@@ -10,7 +10,13 @@ from django.db.models.functions import Coalesce, Greatest
 from django.utils import timezone
 
 from apps.avisos import servicios as avisos
-from apps.dispositivos.models import Dispositivo
+from apps.dispositivos.models import (
+    DIAS_AVISO_SENSOR,
+    DIAS_VIDA_SENSOR,
+    AvisoVidaSensor,
+    Dispositivo,
+    Sensor,
+)
 from apps.tiempo_real import eventos
 from common import roles
 
@@ -64,6 +70,42 @@ def marcar_sin_conexion(ahora=None):
             avisos.dispositivo_sin_conexion(dispositivo)
         logger.warning("Dispositivos sin conexión: %s", [d.codigo_mqtt for d in marcados])
     return marcados
+
+
+def revisar_vida_sensores(hoy=None):
+    """Avisa el cambio preventivo de los sensores a las 20 000 h de servicio (SRS 3.3.5).
+
+    Se corre a diario: 30 días antes del vencimiento avisa una vez a los ADMIN de la
+    organización y a los SUPER del área, y otra vez al cumplirse las horas. La puesta en servicio
+    forma parte de la marca de cada aviso: al registrar un cambio (fecha nueva) la cuenta empieza
+    de cero y los avisos se envían otra vez. Los sensores de equipos dados de baja no avisan.
+    Devuelve los avisos creados.
+    """
+
+    hoy = hoy or timezone.localdate()
+    sensores = (
+        Sensor.objects.filter(fecha_puesta_servicio__isnull=False)
+        .exclude(dispositivo__estado_dispositivo_id=roles.DISPOSITIVO_BAJA)
+        .select_related("dispositivo__area")
+    )
+    creados = []
+    for sensor in sensores:
+        limite = sensor.fecha_puesta_servicio + timedelta(days=DIAS_VIDA_SENSOR)
+        if hoy >= limite:
+            tipo = AvisoVidaSensor.Tipo.CUMPLIDO
+        elif hoy >= limite - timedelta(days=DIAS_AVISO_SENSOR):
+            tipo = AvisoVidaSensor.Tipo.PROXIMO
+        else:
+            continue
+        nuevos = avisos.sensor_cambio(sensor, tipo, limite, hoy)
+        if nuevos:
+            AvisoVidaSensor.objects.get_or_create(
+                sensor=sensor,
+                fecha_puesta_servicio=sensor.fecha_puesta_servicio,
+                tipo=tipo,
+            )
+            creados.extend(nuevos)
+    return creados
 
 
 def publicar_configuracion_al_confirmar(dispositivo):

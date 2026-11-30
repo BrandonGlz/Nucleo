@@ -23,7 +23,8 @@ aísla los datos de cada cliente.
 nucleo_db
 organizacion ─┬─ area ─┬─ usuario ─┬─ rol, estado_usuario
               │        │           └─ telefono_push
-              │        └─ dispositivo ─┬─ sensor ─── estado_sensor
+              │        └─ dispositivo ─┬─ sensor ─┬─ estado_sensor
+              │             │          │         └─ aviso_vida_sensor (cambio a las 20 000 h)
               │             │          ├─ umbral ─── variable_ambiental
               │             │          └─ (operador y registrado_por → usuario)
               │             └─ estado_dispositivo
@@ -94,8 +95,16 @@ dispositivo    num, area_num, estado_dispositivo_codigo, operador_num (opcional)
                CHECK intervalo_muestreo_seg entre 5 y 120; CHECK nivel_bateria entre 0 y 100
 sensor         num, dispositivo_num, estado_sensor_codigo, modelo, funcion,
                inicio_acondicionamiento, fecha_acondicionamiento (fin de las 48 h del
-               CCS811; la API exige al menos dos días entre ambas), fecha_calibracion
+               CCS811; la API exige al menos dos días entre ambas), fecha_calibracion,
+               fecha_puesta_servicio (desde la que se cuentan las 20 000 h del cambio
+               preventivo; sin fechas futuras)
                UNIQUE (dispositivo_num, modelo)
+aviso_vida_sensor
+               num (bigint), sensor_num (CASCADE), fecha_puesta_servicio, tipo, enviado_en
+               CHECK tipo en PROXIMO, CUMPLIDO
+               UNIQUE (sensor_num, fecha_puesta_servicio, tipo)
+               (marca el aviso ya enviado: uno a los 30 días y otro al llegar, por cada
+               puesta en servicio; al registrar un cambio se vuelven a enviar)
 umbral         num, dispositivo_num, variable_codigo, configurado_por, peligro_min,
                advertencia_min, advertencia_max, peligro_max, activo, fecha_actualizacion
                UNIQUE (dispositivo_num, variable_codigo)
@@ -278,6 +287,8 @@ calentamiento del CCS811: no generan alertas ni entran en los reportes.
   genera otra.
 - Una notificación push siempre apunta a un teléfono registrado; el correo no.
 - Una alerta y sus notificaciones se registran juntas en una transacción de `nucleo_db`.
+- Cada sensor avisa su cambio preventivo una sola vez a los 30 días y otra al cumplir las
+  20 000 h por cada puesta en servicio; registrar una fecha nueva reinicia la cuenta.
 - Una lectura tiene variable conocida y valor en el rango físico.
 - Un tablero de la organización tiene a lo sumo un predeterminado activo y no repite
   nombre entre sus tableros activos; las plantillas del sistema no tienen organización.

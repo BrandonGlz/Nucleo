@@ -32,3 +32,9 @@ export async function registrarAcondicionamiento(sensor, { inicio, fin }) {
   if (USAR_MOCKS) return mock.actualizarSensor(sensor, cuerpo)
   return pedir(SENSOR(sensor), { metodo: 'PATCH', cuerpo })
 }
+// Cambio preventivo a las 20 000 h: fecha de la nueva puesta en servicio (YYYY-MM-DD). ADMIN y SUPER.
+export async function registrarCambioSensor(sensor, fecha) {
+  const cuerpo = { fecha_puesta_servicio: fecha }
+  if (USAR_MOCKS) return mock.actualizarSensor(sensor, cuerpo)
+  return pedir(SENSOR(sensor), { metodo: 'PATCH', cuerpo })
+}

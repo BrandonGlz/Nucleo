@@ -19,7 +19,7 @@ import * as usuariosApi from '../../services/usuarios'
 import {
   enLinea, nivelLectura, statusDispositivo, nombreCompleto, pagina, puedeEditar, rangoUmbral, UNIDAD, VARIABLE,
 } from '../../utils/convertir'
-import { avisoUltima, fechaLarga, haceCuanto, num, puntoSerie } from '../../utils/formato'
+import { avisoUltima, fechaLarga, haceCuanto, miles, num, puntoSerie } from '../../utils/formato'
 import { fotoDe } from '../../utils/foto'
 
 // Estado de cada sensor: primero lo que se registró de él (falla o calibración pendiente) y luego si
@@ -86,6 +86,21 @@ function erroresAcondicionamiento(inicio, fin) {
   return e
 }
 
+// Cambio preventivo de cada sensor a las 20 000 h de uso (SRS 3.3.5): 20 000 h ≈ 833 días.
+const HORAS_VIDA_SENSOR = 20000
+const DIAS_VIDA_SENSOR = 833
+const DIAS_AVISO_SENSOR = 30
+function estadoVidaSensor(s) {
+  if (!s.fecha_puesta_servicio) return { texto: 'Puesta en servicio sin registrar', tono: 'warning' }
+  const inicio = `${s.fecha_puesta_servicio}T12:00:00`
+  const dias = Math.max(0, Math.round((Date.parse(`${hoyLocal()}T12:00:00`) - Date.parse(inicio)) / DIA_MS))
+  const faltan = DIAS_VIDA_SENSOR - dias
+  return {
+    texto: `Desde ${fechaLarga(inicio)} · ${miles(s.horas_servicio ?? dias * 24)} de ${miles(s.horas_vida_util ?? HORAS_VIDA_SENSOR)} h de uso`,
+    tono: faltan <= 0 ? 'danger' : faltan <= DIAS_AVISO_SENSOR ? 'warning' : null,
+  }
+}
+
 function CampoFecha({ etiqueta, valor, cambiar, error }) {
   return (
     <label className={`nc-field${error ? ' is-error' : ''}`}>
@@ -136,6 +151,45 @@ function ModalAcondicionamiento({ sensor, cerrar, alGuardar }) {
           <CampoFecha etiqueta="Inicio" valor={inicio} cambiar={setInicio} error={errores.inicio} />
           <CampoFecha etiqueta="Fin" valor={fin} cambiar={setFin} error={errores.fin} />
         </div>
+        {errorApi && <Alert level="danger" title={errorApi} />}
+      </div>
+    </Modal>
+  )
+}
+
+function ModalCambioSensor({ sensor, cerrar, alGuardar }) {
+  const [fecha, setFecha] = useState(sensor.fecha_puesta_servicio ?? '')
+  const [tocado, setTocado] = useState(false)
+  const [enviando, setEnviando] = useState(false)
+  const [errorApi, setErrorApi] = useState(null)
+  const error = !fecha ? 'Indica la fecha de la puesta en servicio.' : fecha > hoyLocal() ? 'No puede ser una fecha futura.' : undefined
+  const guardar = async () => {
+    setTocado(true)
+    if (error) return
+    setEnviando(true)
+    setErrorApi(null)
+    try {
+      alGuardar(await dispositivosApi.registrarCambioSensor(sensor.num, fecha))
+      cerrar()
+    } catch (e) {
+      setErrorApi(e?.datos?.fecha_puesta_servicio ?? 'No se pudo guardar el cambio de sensor.')
+      setEnviando(false)
+    }
+  }
+  return (
+    <Modal
+      titulo="Cambio de sensor"
+      sub={`Registra la fecha de la nueva puesta en servicio del ${sensor.modelo}. La cuenta de 20 000 horas vuelve a cero.`}
+      tamano="chico"
+      cerrar={cerrar}
+      acciones={
+        <Button icon="circle-check" disabled={enviando} onClick={guardar}>
+          Guardar
+        </Button>
+      }
+    >
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+        <CampoFecha etiqueta="Puesta en servicio" valor={fecha} cambiar={setFecha} error={tocado ? error : undefined} />
         {errorApi && <Alert level="danger" title={errorApi} />}
       </div>
     </Modal>
@@ -248,7 +302,8 @@ function Grafica({ d, umbrales, variable }) {
 // de firmware del dispositivo (al día o con actualización disponible).
 function TarjetaSensores({ d, lecturas, sinConexion, editable, alGuardarSensor }) {
   const [acondicionando, setAcondicionando] = useState(null)
-  const filas = d.sensores.map((s) => ({ s, ...estadoSensor(s, d, lecturas, sinConexion) }))
+  const [cambiando, setCambiando] = useState(null)
+  const filas = d.sensores.map((s) => ({ s, vida: estadoVidaSensor(s), ...estadoSensor(s, d, lecturas, sinConexion) }))
   const responden = filas.filter((f) => f.clave === 'responde').length
   const fw = estadoFirmware(d)
   const resumen = sinConexion
@@ -259,7 +314,8 @@ function TarjetaSensores({ d, lecturas, sinConexion, editable, alGuardarSensor }
         : 'Todos los sensores responden'
       : `${responden} de ${filas.length} sensores responden`
   // En tarjetas angostas (1024 px) el estado baja de renglón en vez de apretar la descripción
-  const fila = { display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 12, padding: '12px 0', borderBottom: '1px solid var(--border)' }
+  // Poco aire entre el renglón del sensor y su línea de servicio: la tarjeta no debe cortar el firmware.
+  const fila = { display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '2px 12px', padding: '7px 0', borderBottom: '1px solid var(--border)' }
   const derecha = { display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 4, marginLeft: 'auto', textAlign: 'right' }
   const titulo = { flex: '1 1 150px' }
   return (
@@ -271,7 +327,7 @@ function TarjetaSensores({ d, lecturas, sinConexion, editable, alGuardarSensor }
         </div>
       </div>
       <div className="nc-scroll">
-        {filas.map(({ s, clave, ultima }) => {
+        {filas.map(({ s, vida, clave, ultima }) => {
           const [tone, icon, label] = ESTADO_SENSOR[clave]
           return (
             <div key={s.num} style={fila}>
@@ -304,6 +360,18 @@ function TarjetaSensores({ d, lecturas, sinConexion, editable, alGuardarSensor }
                   {ultima ? `Última lectura ${haceCuanto(ultima).toLowerCase()}` : 'Sin lecturas registradas'}
                 </span>
               </div>
+              {/* A todo el ancho para que no se parta en dos, pero alineada con el texto (ícono 32 px + 12). */}
+              <div style={{ flexBasis: '100%', marginTop: -6, paddingLeft: 44, fontSize: 12, lineHeight: '16px', color: 'var(--text-secondary)' }}>
+                <span style={vida.tono ? { color: `var(--${vida.tono})` } : undefined}>{vida.texto}</span>
+                {editable && (
+                  <>
+                    {' · '}
+                    <button type="button" className="ui-enlace" style={{ fontSize: 12 }} onClick={() => setCambiando(s)}>
+                      {s.fecha_puesta_servicio ? 'Cambio' : 'Registrar'}
+                    </button>
+                  </>
+                )}
+              </div>
             </div>
           )
         })}
@@ -328,6 +396,9 @@ function TarjetaSensores({ d, lecturas, sinConexion, editable, alGuardarSensor }
       </div>
       {acondicionando && (
         <ModalAcondicionamiento sensor={acondicionando} cerrar={() => setAcondicionando(null)} alGuardar={alGuardarSensor} />
+      )}
+      {cambiando && (
+        <ModalCambioSensor sensor={cambiando} cerrar={() => setCambiando(null)} alGuardar={alGuardarSensor} />
       )}
     </Card>
   )

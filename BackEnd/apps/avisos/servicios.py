@@ -20,7 +20,7 @@ from django.utils import timezone
 from apps.avisos.models import Aviso
 from apps.tiempo_real import eventos
 from common import roles
-from common.fechas import periodo_texto
+from common.fechas import MESES, periodo_texto
 
 logger = logging.getLogger(__name__)
 
@@ -133,6 +133,17 @@ def responsables_de(dispositivo):
     return list(_activos(organizacion_id).filter(filtro).order_by("pk"))
 
 
+def administradores_y_supervisores_de(dispositivo):
+    """Administradores de la organización y supervisores del área del dispositivo."""
+    return list(
+        _activos(dispositivo.area.organizacion_id)
+        .filter(
+            Q(rol_id=roles.ADMIN) | Q(rol_id=roles.SUPERVISOR, area_id=dispositivo.area_id)
+        )
+        .order_by("pk")
+    )
+
+
 def usuarios_de_nico(dispositivo):
     """Usuarios de la organización que pueden usar Nico AI con ese dispositivo."""
     from common.scoping import dispositivos_visibles
@@ -188,6 +199,45 @@ def dispositivo_bateria_baja(dispositivo):
         f"Batería baja en {dispositivo.nombre}",
         f"{dispositivo.area.nombre} · {dispositivo.codigo_mqtt}: "
         + (f"queda {nivel} % de batería." if nivel is not None else "batería baja."),
+        _ruta_dispositivo(dispositivo),
+    )
+
+
+def _fecha_corta(fecha):
+    return f"{fecha.day} {MESES[fecha.month - 1]} {fecha.year}"
+
+
+@_seguro
+def sensor_cambio(sensor, tipo, limite, hoy):
+    """Cambio preventivo de un sensor: 30 días antes o al cumplir las 20 000 h (SRS 3.3.5)."""
+    dispositivo = sensor.dispositivo
+    desde = _fecha_corta(sensor.fecha_puesta_servicio)
+    if tipo == "PROXIMO":
+        titulo = (
+            f"El {sensor.modelo} de {dispositivo.nombre} cumple 20 000 h el "
+            f"{_fecha_corta(limite)}: ten listo el repuesto"
+        )
+        detalle = (
+            f"{dispositivo.area.nombre} · {dispositivo.codigo_mqtt}: en servicio desde el "
+            f"{desde}; faltan {(limite - hoy).days} días."
+        )
+        nivel = Nivel.ADVERTENCIA
+    else:
+        titulo = (
+            f"El {sensor.modelo} de {dispositivo.nombre} ya cumplió 20 000 h de uso: cámbialo"
+        )
+        horas = max(0, (hoy - sensor.fecha_puesta_servicio).days) * 24
+        detalle = (
+            f"{dispositivo.area.nombre} · {dispositivo.codigo_mqtt}: {horas} h de servicio "
+            f"desde el {desde}."
+        )
+        nivel = Nivel.PELIGRO
+    return crear_avisos(
+        administradores_y_supervisores_de(dispositivo),
+        Tipo.DISPOSITIVO,
+        nivel,
+        titulo,
+        detalle,
         _ruta_dispositivo(dispositivo),
     )
 

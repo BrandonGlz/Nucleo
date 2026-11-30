@@ -1,0 +1,10 @@
+[Unit]
+Description=Núcleo - cambio preventivo de sensores a las 20 000 h (revisión diaria)
+
+[Timer]
+# Después del descanso diario (06:00 a 12:00); si el equipo estaba apagado, Persistent lo corre al arrancar.
+OnCalendar=*-*-* 12:10:00
+Persistent=true
+
+[Install]
+WantedBy=timers.target

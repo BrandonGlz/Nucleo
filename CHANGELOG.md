@@ -31,22 +31,32 @@ Cada componente conserva su propio número porque se publica por separado.
 
 ### Para llegar a 1.0.0
 
-- Confirmar en la placa el LED RGB, el LED de Wi-Fi y el zumbador.
-- Conectar y probar la batería para que el equipo sea portátil.
+- Confirmar en la placa el LED RGB y el zumbador.
 - Terminar la carcasa impresa en 3D.
 - Probar la microSD con una tarjeta real y confirmar en la placa la actualización remota.
 - Completar la primera prueba de restauración de respaldos.
-- Registrar el acondicionamiento de 48 horas de cada CCS811.
-- Completar la prueba de 100 horas continuas y medir la disponibilidad del 99 %.
-- Probar la web en Chrome, Edge, Firefox y Safari.
+- Completar en el ESP32 la prueba de 100 horas continuas y medir la disponibilidad del 99 % por su
+  autonomía.
+- Medir menos de 1 falla por cada 100 horas y las alertas en 2 minutos o menos.
 
 ## [Sin publicar]
 
 ### Agregado
 
+- **SRS revisión 3** (`Docs/PDFs/SRS.docx` y `SRS.pdf`, con `SRS-rev2.pdf` como respaldo): alinea el
+  documento con el sistema desplegado (operador en web y app, intervalo por dispositivo, reportes
+  con texto automático a partir de las cifras, Nico AI con el ESP32 puente, cambio de sensores a las
+  20 000 h, respaldos, disponibilidad del ESP32, módulos nuevos y datos técnicos) y actualiza el
+  avance a 74 de 87 criterios (85 %).
 - **Acondicionamiento de 48 h del CCS811** (SRS 3.2.1): el Detalle de dispositivo de la web muestra
   si el sensor de aire ya se acondicionó y el ADMIN o el SUPER registran sus fechas de inicio y fin;
   la API rechaza menos de 48 horas y fechas futuras (campo nuevo `sensor.inicio_acondicionamiento`).
+- **Cambio preventivo de sensores a las 20 000 h** (SRS 3.3.5): cada sensor guarda su puesta en
+  servicio (`sensor.fecha_puesta_servicio`); el Detalle de dispositivo muestra «En servicio desde
+  … · N h de 20 000» en ámbar a menos de 30 días y en rojo si ya pasó, y el ADMIN o el SUPER
+  registran el cambio (la cuenta vuelve a cero). `revisar_vida_sensores` corre a diario con su
+  timer y avisa a los ADMIN de la organización y a los SUPER del área 30 días antes y al cumplirse
+  las horas, una sola vez por sensor y puesta en servicio (tabla `aviso_vida_sensor`).
 - **Analítica** (web y app, 2026-11-26 a 2026-11-29): tableros de indicadores por organización con
   versiones, cuatro plantillas (Ejecutivo, Calidad ambiental, Alertas y respuesta, Disponibilidad y
   operación), 15 tipos de tarjeta, filtros de periodo, área y dispositivo, filtro cruzado, metas,
