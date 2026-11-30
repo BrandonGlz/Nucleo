@@ -2,6 +2,7 @@ import { forwardRef } from 'react'
 import { LogoMark } from '../../design-system/componentes/index.js'
 import { Tarjeta } from './Tarjeta'
 import { PALETA } from './colores'
+import { espaciosDe, razonDe } from './apariencia'
 
 // 7.8 · Cabecera de las descargas y del correo: marca, organización, tablero, página,
 // periodo y filtros activos. Se usa igual en la impresión (PDF) y en la captura PNG.
@@ -25,7 +26,7 @@ function CabeceraExportacion({ organizacion, tablero, pagina, indice, total, per
 }
 
 export const Impresion = forwardRef(function Impresion(
-  { paginas, tablero, organizacion, filtros, periodo, hallazgos, captura = false, lienzo = null },
+  { paginas, tablero, organizacion, filtros, periodo, hallazgos, captura = false, lienzo = null, razonPantalla = null },
   ref,
 ) {
   return (
@@ -49,7 +50,19 @@ export const Impresion = forwardRef(function Impresion(
             className="ui-analitica__lienzo ui-analitica__lienzo--impreso"
             data-fondo={lienzo?.fondo || 'blanco'}
             data-cuadro={lienzo?.cuadro || 'normal'}
-            style={PALETA[lienzo?.color] ? { '--lienzo-fondo': PALETA[lienzo.color].suave } : undefined}
+            style={{
+              ...(PALETA[lienzo?.color] ? { '--lienzo-fondo': PALETA[lienzo.color].suave } : {}),
+              // La imagen respeta la proporción y la separación del lienzo; con «Ajustar a la
+              // pantalla» usa la proporción con la que se ve en ese momento.
+              ...(captura
+                ? {
+                    aspectRatio: String(razonDe(lienzo) || razonPantalla || 16 / 9),
+                    padding: `${espaciosDe(lienzo).margen}px`,
+                    gap: `${espaciosDe(lienzo).gap}px`,
+                    '--lienzo-gap': `${espaciosDe(lienzo).gap}px`,
+                  }
+                : {}),
+            }}
           >
             {paginaActual.tarjetas.map((tarjeta) => (
               <Tarjeta

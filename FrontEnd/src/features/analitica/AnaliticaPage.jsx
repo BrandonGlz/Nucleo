@@ -28,7 +28,7 @@ import { PaginasTablero } from './PaginasTablero'
 import { ModalCorreoTablero, ModalEnviosTablero } from './Envios'
 import { Impresion } from './Impresion'
 import { acomodar, clonar, nuevoIdPagina, nuevoIdTarjeta, opcionesIniciales, primerHueco } from './editorRejilla'
-import { generarPng, nombrePng } from './exportar'
+import { generarPng, imprimirImagenes, nombrePng } from './exportar'
 import { PERIODOS_BARRA, filtrosDelTablero, leerUrl, parametrosUrl, rangoDePeriodo, variableElegida } from './datos'
 
 const TABLERO_EJECUTIVO = 'Ejecutivo'
@@ -207,7 +207,6 @@ export function AnaliticaPage() {
   const [generandoHallazgos, setGenerando] = useState({})
   const [errorHallazgos, setErrorHallazgos] = useState({})
   const [impresion, setImpresion] = useState(null)
-  const [pendientePrint, setPendientePrint] = useState(false)
   const [versionesAbiertas, setVersionesAbiertas] = useState(false)
   const [verArchivados, setVerArchivados] = useState(false)
   const [modalCorreo, setModalCorreo] = useState(null)
@@ -310,15 +309,6 @@ export function AnaliticaPage() {
     document.addEventListener('keydown', alEscape)
     return () => document.removeEventListener('keydown', alEscape)
   }, [cruzado])
-
-  useEffect(() => {
-    if (!pendientePrint || !impresion) return
-    const timer = setTimeout(() => {
-      window.print()
-      setPendientePrint(false)
-    }, 250)
-    return () => clearTimeout(timer)
-  }, [pendientePrint, impresion])
 
   const incluyeAhora = filtros.periodo !== 'mes_anterior'
   const consulta = useConsulta({
@@ -708,6 +698,14 @@ export function AnaliticaPage() {
       ? periodoTexto(rangoConsulta.inicio, rangoConsulta.fin)
       : ''
 
+  // Proporción con la que se ve el lienzo ahora (para «Ajustar a la pantalla» en la imagen).
+  const razonEnPantalla = () => {
+    const r = document.querySelector('.ui-analitica__lienzo:not(.ui-analitica__lienzo--impreso)')?.getBoundingClientRect()
+    // Apaisada siempre (entre 3:2 y 16:9): con el panel de tableros abierto el lienzo queda casi
+    // cuadrado y la hoja horizontal del PDF lo encogería.
+    return r && r.width && r.height ? Math.min(16 / 9, Math.max(1.5, r.width / r.height)) : null
+  }
+
   // 7.7/7.8 · Captura las páginas con su cabecera sin descargarlas (PNG y correo).
   const capturarPaginas = (paginasDatos, accion) =>
     new Promise((resolve, reject) => {
@@ -716,6 +714,7 @@ export function AnaliticaPage() {
         modo: 'captura',
         accion,
         lienzo: tablero?.conf?.lienzo || null,
+        razonPantalla: razonEnPantalla(),
         paginas: paginasDatos,
         tablero: tablero?.nombre,
         organizacion,
@@ -760,16 +759,9 @@ export function AnaliticaPage() {
         const paginasDatos = await Promise.all(
           paginas.map((p) => analiticaApi.consultar({ tarjetas: p.tarjetas, filtros, cruzado }).then((datos) => ({ pagina: p, datos }))),
         )
-        setImpresion({
-          modo: 'print',
-          lienzo: tablero?.conf?.lienzo || null,
-          paginas: paginasDatos,
-          tablero: tablero?.nombre,
-          organizacion,
-          filtros: resumenFiltros,
-          periodo: periodoExportacion,
-        })
-        setPendientePrint(true)
+        // El PDF usa las mismas capturas del PNG para verse igual que la pantalla.
+        const { blobs } = await capturarPaginas(paginasDatos, 'pdf')
+        await imprimirImagenes(blobs, `Analítica · ${tablero?.nombre || 'Tablero'}`)
       }
     } catch (error) {
       setAviso({ texto: error.message || 'No se pudo exportar.', error: true })

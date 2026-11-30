@@ -41,7 +41,9 @@ function estilosEnLinea(origen, destino) {
   for (let i = 0; i < calculado.length; i += 1) {
     const propiedad = calculado[i]
     if (propiedad === 'animation' || propiedad === 'transition' || propiedad.startsWith('animation-') || propiedad.startsWith('transition-')) continue
-    if (['background-image', 'mask-image', 'border-image-source', 'list-style-image', 'filter', '-webkit-filter'].includes(propiedad)) continue
+    // Los degradados (cuadrícula, puntos y renglones del fondo) sí se copian; las imágenes externas
+    // se descartan abajo porque el SVG no puede cargarlas.
+    if (['border-image-source', 'list-style-image', 'filter', '-webkit-filter'].includes(propiedad)) continue
     const valor = calculado.getPropertyValue(propiedad)
     if (valor.includes('url(') && !valor.includes('data:')) continue
     destino.style.setProperty(propiedad, valor)
@@ -68,7 +70,8 @@ export async function generarPng(nodo) {
   clon.style.width = `${ancho}px`
   clon.style.height = `${alto}px`
   clon.style.margin = '0'
-  clon.style.background = getComputedStyle(document.documentElement).getPropertyValue('--background').trim() || 'var(--background)'
+  // El fondo sale del propio nodo (la captura fija el tema claro), no del tema de la app.
+  clon.style.background = getComputedStyle(nodo).getPropertyValue('--background').trim() || '#EAECE6'
   const estilos = await fuentesEnLinea()
   const envoltorio = document.createElement('div')
   envoltorio.setAttribute('xmlns', 'http://www.w3.org/1999/xhtml')
@@ -96,6 +99,33 @@ export async function generarPng(nodo) {
   })
 }
 
+// PDF con las mismas imágenes del PNG, una por hoja horizontal: así el PDF se ve igual que la
+// pantalla (la impresión directa no puede medir las tarjetas). Se imprime desde un iframe oculto.
+export async function imprimirImagenes(blobs, titulo = 'Analítica') {
+  const urls = blobs.map((blob) => URL.createObjectURL(blob))
+  const iframe = document.createElement('iframe')
+  iframe.setAttribute('aria-hidden', 'true')
+  iframe.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0;visibility:hidden'
+  document.body.appendChild(iframe)
+  const doc = iframe.contentDocument
+  const seguro = String(titulo).replace(/[<>&"]/g, '')
+  doc.open()
+  doc.write(`<!doctype html><html lang="es"><head><meta charset="utf-8"><title>${seguro}</title><style>
+    @page { size: landscape; margin: 6mm; }
+    html, body { margin: 0; padding: 0; background: #fff; }
+    img { display: block; width: 100%; height: auto; max-height: calc(100vh - 1px); object-fit: contain; margin: 0 auto;
+      break-after: page; page-break-after: always; }
+    img:last-child { break-after: auto; page-break-after: auto; }
+  </style></head><body>${urls.map((url) => `<img src="${url}" alt="">`).join('')}</body></html>`)
+  doc.close()
+  await Promise.all([...doc.images].map((img) => (img.complete ? null : new Promise((listo) => { img.onload = listo; img.onerror = listo }))))
+  iframe.contentWindow.focus()
+  iframe.contentWindow.print()
+  setTimeout(() => {
+    iframe.remove()
+    urls.forEach((url) => URL.revokeObjectURL(url))
+  }, 60000)
+}
 
 export function nombrePng(tablero, pagina) {
   const limpiar = (texto) => String(texto || 'analitica').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')

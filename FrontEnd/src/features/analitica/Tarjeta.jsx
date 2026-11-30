@@ -91,7 +91,9 @@ export function Tarjeta({
       onClick: () => alQuitarFiltro?.(),
     },
   ].filter(Boolean)
-  const altoFinal = impresion ? Math.max(60, alto || 100) : altoCuerpo > 30 ? altoCuerpo : Math.max(80, alto || 120)
+  // Se usa el alto medido siempre que exista (pantalla y captura PNG); la impresión a PDF no se
+  // puede medir antes de imprimir y usa el alto estimado.
+  const altoFinal = altoCuerpo > 30 ? altoCuerpo : impresion ? Math.max(60, alto || 100) : Math.max(80, alto || 120)
 
   const limpiarGesto = () => {
     const actual = gestoRef.current
