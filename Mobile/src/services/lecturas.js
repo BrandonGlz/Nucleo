@@ -18,19 +18,25 @@ export async function serie(dispositivo, variable, { intervalo = 'hora', desde, 
 // Las 24 h más recientes con datos, como en la web: si el dispositivo dejó de enviar lecturas hace más
 // de un día, se muestran las 24 h que terminan en su última lectura guardada. Devuelve
 // { puntos, ultima }; ultima solo viene cuando se recorrió el rango (para avisar de cuándo son).
-export async function serieConDatos(dispositivo, variable) {
+export async function serieConDatos(dispositivo, variable, { ultima } = {}) {
   const desde = new Date(Date.now() - DIA).toISOString()
   if (USAR_MOCKS) return { puntos: await serie(dispositivo, variable, { desde }), ultima: null }
-  const [ultima] = pagina(await pedir(LECTURAS, { params: { dispositivo, variable, page_size: 1 } }))
-  if (!ultima || new Date(ultima.fecha_hora) >= new Date(desde)) {
+  // Quien ya tiene la última lectura (useOperador) la pasa aquí y evita una consulta en serie:
+  // antes cada variable pedía primero la última lectura y después su serie.
+  let cuando = ultima && !Number.isNaN(new Date(ultima).getTime()) ? ultima : null
+  if (!cuando) {
+    const [leida] = pagina(await pedir(LECTURAS, { params: { dispositivo, variable, page_size: 1 } }))
+    cuando = leida?.fecha_hora ?? null
+  }
+  if (!cuando || new Date(cuando) >= new Date(desde)) {
     return { puntos: await serie(dispositivo, variable, { desde }), ultima: null }
   }
-  const fin = new Date(ultima.fecha_hora).getTime()
+  const fin = new Date(cuando).getTime()
   const puntos = await serie(dispositivo, variable, {
     desde: new Date(fin - DIA).toISOString(),
     hasta: new Date(fin + 1000).toISOString(),
   })
-  return { puntos, ultima: ultima.fecha_hora }
+  return { puntos, ultima: cuando }
 }
 
 // CSV de lecturas (el mismo de la web): se descarga con el token de la sesión y se abre el menú

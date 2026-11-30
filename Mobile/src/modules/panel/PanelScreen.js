@@ -140,7 +140,7 @@ function ZonaPanel({ usuario, op, estado, sinConexion, onAvisos }) {
 }
 
 // Mosaico de una variable: verde (humedad), tinta (aire) o apagado sin conexión.
-function Mosaico({ variable, lectura, serie, tipo, sinConexion, desde, onPress }) {
+function Mosaico({ variable, lectura, serie, tipo, sinConexion, desde, cargando, onPress }) {
   const { c, oscuro } = useTema()
   const info = VARIABLE[variable]
   const verde = tipo === 'verde' && !sinConexion
@@ -179,6 +179,10 @@ function Mosaico({ variable, lectura, serie, tipo, sinConexion, desde, onPress }
               {haceCuanto(desde).replace(/^hace/, 'Hace')}
             </T>
           </View>
+        ) : cargando ? (
+          // El esqueleto ocupa el lugar de la sparkline hasta que llega la serie, igual que la
+          // tarjeta de temperatura; así las tres gráficas se ven desde el primer momento.
+          <Skeleton width={128} height={36} style={{ borderRadius: 8 }} />
         ) : (
           <Sparkline data={serie} width={128} height={36} color={verde ? marca.tinta : marca.verde} />
         )}
@@ -192,13 +196,15 @@ function Mosaico({ variable, lectura, serie, tipo, sinConexion, desde, onPress }
 
 // Barras de temperatura: últimas 24 h (por hora) o últimos 7 días (por día). Sin datos recientes,
 // las 24 h que terminan en la última lectura guardada (ultima), como en la web.
-function BarrasTemp({ serie, ultima, dispositivo, onPress }) {
+function BarrasTemp({ serie, ultima, dispositivo, cargando = false, onPress }) {
   const { c } = useTema()
   const [rango, setRango] = useState('24h')
   const semana = useDatos(
     () => (rango === '7d' ? lecturasApi.serie(dispositivo, 'TEMP', { intervalo: 'dia', desde: new Date(Date.now() - 7 * 864e5).toISOString() }) : Promise.resolve(null)),
     [rango, dispositivo],
   )
+  // La serie de 24 h la trae el Panel; la de 7 días se pide al cambiar de pestaña.
+  const cargandoVista = rango === '24h' ? cargando : !semana.datos && semana.estado !== 'error'
   // Solo promedios numéricos: un NaN deja la barra sin altura (o cierra la app en Android).
   const puntos = (rango === '7d' ? (semana.datos ?? []) : serie).filter((p) => Number.isFinite(Number(p?.promedio)))
   const valores = puntos.map((p) => Number(p.promedio))
@@ -232,7 +238,7 @@ function BarrasTemp({ serie, ultima, dispositivo, onPress }) {
         />
       </View>
       <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: rango === '7d' ? 8 : 3, height: 52 }}>
-        {rango === '7d' && !semana.datos ? (
+        {cargandoVista ? (
           <Skeleton height={52} style={{ borderRadius: 8 }} />
         ) : pocos ? (
           <View style={[s.vacioGrafica, { borderColor: c.border }]}>
@@ -248,10 +254,11 @@ function BarrasTemp({ serie, ultima, dispositivo, onPress }) {
             {Array.from({ length: huecos }, (_, i) => (
               <View key={`h${i}`} style={{ flex: 1, height: 8, borderRadius: 4, backgroundColor: c.chartGrid }} />
             ))}
+            {/* Sin escalón: el esqueleto ya reservó el espacio y las barras deben aparecer a la
+                vez que las sparklines de humedad y aire, no una tras otra. */}
             {valores.map((v, i) => (
               <BarraCrece
                 key={`${rango}-${i}`}
-                indice={i}
                 style={{
                   flex: 1, borderRadius: 4, backgroundColor: c.grafica,
                   height: Math.round(8 + ((v - mn) / (mx - mn || 1)) * 44),
@@ -263,7 +270,13 @@ function BarrasTemp({ serie, ultima, dispositivo, onPress }) {
           </>
         )}
       </View>
-      {!pocos && (
+      {cargandoVista ? (
+        <View style={s.entre}>
+          <Skeleton width={44} height={10} />
+          <Skeleton width={86} height={10} />
+          <Skeleton width={44} height={10} />
+        </View>
+      ) : !pocos && (
         <View style={s.entre}>
           <T size={11} color={c.textMuted}>{rango === '7d' ? diaRelativo(puntos[0].periodo) : cuando(puntos[0].periodo)}</T>
           <T size={11} num color={c.textMuted}>{`Mín ${mn.toFixed(1)} · Máx ${mx.toFixed(1)} °C`}</T>
@@ -358,11 +371,13 @@ export function PanelScreen({ navigation }) {
   const { estado, datos: op, reintentar } = useOperador()
   const d = op?.dispositivo
   const series = useDatos(
-    () => (d ? Promise.all(['TEMP', 'HUM', 'AIRE'].map((v) => lecturasApi.serieConDatos(d.num, v))) : new Promise(() => {})),
+    () => (d ? Promise.all(['TEMP', 'HUM', 'AIRE'].map((v) => lecturasApi.serieConDatos(d.num, v, { ultima: lecturaDe(op, v)?.fecha_hora }))) : new Promise(() => {})),
     [d?.num, d?.ultima_conexion],
   )
   const sinConexion = (USAR_MOCKS && ESTADO_FORZADO === 'sinConexion') || (d && !enLinea(d))
-  const cargando = (estado === 'cargando' && !op) || (!!d && !sinConexion && series.estado === 'cargando' && !series.datos)
+  // La hoja no espera a las series: cada gráfica muestra su esqueleto y se llena cuando llega.
+  const cargando = estado === 'cargando' && !op
+  const seriesCargando = series.estado === 'cargando' && !series.datos
   const [sT, sH, sA] = series.datos ?? []
   const ver = (variable) => navigation.navigate('Variable', { variable })
 
@@ -390,10 +405,10 @@ export function PanelScreen({ navigation }) {
         <>
           <EstadoEquipo d={d} />
           <View style={s.dos}>
-            <Mosaico variable="HUM" tipo="verde" lectura={lecturaDe(op, 'HUM')} serie={(sH?.puntos ?? []).slice(-6).map((p) => Number(p.promedio))} sinConexion={sinConexion} desde={d.ultima_conexion} onPress={() => ver('HUM')} />
-            <Mosaico variable="AIRE" tipo="tinta" lectura={lecturaDe(op, 'AIRE')} serie={(sA?.puntos ?? []).slice(-6).map((p) => Number(p.promedio))} sinConexion={sinConexion} desde={d.ultima_conexion} onPress={() => ver('AIRE')} />
+            <Mosaico variable="HUM" tipo="verde" lectura={lecturaDe(op, 'HUM')} serie={(sH?.puntos ?? []).slice(-6).map((p) => Number(p.promedio))} sinConexion={sinConexion} desde={d.ultima_conexion} cargando={seriesCargando} onPress={() => ver('HUM')} />
+            <Mosaico variable="AIRE" tipo="tinta" lectura={lecturaDe(op, 'AIRE')} serie={(sA?.puntos ?? []).slice(-6).map((p) => Number(p.promedio))} sinConexion={sinConexion} desde={d.ultima_conexion} cargando={seriesCargando} onPress={() => ver('AIRE')} />
           </View>
-          {series.datos && <BarrasTemp serie={sT?.puntos ?? []} ultima={sT?.ultima} dispositivo={d.num} onPress={() => ver('TEMP')} />}
+          <BarrasTemp serie={sT?.puntos ?? []} ultima={sT?.ultima} dispositivo={d.num} cargando={seriesCargando} onPress={() => ver('TEMP')} />
         </>
       )}
     </Pantalla>

@@ -1,6 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage'
 import { useEffect, useRef, useState } from 'react'
-import { ActivityIndicator, Animated, Easing, Image, Keyboard, KeyboardAvoidingView, Linking, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native'
+import { ActivityIndicator, Animated, Easing, Image, Keyboard, KeyboardAvoidingView, Linking, Pressable, ScrollView, StyleSheet, TextInput, useWindowDimensions, View } from 'react-native'
 import { StatusBar } from 'expo-status-bar'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import * as Clipboard from 'expo-clipboard'
@@ -20,7 +20,7 @@ import { ConversacionesScreen } from './ConversacionesScreen'
 import { ComparativaChat, GraficaChat } from './Piezas'
 import { useDictado } from './dictado'
 import { useVozNico } from './voz'
-import { diaCorto, hora, miles, periodo } from '../../utils/formato'
+import { hora, miles, periodo } from '../../utils/formato'
 import { UNIDAD, VARIABLE } from '../../utils/convertir'
 import { font, marca } from '../../theme'
 
@@ -49,6 +49,7 @@ const claveDeConversacion = (conv) =>
 export function AgenteScreen({ navigation }) {
   const { c } = useTema()
   const { usuario } = useSesion()
+  const { fontScale } = useWindowDimensions()
   const inset = useSafeAreaInsets()
   const hilo = useRef(null)
   const [elegido, setElegido] = useState(null)
@@ -207,10 +208,14 @@ export function AgenteScreen({ navigation }) {
   }
 
   const nuevaConversacion = () => {
-    if (!d || pensando) return
+    if (!d || pensando) return false
     voz.callar()
     setMensajes((x) => ({ ...x, [claveHilo]: [] }))
     setAbierta((x) => ({ ...x, [claveHilo]: null }))
+    return true
+  }
+  const nuevaDesdeLista = () => {
+    if (nuevaConversacion()) setVerConversaciones(false)
   }
   const abrirConversacion = (conv) => {
     setElegido(conv.dispositivo)
@@ -220,14 +225,6 @@ export function AgenteScreen({ navigation }) {
     setMensajes((x) => ({ ...x, [clave]: conv.mensajes }))
     setAbierta((x) => ({ ...x, [clave]: conv.id }))
   }
-  const recientes = guardadas
-    .filter((x) => {
-      const deAlcance = (x.alcance ?? 'DISPOSITIVO') === alcance
-      const mismo = alcance === 'ORGANIZACION' || (alcance === 'AREA' ? x.area === areaActual?.num : x.dispositivo === d?.num)
-      return deAlcance && mismo && x.id !== abierta[claveHilo]
-    })
-    .slice(0, 4)
-
   useEffect(() => {
     if (!plan) return undefined
     const t = setInterval(() => setPaso((p) => Math.min(p + 1, plan.pasos.length - 1)), Math.max(260, plan.ms / plan.pasos.length))
@@ -402,11 +399,11 @@ export function AgenteScreen({ navigation }) {
       <StatusBar style="light" />
       <TemaFijo tema="dark">
         <View style={[s.zona, { paddingTop: inset.top + 16 }]}>
-          <View style={s.fila12}>
+          <View style={s.cabezaChat}>
             <View style={s.marca}>
               <Image source={CARA_NICO} style={s.cara} accessibilityIgnoresInvertColors />
             </View>
-            <View style={{ flex: 1 }}>
+            <View style={{ flex: 1, minWidth: (fontScale || 1) >= 1.3 ? 150 : 0 }}>
               <T peso={700} size={22} lh={28} style={{ letterSpacing: -0.5 }}>
                 Nico AI
               </T>
@@ -417,11 +414,15 @@ export function AgenteScreen({ navigation }) {
             <Pressable
               onPress={() => setVerConversaciones(true)}
               accessibilityRole="button"
-              accessibilityLabel="Conversaciones"
+              accessibilityLabel={`Conversaciones (${guardadas.length})`}
               hitSlop={6}
-              style={({ pressed }) => [s.nueva, { backgroundColor: 'rgba(43,196,122,0.16)' }, pressed && { opacity: 0.6 }]}
+              style={({ pressed }) => [s.convBoton, pressed && { opacity: 0.65 }]}
             >
-              <Icon name="history" size={18} color={marca.verde} />
+              <Icon name="message-square" size={15} color={marca.verde} />
+              <T size={12} peso={700} color={marca.claro}>Conversaciones</T>
+              <View style={s.convContador}>
+                <T size={11} peso={800} color={marca.tinta}>{guardadas.length}</T>
+              </View>
             </Pressable>
             {lista.length > 0 && (
               <Pressable
@@ -432,7 +433,7 @@ export function AgenteScreen({ navigation }) {
                 hitSlop={6}
                 style={({ pressed }) => [s.nueva, (pressed || pensando) && { opacity: 0.6 }]}
               >
-                <Icon name="square-pen" size={18} color={marca.tinta} />
+                <Icon name="square-pen" size={16} color={marca.tinta} />
               </Pressable>
             )}
           </View>
@@ -487,29 +488,6 @@ export function AgenteScreen({ navigation }) {
                   </Aparece>
                 ))}
               </View>
-              {recientes.length > 0 && (
-                <View style={{ gap: 8 }}>
-                  <T mayus color={c.textMuted}>
-                    Recientes
-                  </T>
-                  {recientes.map((conv) => (
-                    <Pressable
-                      key={conv.id}
-                      onPress={() => abrirConversacion(conv)}
-                      accessibilityRole="button"
-                      style={({ pressed }) => [s.reciente, { backgroundColor: c.surface }, pressed && { opacity: 0.7 }]}
-                    >
-                      <Icon name="message-square" size={15} color={c.textMuted} />
-                      <T peso={600} size={13} numberOfLines={1} style={{ flex: 1 }}>
-                        {conv.titulo}
-                      </T>
-                      <T size={11} color={c.textMuted}>
-                        {diaCorto(conv.fecha)}
-                      </T>
-                    </Pressable>
-                  ))}
-                </View>
-              )}
             </View>
           ) : (
             lista.map((m, i) =>
@@ -735,6 +713,8 @@ export function AgenteScreen({ navigation }) {
         visible={verConversaciones}
         conversaciones={guardadas}
         onCerrar={() => setVerConversaciones(false)}
+        onNueva={nuevaDesdeLista}
+        puedeNueva={Boolean(d) && !pensando}
         onAbrir={abrirConversacion}
         onRenombrar={renombrarGuardada}
         onBorrar={borrarGuardada}
@@ -912,16 +892,24 @@ function Pasos({ pasos }) {
 const s = StyleSheet.create({
   zona: { paddingHorizontal: 20, paddingBottom: 24, gap: 16 },
   fila12: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  cabezaChat: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 12 },
+  convBoton: {
+    flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 34, paddingHorizontal: 10,
+    borderRadius: 17, backgroundColor: 'rgba(43,196,122,0.16)',
+  },
+  nueva: { width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center', backgroundColor: marca.verde },
+  convContador: {
+    minWidth: 20, minHeight: 20, paddingHorizontal: 5, borderRadius: 10,
+    alignItems: 'center', justifyContent: 'center', backgroundColor: marca.verde,
+  },
   marca: { width: 44, height: 44, borderRadius: 22, padding: 2, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(43,196,122,0.14)' },
   cara: { width: '100%', height: '100%', borderRadius: 999 },
   hoja: { flex: 1, marginTop: -4, borderTopLeftRadius: 32, borderTopRightRadius: 32, overflow: 'hidden' },
-  nueva: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', backgroundColor: marca.verde },
   insignia: { width: 64, height: 64, borderRadius: 32, alignItems: 'center', justifyContent: 'center', backgroundColor: marca.tinta, borderWidth: 4, borderColor: 'rgba(43,196,122,0.22)' },
   rejilla: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: 10 },
   celda: { width: '48.5%' },
   tarjeta: { gap: 6, padding: 12, borderRadius: 18, borderWidth: 1, minHeight: 112 },
   icono: { width: 30, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center' },
-  reciente: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 12, paddingHorizontal: 14, borderRadius: 16 },
   mio: { alignSelf: 'flex-end', maxWidth: '85%', paddingVertical: 10, paddingHorizontal: 14, borderRadius: 20, borderBottomRightRadius: 6 },
   conReporte: { alignSelf: 'stretch', maxWidth: '100%' },
   suyo: { alignSelf: 'flex-start', maxWidth: '90%', gap: 6, paddingVertical: 12, paddingHorizontal: 14, borderRadius: 20, borderBottomLeftRadius: 6, borderWidth: 1 },

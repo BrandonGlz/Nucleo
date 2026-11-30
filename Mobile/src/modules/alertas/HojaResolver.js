@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { KeyboardAvoidingView, Modal, Platform, Pressable, StyleSheet, TextInput, View } from 'react-native'
+import { KeyboardAvoidingView, Modal, Platform, Pressable, StyleSheet, TextInput, useWindowDimensions, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { Button, Icon, T } from '../../components/ui'
 import { useAnimaciones } from '../../context/PreferenciasContext'
@@ -28,6 +28,17 @@ const RESOLVER = {
   },
 }
 
+// Anchos de las etiquetas a 16 px con la fuente de la app, medidos en la hoja. Se escalan con la
+// letra del sistema para decidir si los dos botones caben en una fila; si no, se apilan.
+const ANCHO_ETIQUETA = { atender: 183, descartar: 123 }
+const ANCHO_CANCELAR = 69
+const PADDING_BOTON = 16
+const PADDING_APILADO = 0
+const ICONO_BOTON = 20
+const HUECO_ICONO = 8
+const HUECO_BOTONES = 10
+const MARGEN_TEXTO = 8
+
 // Mensaje del backend al resolver (400 con {observaciones: [...]} o {detail}).
 function mensajeError(e) {
   if (e?.status === 409) return 'Alguien más ya resolvió esta alerta.'
@@ -41,6 +52,7 @@ function HojaResolver({ pedido, alCerrar, alTerminar }) {
   const { c } = useTema()
   const inset = useSafeAreaInsets()
   const animar = useAnimaciones()
+  const { width, fontScale } = useWindowDimensions()
   const [nota, setNota] = useState('')
   const [enviando, setEnviando] = useState(false)
   const [error, setError] = useState(null)
@@ -53,6 +65,16 @@ function HojaResolver({ pedido, alCerrar, alTerminar }) {
     setError(null)
   }
   const form = pedido ? RESOLVER[pedido.accion] : null
+  const escala = Math.max(1, fontScale || 1)
+  const anchoEtiqueta = ANCHO_ETIQUETA[pedido?.accion] ?? ANCHO_ETIQUETA.atender
+  const requeridoAccion = anchoEtiqueta * escala + PADDING_BOTON * 2 + ICONO_BOTON + HUECO_ICONO + MARGEN_TEXTO
+  const requeridoCancelar = ANCHO_CANCELAR * escala + PADDING_BOTON * 2 + MARGEN_TEXTO
+  // En 360 y 390 siempre se apilan; en anchos mayores, solo si los textos no caben en una fila.
+  const apilar = width <= 390 || requeridoAccion + requeridoCancelar + HUECO_BOTONES > width - 40
+  const anchoDisponible = width - 40
+  // Con letra muy grande, al apilar se recorta el relleno para que la etiqueta siga en un renglón.
+  const necesitaApilado = anchoEtiqueta * escala + ICONO_BOTON + HUECO_ICONO + PADDING_BOTON * 2
+  const paddingBotones = apilar && necesitaApilado > anchoDisponible ? PADDING_APILADO : PADDING_BOTON
   const limpia = nota.trim()
   const corta = limpia.length < NOTA_MIN
 
@@ -85,7 +107,7 @@ function HojaResolver({ pedido, alCerrar, alTerminar }) {
               <T peso={700} size={18}>
                 {form.titulo}
               </T>
-              <T size={13} color={c.textSecondary} numberOfLines={1}>
+              <T size={13} color={c.textSecondary}>
                 {`${tituloAlerta(pedido.a)} · ${pedido.a.dispositivo_nombre}`}
               </T>
             </View>
@@ -129,18 +151,26 @@ function HojaResolver({ pedido, alCerrar, alTerminar }) {
                 </View>
               ) : null}
             </View>
-            <View style={s.botones}>
-              <View style={{ flex: 1 }}>
-                <Button variant="secondary" size="lg" block disabled={enviando} onPress={cerrar}>
+            <View style={[s.botones, apilar && s.botonesApilados]}>
+              <View style={apilar ? s.botonAncho : { flex: requeridoCancelar, minWidth: requeridoCancelar }}>
+                <Button
+                  variant="secondary"
+                  size="lg"
+                  block
+                  paddingHorizontal={paddingBotones}
+                  disabled={enviando}
+                  onPress={cerrar}
+                >
                   Cancelar
                 </Button>
               </View>
-              <View style={{ flex: 2 }}>
+              <View style={apilar ? s.botonAncho : { flex: requeridoAccion, minWidth: requeridoAccion }}>
                 <Button
                   variant={pedido.accion === 'descartar' ? 'destructive' : 'primary'}
                   size="lg"
                   icon={form.icono}
                   block
+                  paddingHorizontal={paddingBotones}
                   disabled={corta || enviando}
                   onPress={guardar}
                 >
@@ -173,4 +203,6 @@ const s = StyleSheet.create({
   entre: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   fila6: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   botones: { flexDirection: 'row', gap: 10 },
+  botonesApilados: { flexDirection: 'column' },
+  botonAncho: { width: '100%' },
 })

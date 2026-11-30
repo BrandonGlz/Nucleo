@@ -159,7 +159,7 @@ export function Card({ padding = 'md', style, children }) {
 }
 
 const ALTO_BOTON = { sm: 36, md: 44, lg: 56 }
-export function Button({ variant = 'primary', size = 'md', icon, block, disabled, onPress, children }) {
+export function Button({ variant = 'primary', size = 'md', icon, block, disabled, onPress, paddingHorizontal, children }) {
   const { c } = useTema()
   const colores = {
     primary: [c.accent, c.accentContrast, 'transparent'],
@@ -176,7 +176,7 @@ export function Button({ variant = 'primary', size = 'md', icon, block, disabled
       onPress={onPress}
       style={({ pressed }) => [
         s.boton,
-        { height: ALTO_BOTON[size], paddingHorizontal: size === 'lg' ? 32 : size === 'md' ? 20 : 16, backgroundColor: bg, borderColor: borde },
+        { height: ALTO_BOTON[size], paddingHorizontal: paddingHorizontal ?? (size === 'lg' ? 32 : size === 'md' ? 20 : 16), backgroundColor: bg, borderColor: borde },
         block && { alignSelf: 'stretch' },
         pressed && { transform: [{ scale: 0.97 }], opacity: 0.92 },
       ]}
@@ -375,8 +375,13 @@ export function Toggle({ label, value, onChange }) {
 // Bloque gris animado mientras cargan los datos.
 export function Skeleton({ width = '100%', height = 16, round, style }) {
   const { c } = useTema()
+  const animar = useAnimaciones()
   const [o] = useState(() => new Animated.Value(0.5))
   useEffect(() => {
+    if (!animar) {
+      o.setValue(0.6)
+      return undefined
+    }
     const anim = Animated.loop(
       Animated.sequence([
         Animated.timing(o, { toValue: 1, duration: 700, useNativeDriver: true }),
@@ -385,7 +390,7 @@ export function Skeleton({ width = '100%', height = 16, round, style }) {
     )
     anim.start()
     return () => anim.stop()
-  }, [o])
+  }, [animar, o])
   return (
     <Animated.View
       style={[{ width, height, borderRadius: round ? 999 : radius.xs, backgroundColor: c.border, opacity: o }, style]}

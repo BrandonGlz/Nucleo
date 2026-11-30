@@ -1,9 +1,9 @@
 import { useEffect, useState } from 'react'
-import { Alert, Pressable, StyleSheet, View } from 'react-native'
+import { Alert, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native'
 import { EstadoError, EstadoVacio } from '../../components/EstadoError'
 import { Pantalla } from '../../components/Pantalla'
 import { SelectorDispositivo } from '../../components/SelectorDispositivo'
-import { Card, Chip, Icon, Skeleton, SkeletonGrafica, T, Tabs, TrendChart } from '../../components/ui'
+import { Card, Icon, Skeleton, SkeletonGrafica, T, Tabs, TrendChart } from '../../components/ui'
 import { useTema } from '../../context/TemaContext'
 import { useDatos } from '../../hooks/useDatos'
 import { umbralDe, useOperador } from '../../hooks/useOperador'
@@ -25,6 +25,7 @@ const VARIABLES = ['TEMP', 'HUM', 'AIRE']
 // mínimo, máximo y tiempo en rango (en una fila, sin scroll) y el CSV para compartir.
 export function HistoricoScreen({ navigation, route }) {
   const { c } = useTema()
+  const { fontScale } = useWindowDimensions()
   const { estado: estadoOp, datos: op, elegir } = useOperador()
   const fijo = route?.params?.desde && route?.params?.hasta
     ? {
@@ -55,7 +56,9 @@ export function HistoricoScreen({ navigation, route }) {
         : new Promise(() => {}),
     [d?.num, variable, rangoId, fijo?.desde, fijo?.hasta],
   )
-  const puntos = serie.datos
+  // Mientras cambia el periodo no se usa la serie anterior: la tarjeta muestra su esqueleto y
+  // conserva el mismo alto que la gráfica.
+  const puntos = serie.estado === 'cargando' ? null : serie.datos
   // Solo números finitos: un promedio vacío no debe dar NaN en las cifras ni en la gráfica.
   const finitos = (xs) => xs.map(Number).filter(Number.isFinite)
   const valores = finitos((puntos ?? []).map((p) => p.promedio))
@@ -121,8 +124,8 @@ export function HistoricoScreen({ navigation, route }) {
 
   return (
     <Pantalla zona={zona} onRecargar={serie.reintentar}>
-      <View style={s.chips}>
-        {fijo ? (
+      {fijo ? (
+        <View style={s.chips}>
           <View style={[s.rangoFijo, { backgroundColor: c.surface, borderColor: c.border }]}>
             <Icon name="sparkles" size={13} color={c.accent} />
             <T size={12} peso={600} style={{ flex: 1 }} numberOfLines={1}>
@@ -137,14 +140,18 @@ export function HistoricoScreen({ navigation, route }) {
               <T size={12} peso={700} color={c.accent}>Quitar</T>
             </Pressable>
           </View>
-        ) : (
-          RANGOS.map((r) => (
-            <Chip key={r.id} selected={rangoId === r.id} onPress={() => setRangoId(r.id)}>
-              {r.label}
-            </Chip>
-          ))
-        )}
-      </View>
+        </View>
+      ) : (
+        <Tabs
+          items={RANGOS.map(({ id, label }) => ({ id, label }))}
+          value={rangoId}
+          onChange={setRangoId}
+          // Con letra muy grande se usa la variante compacta del mismo Tabs para que las tres
+          // etiquetas sigan en un renglón.
+          compacto={(fontScale || 1) >= 1.8}
+          lleno
+        />
+      )}
       {serie.estado === 'error' ? (
         <EstadoError onReintentar={serie.reintentar} />
       ) : (
@@ -162,9 +169,11 @@ export function HistoricoScreen({ navigation, route }) {
               ) : null}
             </View>
             {puntos && !puntos.length ? (
-              <T size={14} color={c.textMuted} style={{ textAlign: 'center', paddingVertical: 60 }}>
-                Sin lecturas en este periodo.
-              </T>
+              <View style={{ height: 200, alignItems: 'center', justifyContent: 'center' }}>
+                <T size={14} color={c.textMuted} style={{ textAlign: 'center' }}>
+                  Sin lecturas en este periodo.
+                </T>
+              </View>
             ) : puntos ? (
               <TrendChart
                 data={puntos.map((p, i) => ({
@@ -201,7 +210,7 @@ export function HistoricoScreen({ navigation, route }) {
                   {x.k}
                 </T>
                 {x.v == null && !puntos ? (
-                  <Skeleton height={22} width={56} />
+                  <Skeleton height={26} width={56} />
                 ) : (
                   <T peso={800} size={20} lh={26} num color={x.alto ? c.danger : c.textPrimary}>
                     {x.v ?? '—'}

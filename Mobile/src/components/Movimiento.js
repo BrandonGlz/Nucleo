@@ -64,7 +64,11 @@ export function BarraCrece({ indice = 0, style }) {
   const animar = useAnimaciones()
   const [p] = useState(() => new Animated.Value(animar ? 0 : 1))
   useEffect(() => {
-    if (!animar) return
+    if (!animar) {
+      // Si el ajuste llega después del montaje, las barras quedan completas, no a medias.
+      p.setValue(1)
+      return
+    }
     Animated.timing(p, { toValue: 1, duration: 600, delay: Math.min(indice, 30) * 18, easing: MOV.curva, useNativeDriver: true }).start()
   }, [animar, indice, p])
   return (

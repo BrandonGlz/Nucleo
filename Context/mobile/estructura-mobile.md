@@ -143,9 +143,11 @@ perfil de la web. «¿Olvidaste tu contraseña?» pide el enlace por correo
   se piden al entrar, al volver al frente y al abrir el Panel o la campana; los nuevos llegan en
   vivo como `aviso.nuevo`). Un aviso REPORTE abre Reportes con ese reporte resaltado; uno USUARIO,
   Mi perfil.
-- **Mi perfil:** foto desde la galería con `expo-image-picker` (sin permiso de cámara; `POST` /
-  `DELETE /auth/foto/`) y datos según el rol: área (o «Área a cargo» del supervisor), dispositivo y,
-  solo para SUPER, los operadores de su área (`/usuarios/` responde 403 a OPER y ANALISTA).
+- **Mi perfil:** foto con `expo-image-picker` desde la galería o la cámara (con permisos), vista
+  previa circular en una hoja, reducción a 1024 px con `expo-image-manipulator` antes de
+  `POST /auth/foto/` (JPEG, PNG o WebP ≤ 5 MB; HEIC/HEIF se convierte) y `DELETE /auth/foto/` para
+  quitarla; datos según el rol: área (o «Área a cargo» del supervisor), dispositivo y, solo para
+  SUPER, los operadores de su área (`/usuarios/` responde 403 a OPER y ANALISTA).
 - **Reportes** (`modules/reportes/ReportesScreen.js`, ADMIN, SUPER y ANALISTA; se abre desde Mi
   perfil y los avisos): tarjetas con periodo, origen, cifras y extracto; el PDF se descarga y se
   abre con el menú de compartir. Chips de origen y de periodo (Todos, Este mes, Mes pasado,
