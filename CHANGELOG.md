@@ -24,7 +24,7 @@ Cada componente conserva su propio número porque se publica por separado.
 | Componente | Versión actual |
 | --- | --- |
 | Proyecto | 0.9.0 |
-| App Android | 0.2.16 (código 28) |
+| App Android | 0.2.22 (código 34) |
 | Firmware del ESP32 | 1.1.6 |
 | Web | 0.1.0 |
 | API | 0.1.0 |
@@ -43,6 +43,38 @@ Cada componente conserva su propio número porque se publica por separado.
 ## [Sin publicar]
 
 ### Agregado
+
+- **Analítica** (web y app, 2026-11-26 a 2026-11-29): tableros de indicadores por organización con
+  versiones, cuatro plantillas (Ejecutivo, Calidad ambiental, Alertas y respuesta, Disponibilidad y
+  operación), 15 tipos de tarjeta, filtros de periodo, área y dispositivo, filtro cruzado, metas,
+  comparativo con el periodo anterior, caché, CSV por tarjeta y hallazgos redactados por Nico AI.
+  La web suma el editor en rejilla 24 × 12 (arrastrar, redimensionar por lados y esquinas, empuje,
+  páginas, versiones), colores y apariencia por tarjeta, fondo, formato y cuadrícula del lienzo con
+  medias celdas en la cuadrícula fina, zoom que cambia el tamaño del lienzo sin achicar la letra,
+  PNG y PDF iguales a la pantalla (encabezado con el tema de la app y lienzo siempre claro) y envío
+  por correo con historial. La app los consulta en la pestaña «Tableros» de Reportes.
+- Rediseño general de la web: animaciones parejas, esqueletos con la forma real de cada pantalla,
+  selects en píldora, resumen del punto en las gráficas solo al pasar el mouse o tocar, selector
+  Lista/Tarjetas en Dispositivos, botones CSV unificados, Reportes con el «⋯» agrupado, Organización
+  en `/organizacion` con pestañas Empresa | Áreas | Núcleos y asignación de dispositivos, Umbrales con
+  vista previa de las lecturas de 24 h, Usuarios con filtro por rol deslizante y direcciones limpias.
+- App Android 0.2.17 a 0.2.22 (código 34): tableros de Analítica; Panel con esqueleto de las tres
+  gráficas; hoja para resolver alertas que apila los botones con letra grande; Histórico con el
+  periodo deslizante; Nico AI con el botón «Conversaciones» y contador (sin «Recientes» en el chat);
+  hoja de foto de perfil con galería o cámara, vista previa en círculo y reducción a 1024 px antes de
+  subir.
+
+### Corregido
+
+- La foto de perfil ya no falla con fotos de cámara grandes: la web y la app la reducen a 1024 px
+  antes de subirla (la API rechaza más de 5 MB o 40 megapíxeles).
+- Desplegar ya no deja la web en 502 unos dos minutos: `deploy/instalar.sh` solo recarga Caddy y
+  reinicia el túnel de Cloudflare si cambió su configuración, el túnel cierra en ≤15 s y la web
+  explica un 502/504 como «el servidor puede estar actualizándose».
+- El PNG y el PDF de Analítica se arman más rápido (copian solo los estilos necesarios: ~7 veces
+  menos datos) y avisan «Preparando el PDF…».
+
+### Agregado antes del 2026-11-26
 
 - Reportes web con el diseño del resto de Núcleo: subtítulo con datos (sin banda de cifras, no hace
   falta en esta pantalla); la barra pasa a ser el encabezado de la tarjeta de la vista,

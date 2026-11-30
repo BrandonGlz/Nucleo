@@ -10,7 +10,7 @@ TimescaleDB y Redis.
 ## Qué hace
 
 - **Hoy:**
-  - Crea las 16 tablas del modelo relacional en PostgreSQL (`nucleo_db`) y la
+  - Crea las 41 tablas del modelo relacional en PostgreSQL (`nucleo_db`) y la
     hypertable de lecturas en TimescaleDB (`nucleo_iot`) con migraciones, y carga los
     catálogos.
   - Inicia sesión con correo y contraseña y entrega un token para web y móvil; el token
@@ -19,7 +19,10 @@ TimescaleDB y Redis.
     analista y operador) y aísla los datos por organización. El administrador de
     plataforma da de alta, suspende y da de baja las organizaciones.
   - Expone la API de organizaciones, áreas, usuarios, dispositivos, sensores,
-    umbrales, lecturas, alertas, notificaciones y reportes.
+    umbrales, lecturas, alertas, notificaciones, avisos, reportes y tableros de Analítica.
+  - Guarda los tableros de Analítica con versiones y plantillas, calcula sus tarjetas en vivo
+    (KPI, tendencias, medidores, barras, mapas de calor…) con caché, exporta CSV, redacta
+    hallazgos con la IA local y envía las páginas por correo.
   - Recibe las lecturas por MQTT, las valida, las guarda en TimescaleDB y crea alertas
     de advertencia o peligro con sus notificaciones; envía el correo al supervisor del
     área. Las lecturas del calentamiento del CCS811 se guardan sin generar alertas.
@@ -72,8 +75,14 @@ BackEnd/
 │   ├── umbrales/               Límites de advertencia y de peligro por variable
 │   ├── mediciones/             Lecturas (TimescaleDB), ingesta MQTT e histórico
 │   ├── alertas/                Alertas, notificaciones, correo y push con Expo
+│   ├── avisos/                 Campana: avisos de dispositivos, usuarios, reportes y Nico AI
 │   ├── tiempo_real/            Canal en vivo por WebSocket
-│   └── reportes/               Cifras, programaciones, texto de IA y PDF
+│   ├── reportes/               Cifras, programaciones, texto de IA, PDF y Nico AI
+│   ├── analitica/              Tableros, tarjetas, consultas, CSV, hallazgos y envío por correo
+│   ├── nico/                   Consola de Nico AI (nicoai.<dominio>)
+│   ├── consola/                Consola de administración (admin.<dominio>)
+│   ├── auditoria/              Registro de auditoría
+│   └── integraciones/          Tokens de API de solo lectura y webhooks firmados
 ├── common/                     Roles, permisos, token con caducidad, aislamiento por organización y errores
 ├── scripts/                    Tareas operativas futuras
 ├── manage.py                   Comando principal de Django
@@ -93,7 +102,7 @@ Todos se ejecutan desde la carpeta principal del proyecto:
 - `BackEnd/.venv/bin/pip install --upgrade pip` — "actualiza el instalador."
 - `BackEnd/.venv/bin/pip install -r BackEnd/requirements-dev.txt` — "instala Django, DRF, psycopg, paho-mqtt, ReportLab y Ruff."
 - `docker compose up -d --wait postgres timescaledb redis` — "enciende PostgreSQL, TimescaleDB y Redis y espera; terminan saludables."
-- `cd BackEnd && .venv/bin/python manage.py migrate` — "crea las 16 tablas en `nucleo_db` y carga los catálogos; muestra `Applying ... OK`."
+- `cd BackEnd && .venv/bin/python manage.py migrate` — "crea las 41 tablas en `nucleo_db` y carga los catálogos; muestra `Applying ... OK`."
 - `cd BackEnd && .venv/bin/python manage.py migrate --database=iot` — "crea la hypertable `lectura` en `nucleo_iot`; solo corre la app `mediciones`."
 - `cd BackEnd && .venv/bin/python manage.py sembrar_demo` — "crea Grupo Altamira (4 áreas, 14 usuarios, 15 dispositivos) y Clínica San Rafael, 14 días de lecturas cada 10 minutos (unas 100 mil), las alertas que provocan, notificaciones, 6 reportes y 3 programaciones; imprime las cuentas, todas con la contraseña `Nucleo2026`."
 - `cd BackEnd && .venv/bin/python manage.py sembrar_demo --reiniciar --dias 7 --password OtraClave1` — "borra los datos (menos los catálogos) y siembra de nuevo con otro historial y otra contraseña."
@@ -130,7 +139,7 @@ Para iniciar sesión desde la API:
 
 - `cd BackEnd && .venv/bin/python manage.py check` — "revisa la configuración; muestra `System check identified no issues`."
 - `cd BackEnd && .venv/bin/python manage.py makemigrations --check --dry-run` — "confirma que los modelos y las migraciones coinciden; muestra `No changes detected`."
-- `cd BackEnd && .venv/bin/python manage.py test` — "ejecuta las pruebas con una base temporal; muestra unas 550 pruebas (`Ran … tests`) y `OK` en unos 2 min; usa `--noinput` y nunca `--parallel`; crea `test_nucleo_db` y `test_nucleo_iot` y las borra al terminar."
+- `cd BackEnd && .venv/bin/python manage.py test --noinput` — "ejecuta las pruebas con una base temporal; muestra unas 730 pruebas (`Ran … tests`) y `OK` en unos 2.5 min; usa `--noinput` y nunca `--parallel`; crea `test_nucleo_db` y `test_nucleo_iot` y las borra al terminar."
 - `cd BackEnd && .venv/bin/ruff check .` — "revisa el estilo; muestra `All checks passed!`."
 
 ## Para profundizar
@@ -140,6 +149,7 @@ pensada para el equipo y para asistentes de IA.
 
 - [Estructura del backend](../Context/backend/estructura-backend.md)
 - [Contrato compartido de la API](../Context/api/contrato-api.md)
+- [Analítica](../Context/analitica/analitica.md)
 - [Modelo relacional](../Context/base-de-datos/modelo-relacional.md)
 - [Broker MQTT](../Context/mqtt/broker-mosquitto.md)
 - [PostgreSQL y TimescaleDB con Docker](../Context/base-de-datos/postgresql-docker.md)

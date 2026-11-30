@@ -158,7 +158,7 @@ perfil de la web. «¿Olvidaste tu contraseña?» pide el enlace por correo
   - La lista muestra primero los tableros de la organización (★ en el predeterminado) y después
     las plantillas del sistema, con nombre y descripción; el buscador filtra por ambos.
   - La vista de un tablero (`modules/reportes/tableros/TableroScreen.js`) tiene periodo (los mismos
-    de la web, incluido personalizado de hasta 366 días), «Filtros» con áreas, dispositivos y
+    de la web, sin personalizado), «Filtros» con áreas, dispositivos y
     variable (contador de activos), pestañas deslizables de páginas y las tarjetas apiladas en
     orden `y`, luego `x`. Los KPI de ancho ≤ 3 van dos por renglón.
   - Las gráficas son SVG propio con `react-native-svg`: tendencia, medidor, barras horizontales,
@@ -189,8 +189,11 @@ perfil de la web. «¿Olvidaste tu contraseña?» pide el enlace por correo
 - Cada respuesta: fila «Basado en» (`fuente`), copiar (`expo-clipboard`), regenerar, 👍/👎 y «Ver en
   Histórico», que abre Histórico con el dispositivo y el «Rango de Nico» (`route.params` desde/hasta).
 - Las alertas pendientes que trae una respuesta se atienden o descartan ahí con `HojaResolver`.
+- El chat no lista conversaciones: la cabecera tiene «Conversaciones» con su contador y, cuando hay
+  mensajes, el botón rápido «Nueva conversación».
 - `ConversacionesScreen.js`: las 50 últimas conversaciones de la cuenta (AsyncStorage, un hilo por
-  alcance), buscador, grupos Hoy/Ayer/Esta semana/Antes y renombrar o borrar con pulsación larga.
+  alcance), «Nueva conversación» arriba (sobre el teclado, con `KeyboardAvoidingView`), buscador,
+  grupos Hoy/Ayer/Esta semana/Antes y renombrar o borrar con pulsación larga.
 
 ## Comandos
 

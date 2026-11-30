@@ -8,7 +8,9 @@
   permisos por rol, el administrador de plataforma, los teléfonos push, la ingesta de
   lecturas con alertas de advertencia y peligro y calentamiento del CCS811, la caducidad
   del token, el canal en vivo (conexión, rechazo, filtro por rol y eventos), el push con
-  Expo (con la API simulada) y los reportes con PDF, series y programaciones (el total
+  Expo (con la API simulada), los reportes con PDF, series y programaciones, los avisos, las
+  consolas, la auditoría, las integraciones, la foto de perfil y Analítica (validación de
+  tableros con medias celdas, cada tipo de tarjeta, caché, CSV, hallazgos y correo) (el total
   lo informa `manage.py test --noinput`; no se anota aquí para que no quede desactualizado).
   Las del agente fijan el reloj con `fijar_reloj` (`apps/reportes/tests.py`) para no depender
   de la hora a la que se corren y revisan el borde de medianoche.
@@ -29,7 +31,7 @@
 ```bash
 cd BackEnd
 .venv/bin/python manage.py check
-.venv/bin/python manage.py test
+.venv/bin/python manage.py test --noinput   # nunca --parallel; un solo proceso a la vez
 .venv/bin/ruff check .
 cd ../FrontEnd
 npm run lint
@@ -50,6 +52,8 @@ docker compose config --quiet
   comprueba a mano con `Mosquitto/preparar.sh` y `escuchar_mqtt`.
 - Pruebas del firmware en hardware real (pines, TLS, batería) y calibración del CCS811.
 - Envío de push con un teléfono real y prueba del canal en vivo desde un cliente web o móvil.
+- La web y la app se revisan con capturas automáticas (Playwright en modo mock, `VITE_USE_MOCKS=true`)
+  en claro y oscuro a 1920/1440/1280/1024/390 px, pero esos guiones no forman parte del repo.
 
 Los reportes formales de ejecuciones reales se reservarán para
 `Docs/reportes/`. La verificación inicial actual está en

@@ -307,12 +307,26 @@ Analítica (ADMIN, SUPER y ANALISTA leen; ADMIN y SUPER escriben)
 │                                           resultado_texto, error, paginas}]
 └── GET /tableros-analitica/{num}/versiones/
                                             [{numero, fecha, creada_por_nombre}]
-                                            En conf: esquema 2, filtros {periodo} y paginas
-                                            [{id, nombre, tarjetas [{id, tipo, x, y, w, h,
-                                            titulo, opciones, meta?}]}] en una rejilla 24 × 12.
+                                            En conf: esquema 2, filtros {periodo}, lienzo? y
+                                            paginas [{id, nombre, tarjetas [{id, tipo, x, y, w, h,
+                                            titulo, opciones, meta?, colores?, apariencia?}]}] en
+                                            una rejilla 24 × 12. x, y, w y h van en celdas enteras
+                                            o medias (2.5): la cuadrícula «fina» mueve de media en
+                                            media celda; dos tarjetas no pueden encimarse.
                                             La variable va en las opciones de cada tarjeta:
                                             «todas» solo donde suma o promedia variables; en el
-                                            resto es obligatoria (TEMP, HUM o AIRE)
+                                            resto es obligatoria (TEMP, HUM o AIRE).
+                                            colores {borde?, fondo?, texto?} con claves de la
+                                            paleta (verde, azul, turquesa, naranja, ambar, rojo,
+                                            rosa, morado, grafito); sin color, la variable decide.
+                                            apariencia {borde normal|sin|fino|grueso, esquinas
+                                            suaves|rectas|redondas, sombra suave|sin|marcada,
+                                            titulo visible|oculto, letra_titulo normal|chica|grande,
+                                            alinear izquierda|centro}. lienzo {formato auto|16:9|
+                                            4:3|a4|cuadrado, fondo blanco|cuadricula|puntos|renglones,
+                                            cuadro normal|fina|amplia, separacion normal|compacta|
+                                            amplia, color?}. El primer valor de cada lista es el de
+                                            por omisión y no se guarda
 
 Consultas en vivo de Analítica (ADMIN, SUPER y ANALISTA)
 ├── POST /analitica/consulta/               {"tarjetas": [máx. 12], "filtros": {...}, "cruzado": {...}|null,

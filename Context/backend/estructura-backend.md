@@ -36,6 +36,8 @@ BackEnd/
 │   ├── mediciones/          # lectura (TimescaleDB); ingesta MQTT y consultas de histórico
 │   ├── alertas/             # alerta y notificacion; correo y push con Expo
 │   ├── avisos/              # aviso: campana de dispositivos, usuarios, reportes y Nico AI
+│   ├── analitica/           # tablero_analitica, version_tablero y envio_tablero; catálogo de
+│   │                        # tarjetas, consultas, CSV, hallazgos con IA y envío por correo
 │   ├── tiempo_real/         # WebSocket ws/panel/: consumidor, eventos y rutas
 │   ├── reportes/            # reporte, envio_reporte, formatos y programaciones; cifras, IA,
 │   │                        # PDF y CSV; Nico AI (agente, puente ESP, aprendizaje)
@@ -62,7 +64,7 @@ servicios.
 
 ## Modelo de datos
 
-Las migraciones de Django crean 18 tablas en PostgreSQL (`nucleo_db`) y la
+Las migraciones de Django crean 41 tablas propias en PostgreSQL (`nucleo_db`) y la
 hypertable `lectura` en TimescaleDB (`nucleo_iot`). Los nombres de tabla y de
 columna son los del modelo (`db_table` y `db_column`), por ejemplo
 `usuario.estado_usuario_codigo` o `lectura.recibida_en`.
@@ -297,6 +299,12 @@ el PDF adjunto y fija la siguiente ejecución; si la IA no responde la programac
 sigue vencida y se reintenta en la siguiente corrida. En producción lo corre
 `nucleo-reportes.timer` cada 15 min.
 
+## Analítica
+
+Tableros con versiones, plantillas, catálogo de tarjetas, consultas en vivo con caché de 60 s,
+CSV, hallazgos con la IA local y envío por correo de las páginas en PNG. Todo el detalle, incluida
+la `conf` de un tablero, está en [Analítica](../analitica/analitica.md).
+
 ## Datos de demostración
 
 `manage.py sembrar_demo` (solo con `DJANGO_DEBUG=True`) crea un volumen mediano de datos:
@@ -410,7 +418,7 @@ cd BackEnd
 .venv/bin/ruff check .
 ```
 
-Las pruebas (unas 550, ~2 min; nunca con `--parallel` y un solo proceso a la vez) usan dos bases temporales, `test_nucleo_db` y `test_nucleo_iot`, que
+Las pruebas (unas 730, ~2.5 min; nunca con `--parallel` y un solo proceso a la vez) usan dos bases temporales, `test_nucleo_db` y `test_nucleo_iot`, que
 Django crea y elimina; el usuario de la base debe poder crear bases (en desarrollo, el
 superusuario del contenedor). Las clases heredan de `common.testing.PruebaBase`; las del
 canal en vivo, de `PruebaTransaccional`, porque Channels cierra conexiones y necesita
@@ -418,7 +426,8 @@ transacciones reales. Con `test`, el canal usa una capa en memoria.
 Cubren las restricciones de ambas bases, la hypertable, el aislamiento por
 organización, los permisos por rol, la ingesta con alertas y calentamiento, los
 teléfonos push y su envío con Expo, la caducidad del token, el canal en vivo con su filtro
-por rol, el administrador de plataforma, los reportes y sus programaciones.
+por rol, el administrador de plataforma, los reportes y sus programaciones y Analítica
+(validación de tableros, tarjetas, caché, CSV, hallazgos y envíos).
 
 ## Migraciones
 

@@ -48,6 +48,7 @@ crearán en `Docs/`, no aquí.
   [consolas](frontend/estructura-frontend.md#consolas-por-dominio)
 - [Estructura de la app móvil](mobile/estructura-mobile.md) ·
   [acceso con Nico y solicitud de cuenta](mobile/estructura-mobile.md#acceso-y-solicitud-de-cuenta)
+- [Analítica](analitica/analitica.md): tableros, tarjetas, editor, exportación y envío por correo
 - [Contrato de la API](api/contrato-api.md) ·
   [solicitud de acceso](api/contrato-api.md#solicitud-de-acceso)
 - [Firmware y hardware](iot/firmware-y-hardware.md)

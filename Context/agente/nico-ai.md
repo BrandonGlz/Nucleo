@@ -117,6 +117,14 @@ Para validar cambios: `manage.py evaluar_agente --dispositivo NC-0501` corre el 
 (`apps/reportes/casos_agente.py`) sin guardar nada. El detalle está en
 [`backend/estructura-backend.md`](../backend/estructura-backend.md#agente-ia).
 
+## Hallazgos de Analítica
+
+La tarjeta «Hallazgos» de los tableros de [Analítica](../analitica/analitica.md) también usa la IA
+local (`apps/analitica/hallazgos.py`, `POST /analitica/hallazgos/`): recibe las cifras ya calculadas
+de las tarjetas de la página y redacta observaciones cortas. No pasa por el ESP ni por el chat, usa
+el mismo modelo y `num_ctx` que Nico (para que Ollama no recargue el modelo), cae a reglas locales si
+la IA falla o tarda más de 60 s y guarda el resultado 10 minutos en caché.
+
 ## Consola de Nico AI (nicoai.bynucleo.com)
 
 Página solo web para el superusuario (rol administrador de plataforma), para atender al agente sin

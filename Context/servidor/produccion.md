@@ -156,7 +156,9 @@ Producción corre la rama `main`. Cuando `dev` está probada en local, se une a 
 (avance rápido) y desde el equipo de compilación se ejecuta `desplegar-nucleo`: compila la web,
 la copia al servidor y ahí corre `NUCLEO_SIN_WEB=1 bash deploy/desplegar.sh` (trae `main`, migra
 y reinicia). Si ese equipo no está, `bash deploy/desplegar.sh` en el servidor hace todo, web
-incluida.
+incluida. `deploy/instalar.sh` solo recarga Caddy y reinicia el túnel de Cloudflare si cambió su
+configuración (o no están activos): reiniciarlos siempre dejaba la web en 502 hasta dos minutos.
+El túnel tiene `grace-period: 5s` y un tope de cierre de 15 s (`cloudflared.service.d/cierre.conf`).
 
 El acceso por SSH desde cualquier red, los comandos de operación y la instalación desde cero
 están en [`deploy/README.md`](../../deploy/README.md).

@@ -21,13 +21,19 @@ Ambos hablan solo con la API REST; el navegador no se conecta al broker MQTT.
   CSV, historial de envíos y filtro por periodo) y Nico AI, por dispositivo, área u
   organización, con la fuente de cada respuesta, alertas que se atienden desde el chat,
   historial de conversaciones y reportes que muestra en el chat con la descarga del PDF.
-- **Configuración:** Umbrales, Usuarios (ADMIN y SUPER) y Organización (ADMIN; el SUPER elige el ESP de Nico de sus áreas).
+  **Analítica** (ADMIN, SUPER y ANALISTA): tableros de indicadores con páginas, filtros, filtro
+  cruzado, zoom y hallazgos de Nico AI; editor en rejilla (ADMIN y SUPER) con colores y apariencia
+  por tarjeta y fondo del lienzo; exporta CSV, PNG y PDF iguales a la pantalla y se envía por correo.
+- **Configuración:** Umbrales (vista previa con las lecturas de 24 h), Usuarios (ADMIN y SUPER) y
+  Organización (`/organizacion`: Empresa, Áreas y Núcleos; ADMIN, y el SUPER elige el ESP de Nico de
+  sus áreas).
 - **Plataforma:** Organizaciones (solo ADMINPLAT): alta, edición, suspensión, baja y
   primer administrador. Esa cuenta entra directo ahí y no ve los demás módulos.
 - **Cuenta:** Mi perfil (foto, seguridad, verificación en dos pasos) y Notificaciones, a las
   que se llega desde el avatar y la campana del encabezado. La campana junta las alertas y los
   avisos de dispositivos, usuarios, reportes y Nico AI.
-- **Diagnóstico:** `/estado` comprueba si la API responde.
+- **Diagnóstico:** `/estado` comprueba si la API responde. Si la API da 502 o 504 (por ejemplo
+  durante un despliegue), el aviso dice que el servidor puede estar actualizándose.
 - **Tema:** claro, oscuro o el del sistema, desde el menú del avatar o Mi perfil.
 
 ## Cómo funciona

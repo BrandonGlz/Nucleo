@@ -86,11 +86,12 @@ misma guía.
 
 - **Backend:** API con permisos por rol y por organización; recibe las lecturas por MQTT,
   crea alertas, avisa por correo y push a los supervisores del área, los administradores de la
-  organización y el operador asignado, y transmite en vivo; reportes en cola con 4 plantillas de una hoja, formatos propios, PDF, CSV e historial de envíos.
-- **Web:** panel en vivo, dispositivos, histórico, alertas, reportes, Nico AI, umbrales,
-  usuarios y empresa; además, administración de organizaciones para la plataforma.
-- **App Android:** dispositivo en vivo, alertas, histórico, Nico AI, reportes (con historial de
-  envíos) y perfil, con notificaciones push.
+  organización y el operador asignado, y transmite en vivo; reportes en cola con 4 plantillas de una hoja, formatos propios, PDF, CSV e historial de envíos;
+  tableros de Analítica con versiones, 15 tipos de tarjeta, caché y hallazgos de Nico AI.
+- **Web:** panel en vivo, dispositivos, histórico, alertas, reportes, Analítica (tableros de
+  indicadores con editor, PNG, PDF y correo), Nico AI, umbrales, usuarios y organización; además, administración de organizaciones para la plataforma.
+- **App Android (0.2.22):** dispositivo en vivo, alertas, histórico, Nico AI, reportes (con historial
+  de envíos y tableros de Analítica) y perfil con foto, con notificaciones push.
 - **Nico AI:** responde con las lecturas y alertas de cada dispositivo, de un área o de toda la
   organización (cada área tiene su ESP de Nico), dice en qué datos se basa, deja atender alertas
   desde el chat y genera reportes cuando se le piden, en la web y en la app. Su consola tiene panel, banco de respuestas, registro de

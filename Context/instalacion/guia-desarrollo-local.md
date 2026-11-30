@@ -72,7 +72,7 @@ BackEnd/.venv/bin/pip install -r BackEnd/requirements-dev.txt
 Daphne está instalado primero); Redis (`docker compose up -d --wait`) debe estar encendido
 para que el canal funcione entre el consumidor MQTT y el servidor web.
 
-`migrate` crea las 18 tablas del modelo relacional en `nucleo_db` y carga los
+`migrate` crea las 41 tablas del modelo relacional en `nucleo_db` y carga los
 catálogos; `migrate --database=iot` crea la hypertable `lectura` en `nucleo_iot` (requiere
 `IOT_DATABASE_URL` en `BackEnd/.env`). `sembrar_demo` crea Grupo Altamira (4 áreas, 14
 usuarios de todos los roles, 15 dispositivos, entre ellos `NUC-001`) y Clínica San Rafael,

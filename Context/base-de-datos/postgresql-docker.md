@@ -76,7 +76,7 @@ autorización y respaldo.
 
 ## Cambios de esquema
 
-Backend, con migraciones de Django (crean las 18 tablas de `nucleo_db` y la
+Backend, con migraciones de Django (crean las 41 tablas de `nucleo_db` y la
 hypertable `lectura` de `nucleo_iot`, descritas en
 `Context/base-de-datos/modelo-relacional.md`):
 

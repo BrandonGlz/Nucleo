@@ -102,8 +102,9 @@ FrontEnd/
   panel a quien no tiene el rol.
 
 El menú lateral se agrupa en Monitoreo (Panel, Dispositivos, Histórico, Alertas),
-Análisis (Reportes para ADMIN, SUPER y ANALISTA; Nico AI), Configuración (Umbrales; Usuarios para
-ADMIN y SUPER) y Organización (Empresa, Áreas y Núcleos para los roles de la organización). El administrador de plataforma solo ve
+Análisis (Reportes y Analítica para ADMIN, SUPER y ANALISTA; Nico AI), Configuración (Umbrales;
+Usuarios para ADMIN y SUPER) y Organización (`/organizacion`, pestañas Empresa | Áreas | Núcleos con
+la asignación de dispositivos, operador y ESP de Nico; `/areas` redirige con `navegacion/Redirigir.jsx`). El administrador de plataforma solo ve
 Plataforma › Organizaciones (`puedeVer` / `inicioDe`). Auditoría e Integraciones se mudaron a la
 consola de administración. Histórico y Alertas tienen **Exportar CSV** con los filtros de la
 pantalla. `/dispositivos/:num`, `/perfil`, `/notificaciones` y `/solicitudes/:num` (ADMIN y
@@ -126,6 +127,17 @@ marco del acceso.
   más») y el CSV exporta dispositivo, variable y periodo elegidos.
 - **Alertas:** atender o descartar exige una **nota** (5 a 500 caracteres, igual que la API:
   «¿Qué se hizo para atenderla?» o por qué se descarta); la nota se ve después en las resueltas.
+
+- **Usuarios:** filtro por rol con `Tabs` deslizantes y contadores; rol y búsqueda viajan en la URL
+  enmascarada (`history.state.masked`).
+- **Umbrales:** vista previa por variable con las lecturas reales de 24 h (o «Ejemplo»), la banda
+  en vivo mientras se edita y los tramos fuera de rango marcados.
+
+## Analítica
+
+`/analitica` (`features/analitica/`): tableros con páginas, filtros, filtro cruzado, zoom,
+editor en rejilla, exportación a CSV, PNG y PDF y envío por correo. Detalle en
+[Analítica](../analitica/analitica.md).
 
 ## Campana y notificaciones
 

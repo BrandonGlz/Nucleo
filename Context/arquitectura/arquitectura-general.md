@@ -11,19 +11,21 @@ reportes, y expone una API REST que consumen la web y la app móvil.
 
 - **`BackEnd/`**
   - API Django REST con autenticación por token y permisos por rol.
-  - Modelo relacional de 18 tablas en PostgreSQL con aislamiento por organización, y
+  - Modelo relacional de 41 tablas en PostgreSQL con aislamiento por organización, y
     lecturas en una hypertable de TimescaleDB.
   - Consumidor MQTT que valida y guarda lecturas y genera alertas de advertencia y peligro.
   - Canal en vivo (WebSocket `ws/panel/`, Django Channels y Redis) y notificaciones push con Expo.
   - Reportes con cifras calculadas en el backend, texto de IA, PDF y programaciones.
+  - Analítica: tableros con versiones y plantillas, tarjetas calculadas en vivo con caché, CSV,
+    hallazgos con la IA local y envío por correo ([Analítica](../analitica/analitica.md)).
   - Nico AI: un agente por dispositivo (o por área u organización, con el ESP de Nico de cada
     área) que responde con sus lecturas y alertas, dice en qué datos se basa y genera reportes
     cuando se le piden ([Nico AI](../agente/nico-ai.md)).
 - **`FrontEnd/`**
   - Web React: Panel (gráficas de temperatura, humedad y aire por periodo), Dispositivos
     (estado, batería, señal y «Calentando»), Detalle de dispositivo, Histórico (tabla del
-    periodo, sin gráfica), Alertas (atender o descartar con nota obligatoria), Reportes, Nico AI,
-    Umbrales, Usuarios, Organización, Mi perfil (con foto) y Notificaciones (campana con
+    periodo, sin gráfica), Alertas (atender o descartar con nota obligatoria), Reportes, Analítica
+    (tableros, editor, CSV, PNG, PDF y correo), Nico AI, Umbrales, Usuarios, Organización, Mi perfil (con foto) y Notificaciones (campana con
     alertas y avisos de dispositivos, usuarios, reportes y Nico AI), con tema claro u oscuro y
     tamaños fluidos (`styles/fluido.css`).
   - Solicitud de acceso sin cuenta (`/solicitar-acceso`) que un administrador aprueba en
@@ -35,7 +37,7 @@ reportes, y expone una API REST que consumen la web y la app móvil.
   - App Expo/React Native (Android): acceso con Nico y solicitud de cuenta, Inicio con el
     dispositivo en vivo (selector si hay varios), Detalle de variable, Alertas y su detalle,
     Histórico, Nico AI (por dispositivo, área u organización, con Conversaciones), Reportes
-    (PDF e historial de envíos), Notificaciones y Perfil.
+    (PDF, historial de envíos y tableros de Analítica), Notificaciones y Perfil (con foto).
   - Canal en vivo con la app abierta y push con la app cerrada (las de peligro suenan y
     vibran); opción para reducir animaciones. Se instala con el APK de https://app.bynucleo.com.
 - **`IoT/`**
@@ -179,7 +181,7 @@ Origen → Destino                                Protocolo                  Est
 ├── Web / Mobile → Backend                      WebSocket /ws/panel/       Activo
 ├── Backend → Redis                             Capa de canales            Activo
 ├── Backend → Expo Push                         HTTPS                      Activo en producción; Firebase
-├── Backend → PostgreSQL nucleo_db              SQL/psycopg 3              Activo; 18 tablas
+├── Backend → PostgreSQL nucleo_db              SQL/psycopg 3              Activo; 41 tablas
 ├── ESP32 → Mosquitto                           MQTT sobre TLS             :8883 en local; en WebSocket por Cloudflare en producción
 ├── Mosquitto → Backend                         MQTT (escuchar_mqtt)       Activo
 ├── Backend → Mosquitto                         MQTT retenido (config)     Activo (MQTT_PUBLICAR_CONFIG)

@@ -2,9 +2,10 @@
 
 Dos bases en Docker:
 
-- **`nucleo_db`** (PostgreSQL 17): 20 tablas de negocio que crean las migraciones de
-  Django a partir de los modelos de `BackEnd/apps/`. El mismo esquema, escrito en SQL,
-  está en `Database/Web-Mobile/tables.sql` y se carga en `nucleo_test` para practicar.
+- **`nucleo_db`** (PostgreSQL 17): 41 tablas propias que crean las migraciones de Django a
+  partir de los modelos de `BackEnd/apps/` (negocio, Analítica, avisos, consolas, auditoría e
+  integraciones). `Database/Web-Mobile/tables.sql` conserva solo el esquema original de práctica
+  (16 tablas, en `nucleo_test`); la fuente de verdad son las migraciones.
 - **`nucleo_iot`** (TimescaleDB 2.31): la hypertable `lectura`. Su SQL está en
   `Database/IoT/tables.sql` y se carga en `nucleo_iot_test`.
 
@@ -145,8 +146,10 @@ version_tablero
                num, tablero_num (PROTECT), numero (≥ 1), conf JSONB, creada_por (opcional),
                fecha
                UNIQUE (tablero_num, numero)
-               conf: esquema 2, filtros {periodo} y paginas [{id, nombre, tarjetas [{id, tipo, x,
-               y, w, h, titulo, opciones, meta?}]}] en rejilla 24 × 12; la variable va por tarjeta
+               conf: esquema 2, filtros {periodo}, lienzo? (formato, fondo, cuadro, separacion,
+               color) y paginas [{id, nombre, tarjetas [{id, tipo, x, y, w, h, titulo, opciones,
+               meta?, colores?, apariencia?}]}] en rejilla 24 × 12 con celdas enteras o medias;
+               la variable va por tarjeta. Lo valida `apps/analitica/catalogo.py` (no hay CHECK)
 envio_tablero  num, tablero_num (CASCADE), fecha (def. now()), origen (MANUAL),
                enviado_por (opcional, SET NULL), destinatarios JSONB ([{num, nombre}] congelados
                al enviar), filtros JSONB, resultado (OK, FALLO), error, paginas (def. 0)
