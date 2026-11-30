@@ -1,0 +1,141 @@
+# Pruebas de Núcleo en cada push a dev o main. Si todo pasa en dev, adelanta main a ese commit
+# (solo avance rápido). El servidor no se toca desde aquí: el equipo de compilación revisa main
+# cada 2 minutos (`despliegue-automatico`) y despliega el commit nuevo solo si este workflow pasó
+# para él; si además subió la versión de la app, compila el APK.
+name: CI
+
+on:
+  push:
+    branches: [dev, main]
+  pull_request:
+    branches: [dev, main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Dos pushes seguidos a la misma rama: el viejo se cancela y el nuevo prueba y promueve.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  backend:
+    name: Backend · pruebas, migraciones y ruff
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: nucleo
+          POSTGRES_PASSWORD: nucleo_ci
+          POSTGRES_DB: nucleo_db
+        ports: ["55432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U nucleo" --health-interval 5s --health-timeout 5s --health-retries 20
+      timescaledb:
+        image: timescale/timescaledb:2.31.0-pg17
+        env:
+          POSTGRES_USER: nucleo
+          POSTGRES_PASSWORD: nucleo_ci
+          POSTGRES_DB: nucleo_iot
+        ports: ["55433:5432"]
+        options: >-
+          --health-cmd "pg_isready -U nucleo" --health-interval 5s --health-timeout 5s --health-retries 20
+    env:
+      DJANGO_SETTINGS_MODULE: config.settings.development
+      DJANGO_SECRET_KEY: clave-solo-para-ci
+      DJANGO_DEBUG: "False"
+      DJANGO_ALLOWED_HOSTS: localhost,127.0.0.1,testserver
+      DATABASE_URL: postgres://nucleo:nucleo_ci@127.0.0.1:55432/nucleo_db
+      IOT_DATABASE_URL: postgres://nucleo:nucleo_ci@127.0.0.1:55433/nucleo_iot
+      DJANGO_TIME_ZONE: UTC
+      IA_PROVEEDOR: local
+    defaults:
+      run:
+        working-directory: BackEnd
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: BackEnd/requirements*.txt
+      - run: pip install -r requirements-dev.txt
+      - run: ruff check .
+      - run: python manage.py check
+      - run: python manage.py makemigrations --check --dry-run
+      # Nunca --parallel: clonar la base de TimescaleDB de pruebas falla.
+      - run: python manage.py test --noinput
+
+  web:
+    name: Web · lint y build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: FrontEnd
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: FrontEnd/package-lock.json
+      - run: npm ci --no-audit --no-fund
+      - run: npm run lint
+      - run: npm run build
+
+  app:
+    name: App · lint
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: Mobile
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: Mobile/package-lock.json
+      - run: npm ci --no-audit --no-fund
+      - run: npm run lint
+
+  firmware:
+    name: Firmware · pruebas
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python -m unittest discover -s IoT/tests -t IoT
+
+  promover:
+    name: Promover dev → main
+    needs: [backend, web, app, firmware]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/dev'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      # Solo avance rápido: si main tiene algo que dev no, no se fuerza y el despliegue espera.
+      # Un push con GITHUB_TOKEN no dispara otro workflow; el commit ya pasó las pruebas aquí.
+      - name: Adelanta main al commit probado
+        run: |
+          git fetch origin main
+          if git merge-base --is-ancestor origin/main "$GITHUB_SHA"; then
+            git push origin "$GITHUB_SHA:refs/heads/main"
+            echo "main → ${GITHUB_SHA::7}" >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "::error::main tiene commits que dev no tiene; se promueve a mano."
+            exit 1
+          fi
