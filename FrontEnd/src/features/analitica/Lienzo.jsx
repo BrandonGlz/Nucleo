@@ -72,9 +72,10 @@ export function Lienzo({
     observer.observe(nodo)
     return () => observer.disconnect()
   }, [impresion, hayPie, formato])
-  // Zoom = CSS `zoom` sobre el lienzo ya ajustado: escala tarjetas, letras y gráficas parejo (como
-  // una lupa) y el área se desplaza si queda más grande. Exportar e imprimir van siempre al 100 %.
-  const escala = impresion ? 1 : zoom
+  // Zoom = tamaño del lienzo, no lupa: al bajarlo, las tarjetas y las gráficas se encogen pero la
+  // letra se queda de su tamaño; al subirlo crecen y el área se desplaza. Exportar va siempre al 100 %.
+  const factor = impresion ? 1 : zoom
+  const tamVisto = tam.ancho ? { ancho: Math.round(tam.ancho * factor), alto: Math.round(tam.alto * factor) } : tam
   const zoomRef = useRef(zoom)
   useEffect(() => {
     zoomRef.current = zoom
@@ -93,11 +94,11 @@ export function Lienzo({
   }, [alCambiarZoom, impresion])
   // Paso de una celda (columna o fila + separación), según el margen y la separación del lienzo.
   const paso = {
-    x: tam.ancho ? (tam.ancho - 2 * margen + gap) / 24 : 30,
-    y: tam.alto ? (tam.alto - 2 * margen + gap) / 12 : 20,
+    x: tamVisto.ancho ? (tamVisto.ancho - 2 * margen + gap) / 24 : 30,
+    y: tamVisto.alto ? (tamVisto.alto - 2 * margen + gap) / 12 : 20,
   }
   const altoTarjeta = (fila) => {
-    const alto = tam.alto || 540
+    const alto = tamVisto.alto || 540
     return Math.round(((alto - 2 * margen - 11 * gap) / 12) * fila + gap * (fila - 1))
   }
   const celdaDe = (evento) => {
@@ -106,21 +107,11 @@ export function Lienzo({
     const nodo = evento.currentTarget
     const rect = nodo.getBoundingClientRect()
     const estilo = getComputedStyle(nodo)
-    // El rectángulo ya viene con zoom; los márgenes del estilo no: se escalan igual.
-    const padL = (parseFloat(estilo.paddingLeft) || 0) * escala
-    const padT = (parseFloat(estilo.paddingTop) || 0) * escala
-    const padR = (parseFloat(estilo.paddingRight) || 0) * escala
-    const padB = (parseFloat(estilo.paddingBottom) || 0) * escala
-    const gapX = (parseFloat(estilo.columnGap) || 0) * escala
-    const gapY = (parseFloat(estilo.rowGap) || 0) * escala
-    const columnas = LIMITES.columnas
-    const filas = LIMITES.filas
-    const cw = (rect.width - padL - padR - gapX * (columnas - 1)) / columnas
-    const ch = (rect.height - padT - padB - gapY * (filas - 1)) / filas
-    if (cw <= 0 || ch <= 0) return null
+    const padL = parseFloat(estilo.paddingLeft) || 0
+    const padT = parseFloat(estilo.paddingTop) || 0
     const [w, h] = TIPOS[tipo].minimo
-    const x = Math.max(0, Math.min(columnas - w, Math.floor((evento.clientX - rect.left - padL) / (cw + gapX))))
-    const y = Math.max(0, Math.min(filas - h, Math.floor((evento.clientY - rect.top - padT) / (ch + gapY))))
+    const x = Math.max(0, Math.min(LIMITES.columnas - w, Math.floor((evento.clientX - rect.left - padL) / paso.x)))
+    const y = Math.max(0, Math.min(LIMITES.filas - h, Math.floor((evento.clientY - rect.top - padT) / paso.y)))
     return { x, y, w, h }
   }
   const alArrastrarSobre = (evento) => {
@@ -142,7 +133,7 @@ export function Lienzo({
     alCancelarArrastre?.()
   }
   return (
-    <div className={`ui-analitica__area${escala !== 1 ? ' is-zoom' : ''}`} ref={area}>
+    <div className={`ui-analitica__area${factor !== 1 ? ' is-zoom' : ''}`} ref={area}>
       <div
         ref={innerRef}
         className={`ui-analitica__lienzo${editor ? ' ui-analitica__lienzo--editor' : ''}${impresion ? ' ui-analitica__lienzo--impreso' : ''}`}
@@ -152,7 +143,7 @@ export function Lienzo({
           '--lienzo-margen': `${margen}px`,
           '--lienzo-gap': `${gap}px`,
           ...(PALETA[lienzo?.color] ? { '--lienzo-fondo': PALETA[lienzo.color].suave } : {}),
-          ...(tam.ancho ? { '--lienzo-ancho': `${tam.ancho}px`, '--lienzo-alto': `${tam.alto}px`, zoom: escala !== 1 ? escala : undefined } : {}),
+          ...(tamVisto.ancho ? { '--lienzo-ancho': `${tamVisto.ancho}px`, '--lienzo-alto': `${tamVisto.alto}px` } : {}),
         }}
         onDragOver={editor ? alArrastrarSobre : undefined}
         onDragLeave={editor ? alSalirArrastre : undefined}
@@ -188,7 +179,6 @@ export function Lienzo({
             alPrevisualizar={alPrevisualizar}
             alTerminarPrevisualizacion={alTerminarPrevisualizacion}
             paso={paso}
-            escala={escala}
             ajuste={AJUSTE_CUADRO[lienzo?.cuadro] ?? 1}
             impresion={impresion}
           />

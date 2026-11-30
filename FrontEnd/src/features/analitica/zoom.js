@@ -1,4 +1,4 @@
-// Zoom del lienzo de Analítica (vista y editor): escala el contenido entero, como una lupa.
+// Zoom del lienzo de Analítica (vista y editor): cambia el tamaño del lienzo; la letra no se escala.
 export const ZOOM_MIN = 0.5
 export const ZOOM_MAX = 2
 export const ZOOM_PASO = 0.1
