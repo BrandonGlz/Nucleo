@@ -756,11 +756,13 @@ export function AnaliticaPage() {
         const { blobs } = await capturarPaginas([{ pagina: paginaActual, datos }], 'png')
         guardarArchivo(blobs[0], nombrePng(tablero?.nombre, paginaActual?.nombre))
       } else {
+        setAviso(`Preparando el PDF (${paginas.length} ${paginas.length === 1 ? 'página' : 'páginas'})…`)
         const paginasDatos = await Promise.all(
           paginas.map((p) => analiticaApi.consultar({ tarjetas: p.tarjetas, filtros, cruzado }).then((datos) => ({ pagina: p, datos }))),
         )
         // El PDF usa las mismas capturas del PNG para verse igual que la pantalla.
         const { blobs } = await capturarPaginas(paginasDatos, 'pdf')
+        setAviso('')
         await imprimirImagenes(blobs, `Analítica · ${tablero?.nombre || 'Tablero'}`)
       }
     } catch (error) {

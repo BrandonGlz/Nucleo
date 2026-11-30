@@ -22,7 +22,13 @@ function base64(buffer) {
   return btoa(binario)
 }
 
+let fuentesCache = null
 async function fuentesEnLinea() {
+  fuentesCache ||= cargarFuentes()
+  return fuentesCache
+}
+
+async function cargarFuentes() {
   const partes = await Promise.all(
     FUENTES.map(async ([peso, url]) => {
       const respuesta = await fetch(url)
@@ -33,18 +39,56 @@ async function fuentesEnLinea() {
   return partes.join('')
 }
 
-// Copia los estilos calculados a cada nodo clonado. Es la forma de que el SVG con foreignObject
-// no dependa de las hojas de estilo externas al serializarse.
-function estilosEnLinea(origen, destino) {
+// Valores por omisión de cada etiqueta, medidos en un documento sin hojas de estilo.
+const omisiones = new Map()
+let sandbox = null
+function omisionDe(etiqueta, espacio) {
+  const clave = `${espacio}|${etiqueta}`
+  if (omisiones.has(clave)) return omisiones.get(clave)
+  if (!sandbox) {
+    sandbox = document.createElement('iframe')
+    sandbox.setAttribute('aria-hidden', 'true')
+    sandbox.style.cssText = 'position:fixed;left:-9999px;top:0;width:10px;height:10px;border:0;visibility:hidden'
+    document.body.appendChild(sandbox)
+    sandbox.contentDocument.open()
+    sandbox.contentDocument.write('<!doctype html><html><body></body></html>')
+    sandbox.contentDocument.close()
+  }
+  const doc = sandbox.contentDocument
+  const el = espacio === 'svg' ? doc.createElementNS('http://www.w3.org/2000/svg', etiqueta) : doc.createElement(etiqueta)
+  const contenedor = espacio === 'svg' ? doc.createElementNS('http://www.w3.org/2000/svg', 'svg') : doc.body
+  if (espacio === 'svg') doc.body.appendChild(contenedor)
+  contenedor.appendChild(el)
+  const calculado = sandbox.contentWindow.getComputedStyle(el)
+  const valores = {}
+  for (let i = 0; i < calculado.length; i += 1) valores[calculado[i]] = calculado.getPropertyValue(calculado[i])
+  ;(espacio === 'svg' ? contenedor : el).remove()
+  omisiones.set(clave, valores)
+  return valores
+}
+
+const OMITIR = new Set(['border-image-source', 'list-style-image', 'filter', '-webkit-filter'])
+
+// Copia los estilos calculados a cada nodo clonado, para que el SVG con foreignObject no dependa de
+// las hojas de estilo externas. Solo se escribe lo que hace falta: una propiedad que vale lo mismo
+// que el valor por omisión de la etiqueta y que el del padre se omite (se hereda o es el inicial).
+// Así el SVG pesa una fracción y el navegador lo arma y lo dibuja mucho más rápido.
+function estilosEnLinea(origen, destino, padre = null) {
   if (origen.nodeType !== 1 || destino.nodeType !== 1) return
   const calculado = getComputedStyle(origen)
+  const omision = omisionDe(origen.localName, origen.namespaceURI === 'http://www.w3.org/2000/svg' ? 'svg' : 'html')
+  const propio = {}
   for (let i = 0; i < calculado.length; i += 1) {
     const propiedad = calculado[i]
-    if (propiedad === 'animation' || propiedad === 'transition' || propiedad.startsWith('animation-') || propiedad.startsWith('transition-')) continue
+    // Las variables ya vienen resueltas en cada valor calculado: no hace falta copiarlas.
+    if (propiedad.startsWith('--')) continue
+    if (propiedad.startsWith('animation') || propiedad.startsWith('transition')) continue
     // Los degradados (cuadrícula, puntos y renglones del fondo) sí se copian; las imágenes externas
-    // se descartan abajo porque el SVG no puede cargarlas.
-    if (['border-image-source', 'list-style-image', 'filter', '-webkit-filter'].includes(propiedad)) continue
+    // se descartan porque el SVG no puede cargarlas.
+    if (OMITIR.has(propiedad)) continue
     const valor = calculado.getPropertyValue(propiedad)
+    propio[propiedad] = valor
+    if (padre && valor === omision[propiedad] && valor === padre[propiedad]) continue
     if (valor.includes('url(') && !valor.includes('data:')) continue
     destino.style.setProperty(propiedad, valor)
   }
@@ -53,7 +97,7 @@ function estilosEnLinea(origen, destino) {
   const hijosOrigen = origen.children
   const hijosDestino = destino.children
   for (let i = 0; i < hijosOrigen.length; i += 1) {
-    estilosEnLinea(hijosOrigen[i], hijosDestino[i])
+    estilosEnLinea(hijosOrigen[i], hijosDestino[i], propio)
   }
 }
 
