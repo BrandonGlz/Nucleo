@@ -70,8 +70,8 @@ export async function generarPng(nodo) {
   clon.style.width = `${ancho}px`
   clon.style.height = `${alto}px`
   clon.style.margin = '0'
-  // El fondo sale del propio nodo (la captura fija el tema claro), no del tema de la app.
-  clon.style.background = getComputedStyle(nodo).getPropertyValue('--background').trim() || '#EAECE6'
+  // El marco de la hoja sigue el tema de la app (oscuro o claro); solo el lienzo se fija en claro.
+  clon.style.background = getComputedStyle(document.documentElement).getPropertyValue('--background').trim() || '#EAECE6'
   const estilos = await fuentesEnLinea()
   const envoltorio = document.createElement('div')
   envoltorio.setAttribute('xmlns', 'http://www.w3.org/1999/xhtml')
