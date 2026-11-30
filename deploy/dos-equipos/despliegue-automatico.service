@@ -1,0 +1,13 @@
+[Unit]
+Description=Despliegue automático de Núcleo (main probado en GitHub Actions)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=adminasus
+Environment=PATH=/usr/local/bin:/usr/bin:/bin
+ExecStart=/usr/local/bin/despliegue-automatico
+# Un despliegue con APK tarda ~10 min; el tope evita que una vuelta colgada bloquee las siguientes.
+TimeoutStartSec=45min
+Nice=5

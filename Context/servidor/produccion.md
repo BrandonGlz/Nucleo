@@ -152,8 +152,11 @@ flowchart LR
 
 ## Actualizar
 
-Producción corre la rama `main`. Cuando `dev` está probada en local, se une a `main`
-(avance rápido) y desde el equipo de compilación se ejecuta `desplegar-nucleo`: compila la web,
+Producción corre la rama `main`. Un push a `dev` corre las pruebas en GitHub Actions; si pasan,
+`main` avanza y el equipo de compilación (`despliegue-automatico`, cada 2 min) ejecuta
+`desplegar-nucleo` y, si subió la versión de la app, `compilar-apk-nucleo`. Detalle y cómo volver a
+una versión anterior en [`deploy/README.md`](../../deploy/README.md#despliegue-automático).
+`desplegar-nucleo`, que también se puede correr a mano, compila la web,
 la copia al servidor y ahí corre `NUCLEO_SIN_WEB=1 bash deploy/desplegar.sh` (trae `main`, migra
 y reinicia). Si ese equipo no está, `bash deploy/desplegar.sh` en el servidor hace todo, web
 incluida. `deploy/instalar.sh` solo recarga Caddy y reinicia el túnel de Cloudflare si cambió su

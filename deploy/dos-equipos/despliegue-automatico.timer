@@ -1,0 +1,11 @@
+[Unit]
+Description=Revisa cada 2 min si main de Núcleo avanzó con las pruebas en verde
+
+[Timer]
+OnBootSec=3min
+OnActiveSec=1min
+OnUnitInactiveSec=2min
+RandomizedDelaySec=15s
+
+[Install]
+WantedBy=timers.target

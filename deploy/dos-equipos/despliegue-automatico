@@ -1,0 +1,120 @@
+#!/bin/bash
+# Despliegue automático de Núcleo (en asus, cada 2 min por despliegue-automatico.timer).
+# Cuando main avanza en GitHub y el workflow «CI» pasó para ese commit, corre desplegar-nucleo; si
+# además subió android.versionCode de Mobile/app.json, corre compilar-apk-nucleo. GitHub no entra
+# al servidor: los equipos solo aceptan Tailscale, así que asus revisa y despliega por su cuenta.
+# Estado: ~/.cache/despliegue-automatico/  (main = último commit desplegado)
+# Log: ~/despliegues/automatico.log  ·  Pausa: touch ~/.config/despliegue-automatico.pausa
+# A mano: despliegue-automatico --estado   muestra el último desplegado y el de GitHub
+set -uo pipefail
+umask 022
+REPO=BrandonGlz/Nucleo
+LENOVO="${NUCLEO_SERVIDOR:-adminlenovo@100.107.247.90}"
+DIR=~/.cache/despliegue-automatico
+LOG=~/despliegues/automatico.log
+mkdir -p "$DIR" ~/despliegues
+exec 8>/tmp/despliegue-automatico.lock
+flock -n 8 || exit 0
+
+remoto="$(git ls-remote "https://github.com/$REPO.git" refs/heads/main 2>/dev/null | cut -f1)"
+ultimo="$(cat "$DIR/main" 2>/dev/null || true)"
+if [[ "${1:-}" == "--estado" ]]; then
+  echo "Desplegado: ${ultimo:-ninguno}"; echo "GitHub main: ${remoto:-sin respuesta}"
+  [[ -f ~/.config/despliegue-automatico.pausa ]] && echo "En pausa (~/.config/despliegue-automatico.pausa)"
+  exit 0
+fi
+[[ -f ~/.config/despliegue-automatico.pausa ]] && exit 0
+[[ -n "$remoto" && "$remoto" != "$ultimo" ]] || exit 0
+nota() { printf '%s %s\n' "$(date '+%F %T')" "$*" >> "$LOG"; }
+
+# Primera vez: lo que ya está en main se toma como desplegado (no se vuelve a desplegar).
+if [[ -z "$ultimo" ]]; then echo "$remoto" > "$DIR/main"; nota "base inicial ${remoto::7}"; exit 0; fi
+
+# El descanso diario de lenovo (06:00–12:10) no se interrumpe; se intenta después.
+hora=$((10#$(date +%H%M)))
+(( hora >= 600 && hora < 1210 )) && exit 0
+ssh -o BatchMode=yes -o ConnectTimeout=8 "$LENOVO" true 2>/dev/null || exit 0
+
+# ¿Pasó «CI» para este commit? (API pública; 30 consultas por hora, debajo del límite de 60).
+ci="$(curl -fsS --max-time 20 -H 'Accept: application/vnd.github+json' \
+  "https://api.github.com/repos/$REPO/actions/runs?head_sha=$remoto&per_page=20" 2>/dev/null | python3 -c '
+import json, sys
+corridas = [c for c in json.load(sys.stdin).get("workflow_runs", []) if c.get("name") == "CI"]
+if any(c.get("conclusion") == "success" for c in corridas): print("ok")
+elif any(c.get("status") != "completed" for c in corridas) or not corridas: print("espera")
+else: print("fallo")' 2>/dev/null || echo espera)"
+[[ "$ci" == espera ]] && exit 0
+
+correo() {  # asunto, cuerpo → cuenta de avisos de Núcleo (misma configuración SMTP que vigia)
+  python3 - "$1" "$2" <<'PY' || nota "no se pudo mandar el correo: $1"
+import os, smtplib, ssl, sys
+from email.message import EmailMessage
+c = {}
+for l in open(os.path.expanduser("~/.config/vigia-smtp-nucleo.env"), encoding="utf-8"):
+    if "=" in l and not l.lstrip().startswith("#"):
+        k, v = l.strip().split("=", 1); c[k] = v.strip().strip('"').strip("'")
+m = EmailMessage()
+m["Subject"], m["From"], m["To"] = sys.argv[1], c["EMAIL_HOST_USER"], c["EMAIL_HOST_USER"]
+m.set_content(sys.argv[2])
+with smtplib.SMTP(c.get("EMAIL_HOST", "smtp.gmail.com"), int(c.get("EMAIL_PORT", "587")), timeout=30) as s:
+    s.starttls(context=ssl.create_default_context()); s.login(c["EMAIL_HOST_USER"], c["EMAIL_HOST_PASSWORD"]); s.send_message(m)
+PY
+}
+
+if [[ "$ci" == fallo ]]; then
+  echo "$remoto" > "$DIR/main"  # no se reintenta un commit que no pasó
+  nota "CI falló para ${remoto::7}: no se despliega"
+  correo "Núcleo · no se desplegó ${remoto::7}: fallaron las pruebas" \
+    "main avanzó a $remoto pero el workflow CI no pasó. Producción sigue en ${ultimo::7}.
+https://github.com/$REPO/actions"
+  exit 0
+fi
+
+cd /var/www/html/Nucleo && git fetch -q origin main
+resumen="$(git log --oneline "$ultimo..$remoto" 2>/dev/null | head -15)"
+nota "despliega ${ultimo::7} → ${remoto::7}"
+if ! salida="$(desplegar-nucleo 2>&1)"; then
+  nota "FALLÓ desplegar-nucleo (${remoto::7})"
+  # Si fue porque otro despliegue estaba en curso, se reintenta en la siguiente vuelta.
+  grep -q "en curso" <<<"$salida" && exit 0
+  echo "$remoto" > "$DIR/main"
+  correo "Núcleo · FALLÓ el despliegue de ${remoto::7}" \
+    "$resumen
+
+$(tail -30 <<<"$salida")
+
+Revisa ~/despliegues/ en asus. Para volver a la versión anterior: deploy/README.md › Volver a una versión anterior."
+  exit 1
+fi
+echo "$remoto" > "$DIR/main"
+mensaje="Desplegado ${remoto::7} en https://bynucleo.com
+
+$resumen
+
+$(grep -E -- '->' <<<"$salida" | tail -3)"
+
+# APK: solo si subió android.versionCode (cada cambio de la app sube la versión en el mismo commit).
+vc() { git show "$1:Mobile/app.json" 2>/dev/null | python3 -c 'import json,sys; print(json.load(sys.stdin)["expo"]["android"]["versionCode"])' 2>/dev/null || echo 0; }
+antes="$(vc "$ultimo")"; ahora="$(vc "$remoto")"
+if (( ahora > antes )); then
+  nota "compila el APK (versionCode $antes → $ahora)"
+  if apk="$(compilar-apk-nucleo 2>&1)"; then
+    mensaje+="
+
+APK: $(grep -E '^Listo' <<<"$apk" | tail -1)"
+  else
+    grep -q "en curso" <<<"$apk" && mensaje+="
+
+APK: había otra build en curso; córrela a mano (compilar-apk-nucleo)."
+    grep -q "en curso" <<<"$apk" || mensaje+="
+
+APK: FALLÓ la build. Últimas líneas:
+$(tail -20 <<<"$apk")"
+  fi
+elif ! git diff --quiet "$ultimo" "$remoto" -- Mobile/ 2>/dev/null; then
+  mensaje+="
+
+Mobile/ cambió sin subir android.versionCode: no se compiló el APK."
+fi
+nota "listo ${remoto::7}"
+correo "Núcleo · desplegado ${remoto::7}" "$mensaje"

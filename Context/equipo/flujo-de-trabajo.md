@@ -5,8 +5,8 @@ Cómo se organizan las ramas y cómo se escriben los commits en Núcleo.
 ## Ramas
 
 ```text
-main       Producción: lo que corre en el servidor (deploy/desplegar.sh)
-dev        Integración y pruebas locales; pasa a main cuando funciona
+main       Producción: lo que corre en el servidor; solo avanza con las pruebas en verde
+dev        Integración; cada push corre las pruebas en GitHub Actions y, si pasan, pasa a main
 backend    Trabajo del backend (BackEnd/)
 frontend   Trabajo de la web (FrontEnd/)
 mobile     Trabajo de la app móvil (Mobile/)
@@ -20,9 +20,14 @@ iot        Trabajo del firmware y del broker (IoT/ y Mosquitto/)
   (`git merge dev`) y se suben cambios pequeños.
 - Si dos personas trabajan a la vez dentro de una misma área, cada una usa una rama corta
   (`feature/<tarea>` o `fix/<tarea>`) que sale de la rama del área y vuelve a ella.
-- Cada área se integra a `dev` con un pull request y las pruebas pasando.
-- `dev` pasa a `main` (avance rápido, sin commits propios en `main`) cuando está probada en
-  local; con eso queda lista para desplegar. Al cerrar una etapa, esa versión lleva un tag
+- Cada área se integra a `dev` con un pull request; el workflow «CI» también corre en los pull requests.
+- `dev` pasa a `main` sola: el workflow «CI» (`.github/workflows/ci.yml`) corre backend, web, app y
+  firmware en cada push y, si todo pasa, adelanta `main` (avance rápido, sin commits propios en
+  `main`). El equipo de compilación despliega ese commit y, si subió `android.versionCode`, compila
+  el APK ([Despliegue automático](../../deploy/README.md#despliegue-automático)). Por eso un push a
+  `dev` es un despliegue: se sube solo lo que ya funciona en local.
+- Un error en producción se deshace con `git revert` en `dev` ([Volver a una versión
+  anterior](../../deploy/README.md#volver-a-una-versión-anterior)). Al cerrar una etapa, esa versión lleva un tag
   (por ejemplo `etapa-1` o `v0.1.0`).
 - Nadie trabaja directo sobre `main`.
 

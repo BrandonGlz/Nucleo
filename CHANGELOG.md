@@ -64,6 +64,13 @@ Cada componente conserva su propio número porque se publica por separado.
   hoja de foto de perfil con galería o cámara, vista previa en círculo y reducción a 1024 px antes de
   subir.
 
+### Agregado (despliegue)
+
+- Despliegue continuo: el workflow «CI» de GitHub Actions prueba backend, web, app y firmware en cada
+  push; si pasan en `dev`, adelanta `main`, y el equipo de compilación lo despliega solo (y compila
+  el APK si subió `android.versionCode`), con correo del resultado. Procedimiento para volver a una
+  versión anterior en `deploy/README.md`.
+
 ### Corregido
 
 - La foto de perfil ya no falla con fotos de cámara grandes: la web y la app la reducen a 1024 px

@@ -148,6 +148,7 @@ cae, se cae Núcleo y el vigilante avisa por correo; no hay conmutación automá
   | --- | --- |
   | `desplegar-nucleo` | «Lanza el deploy»: compila la web y hace que el servidor instale |
   | `compilar-apk-nucleo` | «Lanza la build»: compila el APK y lo publica en el servidor |
+  | `despliegue-automatico` (timer cada 2 min) | Despliega `main` cuando avanza con las pruebas de GitHub en verde y compila el APK si subió la versión ([Despliegue automático](#despliegue-automático)) |
   | `respaldo-nucleo-remoto` (timer diario 23:30) | Respaldo diario de las bases y la aplicación (se queda en el equipo) |
   | `respaldo-semanal` (`respaldo-nucleo-semanal.timer`, lunes 00:30) | Zip semanal de los respaldos diarios, cifrado a Drive |
   | `prueba-restauracion-nucleo` (timer, 1er domingo 04:30) | Prueba de restauración con contenedores temporales |
@@ -158,11 +159,12 @@ cae, se cae Núcleo y el vigilante avisa por correo; no hay conmutación automá
 
 - Los despliegues y las builds usan candado (`flock`): si otra sesión ya está desplegando o
   compilando, el script se niega y lo dice. Nunca corren dos builds del APK a la vez.
-- La build del APK se lanza solo cuando se pide expresamente («lanza la build»); un despliegue
-  («lanza el deploy») no compila el APK. Cada cambio de `Mobile/` sube `version` y
-  `android.versionCode` de `Mobile/app.json` en el mismo commit.
-- Ni despliegues ni builds durante el descanso del servidor (06:00 a 12:00), salvo que se haya
-  despertado antes con `despertar-lenovo`.
+- El despliegue y la build son automáticos al llegar a `main` un commit probado
+  ([Despliegue automático](#despliegue-automático)); `desplegar-nucleo` y `compilar-apk-nucleo`
+  siguen sirviendo a mano. El APK se compila solo si subió `android.versionCode`: cada cambio de
+  `Mobile/` sube `version` y `android.versionCode` de `Mobile/app.json` en el mismo commit.
+- Ni despliegues ni builds durante el descanso del servidor (06:00 a 12:10); el automático espera a
+  que termine. A mano, solo si se despertó antes con `despertar-lenovo`.
 - Los registros quedan en `~/despliegues/` (`nucleo-<fecha>.log`, `apk-<fecha>.log`).
 - Mismas medidas que el servidor: ufw solo Tailscale y apagado ordenado por batería, pero **nunca
   se suspende** (es el vigilante y el que despierta al servidor).
@@ -176,8 +178,9 @@ cae, se cae Núcleo y el vigilante avisa por correo; no hay conmutación automá
 
 ## Operación
 
-Producción solo corre `main`; `dev` es para probar en local y se une a `main` (avance rápido)
-cuando está lista.
+Producción solo corre `main`. Se trabaja en `dev`; al hacer push, GitHub Actions corre las pruebas
+y, si pasan, adelanta `main` y el equipo de compilación despliega solo
+([Despliegue automático](#despliegue-automático)).
 
 En el **equipo de compilación** (`ssh adminasus@100.65.53.53`), mejor dentro de `tmux`:
 
@@ -230,8 +233,63 @@ a la publicación).
 Para instalar o actualizar los scripts en el equipo de compilación:
 
 ```bash
-sudo install -m 755 deploy/dos-equipos/desplegar-nucleo deploy/dos-equipos/compilar-apk-nucleo /usr/local/bin/
+sudo install -m 755 deploy/dos-equipos/desplegar-nucleo deploy/dos-equipos/compilar-apk-nucleo \
+  deploy/dos-equipos/despliegue-automatico /usr/local/bin/
+sudo install -m 644 deploy/dos-equipos/despliegue-automatico.{service,timer} /etc/systemd/system/
+sudo systemctl daemon-reload && sudo systemctl enable --now despliegue-automatico.timer
 ```
+
+### Despliegue automático
+
+Un push a `dev` llega solo a producción si pasa las pruebas:
+
+1. **GitHub Actions** (`.github/workflows/ci.yml`, workflow «CI») corre en cada push a `dev` o
+   `main`: backend (`ruff`, `check`, migraciones al día y las ~730 pruebas con PostgreSQL 17 y
+   TimescaleDB 2.31 como servicios), web (`lint` y `build`), app (`lint`) y firmware (pruebas de
+   `IoT/tests`). Tarda unos 3 minutos.
+2. Si todo pasa en `dev`, el job **«Promover dev → main»** adelanta `main` a ese commit (solo
+   avance rápido; si `main` tiene algo que `dev` no, falla y hay que unirlas a mano).
+3. En el equipo de compilación, **`despliegue-automatico`** (timer cada 2 min) compara `main` de
+   GitHub con el último commit desplegado (`~/.cache/despliegue-automatico/main`). Si cambió y el
+   workflow «CI» de ese commit terminó en verde (API pública de GitHub), corre `desplegar-nucleo`.
+   Si además subió `android.versionCode`, corre `compilar-apk-nucleo`.
+4. Manda un correo a la cuenta de avisos con el resultado: desplegado (con los commits y el APK),
+   no desplegado porque fallaron las pruebas, o falló el despliegue (con el final del registro).
+
+GitHub nunca entra a los servidores: solo aceptan Tailscale y no hay llaves en GitHub; el equipo de
+compilación consulta y despliega por su cuenta. Detalles:
+
+- Respeta el descanso del servidor (06:00 a 12:10) y espera si el servidor no contesta.
+- Si otro despliegue o build está en curso (candado), lo reintenta en la siguiente vuelta.
+- Un commit con las pruebas en rojo no se despliega ni se reintenta; el siguiente commit en verde sí.
+- `despliegue-automatico --estado` muestra el último desplegado y el `main` de GitHub;
+  `touch ~/.config/despliegue-automatico.pausa` lo pausa (y `rm` lo reanuda). Registro:
+  `~/despliegues/automatico.log`.
+- La primera vez solo toma el `main` actual como base, sin desplegar.
+
+### Volver a una versión anterior
+
+Siempre se vuelve **hacia adelante**: el código malo se revierte con un commit nuevo, así `dev`,
+`main` y producción siguen en la misma línea.
+
+1. **Lo normal (≈ 5 min):** en tu equipo, `git revert <commit>` (o varios) en `dev` y push. Las
+   pruebas pasan, `main` avanza y el despliegue automático instala la versión sin ese cambio.
+2. **Urgente, sin esperar las pruebas:** en el equipo de compilación,
+   `touch ~/.config/despliegue-automatico.pausa`; en tu equipo,
+   `git push --force origin <commit bueno>:main` (uno que ya estuvo en producción); en el equipo de
+   compilación, `desplegar-nucleo`. Después se corrige `dev` con `git revert`, se quita la pausa y
+   el siguiente commit en verde sigue normal (`main` sigue siendo ancestro de `dev`).
+3. **Si una migración dañó datos:** antes de desplegar el código viejo, regresa la migración en el
+   servidor (`cd BackEnd && .venv/bin/python manage.py migrate <app> <migración anterior>`, y
+   `--database=iot` para `mediciones`). Si los datos ya se perdieron, restaura las bases del respaldo
+   de la noche anterior ([Restaurar](#restaurar), `NUCLEO_SOLO_BASES=1`); se pierde lo registrado
+   desde las 23:30.
+4. **La app:** Android no instala un `versionCode` menor, así que no se regresa un APK; se publica
+   uno nuevo con el arreglo y la versión siguiente. Los APK anteriores quedan en
+   `deploy/descargas/` por si hay que consultarlos.
+
+Para saber qué corre: `git -C /var/www/html/Nucleo log -1 --oneline` en el servidor,
+`despliegue-automatico --estado` o `~/despliegues/nucleo-<fecha>.log` en el equipo de compilación.
 
 Las direcciones del servidor se cambian con la variable `NUCLEO_SERVIDOR` (por defecto
 `adminlenovo@100.107.247.90`).
