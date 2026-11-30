@@ -1,4 +1,4 @@
-import { DISPOSITIVO, DISPOSITIVO_ULTIMAS_LECTURAS, DISPOSITIVOS } from '../api'
+import { DISPOSITIVO, DISPOSITIVO_ULTIMAS_LECTURAS, DISPOSITIVOS, SENSOR } from '../api'
 import { USAR_MOCKS, pedir } from './config'
 import * as mock from './mock/handlers'
 
@@ -25,4 +25,10 @@ export async function cambiarArea(num, area) {
 export async function cambiarOperador(num, operador) {
   if (USAR_MOCKS) return mock.actualizarDispositivo(num, { operador })
   return pedir(DISPOSITIVO(num), { metodo: 'PATCH', cuerpo: { operador } })
+}
+// Acondicionamiento de 48 h del CCS811: fechas de inicio y fin (YYYY-MM-DD). ADMIN y SUPER.
+export async function registrarAcondicionamiento(sensor, { inicio, fin }) {
+  const cuerpo = { inicio_acondicionamiento: inicio, fecha_acondicionamiento: fin }
+  if (USAR_MOCKS) return mock.actualizarSensor(sensor, cuerpo)
+  return pedir(SENSOR(sensor), { metodo: 'PATCH', cuerpo })
 }

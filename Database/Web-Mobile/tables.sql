@@ -110,6 +110,7 @@ CREATE TABLE sensor (
     estado_sensor_codigo VARCHAR(10) NOT NULL REFERENCES estado_sensor(codigo),
     modelo VARCHAR(30) NOT NULL,
     funcion VARCHAR(100),
+    inicio_acondicionamiento DATE,
     fecha_acondicionamiento DATE,
     fecha_calibracion DATE,
     UNIQUE (dispositivo_num, modelo)

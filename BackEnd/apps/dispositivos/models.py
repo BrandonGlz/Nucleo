@@ -95,8 +95,8 @@ class Dispositivo(models.Model):
 class Sensor(models.Model):
     """Sensor físico montado en un dispositivo (DHT22 y CCS811).
 
-    Registra su estado, el fin del acondicionamiento de 48 horas del CCS811 antes de su
-    primera puesta en servicio y su última calibración.
+    Registra su estado, el inicio y el fin del acondicionamiento de 48 horas del CCS811 antes de
+    su primera puesta en servicio y su última calibración.
     """
 
     num = models.AutoField(primary_key=True)
@@ -115,7 +115,8 @@ class Sensor(models.Model):
     )
     modelo = models.CharField(max_length=30)
     funcion = models.CharField(max_length=100, null=True, blank=True)
-    fecha_acondicionamiento = models.DateField(null=True, blank=True)
+    inicio_acondicionamiento = models.DateField(null=True, blank=True)
+    fecha_acondicionamiento = models.DateField(null=True, blank=True)  # fin de las 48 h
     fecha_calibracion = models.DateField(null=True, blank=True)
 
     class Meta:

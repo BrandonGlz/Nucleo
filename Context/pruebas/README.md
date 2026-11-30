@@ -23,6 +23,8 @@
 - Integración con el broker real: se comprobó a mano que un dispositivo publica por TLS
   con su usuario, que la ACL le impide publicar en otro tópico, y que la lectura llega al
   consumidor, genera la alerta y se emite el evento por Redis hasta un WebSocket abierto.
+- Uso sin capacitación (SRS 3.4): prueba con personas de otros equipos que no conocían el sistema,
+  en [`uso-sin-capacitacion.md`](uso-sin-capacitacion.md).
 - Infraestructura: validación de Compose, healthcheck de PostgreSQL y
   TimescaleDB, bases y extensiones, y persistencia de los volúmenes.
 

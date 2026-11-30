@@ -350,3 +350,48 @@ class FirmwareOTATests(PruebaBase):
         self.assertEqual(r.status_code, 200)
         self.e.dispositivo.refresh_from_db()
         self.assertEqual(self.e.dispositivo.version_firmware, "1.1.3")
+
+
+class AcondicionamientoTests(PruebaBase):
+    """Registro del acondicionamiento de 48 horas del CCS811 (SRS 3.2.1)."""
+
+    def setUp(self):
+        self.e = Escenario()
+        self.url = f"/api/v1/sensores/{self.e.ccs811.pk}/"
+        self.hoy = timezone.localdate()
+
+    def registrar(self, usuario, inicio, fin):
+        return cliente_de(usuario).patch(
+            self.url,
+            {
+                "inicio_acondicionamiento": inicio.isoformat(),
+                "fecha_acondicionamiento": fin.isoformat(),
+            },
+        )
+
+    def test_supervisor_registra_inicio_y_fin(self):
+        inicio, fin = self.hoy - timedelta(days=5), self.hoy - timedelta(days=3)
+        r = self.registrar(self.e.supervisor, inicio, fin)
+        self.assertEqual(r.status_code, 200, r.content)
+        self.e.ccs811.refresh_from_db()
+        self.assertEqual(self.e.ccs811.inicio_acondicionamiento, inicio)
+        self.assertEqual(self.e.ccs811.fecha_acondicionamiento, fin)
+
+    def test_rechaza_menos_de_48_horas(self):
+        r = self.registrar(self.e.admin, self.hoy - timedelta(days=1), self.hoy)
+        self.assertEqual(r.status_code, 400)
+        self.assertIn("fecha_acondicionamiento", r.json())
+
+    def test_rechaza_fechas_futuras(self):
+        r = self.registrar(self.e.admin, self.hoy - timedelta(days=1), self.hoy + timedelta(days=1))
+        self.assertEqual(r.status_code, 400)
+
+    def test_operador_y_analista_no_lo_registran(self):
+        inicio, fin = self.hoy - timedelta(days=5), self.hoy - timedelta(days=3)
+        self.assertEqual(self.registrar(self.e.operador, inicio, fin).status_code, 403)
+        self.assertEqual(self.registrar(self.e.analista, inicio, fin).status_code, 403)
+
+    def test_solo_el_fin_sigue_funcionando(self):
+        datos = {"fecha_acondicionamiento": self.hoy.isoformat()}
+        r = cliente_de(self.e.admin).patch(self.url, datos)
+        self.assertEqual(r.status_code, 200, r.content)

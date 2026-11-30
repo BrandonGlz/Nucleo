@@ -126,7 +126,8 @@ export const dispositivos = DISP.map(([num, area, nombre, codigo, bat, seg, inte
   version_firmware_publicada: FIRMWARE_PUBLICADO,
   sensores: SENSORES.map(([modelo, funcion], i) => ({
     num: num * 10 + i, dispositivo: num, estado_sensor: estadoSensor(num, i), modelo, funcion,
-    fecha_acondicionamiento: '2026-08-10',
+    inicio_acondicionamiento: modelo === 'CCS811' && num !== 3 ? '2026-08-08' : null,
+    fecha_acondicionamiento: modelo === 'CCS811' && num !== 3 ? '2026-08-10' : null,
     fecha_calibracion: estadoSensor(num, i) === 'CALIB' ? '2026-03-03' : '2026-08-12',
   })),
 }))

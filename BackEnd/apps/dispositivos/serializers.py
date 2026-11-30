@@ -1,3 +1,4 @@
+from django.utils import timezone
 from rest_framework import serializers
 
 from apps.dispositivos import firmware
@@ -16,10 +17,34 @@ class SensorSerializer(serializers.ModelSerializer):
             "estado_sensor",
             "modelo",
             "funcion",
+            "inicio_acondicionamiento",
             "fecha_acondicionamiento",
             "fecha_calibracion",
         ]
         read_only_fields = ["num"]
+
+    def validate(self, attrs):
+        # Acondicionamiento del CCS811: al menos 48 h (dos días) entre inicio y fin, sin fechas
+        # futuras.
+        def valor(campo):
+            if campo in attrs:
+                return attrs[campo]
+            return getattr(self.instance, campo, None)
+
+        inicio, fin = valor("inicio_acondicionamiento"), valor("fecha_acondicionamiento")
+        hoy = timezone.localdate()
+        errores = {}
+        if "inicio_acondicionamiento" in attrs and inicio and inicio > hoy:
+            errores["inicio_acondicionamiento"] = "La fecha de inicio no puede ser futura."
+        if "fecha_acondicionamiento" in attrs and fin and fin > hoy:
+            errores["fecha_acondicionamiento"] = "La fecha de fin no puede ser futura."
+        if inicio and fin and (fin - inicio).days < 2 and not errores:
+            errores["fecha_acondicionamiento"] = (
+                "El acondicionamiento dura al menos 48 horas (dos días)."
+            )
+        if errores:
+            raise serializers.ValidationError(errores)
+        return attrs
 
     def validate_dispositivo(self, dispositivo):
         usuario = self.context["request"].user

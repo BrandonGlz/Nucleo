@@ -93,7 +93,8 @@ dispositivo    num, area_num, estado_dispositivo_codigo, operador_num (opcional)
                version_reportada_en (las informa el ESP al revisar la OTA), fecha_alta
                CHECK intervalo_muestreo_seg entre 5 y 120; CHECK nivel_bateria entre 0 y 100
 sensor         num, dispositivo_num, estado_sensor_codigo, modelo, funcion,
-               fecha_acondicionamiento, fecha_calibracion
+               inicio_acondicionamiento, fecha_acondicionamiento (fin de las 48 h del
+               CCS811; la API exige al menos dos días entre ambas), fecha_calibracion
                UNIQUE (dispositivo_num, modelo)
 umbral         num, dispositivo_num, variable_codigo, configurado_por, peligro_min,
                advertencia_min, advertencia_max, peligro_max, activo, fecha_actualizacion

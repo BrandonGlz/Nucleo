@@ -313,6 +313,12 @@ export async function dispositivo(num) {
   const dispositivo = db.dispositivos.find((d) => d.num === Number(num)) ?? noEncontrado()
   return copia(conOperadorNombre(dispositivo))
 }
+export async function actualizarSensor(num, cambios) {
+  await esperar()
+  const s = db.dispositivos.flatMap((d) => d.sensores).find((x) => x.num === Number(num)) ?? noEncontrado()
+  Object.assign(s, cambios)
+  return copia(s)
+}
 export async function actualizarDispositivo(num, cambios) {
   await esperar()
   const d = db.dispositivos.find((x) => x.num === Number(num)) ?? noEncontrado()

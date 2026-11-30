@@ -44,6 +44,9 @@ Cada componente conserva su propio número porque se publica por separado.
 
 ### Agregado
 
+- **Acondicionamiento de 48 h del CCS811** (SRS 3.2.1): el Detalle de dispositivo de la web muestra
+  si el sensor de aire ya se acondicionó y el ADMIN o el SUPER registran sus fechas de inicio y fin;
+  la API rechaza menos de 48 horas y fechas futuras (campo nuevo `sensor.inicio_acondicionamiento`).
 - **Analítica** (web y app, 2026-11-26 a 2026-11-29): tableros de indicadores por organización con
   versiones, cuatro plantillas (Ejecutivo, Calidad ambiental, Alertas y respuesta, Disponibilidad y
   operación), 15 tipos de tarjeta, filtros de periodo, área y dispositivo, filtro cruzado, metas,

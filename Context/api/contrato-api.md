@@ -188,7 +188,9 @@ Dispositivos
 │                                           1.1.5+) y configuracion_pendiente (el ESP mide con otro
 │                                           intervalo: su configuración se le reenvía sola)
 ├── GET /dispositivos/{num}/ultimas-lecturas/    Última lectura de cada variable
-└── /sensores/                              Escritura: ADMIN y SUPER; filtro ?dispositivo=
+└── /sensores/                              Escritura: ADMIN y SUPER; filtro ?dispositivo=;
+                                            acondicionamiento del CCS811 con inicio_acondicionamiento y
+                                            fecha_acondicionamiento (≥ 48 h, sin fechas futuras)
 
 Umbrales
 └── /umbrales/                              Escritura: ADMIN y SUPER; filtro ?dispositivo=;

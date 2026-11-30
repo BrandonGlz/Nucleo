@@ -7,6 +7,7 @@ import {
 import { GraficaAjustable } from '../../components/GraficaAjustable'
 import { BotonVolver, Migas } from '../../components/BotonVolver'
 import { EstadoError } from '../../components/EstadoError'
+import { Modal } from '../../components/Modal'
 import { Pantalla } from '../../components/Pantalla'
 import { useSesion } from '../../context/SesionContext'
 import { estadoForzado, useDatos } from '../../hooks/useDatos'
@@ -59,6 +60,87 @@ function estadoFirmware(d) {
 const MIGA = <Migas a="/dispositivos" modulo="Dispositivos" />
 const VOLVER = <BotonVolver a="/dispositivos" etiqueta="Volver a la página anterior" />
 const VAR_POR_SENSOR = { DHT22: 'thermometer', 'MQ-135': 'wind', CCS811: 'wind' }
+
+// Acondicionamiento de 48 h del CCS811 antes de su primera puesta en servicio (SRS 3.2.1).
+const DIA_MS = 24 * 3600 * 1000
+const aFecha = (yyyymmdd) => fechaLarga(yyyymmdd + 'T12:00:00')
+const hoyLocal = () => {
+  const d = new Date()
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+}
+function textoAcondicionamiento(s) {
+  if (s.inicio_acondicionamiento && s.fecha_acondicionamiento) {
+    return `Acondicionado 48 h · ${aFecha(s.inicio_acondicionamiento)} – ${aFecha(s.fecha_acondicionamiento)}`
+  }
+  if (s.fecha_acondicionamiento) return `Acondicionado el ${aFecha(s.fecha_acondicionamiento)}`
+  return 'Acondicionamiento de 48 h sin registrar'
+}
+function erroresAcondicionamiento(inicio, fin) {
+  const hoy = hoyLocal()
+  const e = {}
+  if (!inicio) e.inicio = 'Indica cuándo empezó.'
+  else if (inicio > hoy) e.inicio = 'No puede ser una fecha futura.'
+  if (!fin) e.fin = 'Indica cuándo terminó.'
+  else if (fin > hoy) e.fin = 'No puede ser una fecha futura.'
+  else if (inicio && !e.inicio && (Date.parse(fin) - Date.parse(inicio)) / DIA_MS < 2) e.fin = 'Deben pasar al menos 48 horas (dos días).'
+  return e
+}
+
+function CampoFecha({ etiqueta, valor, cambiar, error }) {
+  return (
+    <label className={`nc-field${error ? ' is-error' : ''}`}>
+      <span className="nc-field__label">{etiqueta}</span>
+      <span className={`nc-input${error ? ' is-error' : ''}`}>
+        <input type="date" value={valor} max={hoyLocal()} aria-invalid={error ? true : undefined} onChange={(e) => cambiar(e.target.value)} />
+      </span>
+      {error && <span className="nc-field__msg nc-field__msg--error">{error}</span>}
+    </label>
+  )
+}
+
+function ModalAcondicionamiento({ sensor, cerrar, alGuardar }) {
+  const [inicio, setInicio] = useState(sensor.inicio_acondicionamiento ?? '')
+  const [fin, setFin] = useState(sensor.fecha_acondicionamiento ?? '')
+  const [tocado, setTocado] = useState(false)
+  const [enviando, setEnviando] = useState(false)
+  const [errorApi, setErrorApi] = useState(null)
+  const errores = tocado ? erroresAcondicionamiento(inicio, fin) : {}
+  const guardar = async () => {
+    setTocado(true)
+    if (Object.keys(erroresAcondicionamiento(inicio, fin)).length) return
+    setEnviando(true)
+    setErrorApi(null)
+    try {
+      alGuardar(await dispositivosApi.registrarAcondicionamiento(sensor.num, { inicio, fin }))
+      cerrar()
+    } catch (e) {
+      const d = e?.datos ?? {}
+      setErrorApi([d.inicio_acondicionamiento, d.fecha_acondicionamiento].flat().filter(Boolean)[0] ?? 'No se pudo guardar el acondicionamiento.')
+      setEnviando(false)
+    }
+  }
+  return (
+    <Modal
+      titulo="Acondicionamiento del CCS811"
+      sub="Antes de su primera puesta en servicio, el sensor de aire pasa 48 horas encendido para estabilizarse."
+      tamano="chico"
+      cerrar={cerrar}
+      acciones={
+        <Button icon="circle-check" disabled={enviando} onClick={guardar}>
+          Guardar
+        </Button>
+      }
+    >
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+        <div className="ui-grid-2">
+          <CampoFecha etiqueta="Inicio" valor={inicio} cambiar={setInicio} error={errores.inicio} />
+          <CampoFecha etiqueta="Fin" valor={fin} cambiar={setFin} error={errores.fin} />
+        </div>
+        {errorApi && <Alert level="danger" title={errorApi} />}
+      </div>
+    </Modal>
+  )
+}
 
 async function cargar(numDisp) {
   const [d, lecturas, umb, areas] = await Promise.all([
@@ -164,7 +246,8 @@ function Grafica({ d, umbrales, variable }) {
 
 // Sensores del equipo: si cada uno responde, su última lectura y su calibración, y al pie la versión
 // de firmware del dispositivo (al día o con actualización disponible).
-function TarjetaSensores({ d, lecturas, sinConexion }) {
+function TarjetaSensores({ d, lecturas, sinConexion, editable, alGuardarSensor }) {
+  const [acondicionando, setAcondicionando] = useState(null)
   const filas = d.sensores.map((s) => ({ s, ...estadoSensor(s, d, lecturas, sinConexion) }))
   const responden = filas.filter((f) => f.clave === 'responde').length
   const fw = estadoFirmware(d)
@@ -199,6 +282,19 @@ function TarjetaSensores({ d, lecturas, sinConexion }) {
                   {s.funcion}
                   {s.fecha_calibracion && ` · calibrado el ${fechaLarga(s.fecha_calibracion + 'T12:00:00')}`}
                 </span>
+                {s.modelo === 'CCS811' && (
+                  <span style={{ fontSize: 12, lineHeight: '16px' }}>
+                    <span style={s.fecha_acondicionamiento ? undefined : { color: 'var(--warning)' }}>{textoAcondicionamiento(s)}</span>
+                    {editable && (
+                      <>
+                        {' · '}
+                        <button type="button" className="ui-enlace" style={{ fontSize: 12 }} onClick={() => setAcondicionando(s)}>
+                          {s.fecha_acondicionamiento ? 'Editar' : 'Registrar'}
+                        </button>
+                      </>
+                    )}
+                  </span>
+                )}
               </div>
               <div style={derecha}>
                 <Badge tone={tone} icon={icon}>
@@ -230,6 +326,9 @@ function TarjetaSensores({ d, lecturas, sinConexion }) {
           )}
         </div>
       </div>
+      {acondicionando && (
+        <ModalAcondicionamiento sensor={acondicionando} cerrar={() => setAcondicionando(null)} alGuardar={alGuardarSensor} />
+      )}
     </Card>
   )
 }
@@ -345,7 +444,15 @@ export function DetalleDispositivo() {
       <div className="ui-fila" style={{ gridTemplateColumns: '1.5fr 1fr' }}>
         <Grafica d={d} umbrales={umbrales} variable="HUM" />
         <div className="ui-col">
-          <TarjetaSensores d={d} lecturas={datos.lecturas} sinConexion={sinConexion} />
+          <TarjetaSensores
+            d={d}
+            lecturas={datos.lecturas}
+            sinConexion={sinConexion}
+            editable={puedeEditar(rol)}
+            alGuardarSensor={(s) =>
+              actualizar((x) => ({ ...x, d: { ...x.d, sensores: x.d.sensores.map((y) => (y.num === s.num ? { ...y, ...s } : y)) } }))
+            }
+          />
           {editable && (
             <Card className="ui-intervalo">
               <div className="nc-card__head" style={{ marginBottom: 12 }}>
