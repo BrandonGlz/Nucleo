@@ -50,7 +50,8 @@ Las pruebas de la lógica están en `IoT/tests/` (módulos de MicroPython simula
   arranque.
 - **OLED SSD1306 0.96":** visualización local. I2C 128×64, dirección 0x3C.
 - **LED RGB:** nivel de la lectura. Verde normal, amarillo advertencia, rojo peligro.
-- **LED de Wi-Fi:** encendido con la conexión Wi-Fi.
+- **LED de Wi-Fi (opcional):** encendido con la conexión Wi-Fi. El SRS (rev. 3) lo retira: el
+  estado de la conexión se ve en la OLED y el prototipo armado no lo lleva.
 - **Buzzer activo:** suena a pulsos en peligro. Verificar corriente y nivel lógico.
 - **Batería LiPo 3.7 V 1000 mAh (con protección) + placa de carga:** TP4056 (carga USB),
   MT3608 (eleva a 5 V para el pin 5V del ESP) y MAX17048 (medidor de carga por I2C, 0x36).

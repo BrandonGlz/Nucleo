@@ -31,13 +31,16 @@ Cada componente conserva su propio número porque se publica por separado.
 
 ### Para llegar a 1.0.0
 
+Los 13 criterios del SRS que faltan (74 de 87 cumplidos, 85 %); detalle y criterio de aceptación en
+[`Context/pruebas/pendientes-srs.md`](Context/pruebas/pendientes-srs.md):
+
 - Confirmar en la placa el LED RGB y el zumbador.
-- Terminar la carcasa impresa en 3D.
 - Probar la microSD con una tarjeta real y confirmar en la placa la actualización remota.
-- Completar la primera prueba de restauración de respaldos.
 - Completar en el ESP32 la prueba de 100 horas continuas y medir la disponibilidad del 99 % por su
   autonomía.
 - Medir menos de 1 falla por cada 100 horas y las alertas en 2 minutos o menos.
+- Completar la primera prueba de restauración de respaldos (programada el 6 de diciembre).
+- Terminar la carcasa impresa en 3D (con ella el equipo queda completamente portátil).
 
 ## [Sin publicar]
 

@@ -158,7 +158,7 @@ Núcleo cumple **74 de 87 criterios (85 %)** de la [especificación de requisito
 | No funcionales y otros (SRS 3.3 y 3.4) | 17 | 3 | 1 |
 | **Total** | **74** | **12** | **1** |
 
-**Lo que falta para cumplir el SRS:**
+**Lo que falta para cumplir el SRS** (cómo se prueba cada punto y en qué orden: [`Context/pruebas/pendientes-srs.md`](Context/pruebas/pendientes-srs.md)):
 
 - En progreso · LED RGB de nivel en la unidad física (SRS 3.1.1): Programado; falta confirmarlo en la placa.
 - En progreso · Zumbador de alertas (SRS 3.1.1): Programado; falta confirmarlo en la placa.

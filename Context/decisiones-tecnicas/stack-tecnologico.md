@@ -71,7 +71,7 @@
 
 **Reportes**
 
-- Cifras calculadas en SQL y redacción por IA — *Aceptada*. La IA solo redacta; sin proveedor configurado la API responde 503.
+- Cifras calculadas en SQL y texto del reporte con plantilla — *Aceptada*. `IA_PROVEEDOR=local` arma el análisis con las mismas cifras, sin depender de la IA; sin proveedor configurado la API responde 503 (solo ocurre si falta la variable).
 - PDF con ReportLab — *Aceptada*. Se genera al crear el reporte, incluye una curva por variable (promedio, mínimo y máximo por hora o por día) y se puede descargar.
 
 **Tiempo real y notificaciones**
@@ -101,10 +101,15 @@
 
 ## Decisiones pendientes
 
-1. Proveedores de correo y de IA, y activación del push con Expo en un teléfono real.
-2. Despliegue de Mosquitto fuera de desarrollo, certificados y rotación de secretos.
-3. Estrategia de respaldo, retención y recuperación.
-4. Modelo exacto de ESP32, pinout y circuito de alimentación.
-5. Definición de umbrales por contexto.
-6. Pruebas del frontend y de integración automatizadas con el broker real.
-7. CI/CD, contenedores de aplicación y proxy inverso.
+Las que se listaban al inicio ya se tomaron: correo por SMTP de Gmail, IA local con Ollama
+(Nico AI y Analítica) y plantilla para los reportes, push con Expo y Firebase, Mosquitto con TLS
+detrás de Cloudflare, respaldos diarios y semanales cifrados con prueba de restauración, ESP32-S3
+con su pinout y batería, umbrales por dispositivo y CI/CD con GitHub Actions y Caddy como proxy
+inverso (ver [`servidor/produccion.md`](../servidor/produccion.md) y
+[`iot/firmware-y-hardware.md`](../iot/firmware-y-hardware.md)).
+
+Siguen abiertas:
+
+1. Pruebas automatizadas del frontend y de la app, y de integración con el broker real.
+2. Lo que falta del SRS se cierra con pruebas en la placa y la carcasa, no con decisiones nuevas
+   ([`pruebas/pendientes-srs.md`](../pruebas/pendientes-srs.md)).

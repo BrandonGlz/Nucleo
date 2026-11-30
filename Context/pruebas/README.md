@@ -51,11 +51,14 @@ docker compose config --quiet
 
 ## Pendiente
 
-- Pruebas de componentes y de integración de la web y la app móvil.
+- **Para el SRS al 100 %:** confirmar en la placa el LED RGB, el zumbador, la microSD y la
+  actualización remota; la prueba de 100 horas (con menos de 1 falla) y la medición de alertas en
+  2 minutos sobre el ESP32; la primera prueba de restauración (6 de diciembre) y la carcasa. Detalle,
+  criterio de aceptación y orden en [`pendientes-srs.md`](pendientes-srs.md).
+- Pruebas de componentes y de integración de la web y la app móvil (hoy no hay framework de
+  pruebas en ninguna de las dos).
 - Pruebas de la conexión real con el broker en un entorno automatizado; hoy se
   comprueba a mano con `Mosquitto/preparar.sh` y `escuchar_mqtt`.
-- Pruebas del firmware en hardware real (pines, TLS, batería) y calibración del CCS811.
-- Envío de push con un teléfono real y prueba del canal en vivo desde un cliente web o móvil.
 - La web y la app se revisan con capturas automáticas (Playwright en modo mock, `VITE_USE_MOCKS=true`)
   en claro y oscuro a 1920/1440/1280/1024/390 px, pero esos guiones no forman parte del repo.
 

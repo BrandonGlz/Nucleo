@@ -31,7 +31,7 @@ extensión **Pymakr**. La placa ejecuta primero `boot.py` (inicio) y después
 - **DHT22 (temperatura y humedad):** `dht`, ya viene dentro de MicroPython.
 - **CCS811 (eCO2 y TVOC):** `ccs811`, en `micropython/lib/ccs811.py`.
 - **Pantalla OLED 0.96" I2C:** `ssd1306`, en `micropython/lib/ssd1306.py`.
-- **LED RGB (KY-016), LED de Wi-Fi y buzzer activo (KY-012):** `machine.Pin`, ya viene dentro de MicroPython.
+- **LED RGB (KY-016), LED de Wi-Fi (opcional; el prototipo no lo lleva) y buzzer activo (KY-012):** `machine.Pin`, ya viene dentro de MicroPython.
 - **Batería LiPo de 3.7 V:** placa con cargador TP4056, elevador MT3608 y medidor MAX17048
   (por ejemplo, el cargador LiPo Boost & I2C de UNIT Electronics). El MAX17048 se lee por I2C
   en `nucleo/bateria.py`, sin biblioteca externa.

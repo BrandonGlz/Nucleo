@@ -58,6 +58,8 @@ crearán en `Docs/`, no aquí.
 - [Servidor de producción](servidor/produccion.md) ·
   [operación en dos equipos y horarios](servidor/produccion.md#operación-en-dos-equipos)
 - [Operación del servidor](../deploy/README.md): despliegue, build del APK, respaldos, descanso
+- [Pendientes para cumplir el SRS al 100 %](pruebas/pendientes-srs.md): pruebas en la placa,
+  mediciones de duración y carcasa
   diario, vigilancia, instalación desde cero; copias de referencia de los scripts del equipo de
   compilación en [`deploy/dos-equipos/`](../deploy/dos-equipos/) y del descanso en
   [`deploy/descanso-servidor/`](../deploy/descanso-servidor/)

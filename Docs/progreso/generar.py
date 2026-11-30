@@ -225,7 +225,7 @@ def bloque_readme():
     for g, nombre in enumerate(GRUPOS):
         k = cuenta([x for x in CRITERIOS if x[0] == g])
         r.append(f"| {nombre} | {k[H]} | {k[P]} | {k[N]} |")
-    r += [f"| **Total** | **{c[H]}** | **{c[P]}** | **{c[N]}** |", "", "**Lo que falta para cumplir el SRS:**", ""]
+    r += [f"| **Total** | **{c[H]}** | **{c[P]}** | **{c[N]}** |", "", "**Lo que falta para cumplir el SRS** (cómo se prueba cada punto y en qué orden: [`Context/pruebas/pendientes-srs.md`](Context/pruebas/pendientes-srs.md)):", ""]
     r += [f"- {'En progreso' if x[3] == P else 'Pendiente'} · {x[2]} (SRS {x[1]}): {x[5]}." for x in CRITERIOS if x[3] != H]
     r += ["", "<details>", "<summary>Ver los criterios cumplidos</summary>", "", "| SRS | Criterio | Versión |", "| --- | --- | --- |"]
     r += [f"| {x[1]} | {x[2]} | {x[4]} |" for x in CRITERIOS if x[3] == H]
