@@ -276,12 +276,17 @@ button.ui-link {
 
 /* Mi perfil: datos a la izquierda y preferencias + verificación a la derecha. La rejilla usa el alto
    libre (flex 1 0 auto) pero nunca menos que su contenido: si no cabe, desplaza la página y no las
-   tarjetas. Con menos de dos columnas de 26rem se apila (tableta y celular). */
+   tarjetas. Con menos de dos columnas de 26rem se apila (tableta y celular). Es la excepción a
+   «escritorio sin scroll» (decisión del usuario, 2026-11-30): de 901 a ~1150 px se desplaza. */
 .ui-perfil {
   flex: 1 0 auto;
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 26rem), 1fr));
   gap: var(--contenido-separacion);
+}
+/* Nombre y correo en dos columnas solo si el correo cabe completo (~20rem cada uno). */
+.ui-grid-2.ui-perfil__datos {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr));
 }
 .ui-perfil__lado {
   display: flex;
@@ -474,6 +479,9 @@ button.ui-link {
 }
 .tono-peligro {
   color: var(--danger);
+}
+.tono-advertencia {
+  color: var(--warning);
 }
 .tono-tenue {
   color: rgba(243, 245, 242, 0.42);
@@ -786,6 +794,10 @@ button.ui-menuitem:hover {
   align-items: center;
   padding: calc(0.08 * var(--panel)) calc(0.24 * var(--panel) - 64px);
   box-sizing: border-box;
+  /* En ventanas bajas el formulario es más alto que la pantalla: el panel hace scroll en vez de
+     recortar las cuentas de prueba, el enlace de vuelta y el pie. */
+  overflow-y: auto;
+  overscroll-behavior: contain;
   background: var(--surface);
   color: var(--text-primary);
   border-radius: 40px 0 0 40px;
@@ -1095,8 +1107,9 @@ button.ui-menuitem:hover {
   position: relative;
   display: flex;
   flex-direction: column;
-  gap: 16px;
-  padding: 0 0 24px;
+  container: umbral / inline-size;
+  gap: 12px;
+  padding: 0 0 18px;
   background: var(--surface);
   border-radius: var(--radius-lg);
   box-shadow: var(--shadow-sm);
@@ -1117,7 +1130,8 @@ button.ui-menuitem:hover {
   white-space: nowrap;
 }
 .ui-umbral > .nc-threshold {
-  padding-bottom: 0;
+  gap: 14px;
+  padding: 20px 20px 0;
   box-shadow: none;
   background: none;
 }
@@ -1126,8 +1140,8 @@ button.ui-menuitem:hover {
   grid-template-columns: 1fr 1fr;
   gap: 12px;
   align-items: start;
-  margin: 0 24px;
-  padding-top: 16px;
+  margin: 0 20px;
+  padding-top: 12px;
   border-top: 1px solid var(--border);
 }
 
@@ -1151,11 +1165,30 @@ button.ui-menuitem:hover {
 .ui-intervalo .nc-field__label {
   white-space: nowrap;
 }
-/* Columna angosta (≈1024 px): el rol del operador ya lo dice «Asignado a»; en escritorio bajo la
-   pista del intervalo se omite (el error lo explica si el valor no vale). */
+/* La tarjeta del intervalo en la columna angosta (≈901 px): con el texto completo el campo se
+   quedaba sin ancho y el número no se veía. El botón se queda en «Guardar» y el campo conserva
+   el suyo; el nombre accesible sigue siendo «Guardar intervalo». */
+.ui-intervalo {
+  container: intervalo / inline-size;
+}
+@container intervalo (max-width: 270px) {
+  .ui-intervalo__largo {
+    display: none;
+  }
+}
+/* Columna angosta (≈1024 px): el rol del operador ya lo dice «Asignado a»; se oculta el rol. */
 @container contenido (min-width: 529px) and (max-width: 820px) {
   .ui-ficha__rol {
     display: none;
+  }
+}
+/* La pista del intervalo no cabe en la columna angosta (901–960): se oculta a la vista en
+   escritorio; el mensaje de error sí se conserva. */
+@media (min-width: 901px) {
+  @container contenido (max-width: 700px) {
+    .ui-intervalo .nc-field__msg:not(.nc-field__msg--error) {
+      display: none;
+    }
   }
 }
 @media (min-width: 901px) and (max-height: 820px) {
@@ -1199,27 +1232,66 @@ button.ui-menuitem:hover {
   gap: 8px;
   margin-left: auto;
 }
+.ui-umbrales-barra__solo {
+  display: flex;
+  align-items: center;
+  min-height: 36px;
+}
 .ui-rejilla-umbrales {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 14.5rem), 1fr));
   gap: clamp(16px, -26px + 6vh, 24px);
   flex: none;
 }
+/* Rejilla de tarjetas + vista previa. En la columna angosta con dos columnas de tarjetas, la
+   vista previa ocupa la celda libre junto a «Calidad del aire» (display: contents deja que sus
+   tarjetas sean celdas del mismo grid). */
+.ui-umbrales-cuerpo {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 0;
+  min-height: 0;
+  gap: clamp(16px, -26px + 6vh, 24px);
+}
+@container contenido (min-width: 529px) and (max-width: 730px) {
+  .ui-umbrales-cuerpo {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    align-items: stretch;
+    gap: 16px;
+  }
+  .ui-umbrales-cuerpo > .ui-rejilla-umbrales {
+    display: contents;
+  }
+  .ui-umbrales-cuerpo > .ui-umbrales-vista {
+    align-self: start;
+    min-height: 0;
+  }
+}
+/* En la celda de 2 columnas con contenido angosto (529–620) las tres pestañas de la vista previa
+   necesitan menos relleno para caber completas; el texto no cambia. */
+@container contenido (min-width: 529px) and (max-width: 620px) {
+  .ui-umbrales-vista__tabs {
+    gap: 2px;
+    padding: 2px;
+  }
+  .ui-umbrales-vista__tabs .nc-tab {
+    height: 32px;
+    padding: 0 8px;
+    font-size: 12px;
+  }
+}
 .ui-umbrales-vista.nc-card {
   min-height: 190px;
 }
-/* En el ancho de tres tarjetas angostas la vista previa necesita un poco más de alto para que
-   quepan la cabecera, el resumen y una gráfica legible. */
-@media (min-width: 901px) and (max-width: 1100px) {
-  .ui-umbrales-vista.nc-card {
-    min-height: 220px;
-  }
+/* La gráfica de la vista previa nunca desaparece: conserva al menos 110 px en todo escritorio
+   (incluido 1280–1920 con poco alto), donde se ven sus bandas Máx/Mín. */
+.ui-umbrales-vista .ui-grafica {
+  flex: 1 1 auto;
+  min-height: 110px;
 }
 /* Tarjeta angosta (tres columnas en 1024 px): cada límite de advertencia en su renglón, con la
    etiqueta a la izquierda, para que la casilla no recorte el número. */
-.ui-umbral {
-  container: umbral / inline-size;
-}
 @container umbral (max-width: 290px) {
   .ui-umbral__adv {
     grid-template-columns: minmax(0, 1fr);
@@ -1266,8 +1338,122 @@ button.ui-menuitem:hover {
     font-size: 11px;
   }
   .ui-umbral .nc-threshold__dash {
-    width: 6px;
+    width: 8px;
     text-align: center;
+  }
+}
+/* Escritorio angosto con la página fija (≥901 px de ventana, ≤1000 px de contenido): se compactan
+   la barra y las tarjetas para dejarle alto a la vista previa. Los límites de advertencia NO se
+   fuerzan a dos columnas: la rejilla natural de 2/3 columnas y `@container umbral` deciden, y
+   los campos conservan el ancho para que ningún número se recorte. En móvil (≤900) la página
+   hace scroll y no aplica. */
+@media (min-width: 901px) {
+  @container contenido (max-width: 1000px) {
+    /* La barra repite el dispositivo y el último cambio que ya están en la banda; se compacta
+       para dejar el alto que la vista previa necesita. */
+    .ui-umbrales-barra__info {
+      display: none;
+    }
+    /* La etiqueta «Dispositivo» se oculta; su selector conserva el nombre por `aria-labelledby`. */
+    .ui-umbrales-barra__disp .nc-field__label {
+      display: none;
+    }
+    .nc-card:has(> .ui-filtros.ui-umbrales-barra) {
+      padding: 8px;
+    }
+    .ui-umbrales-barra {
+      gap: 8px 16px;
+    }
+    /* La franja negra pierde sus líneas secundarias (los rangos ya están en las tarjetas) para
+       ganar el alto que necesita la vista previa. */
+    .app__main:has(.ui-umbrales-barra) .nc-ink__sub,
+    .app__main:has(.ui-umbrales-barra) .nc-ink__cifra-sub {
+      display: none;
+    }
+    .ui-umbral {
+      gap: 8px;
+      padding-bottom: 14px;
+    }
+    .ui-umbral > .nc-threshold {
+      gap: 10px;
+      padding: 14px 14px 0;
+    }
+    .ui-umbral__adv {
+      padding-top: 10px;
+    }
+    .ui-umbrales-vista.nc-card {
+      flex: 1 1 0;
+      min-height: 200px;
+      padding: 15px;
+    }
+    .ui-umbrales-vista .nc-card__head {
+      margin-bottom: 4px;
+    }
+    .ui-umbrales-vista__titulo .nc-card__title {
+      font-size: 16px;
+      line-height: 22px;
+    }
+    /* La pestaña ya dice la variable; el rango de advertencia está en las tarjetas. Se conservan
+       el distintivo «Ejemplo» y el aviso de última lectura. */
+    .ui-umbrales-vista__sub > span:first-child {
+      display: none;
+    }
+    .ui-umbrales-vista__sub:not(:has(.nc-badge)):not(:has(.ui-aviso-ultima)) {
+      display: none;
+    }
+  }
+}
+/* Escritorio bajo: la vista previa conserva una gráfica de 100 px aunque la ventana tenga
+   700–720; cabecera (título y pestañas en un renglón) y pie se compactan para que el resumen
+   quede dentro de la tarjeta. */
+@media (min-width: 901px) and (max-height: 820px) {
+  .ui-umbrales-vista.nc-card {
+    flex: 0 0 auto;
+    min-height: 0;
+    padding: 6px;
+  }
+  .ui-umbrales-vista .nc-card__head {
+    margin-bottom: 4px;
+  }
+  .ui-umbrales-vista__cabeza {
+    gap: 6px 12px;
+  }
+  .ui-umbrales-vista__tabs {
+    padding: 2px;
+  }
+  .ui-umbrales-vista__tabs .nc-tab {
+    height: 32px;
+  }
+  .ui-umbrales-vista__pie {
+    min-height: 0;
+  }
+  .ui-umbrales-vista__resumen {
+    font-size: 11px;
+    line-height: 16px;
+  }
+  .ui-umbral__adv {
+    padding-top: 8px;
+  }
+  .ui-umbral {
+    gap: 5px;
+    padding-bottom: 10px;
+  }
+  .ui-umbral > .nc-threshold {
+    gap: 10px;
+    padding: 12px 12px 0;
+  }
+  .ui-umbrales-barra__por {
+    display: none;
+  }
+  .ui-umbrales-barra__cambio {
+    display: inline-block;
+  }
+  .ui-umbrales-barra__cambio::first-letter {
+    text-transform: uppercase;
+  }
+  /* La vista previa ya dice la variable en sus pestañas; solo se conserva el aviso útil. */
+  .ui-umbrales-vista__sub:not(:has(.ui-aviso-ultima)):not(:has(.nc-badge)) {
+    display: none;
   }
 }
 .ui-umbrales-vista .nc-card__head {
@@ -1323,35 +1509,6 @@ button.ui-menuitem:hover {
   /* Dos renglones reservados: el conteo cambia al editar sin mover la gráfica. */
   .ui-umbrales-vista__pie {
     min-height: 38px;
-  }
-}
-/* Escritorio bajo: las tarjetas de las variables se compactan y la vista previa cede alto. */
-@media (min-width: 901px) and (max-height: 820px) {
-  .ui-umbral__adv {
-    padding-top: 10px;
-  }
-  .ui-umbral {
-    gap: 8px;
-    padding-bottom: 14px;
-  }
-  .ui-umbral > .nc-threshold {
-    gap: 12px;
-  }
-  .ui-umbrales-barra__por {
-    display: none;
-  }
-  .ui-umbrales-barra__cambio {
-    display: inline-block;
-  }
-  .ui-umbrales-barra__cambio::first-letter {
-    text-transform: uppercase;
-  }
-  /* La vista previa ya dice la variable en sus pestañas; solo se conserva el aviso útil. */
-  .ui-umbrales-vista__sub:not(:has(.ui-aviso-ultima)):not(:has(.nc-badge)) {
-    display: none;
-  }
-  .ui-umbrales-vista.nc-card {
-    min-height: 132px;
   }
 }
 
@@ -1505,6 +1662,14 @@ button.ui-menuitem:hover {
   width: 280px;
   max-width: 100%;
   min-width: min(240px, 100%);
+}
+/* Las pastillas de periodo miden 36 px útiles, como el selector del dispositivo (y como Analítica). */
+.ui-panel-filtros .nc-period {
+  padding: 2px;
+  gap: 2px;
+}
+.ui-panel-filtros .nc-period .nc-chip {
+  height: 36px;
 }
 
 /* Menú lateral en ventanas bajas: sin barra de scroll propia; si con todos los grupos (SUPER,
@@ -3179,6 +3344,20 @@ article.ui-hoja,
 .ui-ia-nueva:hover {
   background: var(--accent-hover);
 }
+/* Cabecera del panel: en el celular el panel tapa el botón que lo abre, así que lleva su X. */
+.ui-ia-panel__cabecera {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.ui-ia-panel__cabecera .ui-ia-nueva {
+  flex: 1;
+  min-width: 0;
+}
+.ui-ia-panel__cerrar {
+  display: none;
+  flex: none;
+}
 .ui-ia-panel__titulo {
   margin: 14px 10px 2px;
 }
@@ -3261,7 +3440,7 @@ article.ui-hoja,
   min-height: 0;
   display: flex;
   flex-direction: column;
-  container: chat / inline-size;
+  container: chat / size;
 }
 .ui-ia-barra {
   display: flex;
@@ -3388,9 +3567,14 @@ article.ui-hoja,
   background-clip: text;
   color: transparent;
 }
-.ui-ia-inicio > p {
+.ui-ia-inicio > p,
+.ui-ia-inicio__cuerpo > p {
   margin: 0;
   font-size: 17px;
+}
+/* Envoltura del saludo y el resumen: en escritorio sus hijos se acomodan como si no existiera. */
+.ui-ia-inicio__cuerpo {
+  display: contents;
 }
 .ui-ia-inicio__compositor {
   width: 100%;
@@ -3439,6 +3623,98 @@ article.ui-hoja,
   border-radius: 9px;
   background: var(--accent-soft);
   color: var(--text-primary);
+}
+/* El inicio se reorganiza en la columna angosta y también en escritorio bajo: el compositor
+   queda abajo y el cuerpo se desplaza. En el celular las sugerencias pasan a una tira
+   horizontal; en escritorio se muestran las cuatro en rejilla (bloque de escritorio, abajo). */
+@container chat (max-width: 620px) or (max-height: 820px) {
+  .ui-ia-inicio {
+    justify-content: flex-start;
+    overflow: hidden;
+  }
+  .ui-ia-inicio__cuerpo {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: safe center;
+    gap: 6px;
+    flex: 1;
+    min-height: 0;
+    width: 100%;
+    padding-block: 8px 6px;
+    overflow-y: auto;
+  }
+  .ui-ia-inicio__compositor {
+    order: 2;
+    flex: none;
+    width: 100%;
+    margin-top: 8px;
+  }
+  .ui-ia-sugerencias {
+    order: 1;
+    flex: none;
+    display: flex;
+    flex-wrap: nowrap;
+    width: 100%;
+    max-width: 100%;
+    gap: 8px;
+    margin-top: 8px;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .ui-ia-sugerencias::-webkit-scrollbar {
+    display: none;
+  }
+  .ui-ia-sugerencias button {
+    flex: 0 0 min(240px, 74%);
+    padding: 10px 12px;
+  }
+}
+
+/* En la columna angosta el compositor queda fijo abajo; el bloque compartido de arriba ya
+   coloca el cuerpo y la tira, aquí solo se ajustan los tamaños de la columna. */
+@container chat (max-width: 560px) {
+  .ui-ia-sugerencias__icono {
+    width: 26px;
+    height: 26px;
+  }
+  /* La barra del chat se compacta: «Archivos» queda en su ícono (con el contador) y el estado
+     en su punto, para que el selector de alcance muestre el nombre del dispositivo. */
+  .ui-ia-archivos__boton > span:not(.ui-ia-archivos__cuenta) {
+    display: none;
+  }
+  .ui-ia-barra__titulo {
+    display: none;
+  }
+  /* La lista del alcance no se queda con el ancho del botón: se abre hacia la izquierda y
+     muestra «Dispositivo: Núcleo T-01» en un renglón, sin tocar el componente compartido. */
+  .ui-ia-agente .ui-desplegable__lista {
+    left: auto;
+    right: 0;
+    width: max-content;
+    min-width: 100%;
+    max-width: min(280px, calc(100vw - 24px));
+  }
+}
+@container chat (max-width: 420px) {
+  .ui-ia-estado {
+    gap: 0;
+    padding: 5px 9px;
+  }
+  .ui-ia-estado__texto {
+    display: none;
+  }
+  .ui-ia-estado__punto {
+    width: 9px;
+    height: 9px;
+  }
+  .ui-ia-barra {
+    gap: 6px;
+  }
+  .ui-ia-agente .ui-desplegable__boton {
+    gap: 4px;
+    padding-inline: 8px 6px;
+  }
 }
 /* Hilo de la conversación */
 .ui-ia-hilo {
@@ -3766,20 +4042,6 @@ article.ui-hoja,
     display: none;
   }
 }
-/* Umbrales: tarjetas compactas en cualquier altura, para que la vista previa siempre tenga
-   espacio para la gráfica sin que la pantalla haga scroll. */
-.ui-umbral > .nc-threshold {
-  padding: 20px 20px 0;
-  gap: 14px;
-}
-.ui-umbral {
-  gap: 12px;
-  padding-bottom: 18px;
-}
-.ui-umbral__adv {
-  margin: 0 20px;
-  padding-top: 12px;
-}
 
 /* Movimiento: respuesta al pasar y al presionar botones, y entrada de menús y listas */
 .nc-btn,
@@ -3966,9 +4228,6 @@ button.ui-menuitem:not(:disabled):hover svg {
 }
 
 /* Acceso: cuentas de prueba del modo simulado */
-.acceso__panel {
-  overflow-y: auto;
-}
 .acceso__app {
   display: flex;
   flex-direction: column;
@@ -4274,6 +4533,126 @@ button.ui-menuitem:not(:disabled):hover svg {
   padding-top: 12px;
   border-top: 1px solid var(--border);
   font-size: 12px;
+}
+
+/* Escritorio angosto y tableta (contenido ≤870 px): la tabla natural mide ~820 px y «Muestreo»
+   se cortaba. Se oculta por clase y las columnas pasan a porcentajes para que el chevron quede
+   siempre a la vista; el intervalo sigue en el detalle y en las tarjetas. */
+@container contenido (min-width: 529px) and (max-width: 870px) {
+  .ui-disp-tabla {
+    table-layout: fixed;
+    font-size: 12px;
+  }
+  .ui-disp-tabla__muestreo {
+    display: none;
+  }
+  .ui-disp-tabla__disp {
+    width: 24%;
+  }
+  .ui-disp-tabla__area {
+    width: 13%;
+  }
+  .ui-disp-tabla__estado {
+    width: 17%;
+  }
+  .ui-disp-tabla__bateria {
+    width: 12%;
+  }
+  .ui-disp-tabla__senal {
+    width: 10%;
+  }
+  .ui-disp-tabla__ultima {
+    width: 18%;
+  }
+  .ui-disp-tabla__accion {
+    width: 44px;
+  }
+  .ui-disp-tabla th,
+  .ui-disp-tabla td {
+    padding-inline: 8px;
+  }
+  .ui-disp-tabla th {
+    letter-spacing: 0.04em;
+    white-space: normal;
+  }
+  .ui-disp-tabla .nc-table__device {
+    min-width: 0;
+  }
+  .ui-disp-tabla .nc-table__device > div {
+    min-width: 0;
+  }
+  .ui-disp-tabla .nc-table__device strong {
+    overflow: hidden;
+    line-height: 18px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .ui-disp-tabla .nc-table__device span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .ui-disp-tabla td.ui-disp-tabla__area {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .ui-disp-tabla td.ui-disp-tabla__ultima {
+    white-space: nowrap;
+  }
+  /* La acción mide 44 px fijos: el chevron de 30 px cabe desde 529 px de contenido. */
+  .ui-disp-tabla th.ui-disp-tabla__accion,
+  .ui-disp-tabla td.ui-disp-tabla__accion {
+    padding-inline: 2px;
+  }
+  .ui-disp-tabla .nc-badge {
+    padding-inline: 6px;
+    font-size: 11px;
+  }
+}
+/* Con contenido 529–660 (ventana 561–692 y 901) el estado necesita 18 % y la última lectura 17 %
+   para que «Advertencia», «Sin conexión» y «hace N min» quepan completos. */
+@container contenido (min-width: 529px) and (max-width: 660px) {
+  .ui-disp-tabla__estado {
+    width: 18%;
+  }
+  .ui-disp-tabla__ultima {
+    width: 17%;
+  }
+}
+/* En la franja 529–661 la columna Dispositivo no alcanza para el ícono y el nombre completo:
+   se oculta el ícono decorativo y el nombre y el código quedan en un renglón cada uno. */
+@container contenido (min-width: 529px) and (max-width: 661px) {
+  .ui-disp-tabla .nc-table__device > .nc-iconcircle {
+    display: none;
+  }
+}
+/* En la columna más angosta se oculta «Señal» (sus barras no aportan un texto que se deba
+   conservar; el dato sigue en el detalle) para que quepan «Advertencia» y «Sin conexión». */
+@container contenido (min-width: 529px) and (max-width: 631px) {
+  .ui-disp-tabla__senal {
+    display: none;
+  }
+  .ui-disp-tabla__disp {
+    width: 22%;
+  }
+  .ui-disp-tabla__area {
+    width: 13%;
+  }
+  /* El estado necesita 114 px para «Advertencia» y «Sin conexión»; la batería, 76 px para
+     «86 %» y su barra. La acción conserva 44 px y la última lectura cede lo justo. */
+  .ui-disp-tabla__estado {
+    width: 114px;
+  }
+  .ui-disp-tabla__bateria {
+    width: 76px;
+  }
+  .ui-disp-tabla__ultima {
+    width: 17%;
+  }
+  .ui-disp-tabla__accion {
+    width: 44px;
+  }
 }
 
 /* Histórico: búsqueda y estado de la tabla, junto a «Exportar CSV» */
@@ -4891,25 +5270,25 @@ button.ui-menuitem:not(:disabled):hover svg {
     table-layout: fixed;
     font-size: 12px;
   }
-  .ui-usuarios__tabla th:nth-child(1) {
+  .ui-usuarios__tabla__nombre {
     width: 25%;
   }
-  .ui-usuarios__tabla th:nth-child(2) {
+  .ui-usuarios__tabla__rol {
     width: 14%;
   }
-  .ui-usuarios__tabla th:nth-child(3) {
+  .ui-usuarios__tabla__area {
     width: 14%;
   }
-  .ui-usuarios__tabla th:nth-child(4) {
-    width: 15%;
+  .ui-usuarios__tabla__dispositivo {
+    width: 14%;
   }
-  .ui-usuarios__tabla th:nth-child(5) {
-    width: 10%;
-  }
-  .ui-usuarios__tabla th:nth-child(6) {
+  .ui-usuarios__tabla__estado {
     width: 12%;
   }
-  .ui-usuarios__tabla th:nth-child(7) {
+  .ui-usuarios__tabla__ultimo {
+    width: 11%;
+  }
+  .ui-usuarios__tabla__accion {
     width: 10%;
   }
   .ui-usuarios__tabla th,
@@ -4929,9 +5308,9 @@ button.ui-menuitem:not(:disabled):hover svg {
     text-overflow: ellipsis;
     white-space: nowrap;
   }
-  .ui-usuarios__tabla td:nth-child(3),
-  .ui-usuarios__tabla td:nth-child(4),
-  .ui-usuarios__tabla td:nth-child(6) {
+  .ui-usuarios__tabla td.ui-usuarios__tabla__area,
+  .ui-usuarios__tabla td.ui-usuarios__tabla__dispositivo,
+  .ui-usuarios__tabla td.ui-usuarios__tabla__ultimo {
     overflow: hidden;
     text-overflow: ellipsis;
   }
@@ -4943,9 +5322,143 @@ button.ui-menuitem:not(:disabled):hover svg {
     padding-inline: 6px;
     font-size: 11px;
   }
-  .ui-usuarios__tabla td:nth-child(2) > div {
+  .ui-usuarios__tabla .ui-usuarios__tabla__rol > div {
     flex-wrap: wrap;
     gap: 4px;
+  }
+}
+
+/* A 901 px el contenido mide ~640 px y el distintivo «Administrador» no cabe en el 14 % del rol:
+   se le da más ancho al rol y al área («Todas las áreas») y el nombre cede un poco. */
+@container contenido (min-width: 529px) and (max-width: 700px) {
+  .ui-usuarios__tabla__nombre {
+    width: 20%;
+  }
+  .ui-usuarios__tabla__rol {
+    width: 16%;
+  }
+  .ui-usuarios__tabla__area {
+    width: 17%;
+  }
+  .ui-usuarios__tabla__dispositivo {
+    width: 14%;
+  }
+  .ui-usuarios__tabla__estado {
+    width: 14%;
+  }
+  .ui-usuarios__tabla__ultimo {
+    width: 11%;
+  }
+  .ui-usuarios__tabla__accion {
+    width: 8%;
+  }
+}
+/* En 529–620 la columna «Dispositivo» se oculta: el dato sigue en el detalle del usuario y su
+   hueco da ancho al rol («Administrador») y al área («Todas las áreas»). */
+@container contenido (min-width: 529px) and (max-width: 620px) {
+  .ui-usuarios__tabla__dispositivo {
+    display: none;
+  }
+  /* Con el relleno de 4 px, 111/103/93/73/64/49 px cubren el nombre completo, el badge
+     «Administrador», «Todas las áreas», el badge de estado y «hace 11 s»; la acción conserva
+     el chevron de 36 px. */
+  .ui-usuarios__tabla th,
+  .ui-usuarios__tabla td {
+    padding-inline: 4px;
+  }
+  .ui-usuarios__tabla__nombre {
+    width: 22.5%;
+  }
+  .ui-usuarios__tabla__rol {
+    width: 20.9%;
+  }
+  .ui-usuarios__tabla__area {
+    width: 18.9%;
+  }
+  .ui-usuarios__tabla__estado {
+    width: 14.8%;
+  }
+  .ui-usuarios__tabla__ultimo {
+    width: 13%;
+  }
+  .ui-usuarios__tabla__accion {
+    width: 9.9%;
+  }
+}
+
+/* Organizaciones (plataforma): en tableta y escritorio angosto la tabla natural mide ~840 px y
+   dejaba fuera de la vista el estado, el alta y el menú «⋯». Columnas proporcionadas para que
+   quepan completas; la dirección baja de renglón. */
+.ui-organizaciones__tabla__accion {
+  width: 56px;
+}
+@container contenido (min-width: 529px) and (max-width: 1150px) {
+  .ui-organizaciones__tabla {
+    table-layout: fixed;
+    font-size: 12px;
+  }
+  .ui-organizaciones__tabla__org {
+    width: 26%;
+  }
+  .ui-organizaciones__tabla__direccion {
+    width: 27%;
+  }
+  .ui-organizaciones__tabla__telefono {
+    width: 14%;
+  }
+  .ui-organizaciones__tabla__estado {
+    width: 13%;
+  }
+  .ui-organizaciones__tabla__alta {
+    width: 12%;
+  }
+  .ui-organizaciones__tabla th,
+  .ui-organizaciones__tabla td {
+    padding-inline: 6px;
+  }
+  .ui-organizaciones__tabla th {
+    letter-spacing: 0.04em;
+    white-space: normal;
+  }
+  .ui-organizaciones__tabla .nc-table__device strong {
+    line-height: 18px;
+    white-space: normal;
+  }
+  .ui-organizaciones__tabla .nc-table__device span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .ui-organizaciones__tabla td.ui-organizaciones__tabla__direccion {
+    overflow: hidden;
+    line-height: 16px;
+    white-space: normal;
+  }
+  .ui-organizaciones__tabla .nc-badge {
+    padding-inline: 6px;
+    font-size: 11px;
+  }
+}
+/* En 529–620 el teléfono y el alta necesitan su ancho completo; la acción se queda en 44 px
+   y la organización y la dirección ceden lo justo (el nombre puede bajar de renglón). */
+@container contenido (min-width: 529px) and (max-width: 620px) {
+  .ui-organizaciones__tabla__org {
+    width: 23%;
+  }
+  .ui-organizaciones__tabla__direccion {
+    width: 23%;
+  }
+  .ui-organizaciones__tabla__telefono {
+    width: 15%;
+  }
+  .ui-organizaciones__tabla__estado {
+    width: 13%;
+  }
+  .ui-organizaciones__tabla__alta {
+    width: 16%;
+  }
+  .ui-organizaciones__tabla__accion {
+    width: 44px;
   }
 }
 
@@ -5770,6 +6283,13 @@ button.ui-menuitem:not(:disabled):hover svg {
   color: var(--sidebar-text-muted);
   font-variant-numeric: tabular-nums;
 }
+/* En ventanas bajas (1280 × 720, 1366 × 768) la versión no cabe bajo la tarjeta del usuario: se
+   omite para que la tarjeta quepa sin deslizar el menú. */
+@media (min-width: 901px) and (max-height: 820px) {
+  .ui-version {
+    display: none;
+  }
+}
 
 /* Mientras se descarga una sección (carga diferida) */
 .ui-cargando-seccion {
@@ -6548,6 +7068,15 @@ button.ui-link.ui-marca__quitar { color: var(--text-muted); }
   border-bottom: 1px solid #d6dbd5;
 }
 .ui-org-hoja__barras span { flex: 1; border-radius: 3px 3px 0 0; background: var(--marca); opacity: 0.85; }
+/* En la columna angosta la hoja de muestra es más baja: se compacta y se quitan las dos líneas
+   del pie para que las barras no queden cortadas. */
+@container contenido (max-width: 1000px) {
+  .ui-org-hoja__papel { gap: 6px; padding: 6% 7%; }
+  .ui-org-hoja__barras + .ui-org-hoja__linea,
+  .ui-org-hoja__barras + .ui-org-hoja__linea + .ui-org-hoja__linea {
+    display: none;
+  }
+}
 .ui-org-marca__datos {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -6630,22 +7159,102 @@ button.ui-link.ui-marca__quitar { color: var(--text-muted); }
 
 /* Núcleos */
 .ui-nucleos__tabla { min-width: 0; }
+/* La tarjeta recorta su contenido: la tabla ya tiene scroll interno y no debe sumar su alto al
+   scroll de la página. */
+.nc-card:has(.ui-nucleos__tabla) {
+  overflow: hidden;
+  contain: paint;
+}
 .ui-nucleos__tabla .nc-table { table-layout: fixed; }
-.ui-nucleos__tabla .nc-table th:nth-child(1) { width: 25%; }
-.ui-nucleos__tabla .nc-table th:nth-child(2) { width: 18%; }
-.ui-nucleos__tabla .nc-table th:nth-child(3) { width: 21%; }
-.ui-nucleos__tabla .nc-table th:nth-child(4) { width: 20%; }
-.ui-nucleos__tabla .nc-table th:nth-child(5) { width: 16%; }
+.ui-nucleos__tabla .nc-table th.ui-nucleos-col--dispositivo { width: 22%; }
+.ui-nucleos__tabla .nc-table th.ui-nucleos-col--area { width: 20%; }
+.ui-nucleos__tabla .nc-table th.ui-nucleos-col--operador { width: 23%; }
+.ui-nucleos__tabla .nc-table th.ui-nucleos-col--esp { width: 19%; }
+.ui-nucleos__tabla .nc-table th.ui-nucleos-col--estado { width: 16%; }
 .ui-nucleos__tabla .ui-desplegable,
 .ui-nucleos__tabla .ui-desplegable__caja,
 .ui-nucleos__tabla .ui-desplegable__boton { width: 100%; min-width: 0; }
 .ui-nucleos__tabla .ui-desplegable__boton { gap: 6px; padding-inline: 12px 10px; }
 .ui-nucleos__tabla .ui-desplegable__boton .nc-select__chev { width: 15px; height: 15px; }
 .ui-nucleos__tabla .ui-desplegable__valor { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* En la tabla, los dos últimos renglones abren el selector hacia arriba: la fila puede quedar al
+   final de la ventana y la lista se saldría por abajo (el alto de la página no crece con una capa
+   absoluta). Las primeras filas abren hacia abajo, donde sí hay espacio. */
+.ui-nucleos__tabla tbody tr:nth-last-child(-n + 2) .ui-desplegable__lista {
+  top: auto;
+  bottom: calc(100% + 6px);
+  transform-origin: bottom center;
+}
+/* En el celular la tabla es una lista de tarjetas y la primera también puede quedar al final de
+   la ventana: ahí todos los selectores abren hacia abajo, como en el resto de la página, y la
+   página se desplaza para mostrar la lista (no se abre hacia arriba bajo el encabezado). */
+@container contenido (max-width: 528px) {
+  /* En las tarjetas la lista abre hacia abajo y participa del flujo: la tarjeta y la página
+     crecen, así que se puede desplazar hasta verla completa aunque quede al final. */
+  .ui-nucleos__tabla tbody tr .ui-desplegable__lista {
+    position: static;
+    margin-top: 6px;
+    max-height: none;
+    transform-origin: top center;
+  }
+}
 .ui-nucleos__tabla .nc-table td { padding-inline: 6px; }
 .ui-nucleos__tabla .nc-badge { padding-inline: 6px; gap: 3px; font-size: 11px; }
 .ui-nucleos__esp { display: flex; align-items: center; gap: 2px; flex-wrap: nowrap; }
+.ui-nucleos__esp-chip {
+  display: inline-flex;
+  min-width: 0;
+}
+/* 529–1000: los selectores de Núcleos se compactan una sola vez; la X de ESP puede bajar de
+   renglón y «Marcar ESP» queda con su ícono. */
+@container contenido (min-width: 529px) and (max-width: 1000px) {
+  .ui-nucleos__tabla .ui-desplegable__boton {
+    gap: 4px;
+    padding-inline: 8px 6px;
+  }
+  .ui-nucleos__esp {
+    flex-wrap: wrap;
+    row-gap: 2px;
+  }
+  .ui-nucleos__marcar {
+    width: 32px;
+    min-width: 32px;
+    height: 32px;
+    padding: 0;
+    justify-content: center;
+  }
+  .ui-nucleos__marcar > span {
+    display: none;
+  }
+}
 
+/* 529–620 de contenido: la tabla se queda con ESP y Estado en ícono y da ancho a dispositivo,
+   área y operador; el texto completo sigue en title/aria-label y la acción de quitar ESP baja. */
+@container contenido (min-width: 529px) and (max-width: 620px) {
+  .ui-nucleos__tabla .nc-table th.ui-nucleos-col--dispositivo { width: 28%; }
+  .ui-nucleos__tabla .nc-table th.ui-nucleos-col--area { width: 20%; }
+  .ui-nucleos__tabla .nc-table th.ui-nucleos-col--operador { width: 26%; }
+  .ui-nucleos__tabla .nc-table th.ui-nucleos-col--esp { width: 11%; }
+  .ui-nucleos__tabla .nc-table th.ui-nucleos-col--estado { width: 15%; }
+  .ui-nucleos__tabla .nc-table th {
+    white-space: normal;
+  }
+  .ui-nucleos__esp-texto,
+  .ui-nucleos__estado-texto {
+    display: none;
+  }
+}
+
+/* 621–1000 de contenido: reparto de columnas de Núcleos (dispositivo 23 %, área 17 %,
+   operador 23 %, ESP 19 %, estado 18 %) para que área y operador quepan; la X y «Marcar ESP»
+   ya se resuelven en el bloque 529–1000. */
+@container contenido (min-width: 621px) and (max-width: 1000px) {
+  .ui-nucleos__tabla .nc-table th.ui-nucleos-col--dispositivo { width: 23%; }
+  .ui-nucleos__tabla .nc-table th.ui-nucleos-col--area { width: 17%; }
+  .ui-nucleos__tabla .nc-table th.ui-nucleos-col--operador { width: 23%; }
+  .ui-nucleos__tabla .nc-table th.ui-nucleos-col--esp { width: 19%; }
+  .ui-nucleos__tabla .nc-table th.ui-nucleos-col--estado { width: 18%; }
+}
 
 @container contenido (max-width: 1050px) {
   .ui-org-empresa { grid-template-columns: minmax(0, 1fr) minmax(260px, 0.9fr); }
@@ -7586,6 +8195,111 @@ button.ui-link.ui-marca__quitar { color: var(--text-muted); }
     grid-row: auto;
   }
 }
+
+/* Con poco alto en la columna del chat: se oculta el subtítulo y se reducen mascota y título
+   para que el cuerpo no haga scroll; a 640 de alto se reducen más la mascota y el título y se
+   oculta el texto de las sugerencias. La tira de lecturas se conserva. */
+@container chat (max-height: 700px) {
+  .ui-ia-inicio__cuerpo {
+    gap: 6px;
+  }
+  .ui-ia-inicio__cuerpo > p {
+    display: none;
+  }
+  .ui-ia-inicio .ui-ia-marca--grande {
+    width: 32px;
+    height: 32px;
+  }
+  .ui-ia-inicio h2 {
+    margin-top: 4px;
+    font-size: 22px;
+  }
+}
+
+/* La tira de lecturas se compacta cuando la columna es angosta o falta alto (1280×720). */
+@container chat (max-width: 620px) or (max-height: 700px) {
+  .ui-ia-resumen {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin-top: 4px;
+  }
+  .ui-ia-resumen__tarjeta {
+    gap: 6px;
+    padding: 8px 10px;
+    border-radius: 12px;
+  }
+  .ui-ia-resumen__cabecera,
+  .ui-ia-resumen__panel {
+    display: none;
+  }
+  .ui-ia-resumen__variables {
+    display: flex;
+    gap: 4px;
+  }
+  .ui-ia-resumen__dato {
+    flex: 1;
+    flex-direction: row;
+    align-items: center;
+    gap: 4px;
+    min-width: 0;
+    padding: 4px 6px;
+    border-radius: 8px;
+  }
+  .ui-ia-resumen__dato-icono {
+    width: 18px;
+    height: 18px;
+  }
+  .ui-ia-resumen__dato-icono svg {
+    width: 12px;
+    height: 12px;
+  }
+  .ui-ia-resumen__dato-nombre,
+  .ui-ia-resumen__hora {
+    display: none;
+  }
+  .ui-ia-resumen__dato-texto strong {
+    font-size: 12px;
+    line-height: 16px;
+  }
+  .ui-ia-resumen__dato-texto strong small {
+    font-size: 10px;
+  }
+  .ui-ia-resumen__vacio {
+    font-size: 11px;
+  }
+}
+
+/* En la columna de 561–620 px (1100×900) los dos estados del resumen se muestran en una
+   tira compacta: no se ocultan y el inicio sigue sin scroll. */
+@container chat (min-width: 561px) and (max-width: 620px) and (min-height: 800px) {
+  .ui-ia-resumen__panel {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 8px;
+    border: 0;
+    border-radius: 8px;
+  }
+  .ui-ia-resumen__panel .ui-ia-resumen__panel-texto small {
+    display: none;
+  }
+  .ui-ia-resumen__panel .ui-ia-resumen__panel-texto {
+    flex-direction: row;
+    align-items: center;
+    gap: 4px;
+  }
+  .ui-ia-resumen__panel .ui-ia-resumen__panel-texto strong {
+    font-size: 12px;
+    line-height: 16px;
+  }
+  .ui-ia-resumen__panel .ui-ia-resumen__icono {
+    width: 18px;
+    height: 18px;
+  }
+}
+
 @container chat (max-width: 330px) {
   .ui-ia-resumen {
     grid-template-columns: minmax(0, 1fr);
@@ -7603,10 +8317,119 @@ button.ui-link.ui-marca__quitar { color: var(--text-muted); }
   .ui-ia-inicio { padding: 14px 24px; gap: 6px; }
   .ui-ia-inicio .ui-ia-marca--grande { width: 44px; height: 44px; }
   .ui-ia-inicio h2 { margin-top: 6px; font-size: 28px; }
-  .ui-ia-inicio > p { font-size: 15px; }
-  .ui-ia-inicio__compositor { margin-top: 10px; }
-  .ui-ia-sugerencias { margin-top: 8px; }
-  .ui-ia-sugerencias button { padding: 10px 12px; }
+  .ui-ia-inicio > p,
+  .ui-ia-inicio__cuerpo > p { font-size: 15px; }
+}
+
+/* En una columna angosta y alta (412×900) el bloque del inicio se centra entero: el espacio
+   sobrante queda arriba y abajo, y la tira de lecturas sigue pegada a las sugerencias. La marca
+   y el título usan su tamaño grande porque hay alto de sobra. */
+@container chat (max-width: 560px) and (min-height: 701px) {
+  .ui-ia-inicio {
+    justify-content: center;
+  }
+  .ui-ia-inicio__cuerpo {
+    flex: 0 1 auto;
+  }
+  .ui-ia-inicio .ui-ia-marca--grande {
+    width: 48px;
+    height: 48px;
+  }
+  .ui-ia-inicio h2 {
+    margin-top: 8px;
+    font-size: 28px;
+  }
+  .ui-ia-inicio__cuerpo > p {
+    font-size: 15px;
+  }
+}
+
+@container chat (max-height: 620px) {
+  .ui-ia-inicio .ui-ia-marca--grande {
+    width: 28px;
+    height: 28px;
+  }
+  .ui-ia-inicio h2 {
+    font-size: 20px;
+  }
+  .ui-ia-sugerencias button > span:not(.ui-ia-sugerencias__icono) {
+    display: none;
+  }
+  .ui-ia-sugerencias button {
+    padding: 8px 10px;
+  }
+}
+
+/* Escritorio: las cuatro sugerencias se ven completas en una rejilla, sin scroll horizontal ni
+   vertical. Con el chat bajo se compactan y, si mide ≤700, se oculta la descripción (el texto
+   completo sigue en el title y el nombre accesible); en la columna angosta y alta van en 2×2. */
+@media (min-width: 901px) {
+  .ui-ia-sugerencias {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    overflow: visible;
+  }
+  .ui-ia-sugerencias button {
+    flex: none;
+    min-width: 0;
+  }
+  @container chat (max-height: 820px) {
+    .ui-ia-sugerencias__icono {
+      width: 24px;
+      height: 24px;
+      margin-bottom: 0;
+    }
+    .ui-ia-sugerencias button {
+      gap: 4px;
+      padding: 8px 9px;
+      font-size: 12px;
+      line-height: 1.3;
+    }
+    .ui-ia-sugerencias strong {
+      font-size: 13px;
+      line-height: 1.25;
+    }
+  }
+  /* Solo con el chat muy bajo se quita la descripción: en 900 de alto cabe completa. */
+  @container chat (max-height: 700px) {
+    .ui-ia-sugerencias button > span:not(.ui-ia-sugerencias__icono) {
+      display: none;
+    }
+  }
+  /* En la columna más angosta las cuatro tarjetas van en un renglón; sin descripción y con
+     la letra un punto menor para que «pendientes» quepa dentro. */
+  @container chat (max-width: 420px) {
+    .ui-ia-sugerencias button {
+      padding-inline: 6px;
+    }
+    .ui-ia-sugerencias strong {
+      font-size: 12px;
+    }
+    .ui-ia-sugerencias button > span:not(.ui-ia-sugerencias__icono) {
+      display: none;
+    }
+  }
+  /* En la columna angosta y alta, dos columnas legibles en vez de cuatro tiras. */
+  @container chat (min-width: 421px) and (max-width: 560px) and (min-height: 780px) {
+    .ui-ia-sugerencias {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .ui-ia-sugerencias__icono {
+      width: 28px;
+      height: 28px;
+      margin-bottom: 2px;
+    }
+    .ui-ia-sugerencias button {
+      gap: 6px;
+      padding: 10px 12px;
+      font-size: 13px;
+      line-height: 1.35;
+    }
+    .ui-ia-sugerencias strong {
+      font-size: 14px;
+      line-height: 1.3;
+    }
+  }
 }
 
 /* Etapa 9.6 · Fuente de la respuesta y acción «Ver en Histórico». */
@@ -7768,6 +8591,21 @@ button.ui-link.ui-marca__quitar { color: var(--text-muted); }
 .ui-ia-alerta__acciones button:hover {
   border-color: var(--accent-secondary);
 }
+/* En la columna angosta del chat el distintivo, el texto y los botones no caben en un renglón:
+   el texto ocupa el ancho libre y Atender/Descartar bajan a su propio renglón. */
+@container chat (max-width: 560px) {
+  .ui-ia-alerta {
+    flex-wrap: wrap;
+    align-items: flex-start;
+  }
+  .ui-ia-alerta__texto {
+    flex: 1 1 calc(100% - 90px);
+  }
+  .ui-ia-alerta__acciones {
+    flex: 1 1 100%;
+    justify-content: flex-end;
+  }
+}
 .ui-ia-resolver {
   display: flex;
   flex-direction: column;
@@ -7816,10 +8654,11 @@ button.ui-link.ui-marca__quitar { color: var(--text-muted); }
   font-weight: 600;
   cursor: pointer;
 }
+/* Mismo verde y texto oscuro que el botón principal: el blanco sobre --accent-secondary no llegaba a 4.5:1. */
 .ui-ia-resolver__confirmar {
-  border-color: var(--accent-secondary) !important;
-  background: var(--accent-secondary) !important;
-  color: #fff !important;
+  border-color: var(--accent) !important;
+  background: var(--accent) !important;
+  color: var(--accent-contrast) !important;
 }
 
 /* Etapa 9 · corrección 2: disponibilidad legible en tarjetas de 4 columnas o menos. */
@@ -7962,8 +8801,8 @@ button.ui-link.ui-marca__quitar { color: var(--text-muted); }
 }
 .ui-zoom--flotante {
   position: absolute;
-  right: 12px;
-  bottom: 12px;
+  right: var(--space-3);
+  bottom: var(--space-3);
   z-index: 4;
   background: var(--surface);
   border-color: var(--border);
@@ -7977,6 +8816,13 @@ button.ui-link.ui-marca__quitar { color: var(--text-muted); }
 
 @media (max-width: 900px) {
   .ui-reportes.is-vista .ui-visor-control { flex: 1; min-height: 320px; }
+  /* En el celular la vista ocupa la página completa: el control queda fijo en la esquina para
+     poder ajustar la hoja sin bajar hasta el final del reporte. */
+  .ui-reportes.is-vista .ui-zoom--flotante {
+    position: fixed;
+    right: var(--space-3);
+    bottom: calc(var(--space-3) + env(safe-area-inset-bottom));
+  }
 }
 
 /* Reportes · vista y barra unificadas (un solo bloque; sustituye las capas de las etapas 8–11).
@@ -8084,6 +8930,22 @@ button.ui-link.ui-marca__quitar { color: var(--text-muted); }
   .ui-reportes__barra .nc-iconbtn {
     width: 36px;
     height: 36px;
+  }
+
+  /* El nombre del formato no se recorta: primero se oculta «Versión N» y, si aun así no cabe, el
+     selector queda solo con su ícono. El botón conserva el nombre completo en aria-label y title.
+   */
+  @container barra-reporte (max-width: 560px) {
+    .ui-reportes__barra-formato .ui-reportes__marca-formato { display: none; }
+  }
+  @container barra-reporte (max-width: 490px) {
+    .ui-reportes__barra .ui-reportes__barra-formato .ui-desplegable__valor { display: none; }
+    .ui-reportes__barra .ui-reportes__barra-formato .ui-desplegable,
+    .ui-reportes__barra.is-apretada .ui-reportes__barra-formato > .ui-desplegable,
+    .ui-reportes__barra.is-angosta .ui-reportes__barra-formato > .ui-desplegable,
+    .ui-reportes__barra.is-minima .ui-reportes__barra-formato > .ui-desplegable {
+      min-width: 0;
+    }
   }
 }
 
@@ -8365,6 +9227,20 @@ button.ui-link.ui-marca__quitar { color: var(--text-muted); }
 /* Los íconos solo se usan cuando las pestañas se compactan a íconos en el celular. */
 .ui-alertas__tabs .nc-tab > svg {
   display: none;
+}
+/* En la tarjeta de la lista angosta (columna de una laptop chica o un celular de 360) el CSV se
+   queda solo con su ícono: así las pestañas conservan su contador sin pasar bajo el botón. */
+@container alertas (max-width: 325px) {
+  .ui-alertas__filtros .ui-alertas__csv {
+    min-width: 0;
+    width: 36px;
+    gap: 0;
+    padding: 0;
+    justify-content: center;
+  }
+  .ui-alertas__filtros .ui-alertas__csv > span {
+    display: none;
+  }
 }
 @container contenido (max-width: 1000px) {
   .ui-alertas__tabs {

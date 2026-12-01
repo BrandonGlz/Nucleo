@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { Avatar, Button, Icon, Input, Logo } from '../../design-system/componentes/index.js'
-import nicoAsoma from '../../assets/nico/nico-asoma.webp'
+import { NicoAsoma } from './NicoAsoma'
 import { useSesion } from '../../context/SesionContext'
 import { inicioDe } from '../index'
 import { cuentasDemo, PASSWORD_DEMO } from '../../services/auth'
@@ -113,9 +113,7 @@ export function AccesoPage() {
   return (
     <div className="acceso">
       {/* Anillo centrado en el borde del panel; Nico se asoma desde detrás del panel */}
-      <div className="acceso__anillo" aria-hidden="true">
-        <img className="acceso__nico" src={nicoAsoma} alt="" />
-      </div>
+      <NicoAsoma />
       <div className="acceso__lema">
         <Logo size={48} inverse />
         <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
@@ -125,7 +123,7 @@ export function AccesoPage() {
           <h2>Temperatura, humedad y calidad del aire, claras y bajo control.</h2>
         </div>
       </div>
-      <div className="acceso__panel">
+      <main className="acceso__panel">
         <form className="acceso__form" onSubmit={enviar} noValidate>
           <span className="acceso__logo-movil">
             <Logo size={40} />
@@ -142,6 +140,7 @@ export function AccesoPage() {
             <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
               <Input
                 label="Código"
+                name="codigo"
                 icon="shield-check"
                 inputMode="numeric"
                 autoComplete="one-time-code"
@@ -159,6 +158,7 @@ export function AccesoPage() {
           <div style={{ display: pideCodigo ? 'none' : 'flex', flexDirection: 'column', gap: 20 }}>
             <Input
               label="Correo"
+              name="correo"
               type="email"
               icon="mail"
               autoComplete="username"
@@ -167,6 +167,7 @@ export function AccesoPage() {
             />
             <Input
               label="Contraseña"
+              name="password"
               type="password"
               icon="lock"
               autoComplete="current-password"
@@ -186,7 +187,7 @@ export function AccesoPage() {
           <p style={{ margin: 0, fontSize: 14, lineHeight: '22px', color: 'var(--text-muted)' }}>
             ¿Necesitas acceso?{' '}
             <Link to="/solicitar-acceso" style={{ fontWeight: 600 }}>
-              Solicítalo al administrador
+              Solicita una cuenta
             </Link>
           </p>
           <div className="acceso__app">
@@ -203,7 +204,7 @@ export function AccesoPage() {
           <CuentasDemo entrar={entrarDemo} enviando={enviando} />
         </form>
         <span className="acceso__pie">Núcleo · Monitoreo ambiental</span>
-      </div>
+      </main>
     </div>
   )
 }

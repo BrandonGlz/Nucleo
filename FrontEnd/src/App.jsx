@@ -14,7 +14,7 @@ function Protegida({ modulo, children }) {
   if (!usuario) return <Navigate to="/acceso" replace state={{ desde: `${location.pathname}${location.search}` }} />
   const pendiente = segundoFactorPendiente || usuario.debe_cambiar_password
   if (pendiente && modulo && modulo.ruta !== '/perfil') return <Navigate to="/perfil" replace />
-  if (modulo && !puedeVer(modulo, rol)) return <Navigate to={inicioDe(rol)} replace />
+  if (modulo && !puedeVer(modulo, rol, usuario)) return <Navigate to={inicioDe(rol)} replace />
   return children
 }
 

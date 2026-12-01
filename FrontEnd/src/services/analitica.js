@@ -1,8 +1,12 @@
 import { ANALITICA_CONSULTA, ANALITICA_CONSULTA_CSV, ANALITICA_HALLAZGOS, TABLEROS_ANALITICA, TABLERO_ANALITICA, TABLERO_ENVIAR, TABLERO_DESTINATARIOS, TABLERO_ENVIOS, TABLERO_PREDETERMINAR, TABLERO_RESTAURAR, TABLERO_RESTAURAR_ARCHIVO, TABLERO_VERSIONES } from '../api'
 import { API_BASE_URL, OPCIONES_SESION, apiRequest } from './api/client'
-import { USAR_MOCKS, pedir } from './config'
+import { pedir } from './config'
 import * as mock from './mock/analitica'
 import { guardarArchivo } from './seguridad'
+
+// Constante local (no importada de config): así el build la resuelve al podar y no incluye
+// services/mock cuando VITE_USE_MOCKS no es true.
+const USAR_MOCKS = import.meta.env.VITE_USE_MOCKS === 'true'
 
 // Tableros de Analítica: plantillas del sistema y tableros activos de la organización.
 export async function tableros({ archivados = false } = {}) {

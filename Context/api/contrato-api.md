@@ -90,7 +90,7 @@ lleva a Mi perfil y la app pide configurarla en la web.
 ### Solicitud de acceso
 
 Una persona sin cuenta pide entrar a su organización y área desde la pantalla de acceso de la web
-(`/solicitar-acceso`) o de la app («Solicita tu acceso»). Nico avisa por correo a los ADMIN de esa
+(`/solicitar-acceso`) o de la app, con el enlace «Solicita una cuenta». Nico avisa por correo a los ADMIN de esa
 organización (si no tiene, a los administradores de plataforma) con el enlace a
 `/solicitudes/<num>` de la web, y al aprobarla crea la cuenta con contraseña temporal.
 

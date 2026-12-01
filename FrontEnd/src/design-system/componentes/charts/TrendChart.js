@@ -157,6 +157,15 @@ function TrendChartSimple(p) {
     }
     tipTop = evitarEtiquetas(Math.min(tipTop, H - tAlto), tAlto, H, franjas);
   }
+  // Posición horizontal acotada al ancho actual: en gráficas angostas (o tras achicar la ventana sin
+  // recargar) el recuadro nunca sale por los lados.
+  var tipX0 = tipLeft ? tipX - 12 : tipX + 12;
+  if (verTip && tamTip[0]) {
+    var anchoTip = tamTip[0][0];
+    var izq = tipLeft ? tipX0 - anchoTip : tipX0;
+    izq = Math.max(0, Math.min(izq, W - anchoTip));
+    tipX0 = tipLeft ? izq + anchoTip : izq;
+  }
   return h('div', {
     ref: ref,
     className: cx('nc-trend', p.className),
@@ -340,7 +349,7 @@ function TrendChartSimple(p) {
     ref: tipEl[1],
     className: 'nc-tooltip',
     style: {
-      left: tipLeft ? tipX - 12 : tipX + 12,
+      left: tipX0,
       top: tipTop,
       transform: tipLeft ? 'translateX(-100%)' : 'none'
     }

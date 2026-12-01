@@ -76,7 +76,7 @@ function Formulario({ inicial, guardado, avisar }) {
       <Card title="Verificación en dos pasos obligatoria" subtitle="Quien tenga uno de estos roles debe configurarla antes de usar Núcleo.">
         <ul className="ui-admin-roles">
           {ROLES.map((r) => (
-            <li key={r}>
+            <li key={r} className={r === 'ADMINPLAT' || r === 'ADMIN' ? 'ui-admin-roles__ancho' : undefined}>
               <Toggle label={ROL[r]} checked={f.roles_2fa_obligatorio.includes(r)} onChange={() => alternarRol(r)} />
             </li>
           ))}

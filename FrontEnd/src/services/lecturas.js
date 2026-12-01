@@ -1,7 +1,11 @@
 import { LECTURAS, LECTURAS_SERIE } from '../api'
 import { pagina } from '../utils/convertir'
-import { USAR_MOCKS, pedir } from './config'
+import { pedir } from './config'
 import * as mock from './mock/handlers'
+
+// Constante local (no importada de config): así el build la resuelve al podar y no incluye
+// services/mock cuando VITE_USE_MOCKS no es true.
+const USAR_MOCKS = import.meta.env.VITE_USE_MOCKS === 'true'
 
 // Rango de cada periodo de las gráficas: «hoy» son las últimas 24 horas.
 const PERIODOS = { hoy: [1, 'hora'], 7: [7, 'hora'], 30: [30, 'dia'] }

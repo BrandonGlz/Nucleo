@@ -39,7 +39,8 @@ export const modulos = [
   { ruta: '/reportes', titulo: 'Reportes', Pagina: ReportesPage, seccion: 'Análisis', icono: 'file-text', roles: ['ADMIN', 'SUPER', 'ANALISTA'] },
   { ruta: '/analitica', titulo: 'Analítica', Pagina: AnaliticaPage, seccion: 'Análisis', icono: 'layout-dashboard', roles: ['ADMIN', 'SUPER', 'ANALISTA'] },
   { ruta: '/analitica/:nombre', titulo: 'Analítica', Pagina: ResolverEnlace, roles: ['ADMIN', 'SUPER', 'ANALISTA'] },
-  { ruta: '/agente', titulo: 'Nico AI', Pagina: AgentePage, seccion: 'Análisis', icono: 'sparkles' },
+  // El operador solo si tiene acceso_agente (lo mismo exige la API y la app con puedeUsarAgente).
+  { ruta: '/agente', titulo: 'Nico AI', Pagina: AgentePage, seccion: 'Análisis', icono: 'sparkles', permiso: (u) => u?.rol !== 'OPER' || !!u?.acceso_agente },
   { ruta: '/umbrales', titulo: 'Umbrales', Pagina: UmbralesPage, seccion: 'Configuración', icono: 'sliders-horizontal' },
   { ruta: '/umbrales/:nombre', titulo: 'Umbrales', Pagina: ResolverEnlace },
   { ruta: '/usuarios', titulo: 'Usuarios', Pagina: UsuariosPage, seccion: 'Configuración', icono: 'users', roles: ['ADMIN', 'SUPER'] },
@@ -52,7 +53,9 @@ export const modulos = [
   { ruta: '/notificaciones', titulo: 'Notificaciones', Pagina: NotificacionesPage },
 ]
 
-export const puedeVer = (m, rol) => (m.roles ? m.roles.includes(rol) : rol !== 'ADMINPLAT')
+// `permiso(usuario)`: regla extra del módulo además del rol.
+export const puedeVer = (m, rol, usuario) =>
+  (m.roles ? m.roles.includes(rol) : rol !== 'ADMINPLAT') && (!m.permiso || m.permiso(usuario))
 // Pantalla de inicio de cada rol al entrar.
 export const inicioDe = (rol) => (rol === 'ADMINPLAT' ? '/organizaciones' : '/panel')
 

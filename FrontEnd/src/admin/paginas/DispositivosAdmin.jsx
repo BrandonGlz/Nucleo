@@ -163,25 +163,34 @@ export default function DispositivosAdmin() {
       {estado === 'listo' && equipos.length > 0 && (
         <Card className="nc-grow">
           <div className="nc-table-wrap nc-scroll">
-            <table className="nc-table ui-tabla-tarjetas">
+            <table className="nc-table ui-tabla-tarjetas ui-admin-tabla ui-admin-tabla--dispositivos">
               <thead>
                 <tr>
-                  <th>Equipo</th>
-                  <th>Organización</th>
-                  <th>Estado</th>
-                  <th>En línea</th>
-                  <th>Batería</th>
-                  <th>Última conexión</th>
-                  <th>OTA</th>
-                  <th />
+                  <th className="ui-admin-col--equipo">Equipo</th>
+                  <th className="ui-admin-col--org">Organización</th>
+                  <th className="ui-admin-col--estado">Estado</th>
+                  <th className="ui-admin-col--linea">En línea</th>
+                  <th className="ui-admin-col--bateria">Batería</th>
+                  <th className="ui-admin-col--conexion">Última conexión</th>
+                  <th className="ui-admin-col--ota">OTA</th>
+                  <th className="ui-admin-col--accion" />
                 </tr>
               </thead>
               <tbody>
                 {equipos.map((d) => {
                   const est = ESTADO_EQUIPO[d.estado] ?? { label: d.estado, tone: 'neutral' }
+                  const ultima = d.ultima_conexion ? haceCuanto(d.ultima_conexion) : 'Nunca'
+                  const tituloConexion = [
+                    d.ultimo_arranque ? `Último arranque: ${fecha(d.ultimo_arranque)}` : null,
+                    `Última conexión: ${ultima}`,
+                  ].filter(Boolean).join(' · ')
                   return (
                     <tr key={d.num}>
-                      <td style={{ paddingTop: 12, paddingBottom: 12 }}>
+                      <td
+                        style={{ paddingTop: 12, paddingBottom: 12 }}
+                        className="ui-admin-col--equipo"
+                        title={[d.nombre, d.codigo_mqtt, `cada ${d.intervalo_muestreo_seg} s`].filter(Boolean).join(' · ')}
+                      >
                         <div className="nc-table__device">
                           <div>
                             <strong>{d.nombre}</strong>
@@ -191,28 +200,28 @@ export default function DispositivosAdmin() {
                           </div>
                         </div>
                       </td>
-                      <td>
+                      <td className="ui-admin-col--org" title={[d.organizacion?.nombre ?? '—', d.area?.nombre ?? '—'].join(' · ')}>
                         <div className="ui-titulo-fila">
                           <strong className="ui-admin-celda">{d.organizacion?.nombre ?? '—'}</strong>
                           <span>{d.area?.nombre ?? '—'}</span>
                         </div>
                       </td>
-                      <td>
+                      <td className="ui-admin-col--estado">
                         <Badge tone={est.tone} dot>
                           {est.label}
                         </Badge>
                       </td>
-                      <td>
+                      <td className="ui-admin-col--linea">
                         <span className={`ui-admin-enlinea${d.en_linea ? ' is-si' : ''}`}>
                           <i />
                           {d.en_linea ? 'Sí' : 'No'}
                         </span>
                       </td>
-                      <td>{d.nivel_bateria == null ? <span className="ui-muted">—</span> : <Battery level={d.nivel_bateria} />}</td>
-                      <td title={d.ultimo_arranque ? `Último arranque: ${fecha(d.ultimo_arranque)}` : undefined}>
-                        {d.ultima_conexion ? haceCuanto(d.ultima_conexion) : 'Nunca'}
+                      <td className="ui-admin-col--bateria">{d.nivel_bateria == null ? <span className="ui-muted">—</span> : <Battery level={d.nivel_bateria} />}</td>
+                      <td title={tituloConexion} className="ui-admin-col--conexion">
+                        {ultima}
                       </td>
-                      <td>
+                      <td className="ui-admin-col--ota">
                         {otaTodos || d.recibe_ota ? (
                           <Badge tone="success" icon="cloud-download">
                             {d.recibe_ota ? 'Sí' : 'Todos'}
@@ -221,7 +230,7 @@ export default function DispositivosAdmin() {
                           <span className="ui-muted">No</span>
                         )}
                       </td>
-                      <td style={{ textAlign: 'right' }}>
+                      <td style={{ textAlign: 'right' }} className="ui-admin-col--accion">
                         <MenuAcciones label={`Opciones de ${d.nombre}`} items={acciones(d)} />
                       </td>
                     </tr>

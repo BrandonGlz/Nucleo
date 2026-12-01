@@ -88,6 +88,11 @@ cuyo agente ese usuario puede usar ahora); la web y la app solo leen esos datos.
 pruebas el punto de estado sigue gris (es el estado del ESP) y se muestra el aviso discreto
 «ESP32 sin conexión · modo de pruebas del administrador».
 
+El operador sin `acceso_agente` no ve Nico AI: la API lo rechaza y la web lo quita del menú y de
+las rutas (`permiso` del módulo `/agente` en `features/index.js`), igual que la app. En la web,
+el inicio del chat muestra las cuatro sugerencias completas en una rejilla, sin scroll (en una
+columna angosta y alta, en 2×2).
+
 ### Alcance por área u organización
 
 Además del dispositivo, el chat (web y app) tiene un solo selector de alcance: **Dispositivo**,
@@ -137,12 +142,12 @@ cambiar código. Es la misma web compilada: `main.jsx` abre `src/consola/` cuand
 - **Chat**: el mismo Nico eligiendo empresa, área y dispositivo; siempre abre con el del ESP físico
   (NC-0501). Responde como administrador de esa empresa (copia en memoria del superusuario, nunca se
   guarda) y el registro queda a su nombre.
-- **Banco de respuestas**: «Incluidas en Nico» muestra lo que ya trae en código (explicaciones de
+- **Banco de respuestas** (en el menú, «Respuestas»): «Incluidas en Nico» muestra lo que ya trae en código (explicaciones de
   `banco_memoria.json`, charla de `social.py`, capacidades por rol y consultas con datos) y se puede
   personalizar. «Personalizadas»: respuestas *fijas* (tema `FIJA`: se devuelven tal cual y ganan a la
   charla y a las reglas), *rutas* (`RUTA`: responder como si hubieran hecho otra pregunta) y las
   aprendidas de las respuestas útiles. Se crean para una empresa o para todas.
-- **Registro de preguntas**: lo que preguntan los usuarios, filtrado por cómo se resolvió, empresa y
+- **Registro de preguntas** (en el menú, «Preguntas»): lo que preguntan los usuarios, filtrado por cómo se resolvió, empresa y
   calificación; «Enseñar» crea la respuesta correcta en el banco y marca la pregunta como
   enseñada (`PreguntaAgente.ensenada` → la respuesta, y `fecha_ensenada`), aunque se haya
   reescrito al enseñarla, junto con las preguntas iguales (normalizadas) de la misma empresa que

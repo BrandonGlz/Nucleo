@@ -1,8 +1,12 @@
 import { DISPOSITIVOS } from '../api'
 import { tableros } from '../services/analitica'
-import { USAR_MOCKS, pedir } from '../services/config'
+import { pedir } from '../services/config'
 import * as mock from '../services/mock/handlers'
 import { pagina } from '../utils/convertir'
+
+// Constante local (no importada de config): así el build la resuelve al podar y no incluye
+// services/mock cuando VITE_USE_MOCKS no es true.
+const USAR_MOCKS = import.meta.env.VITE_USE_MOCKS === 'true'
 
 // Nombres legibles para las direcciones: «Núcleo A-01» → /dispositivos/nucleo-a-01. Nunca se usa el
 // número interno. Si dos objetos se llaman igual, el más nuevo lleva -2, -3…

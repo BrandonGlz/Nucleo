@@ -547,8 +547,12 @@ export function DetalleDispositivo() {
                   />
                 </div>
                 <div style={{ paddingTop: 24 }}>
-                  <Button disabled={intervalo == null || !!errorIntervalo} onClick={guardarIntervalo}>
-                    Guardar intervalo
+                  <Button
+                    aria-label="Guardar intervalo"
+                    disabled={intervalo == null || !!errorIntervalo}
+                    onClick={guardarIntervalo}
+                  >
+                    Guardar<span className="ui-intervalo__largo"> intervalo</span>
                   </Button>
                 </div>
               </div>

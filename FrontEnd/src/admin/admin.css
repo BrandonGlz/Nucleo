@@ -84,6 +84,14 @@
 .ui-admin-equipo > svg {
   color: var(--text-muted);
 }
+.ui-admin-equipo__texto {
+  flex: 1 1 0;
+  min-width: 0;
+  white-space: normal;
+}
+.ui-admin-tabla--sesiones .ui-admin-equipo .nc-badge {
+  flex: 0 0 100%;
+}
 .ui-admin-actual td {
   background: color-mix(in srgb, var(--accent) 6%, transparent);
 }
@@ -106,6 +114,346 @@
 .ui-admin-enlinea.is-si i {
   background: var(--success);
   box-shadow: 0 0 0 3px var(--success-soft);
+}
+
+/* Tablas de la consola en la columna angosta (≈1024 px): anchos fijos y textos con puntos
+   suspensivos para que todas las columnas queden a la vista; antes las últimas se salían de la
+   tarjeta y el encabezado se cortaba a media palabra. En el celular manda la tabla como tarjetas
+   (ui-tabla-tarjetas), así que estas reglas empiezan donde termina esa composición. */
+.ui-admin-tabla__org {
+  display: none;
+  overflow: hidden;
+  color: var(--text-muted);
+  font-size: 12px;
+  line-height: 16px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ui-admin-tabla .nc-table__device span.ui-admin-tabla__org {
+  display: none;
+}
+.ui-admin-tabla__sobre {
+  display: none;
+  color: var(--text-muted);
+  font-size: 12px;
+  line-height: 17px;
+}
+.ui-admin-tabla__ultima {
+  display: none;
+}
+/* La nota de la sesión actual puede ocupar dos renglones: si no, su texto largo ensancha la
+   tabla y la última columna se sale de la tarjeta a 1440. */
+.ui-admin-tabla--sesiones td.ui-admin-col--accion .ui-consola-cuenta {
+  display: inline-block;
+  max-width: 100%;
+  white-space: normal;
+  line-height: 16px;
+}
+.ui-admin-tabla .nc-table__device span.ui-admin-tabla__ultima {
+  display: none;
+}
+/* La compresión de columnas empieza en 621 px de contenido: en 529–620 la tabla usa su ancho
+   natural y se desplaza dentro de la tarjeta, en vez de cortar los textos en seco. */
+@container contenido (min-width: 621px) and (max-width: 1100px) {
+  .ui-admin-tabla {
+    table-layout: fixed;
+  }
+  .ui-admin-tabla th {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: normal;
+  }
+  .ui-admin-tabla td {
+    overflow: hidden;
+  }
+  .ui-admin-tabla--dispositivos td.ui-admin-col--conexion {
+    text-overflow: ellipsis;
+  }
+  /* Menos relleno lateral: las columnas de estado y batería necesitan el ancho para su distintivo. */
+  .ui-admin-tabla th,
+  .ui-admin-tabla td {
+    padding-inline: 6px;
+  }
+  .ui-admin-tabla .nc-table__device,
+  .ui-admin-tabla .nc-table__device > div {
+    min-width: 0;
+  }
+  .ui-admin-tabla .nc-table__device > div > strong,
+  .ui-admin-tabla .nc-table__device > div > span {
+    display: block;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .ui-admin-tabla .ui-titulo-fila > strong,
+  .ui-admin-tabla .ui-titulo-fila > span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  /* La organización va bajo el nombre; su columna deja ancho para el rol y el último acceso. */
+  .ui-admin-tabla--usuarios th.ui-admin-col--org,
+  .ui-admin-tabla--usuarios td.ui-admin-col--org {
+    display: none;
+  }
+  /* Rol reserva «Admin. plataforma» (el nombre completo va en el title de la celda); Estado,
+     «Bloqueado». Nombre y Último acceso recuperan el ancho que antes se llevaba el rol. */
+  .ui-admin-tabla--usuarios th.ui-admin-col--rol { width: 139px; }
+  .ui-admin-tabla--usuarios th.ui-admin-col--estado { width: 98px; }
+  .ui-admin-tabla--usuarios th.ui-admin-col--nombre { width: 205px; }
+  .ui-admin-tabla--usuarios th.ui-admin-col--dos-pasos { width: 8%; }
+  .ui-admin-tabla--usuarios th.ui-admin-col--ultimo { width: 116px; }
+  .ui-admin-tabla--usuarios th.ui-admin-col--accion { width: 44px; }
+  /* La segunda línea del último acceso («2 sesiones abiertas») entra con 11 px; la fecha
+     principal conserva su tamaño. */
+  .ui-admin-tabla--usuarios .ui-admin-col--ultimo .ui-titulo-fila span {
+    font-size: 11px;
+  }
+
+  /* Estado y OTA reservan «Mantenimiento»/«Sin conexión» y «Todos»; Organización y Última
+     conexión reservan su encabezado completo; Equipo cede con «…» y title. */
+  .ui-admin-tabla--dispositivos th.ui-admin-col--estado { width: 121px; }
+  .ui-admin-tabla--dispositivos th.ui-admin-col--org { width: 116px; }
+  .ui-admin-tabla--dispositivos th.ui-admin-col--conexion { width: 85px; }
+  .ui-admin-tabla--dispositivos th.ui-admin-col--ota { width: 74px; }
+  .ui-admin-tabla--dispositivos th.ui-admin-col--equipo { width: 21%; }
+  .ui-admin-tabla--dispositivos th.ui-admin-col--linea { width: 8%; }
+  .ui-admin-tabla--dispositivos th.ui-admin-col--bateria { width: 12%; }
+  .ui-admin-tabla--dispositivos th.ui-admin-col--accion { width: 8%; }
+
+  /* La fecha de apertura es secundaria frente al último uso: se quita para que la IP y el botón
+     de cerrar sesión queden a la vista. */
+  .ui-admin-tabla--sesiones th.ui-admin-col--abierta,
+  .ui-admin-tabla--sesiones td.ui-admin-col--abierta {
+    display: none;
+  }
+  .ui-admin-tabla--sesiones th.ui-admin-col--persona { width: 26%; }
+  .ui-admin-tabla--sesiones th.ui-admin-col--org { width: 18%; }
+  .ui-admin-tabla--sesiones th.ui-admin-col--equipo { width: 25%; }
+  .ui-admin-tabla--sesiones th.ui-admin-col--ip { width: 14%; }
+  .ui-admin-tabla--sesiones th.ui-admin-col--ultimo { width: 10%; }
+  .ui-admin-tabla--sesiones th.ui-admin-col--accion { width: 7%; }
+  /* En la columna del botón solo cabe el ícono: «Cerrar» pasa a solo ícono y la sesión actual
+     se reconoce por la fila resaltada y su distintivo. */
+  .ui-admin-tabla--sesiones td.ui-admin-col--accion .nc-btn > span,
+  .ui-admin-tabla--sesiones td.ui-admin-col--accion .ui-consola-cuenta {
+    display: none;
+  }
+
+  /* La organización va bajo la persona; su columna deja ancho para la fecha y el detalle. */
+  .ui-admin-tabla--auditoria th.ui-admin-col--org,
+  .ui-admin-tabla--auditoria td.ui-admin-col--org {
+    display: none;
+  }
+  /* Acción (el tipo de evento) reserva «Inicio de sesión fallido»; Detalle y Persona ceden. */
+  .ui-admin-tabla--auditoria th.ui-admin-col--fecha { width: 90px; }
+  .ui-admin-tabla--auditoria th.ui-admin-col--persona { width: 100px; }
+  .ui-admin-tabla--auditoria th.ui-admin-col--evento { width: 158px; }
+  .ui-admin-tabla--auditoria th.ui-admin-col--sobre { width: 80px; }
+  .ui-admin-tabla--auditoria th.ui-admin-col--detalle { width: 121px; }
+  .ui-admin-tabla--auditoria th.ui-admin-col--ip { width: 105px; }
+  .ui-admin-tabla--auditoria td.ui-admin-col--fecha {
+    overflow: hidden;
+    font-size: 12px;
+    text-overflow: ellipsis;
+  }
+
+  /* Panel: la organización y el área pasan bajo el nombre del equipo para dejarle ancho a la
+     batería y al estado. */
+  .ui-admin-tabla--panel th.ui-admin-col--org,
+  .ui-admin-tabla--panel td.ui-admin-col--org {
+    display: none;
+  }
+  .ui-admin-tabla--panel th.ui-admin-col--equipo { width: 31%; }
+  .ui-admin-tabla--panel th.ui-admin-col--conexion { width: 114px; }
+  .ui-admin-tabla--panel th.ui-admin-col--bateria { width: 16%; }
+  .ui-admin-tabla--panel th.ui-admin-col--estado { width: 28%; }
+  /* Solo las tablas que ocultan la columna «Organización» en este rango muestran la línea bajo
+     el nombre; Sesiones conserva su columna hasta 1000 px y no debe duplicarla. */
+  .ui-admin-tabla--usuarios .ui-admin-tabla__org,
+  .ui-admin-tabla--auditoria .ui-admin-tabla__org,
+  .ui-admin-tabla--panel .ui-admin-tabla__org,
+  .ui-admin-tabla--usuarios .nc-table__device span.ui-admin-tabla__org,
+  .ui-admin-tabla--auditoria .nc-table__device span.ui-admin-tabla__org,
+  .ui-admin-tabla--panel .nc-table__device span.ui-admin-tabla__org {
+    display: block;
+  }
+}
+
+/* En 529–620 las tablas de admin usan su ancho natural y se desplazan. La primera columna y la
+   acción quedan fijas; una sombra (no el borde) y el degradado junto a la acción avisan que hay
+   más columnas. La primera columna se queda con el nombre en un renglón: el correo vive en el
+   title y la organización en su columna (Usuarios) o en su línea (Sesiones), así la franja
+   desplazable muestra una columna completa. */
+@container contenido (min-width: 529px) and (max-width: 620px) {
+  /* La barra horizontal se ve siempre: es la señal más directa de que la tabla sigue a la derecha. */
+  .nc-table-wrap:has(.ui-admin-tabla) {
+    overflow-x: scroll;
+    scrollbar-width: thin;
+    scrollbar-color: var(--border-strong) transparent;
+  }
+  .nc-table-wrap:has(.ui-admin-tabla)::-webkit-scrollbar {
+    height: 8px;
+  }
+  .nc-table-wrap:has(.ui-admin-tabla)::-webkit-scrollbar-thumb {
+    border-radius: 999px;
+    background: var(--border-strong);
+  }
+  .nc-table-wrap:has(.ui-admin-tabla)::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  /* Las tablas sin columna de acción fija (Auditoría y Panel) avisan con una sombra en el borde
+     derecho que se apaga sola al llegar al final (tono de `--text-primary` para que se vea en claro
+     y oscuro): la sombra queda fija al contenedor (scroll) y
+     una capa del color de la tarjeta viaja con el contenido (local) y la tapa al final. Si la
+     tabla cabe, la capa queda encima desde el inicio y no hay señal. Sin JS. */
+  .nc-card:has(.ui-admin-tabla--auditoria) .nc-table-wrap,
+  .nc-card:has(.ui-admin-tabla--panel) .nc-table-wrap {
+    background:
+      linear-gradient(to left, var(--surface) 40%, transparent) right center / 32px 100% no-repeat local,
+      linear-gradient(to left, color-mix(in srgb, var(--text-primary) 22%, transparent), transparent) right center / 24px 100% no-repeat scroll;
+  }
+
+  .ui-admin-tabla--usuarios .ui-admin-col--nombre .nc-table__device > div,
+  .ui-admin-tabla--sesiones .ui-admin-col--persona .nc-table__device > div {
+    min-width: 0;
+    max-width: 130px;
+  }
+  .ui-admin-tabla--usuarios .ui-admin-col--nombre .nc-table__device > div > span:not(.ui-admin-tabla__org),
+  .ui-admin-tabla--sesiones .ui-admin-col--persona .nc-table__device > div > span:not(.ui-admin-tabla__org) {
+    display: none;
+  }
+  .ui-admin-tabla--usuarios .ui-admin-col--nombre .nc-table__device > div > strong,
+  .ui-admin-tabla--sesiones .ui-admin-col--persona .nc-table__device > div > strong {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .ui-admin-tabla--usuarios .ui-admin-col--nombre,
+  .ui-admin-tabla--sesiones .ui-admin-col--persona,
+  .ui-admin-tabla--dispositivos .ui-admin-col--equipo,
+  .ui-admin-tabla--auditoria .ui-admin-col--fecha,
+  .ui-admin-tabla--panel .ui-admin-col--equipo {
+    position: sticky;
+    left: 0;
+    z-index: 1;
+    background: var(--surface);
+    box-shadow: 12px 0 16px -6px color-mix(in srgb, #000 60%, transparent);
+  }
+  .ui-admin-tabla .ui-admin-col--accion {
+    position: sticky;
+    right: 0;
+    z-index: 2;
+    background: var(--surface);
+    box-shadow: -12px 0 16px -6px color-mix(in srgb, #000 60%, transparent);
+    border-left: 1px solid var(--border);
+  }
+  /* El degradado va pegado a la izquierda de la acción, no debajo de ella. */
+  .ui-admin-tabla .ui-admin-col--accion::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    right: 100%;
+    bottom: 0;
+    width: 20px;
+    background: linear-gradient(to left, color-mix(in srgb, #000 42%, transparent), transparent);
+    pointer-events: none;
+  }
+  .ui-admin-tabla thead .ui-admin-col--accion,
+  .ui-admin-tabla thead .ui-admin-col--nombre,
+  .ui-admin-tabla thead .ui-admin-col--persona,
+  .ui-admin-tabla thead .ui-admin-col--equipo,
+  .ui-admin-tabla thead .ui-admin-col--fecha {
+    background: var(--surface);
+  }
+  .ui-admin-tabla tbody tr:hover .ui-admin-col--accion,
+  .ui-admin-tabla tbody tr:hover .ui-admin-col--nombre,
+  .ui-admin-tabla tbody tr:hover .ui-admin-col--persona,
+  .ui-admin-tabla tbody tr:hover .ui-admin-col--equipo,
+  .ui-admin-tabla tbody tr:hover .ui-admin-col--fecha {
+    background: var(--surface-muted);
+  }
+  .ui-admin-tabla--sesiones td.ui-admin-col--accion .ui-consola-cuenta {
+    display: none;
+  }
+  /* En la tabla de ancho natural, la columna Equipo necesita un mínimo para que el texto del
+     cliente no se comprima a una tira de 58 px y el icono quede con su texto. */
+  .ui-admin-tabla--sesiones .ui-admin-col--equipo {
+    min-width: 150px;
+  }
+}
+
+/* En la columna angosta se quitan «En línea» (repite Estado) y OTA (su estado y su acción
+   siguen en el menú de la fila); su ancho se reparte para que los encabezados no se recorten. */
+@container contenido (min-width: 529px) and (max-width: 1000px) {
+  .ui-admin-tabla--dispositivos th.ui-admin-col--linea,
+  .ui-admin-tabla--dispositivos td.ui-admin-col--linea,
+  .ui-admin-tabla--dispositivos th.ui-admin-col--ota,
+  .ui-admin-tabla--dispositivos td.ui-admin-col--ota {
+    display: none;
+  }
+  /* Sesiones: la organización pasa bajo la persona; la IP y el último uso recuperan su ancho. */
+  .ui-admin-tabla--sesiones th.ui-admin-col--org,
+  .ui-admin-tabla--sesiones td.ui-admin-col--org {
+    display: none;
+  }
+  .ui-admin-tabla--sesiones th.ui-admin-col--persona { width: 28%; }
+  .ui-admin-tabla--sesiones th.ui-admin-col--equipo { width: 26%; }
+  .ui-admin-tabla--sesiones th.ui-admin-col--ip { width: 20%; }
+  .ui-admin-tabla--sesiones th.ui-admin-col--ultimo { width: 16%; }
+  .ui-admin-tabla--sesiones th.ui-admin-col--accion { width: 10%; }
+  .ui-admin-tabla--sesiones .ui-admin-tabla__org {
+    display: block;
+  }
+  .ui-admin-tabla--sesiones .nc-table__device span.ui-admin-tabla__org {
+    display: block;
+  }
+}
+
+/* Aún más angosto (901 px): la verificación en dos pasos ya se cuenta en la banda de cifras y se
+   edita en el modal; su columna deja ancho para que el rol y el estado no se recorten. */
+@container contenido (min-width: 529px) and (max-width: 700px) {
+  .ui-admin-tabla--usuarios th.ui-admin-col--dos-pasos,
+  .ui-admin-tabla--usuarios td.ui-admin-col--dos-pasos {
+    display: none;
+  }
+  /* Auditoría: «Sobre» pasa sobre el detalle y su columna deja ancho al tipo de evento, la fecha
+     y la IP. */
+  .ui-admin-tabla--auditoria th.ui-admin-col--sobre,
+  .ui-admin-tabla--auditoria td.ui-admin-col--sobre {
+    display: none;
+  }
+  .ui-admin-tabla--auditoria .ui-admin-tabla__sobre {
+    display: block;
+  }
+
+  /* Panel: la última conexión pasa bajo el código del equipo; batería y estado recuperan su ancho. */
+  .ui-admin-tabla--panel th.ui-admin-col--conexion,
+  .ui-admin-tabla--panel td.ui-admin-col--conexion {
+    display: none;
+  }
+  .ui-admin-tabla--panel th.ui-admin-col--equipo { width: 47%; }
+  .ui-admin-tabla--panel th.ui-admin-col--bateria { width: 20%; }
+  .ui-admin-tabla--panel th.ui-admin-col--estado { width: 33%; }
+  /* La fecha va en su renglón: el código y la fecha ya no compiten por el ancho de la celda. */
+  .ui-admin-tabla--panel .nc-table__device > div > span:not(.ui-admin-tabla__org) {
+    display: block;
+  }
+  .ui-admin-tabla--panel .ui-admin-tabla__ultima {
+    display: block;
+  }
+  .ui-admin-tabla .nc-table__device span.ui-admin-tabla__ultima {
+    display: block;
+  }
+}
+
+/* 621–640: la tabla no llega a 650; el rol corto deja el nombre en 160 px para que la tabla
+   fija quepa sin tocar los distintivos. */
+@container contenido (min-width: 621px) and (max-width: 640px) {
+  .ui-admin-tabla--usuarios th.ui-admin-col--nombre { width: 160px; }
+  .ui-admin-tabla--usuarios th.ui-admin-col--ultimo { width: 116px; }
+  .ui-admin-tabla--usuarios th.ui-admin-col--accion { width: 44px; }
 }
 
 /* Versión del firmware en el encabezado de Equipos ESP32 */
@@ -241,6 +589,17 @@
   color: var(--accent);
   font-weight: 600;
 }
+/* En la lista de alertas angosta las pestañas se quedan con su ícono y su contador: el texto
+   completo no cabe y se cortaba en «Desca…». */
+@container alertas (max-width: 560px) {
+  .ui-admin-alertas__tabs .ui-admin-tab-texto {
+    display: none;
+  }
+  .ui-admin-alertas__tabs .nc-tab {
+    gap: 4px;
+    padding-inline: 8px;
+  }
+}
 
 /* Políticas */
 .ui-admin-politicas {
@@ -267,6 +626,43 @@
   flex-wrap: wrap;
   gap: 12px;
   align-items: center;
+}
+/* Políticas: en la columna de 620–850 px de contenido la primera tarjeta ocupa el ancho y las
+   dos siguientes van lado a lado; los roles se reparten en dos columnas. Así la página cabe en
+   escritorio sin recortar ni ocultar campos. */
+@container contenido (min-width: 620px) and (max-width: 950px) {
+  .ui-admin-politicas {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 4px;
+    align-items: start;
+  }
+  /* La página ya no cabe con el relleno y la separación estándar en 901/960: se compactan las
+     tarjetas sin ocultar campos ni cambiar su contenido. */
+  .ui-admin-politicas > .nc-card {
+    padding: var(--space-4);
+  }
+  .ui-admin-politicas > .nc-card .nc-card__head {
+    margin-bottom: 4px;
+  }
+  .ui-admin-politicas > .nc-card:first-child,
+  .ui-admin-politicas > .ui-admin-guardar,
+  .ui-admin-politicas > .nc-alert {
+    grid-column: 1 / -1;
+  }
+  .ui-admin-politicas .ui-admin-roles {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 2px 12px;
+  }
+  .ui-admin-politicas .ui-admin-roles .ui-admin-roles__ancho {
+    grid-column: 1 / -1;
+  }
+  .ui-admin-politicas .ui-admin-roles .nc-togglefield {
+    width: 100%;
+  }
+  .ui-admin-politicas .ui-admin-roles .nc-togglefield > span {
+    min-width: 0;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -337,6 +733,27 @@
 .ui-flasheo-modos button.is-activo { border-color: var(--accent-secondary); background: var(--accent-soft); box-shadow: inset 0 0 0 1px var(--accent-secondary); }
 .ui-flasheo-modos button:disabled { cursor: not-allowed; background: var(--surface-muted); border-color: var(--border); color: var(--text-muted); }
 .ui-flasheo-modos button.is-activo:disabled { border-color: color-mix(in srgb, var(--accent) 40%, var(--border)); box-shadow: none; background: color-mix(in srgb, var(--accent-soft) 60%, var(--surface-muted)); }
+/* La tarjeta «Cargar firmware» mide ~430 px a 1024: los campos van en dos columnas y el
+   interruptor de la llave de Nico ocupa el renglón completo, sin etiquetas en tiras verticales. */
+.ui-flasheo-form .ui-admin-campos .nc-togglefield { grid-column: 1 / -1; }
+@container contenido (min-width: 529px) and (max-width: 1100px) {
+  .ui-flasheo-form .ui-admin-campos { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  /* A 1024 la tarjeta de carga es más alta que la ventana: la rejilla hace scroll interno para
+     que «Instalar todo» quede siempre alcanzable. */
+  .ui-flasheo {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    align-content: start;
+  }
+  /* La tarjeta del ESP32 deja el botón debajo del texto en vez de partir el subtítulo en una tira. */
+  .ui-flasheo > .nc-card:first-child .nc-card__head {
+    flex-wrap: wrap;
+  }
+  .ui-flasheo > .nc-card:first-child .nc-card__head > .nc-btn {
+    flex: 0 0 auto;
+  }
+}
 .ui-flasheo-acciones { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
 .ui-flasheo-avance { margin-top: 16px; display: grid; gap: 6px; }
 .ui-flasheo-avance__texto { display: flex; justify-content: space-between; font-size: .875rem; font-weight: 600; }
@@ -377,6 +794,22 @@
 @media (max-width: 900px) {
   .ui-admin-panel { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; }
   .ui-admin-panel__graficas { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* Solo en la composición de tarjetas (contenido ≤528), no en la tabla de 529–900: el rol largo
+   («Administrador de plataforma») ocupa dos renglones dentro de su celda y la persona de
+   Auditoría usa el ancho completo. En la tabla los distintivos van en un renglón. */
+@container contenido (max-width: 528px) {
+  .ui-admin-tabla .nc-badge {
+    max-width: 100%;
+    height: auto;
+    min-height: 24px;
+    padding-block: 4px;
+    white-space: normal;
+  }
+  .ui-admin-tabla--auditoria td.ui-admin-col--persona {
+    grid-column: 1 / -1;
+  }
 }
 
 /* Auditoría: el detalle se parte en varias líneas (URLs y parámetros largos incluidos) y no

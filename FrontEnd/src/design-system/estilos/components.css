@@ -85,8 +85,17 @@ button { font: inherit; color: inherit; }
 .nc-input input:focus-visible, .nc-input select:focus-visible, .nc-input textarea:focus-visible { outline: none; }
 .nc-input input::placeholder, .nc-input textarea::placeholder { color: var(--text-muted); opacity: 1; }
 .nc-input input:disabled, .nc-input select:disabled, .nc-input textarea:disabled { cursor: not-allowed; }
+/* Un campo de solo lectura no se edita: si su valor no cabe, termina en «…» en vez de cortarse a media letra (el valor completo va en title). */
+.nc-input input:read-only { text-overflow: ellipsis; }
 .nc-input input:-webkit-autofill { -webkit-text-fill-color: var(--text-primary); box-shadow: 0 0 0 40px var(--surface) inset; caret-color: var(--text-primary); }
 .nc-input__suffix { flex: none; font-size: 13px; font-weight: 600; color: var(--text-muted); }
+/* Botón de mostrar/ocultar contraseña: 32 px de toque dentro de la caja (no la agranda); el margen negativo
+   deja el ícono a la misma distancia del borde que un sufijo. Edge trae su propio ojo: se oculta para no ver dos. */
+.nc-input__ver { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; margin-right: -7px; padding: 0; border: 0; border-radius: var(--radius-full); background: transparent; color: var(--text-muted); cursor: pointer; transition: background var(--duration-fast) var(--ease-standard), color var(--duration-fast) var(--ease-standard); }
+.nc-input__ver:hover { background: var(--surface-muted); color: var(--text-primary); }
+.nc-input__ver:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 0; }
+.nc-input__ver:disabled { background: transparent; color: var(--text-muted); cursor: not-allowed; }
+.nc-input input::-ms-reveal { display: none; }
 .nc-select select { appearance: none; -webkit-appearance: none; cursor: pointer; padding-right: 4px; text-overflow: ellipsis; }
 .nc-select select:has(option[value=""]:checked) { color: var(--text-muted); }
 .nc-select select option { background: var(--surface-elevated); color: var(--text-primary); }
@@ -129,7 +138,7 @@ input[type=number]::-webkit-inner-spin-button { opacity: 0.4; }
 .nc-toggle__thumb { position: absolute; top: 3px; left: 3px; width: 22px; height: 22px; border-radius: var(--radius-full); background: var(--surface); box-shadow: 0 1px 3px rgba(0,0,0,0.2); transition: transform var(--duration-base) var(--ease-emphasized); }
 .nc-toggle--lg .nc-toggle__thumb { width: 28px; height: 28px; }
 .nc-toggle.is-on { background: var(--accent); }
-.nc-toggle.is-on .nc-toggle__thumb { transform: translateX(20px); background: var(--accent-contrast); }
+.nc-toggle.is-on .nc-toggle__thumb { transform: translateX(20px); background: var(--accent-thumb); }
 .nc-toggle--lg.is-on .nc-toggle__thumb { transform: translateX(26px); }
 .nc-toggle:hover, .nc-toggle.is-hover { filter: brightness(0.95); }
 .nc-toggle:disabled { background: var(--surface-muted); cursor: not-allowed; filter: none; box-shadow: inset 0 0 0 1px var(--border); }
@@ -480,10 +489,10 @@ button.nc-ranking__fila { cursor: pointer; }
 /* Modo claro, regla 60-30-10: 60 % neutro claro (fondo y tarjetas), 30 % oscuro (menú lateral y
    tarjeta de cifras) y 10 % verde de acento. Estos elementos llevan el acento solo en claro; en
    oscuro se quedan como estaban. */
-:root:not([data-theme="dark"]) .nc-tab.is-active { background: var(--success); color: var(--accent-contrast); }
-:root:not([data-theme="dark"]) .nc-tab.is-active .nc-tab__count { background: var(--accent-contrast); color: var(--success); }
+:root:not([data-theme="dark"]) .nc-tab.is-active { background: var(--success); color: var(--success-contrast); }
+:root:not([data-theme="dark"]) .nc-tab.is-active .nc-tab__count { background: var(--success-contrast); color: var(--success); }
 :root:not([data-theme="dark"]) .nc-iconcircle.nc-tone--neutral { background: var(--accent-soft); color: var(--success); }
-:root:not([data-theme="dark"]) .nc-chip.is-selected { background: var(--success); border-color: var(--success); color: var(--accent-contrast); }
+:root:not([data-theme="dark"]) .nc-chip.is-selected { background: var(--success); border-color: var(--success); color: var(--success-contrast); }
 :root:not([data-theme="dark"]) .nc-tabs__indicador { background: var(--success); }
 :root:not([data-theme="dark"]) .nc-empty__icon { background: var(--accent-soft); color: var(--success); }
 :root:not([data-theme="dark"]) .nc-trend stop:first-child { stop-opacity: 0.5 !important; }

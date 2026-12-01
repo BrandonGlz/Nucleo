@@ -76,7 +76,7 @@ function MenuLateral() {
   const movil = useEsMovil()
   const [compactoGuardado, setCompacto] = useState(leerCompacto)
   const compacto = compactoGuardado && !movil
-  const visibles = modulos.filter((m) => m.seccion && puedeVer(m, rol))
+  const visibles = modulos.filter((m) => m.seccion && puedeVer(m, rol, usuario))
   const alternar = () => {
     guardarCompacto(!compacto)
     setCompacto(!compacto)

@@ -60,7 +60,10 @@ docker compose config --quiet
 - Pruebas de la conexión real con el broker en un entorno automatizado; hoy se
   comprueba a mano con `Mosquitto/preparar.sh` y `escuchar_mqtt`.
 - La web y la app se revisan con capturas automáticas (Playwright en modo mock, `VITE_USE_MOCKS=true`)
-  en claro y oscuro a 1920/1440/1280/1024/390 px, pero esos guiones no forman parte del repo.
+  en claro y oscuro, pero esos guiones no forman parte del repo. Para la web, la matriz es 390, 561,
+  901, 1024, 1280 × 720, 1440 × 900 y 1920 × 1080 px (la app, 320–430), midiendo el desborde del
+  documento y de `.app__main`: en escritorio ninguno se desplaza (salvo las excepciones de
+  [estructura del frontend](../frontend/estructura-frontend.md#sistema-fluido-de-estilos)).
 
 Los reportes formales de ejecuciones reales se reservarán para
 `Docs/reportes/`. La verificación inicial actual está en

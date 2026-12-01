@@ -10,8 +10,8 @@ Ambos hablan solo con la API REST; el navegador no se conecta al broker MQTT.
 
 ## Qué hace
 
-- **Acceso:** inicio de sesión a pantalla completa, recuperación de contraseña y «Solicitar
-  acceso» (una persona sin cuenta pide entrar a su organización y área; un administrador la
+- **Acceso:** inicio de sesión a pantalla completa, recuperación de contraseña y «Solicita una
+  cuenta» (una persona sin cuenta pide entrar a su organización y área; un administrador la
   aprueba en `/solicitudes/<num>`). Sin sesión, cualquier ruta lleva a `/acceso`.
 - **Monitoreo:** Panel (gráficas de temperatura, humedad y aire con filtro Hoy / 7 / 30 días),
   Dispositivos y su detalle con las lecturas en vivo, Histórico (tabla a todo el ancho con el
@@ -42,13 +42,17 @@ Ambos hablan solo con la API REST; el navegador no se conecta al broker MQTT.
    `MainLayout`, que dibuja el menú lateral agrupado por secciones y filtrado por rol.
 2. Cada pantalla se arma con `Pantalla`: el encabezado (con los menús de la campana y
    del avatar), la tarjeta oscura de cifras clave y su contenido, que llena la altura
-   de la ventana. Solo las listas y tablas largas hacen scroll.
+   de la ventana. En escritorio (más de 900 px) la página no se desplaza: solo las listas y
+   tablas largas hacen scroll (excepción: Mi perfil de 901 a ~1150 px). En el celular la
+   página se desplaza completa y las tablas se vuelven tarjetas.
 3. Las pantallas piden los datos a los servicios de `src/services/` (`dispositivos.js`,
    `alertas.js`…) con el hook `useDatos`, que expone el estado `cargando`, `listo`,
    `vacio` o `error`.
 4. Cada servicio decide: con `VITE_USE_MOCKS=true` responde `src/services/mock/`, que
    imita cada endpoint con la forma exacta del contrato; si no, llama a la API con el
-   token de la sesión. Las rutas salen siempre de `src/api/`.
+   token de la sesión. Las rutas salen siempre de `src/api/`. Cada servicio lee la bandera
+   por su cuenta (`const USAR_MOCKS = import.meta.env.VITE_USE_MOCKS === 'true'`), así el
+   paquete de producción no incluye los datos simulados.
    Con la API real, la web abre el canal en vivo (`/ws/panel/`) y recarga alertas,
    panel y dispositivos cuando llega una alerta o un cambio de estado.
 5. `src/utils/convertir.js` traduce la forma del contrato a las props de los
@@ -83,7 +87,7 @@ menú aparecen solos.
 
 ```text
 FrontEnd/
-├── public/                     Archivos que se sirven tal cual
+├── public/                     Archivos que se sirven tal cual (favicon.svg, robots.txt)
 ├── src/
 │   ├── api/                    Rutas del backend como constantes, un archivo por módulo
 │   ├── assets/logos/           Logos oficiales (logo e ícono, en verde)
@@ -96,12 +100,14 @@ FrontEnd/
 │   ├── hooks/                  useDatos, useMonitoreo y useHealthCheck
 │   ├── layouts/                MainLayout (menú lateral) y Encabezado (campana y avatar)
 │   ├── pages/                  HomePage, el diagnóstico de /estado
-│   ├── services/               Un servicio por dominio, config.js con la bandera de
-│   │   │                       mocks y el token
+│   ├── services/               Un servicio por dominio (cada uno con su bandera de
+│   │   │                       mocks); config.js con el token y pedir()
 │   │   ├── api/                Cliente HTTP (client.js) y salud
-│   │   └── mock/               datos.js (datos de ejemplo) y handlers.js (endpoints simulados)
-│   ├── styles/                 fluido.css (tamaños que escalan con la ventana y los dos puntos de
-│   │                           quiebre), global.css (marco y pantallas) y movil.css (≤ 900 px)
+│   │   └── mock/               datos.js (datos de ejemplo), handlers.js (endpoints simulados) y los
+│   │                           de formatos, analítica, cuenta (2FA y solicitudes) y las consolas
+│   ├── styles/                 fluido.css (tamaños que escalan con la ventana, los dos puntos de
+│   │                           quiebre y los umbrales @container), global.css (marco y pantallas)
+│   │                           y movil.css (≤ 900 px)
 │   ├── utils/                  convertir.js (contrato → componentes) y formato.js (fechas)
 │   ├── App.jsx                 Rutas y protección por sesión y rol
 │   └── main.jsx                Enciende la aplicación

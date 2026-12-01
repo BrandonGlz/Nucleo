@@ -1,6 +1,10 @@
 import { AGENTE, AGENTE_CALIFICAR, AGENTE_ESTADO, AGENTE_SUGERENCIAS, NICO_CALIFICAR, NICO_CHAT, NICO_CHAT_SUGERENCIAS, NICO_ESTADO } from '../api'
-import { USAR_MOCKS, pedir } from './config'
+import { pedir } from './config'
 import * as mock from './mock/handlers'
+
+// Constante local (no importada de config): así el build la resuelve al podar y no incluye
+// services/mock cuando VITE_USE_MOCKS no es true.
+const USAR_MOCKS = import.meta.env.VITE_USE_MOCKS === 'true'
 
 // La web usa el agente de su organización; la consola de Nico AI (nicoai.bynucleo.com) el de
 // cualquier dispositivo. `usarConsola()` cambia las rutas para toda la página.

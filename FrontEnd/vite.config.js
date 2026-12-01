@@ -20,6 +20,21 @@ export default defineConfig({
     'import.meta.env.VITE_VERSION': JSON.stringify(version),
     'import.meta.env.VITE_BUILD': JSON.stringify(git('rev-list --count HEAD')),
   },
+  build: {
+    rolldownOptions: {
+      // Módulos sin efectos al importarse, para que el build los pode o los saque del arranque:
+      // - services/mock (datos simulados): sin VITE_USE_MOCKS=true nadie lo usa y no se descarga.
+      // - design-system/componentes: el barril index.js reexporta todo; sin esto las gráficas
+      //   (solo de páginas perezosas) iban en el trozo que /acceso descarga al abrir.
+      // El resto devuelve undefined, así sigue valiendo el `sideEffects` de cada paquete.
+      treeshake: {
+        moduleSideEffects: (id) =>
+          id.includes('/src/services/mock/') || (id.includes('/src/design-system/componentes/') && id.endsWith('.js'))
+            ? false
+            : undefined,
+      },
+    },
+  },
   server: {
     port: 5173,
     strictPort: true,

@@ -9,7 +9,7 @@ import { useSalida } from '../hooks/useSalida'
 // Los valores pueden llegar como número o texto (p. ej. el número de un área).
 const igual = (a, b) => String(a) === String(b)
 
-export function Desplegable({ label, icon, value, onChange, options, accion, placeholder, disabled, error, hint, size }) {
+export function Desplegable({ label, icon, value, onChange, options, accion, placeholder, disabled, error, hint, size, ariaLabel, title }) {
   const [abierto, setAbierto] = useState(false)
   const [activo, setActivo] = useState(0)
   const caja = useRef(null)
@@ -78,6 +78,8 @@ export function Desplegable({ label, icon, value, onChange, options, accion, pla
           aria-invalid={error ? true : undefined}
           aria-haspopup="listbox"
           aria-expanded={abierto}
+          aria-label={ariaLabel}
+          title={title}
           aria-labelledby={label ? `${id}-etiqueta ${id}-valor` : undefined}
           aria-activedescendant={abierto ? `${id}-${activo}` : undefined}
           aria-controls={`${id}-lista`}

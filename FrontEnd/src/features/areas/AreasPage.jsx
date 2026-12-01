@@ -594,11 +594,11 @@ function NucleosTab({ datos, filtrados, areaFiltro, editable, puedePuente, mover
           <table className="nc-table ui-tabla-tarjetas">
             <thead>
               <tr>
-                <th>Dispositivo</th>
-                <th>Área</th>
-                <th>Operador</th>
-                <th>ESP de Nico</th>
-                <th>Estado</th>
+                <th className="ui-nucleos-col--dispositivo">Dispositivo</th>
+                <th className="ui-nucleos-col--area">Área</th>
+                <th className="ui-nucleos-col--operador">Operador</th>
+                <th className="ui-nucleos-col--esp">ESP de Nico</th>
+                <th className="ui-nucleos-col--estado">Estado</th>
               </tr>
             </thead>
             <tbody>
@@ -620,7 +620,7 @@ function NucleosTab({ datos, filtrados, areaFiltro, editable, puedePuente, mover
                 const puedeEsp = Boolean(dispositivo.puente_ia && area && puedePuente(area))
                 return (
                   <tr key={dispositivo.num}>
-                    <td>
+                    <td className="ui-nucleos-col--dispositivo">
                       <div className="nc-table__device">
                         <IconCircle name="cpu" size="sm" />
                         <div>
@@ -629,24 +629,26 @@ function NucleosTab({ datos, filtrados, areaFiltro, editable, puedePuente, mover
                         </div>
                       </div>
                     </td>
-                    <td data-etiqueta="Área">
+                    <td className="ui-nucleos-col--area" data-etiqueta="Área">
                       {editable ? (
                         <Desplegable
                           size="sm"
                           value={dispositivo.area}
+                          title={area?.nombre || 'Área'}
                           disabled={guardando === dispositivo.num}
                           onChange={(valor) => Number(valor) !== dispositivo.area && mover(dispositivo, Number(valor))}
                           options={datos.areas.map((a) => ({ value: a.num, label: a.nombre }))}
                         />
                       ) : (
-                        <span>{area?.nombre || '—'}</span>
+                        <span title={area?.nombre || '—'}>{area?.nombre || '—'}</span>
                       )}
                     </td>
-                    <td data-etiqueta="Operador">
+                    <td className="ui-nucleos-col--operador" data-etiqueta="Operador">
                       {editable ? (
                         <Desplegable
                           size="sm"
                           value={dispositivo.operador ?? ''}
+                          title={nombreDeOperador(dispositivo, datos.usuarios) || 'Sin operador'}
                           disabled={guardando === dispositivo.num}
                           onChange={(valor) => {
                             const numero = valor === '' ? null : Number(valor)
@@ -655,13 +657,20 @@ function NucleosTab({ datos, filtrados, areaFiltro, editable, puedePuente, mover
                           options={opcionesOperador}
                         />
                       ) : (
-                        <span>{nombreDeOperador(dispositivo, datos.usuarios) || 'Sin operador'}</span>
+                        <span title={nombreDeOperador(dispositivo, datos.usuarios) || 'Sin operador'}>
+                          {nombreDeOperador(dispositivo, datos.usuarios) || 'Sin operador'}
+                        </span>
                       )}
                     </td>
-                    <td data-etiqueta="ESP de Nico">
+                    <td className="ui-nucleos-col--esp" data-etiqueta="ESP de Nico">
                       {esEsp ? (
                         <div className="ui-nucleos__esp">
-                          <Badge tone="accent" icon="sparkles">ESP de Nico</Badge>
+                          <span className="ui-nucleos__esp-chip" title="ESP de Nico">
+                            <Badge tone="accent" icon="sparkles">
+                              <span className="ui-nucleos__esp-texto" aria-hidden="true">ESP de Nico</span>
+                            </Badge>
+                            <span className="ui-sr-only">ESP de Nico</span>
+                          </span>
                           {puedeEsp && (
                             <IconButton
                               variant="ghost"
@@ -678,6 +687,9 @@ function NucleosTab({ datos, filtrados, areaFiltro, editable, puedePuente, mover
                           variant="secondary"
                           size="sm"
                           icon="sparkles"
+                          className="ui-nucleos__marcar"
+                          title="Marcar ESP"
+                          aria-label="Marcar ESP"
                           disabled={guardandoEsp === area.num}
                           onClick={() => marcarEsp(dispositivo)}
                         >
@@ -687,8 +699,14 @@ function NucleosTab({ datos, filtrados, areaFiltro, editable, puedePuente, mover
                         <span className="ui-muted">—</span>
                       )}
                     </td>
-                    <td data-etiqueta="Estado">
-                      <StatusBadge status={estado.status} label={estado.label} />
+                    <td className="ui-nucleos-col--estado" data-etiqueta="Estado">
+                      <span className="ui-nucleos__estado" title={estado.label}>
+                        <StatusBadge
+                          status={estado.status}
+                          label={<span className="ui-nucleos__estado-texto" aria-hidden="true">{estado.label}</span>}
+                        />
+                        <span className="ui-sr-only">{estado.label}</span>
+                      </span>
                     </td>
                   </tr>
                 )

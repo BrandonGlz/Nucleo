@@ -110,14 +110,14 @@ export default function PanelAdmin() {
                 <Skeleton height={160} />
               ) : atencion.length ? (
                 <div className="nc-table-wrap nc-scroll">
-                  <table className="nc-table ui-tabla-tarjetas">
+                  <table className="nc-table ui-tabla-tarjetas ui-admin-tabla ui-admin-tabla--panel">
                     <thead>
                       <tr>
-                        <th>Dispositivo</th>
-                        <th>Organización</th>
-                        <th>Última conexión</th>
-                        <th>Batería</th>
-                        <th>Estado</th>
+                        <th className="ui-admin-col--equipo">Dispositivo</th>
+                        <th className="ui-admin-col--org">Organización</th>
+                        <th className="ui-admin-col--conexion">Última conexión</th>
+                        <th className="ui-admin-col--bateria">Batería</th>
+                        <th className="ui-admin-col--estado">Estado</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -125,24 +125,38 @@ export default function PanelAdmin() {
                         const est = ESTADO_EQUIPO[x.estado] ?? { label: x.estado, tone: 'neutral' }
                         return (
                           <tr key={x.num} style={{ cursor: 'pointer' }} onClick={() => navegar('/dispositivos')}>
-                            <td>
+                            <td
+                              className="ui-admin-col--equipo"
+                              title={[x.nombre, x.codigo_mqtt, x.ultima_conexion ? haceCuanto(x.ultima_conexion) : 'Nunca', x.organizacion?.nombre, x.area?.nombre].filter(Boolean).join(' · ')}
+                            >
                               <div className="nc-table__device">
                                 <IconCircle name="cpu" size="sm" />
                                 <div>
                                   <strong>{x.nombre}</strong>
-                                  <span>{x.codigo_mqtt}</span>
+                                  <span>
+                                    {x.codigo_mqtt}
+                                    <span className="ui-admin-tabla__ultima">
+                                      {x.ultima_conexion ? haceCuanto(x.ultima_conexion) : 'Nunca'}
+                                    </span>
+                                  </span>
+                                  {/* En columnas angostas la organización y el área se muestran aquí,
+                                      porque su columna se oculta para que la tabla quepa. */}
+                                  <span className="ui-admin-tabla__org">
+                                    {x.organizacion?.nombre ?? '—'}
+                                    {x.area?.nombre ? ` · ${x.area.nombre}` : ''}
+                                  </span>
                                 </div>
                               </div>
                             </td>
-                            <td>
+                            <td className="ui-admin-col--org" title={[x.organizacion?.nombre ?? '—', x.area?.nombre ?? '—'].join(' · ')}>
                               <div className="ui-titulo-fila">
                                 <strong className="ui-admin-celda">{x.organizacion?.nombre ?? '—'}</strong>
                                 <span>{x.area?.nombre ?? '—'}</span>
                               </div>
                             </td>
-                            <td>{x.ultima_conexion ? haceCuanto(x.ultima_conexion) : 'Nunca'}</td>
-                            <td>{x.nivel_bateria == null ? <span className="ui-muted">—</span> : <Battery level={x.nivel_bateria} />}</td>
-                            <td>
+                            <td className="ui-admin-col--conexion">{x.ultima_conexion ? haceCuanto(x.ultima_conexion) : 'Nunca'}</td>
+                            <td className="ui-admin-col--bateria">{x.nivel_bateria == null ? <span className="ui-muted">—</span> : <Battery level={x.nivel_bateria} />}</td>
+                            <td className="ui-admin-col--estado">
                               <Badge tone={est.tone} dot>
                                 {est.label}
                               </Badge>

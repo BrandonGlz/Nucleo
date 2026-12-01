@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { Alert, Badge, Button, Card, Icon, Input, Skeleton, Tabs, ThresholdSlider } from '../../design-system/componentes/index.js'
+import { Badge, Button, Card, Icon, Input, Skeleton, Tabs, ThresholdSlider } from '../../design-system/componentes/index.js'
 import { Select } from '../../components/Desplegable'
 import { EsqueletoGrafica } from '../../components/Esqueleto'
 import { GraficaAjustable } from '../../components/GraficaAjustable'
@@ -47,7 +47,7 @@ async function cargar(disp, rol) {
 // La barra del dispositivo ya está en la página; solo faltan estas piezas.
 function EsqueletoUmbrales() {
   return (
-    <>
+    <div className="ui-umbrales-cuerpo">
       <div className="ui-rejilla-umbrales" aria-busy="true" aria-label="Cargando umbrales">
         {[0, 1, 2].map((i) => (
           <div key={i} className="ui-umbral">
@@ -72,7 +72,7 @@ function EsqueletoUmbrales() {
       <Card className="nc-grow ui-umbrales-vista">
         <div className="nc-card__head ui-umbrales-vista__cabeza">
           <div className="ui-umbrales-vista__titulo">
-            <h3 className="nc-card__title">Vista previa contra las últimas lecturas</h3>
+            <h3 className="nc-card__title">Vista previa</h3>
             <p className="nc-card__sub ui-umbrales-vista__sub">
               <Skeleton width="58%" height={12} />
             </p>
@@ -84,7 +84,7 @@ function EsqueletoUmbrales() {
           <Skeleton width="64%" height={14} />
         </div>
       </Card>
-    </>
+    </div>
   )
 }
 
@@ -275,27 +275,33 @@ export function UmbralesPage() {
               )}
             </span>
           </div>
-          {editable && (
-            <div className="ui-umbrales-barra__acciones">
-              <Button variant="ghost" disabled={!cambiados.length} onClick={() => setBorrador(Object.fromEntries(datos.umbrales.map((u) => [u.variable, { ...u }])))}>
-                Cancelar
-              </Button>
-              <Button disabled={!cambiados.length || invalidos.length > 0} onClick={guardar}>
-                Guardar umbral
-              </Button>
-            </div>
-          )}
+          <div className="ui-umbrales-barra__acciones">
+            {editable ? (
+              <>
+                <Button variant="ghost" disabled={!cambiados.length} onClick={() => setBorrador(Object.fromEntries(datos.umbrales.map((u) => [u.variable, { ...u }])))}>
+                  Cancelar
+                </Button>
+                <Button disabled={!cambiados.length || invalidos.length > 0} onClick={guardar}>
+                  Guardar umbral
+                </Button>
+              </>
+            ) : (
+              <span className="ui-umbrales-barra__solo" title="Solo lectura: solo administradores y supervisores pueden editar los umbrales">
+                <span aria-hidden="true">
+                  <Badge tone="neutral" icon="lock">
+                    Solo lectura
+                  </Badge>
+                </span>
+                <span className="ui-sr-only">Solo lectura: solo administradores y supervisores pueden editar los umbrales</span>
+              </span>
+            )}
+          </div>
         </div>
       </Card>
-      {!editable && (
-        <Alert level="info" title="Solo administradores y supervisores pueden editar">
-          Puedes consultar los umbrales de cada dispositivo. Si necesitas un cambio, pídeselo al supervisor de tu área.
-        </Alert>
-      )}
       {estado === 'error' && <EstadoError reintentar={reintentar} />}
       {estado === 'cargando' && <EsqueletoUmbrales />}
       {estado === 'listo' && (
-        <>
+        <div className="ui-umbrales-cuerpo">
           <div className="ui-rejilla-umbrales">
             {VARIABLES.map((v) => {
               const u = borrador[v]
@@ -365,7 +371,7 @@ export function UmbralesPage() {
           <Card className="nc-grow ui-umbrales-vista">
             <div className="nc-card__head ui-umbrales-vista__cabeza">
               <div className="ui-umbrales-vista__titulo">
-                <h3 className="nc-card__title">Vista previa contra las últimas lecturas</h3>
+                <h3 className="nc-card__title">Vista previa</h3>
                 <p className="nc-card__sub ui-umbrales-vista__sub">
                   <span>
                     {VARIABLE[vista].etiqueta} · últimas 24 h · Advertencia {rangoAdvertencia}
@@ -393,7 +399,7 @@ export function UmbralesPage() {
               bandas={bandaAdvertencia}
               fueraDeRango={fueraDeRango}
               tooltip={false}
-              minimo={56}
+              minimo={100}
               label={`Vista previa de ${VARIABLE[vista].etiqueta}`}
             />
             <div className="ui-umbrales-vista__pie">
@@ -403,7 +409,7 @@ export function UmbralesPage() {
               </span>
             </div>
           </Card>
-        </>
+        </div>
       )}
     </Pantalla>
   )

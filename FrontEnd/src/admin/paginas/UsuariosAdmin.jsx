@@ -395,24 +395,32 @@ export default function UsuariosAdmin() {
       {estado === 'listo' && usuarios.length > 0 && (
         <Card className="nc-grow">
           <div className="nc-table-wrap nc-scroll">
-            <table className="nc-table ui-tabla-tarjetas">
+            <table className="nc-table ui-tabla-tarjetas ui-admin-tabla ui-admin-tabla--usuarios">
               <thead>
                 <tr>
-                  <th>Nombre</th>
-                  <th>Organización</th>
-                  <th>Rol</th>
-                  <th>Estado</th>
-                  <th>Dos pasos</th>
-                  <th>Último acceso</th>
-                  <th />
+                  <th className="ui-admin-col--nombre">Nombre</th>
+                  <th className="ui-admin-col--org">Organización</th>
+                  <th className="ui-admin-col--rol">Rol</th>
+                  <th className="ui-admin-col--estado">Estado</th>
+                  <th className="ui-admin-col--dos-pasos">Dos pasos</th>
+                  <th className="ui-admin-col--ultimo">Último acceso</th>
+                  <th className="ui-admin-col--accion" />
                 </tr>
               </thead>
               <tbody>
                 {usuarios.map((u) => {
                   const est = ESTADO_USUARIO[u.estado_usuario] ?? { label: u.estado_usuario, tone: 'neutral' }
+                  const ultimoTexto = u.ultimo_acceso ? haceCuanto(u.ultimo_acceso) : 'Nunca'
+                  const sesionesTexto = u.sesiones
+                    ? `${u.sesiones} ${u.sesiones === 1 ? 'sesión' : 'sesiones'} abierta${u.sesiones === 1 ? '' : 's'}`
+                    : 'Sin sesiones'
                   return (
                     <tr key={u.num}>
-                      <td style={{ paddingTop: 12, paddingBottom: 12 }}>
+                      <td
+                        style={{ paddingTop: 12, paddingBottom: 12 }}
+                        className="ui-admin-col--nombre"
+                        title={[u.nombre_completo, u.correo, u.organizacion?.nombre, u.area?.nombre].filter(Boolean).join(' · ')}
+                      >
                         <div className="nc-table__device">
                           <Avatar name={u.nombre_completo} src={fotoDe(u)} size={36} />
                           <div>
@@ -421,24 +429,29 @@ export default function UsuariosAdmin() {
                               {u.num === yo?.num && <span className="ui-admin-tu"> (tú)</span>}
                             </strong>
                             <span>{u.correo}</span>
+                            {/* En la columna angosta la organización se muestra aquí, bajo el correo. */}
+                            <span className="ui-admin-tabla__org">
+                              {u.organizacion?.nombre ?? 'Plataforma'}
+                              {u.area?.nombre ? ` · ${u.area.nombre}` : ''}
+                            </span>
                           </div>
                         </div>
                       </td>
-                      <td>
+                      <td className="ui-admin-col--org" title={[u.organizacion?.nombre ?? 'Plataforma', u.area?.nombre ?? (u.organizacion ? 'Todas las áreas' : '—')].join(' · ')}>
                         <div className="ui-titulo-fila">
                           <strong className="ui-admin-celda">{u.organizacion?.nombre ?? 'Plataforma'}</strong>
                           <span>{u.area?.nombre ?? (u.organizacion ? 'Todas las áreas' : '—')}</span>
                         </div>
                       </td>
-                      <td>
-                        <Badge tone={ROL_TONO[u.rol]}>{ROL[u.rol] ?? u.rol}</Badge>
+                      <td className="ui-admin-col--rol" title={ROL[u.rol] ?? u.rol}>
+                        <Badge tone={ROL_TONO[u.rol]}>{u.rol === 'ADMINPLAT' ? 'Admin. plataforma' : (ROL[u.rol] ?? u.rol)}</Badge>
                       </td>
-                      <td>
+                      <td className="ui-admin-col--estado">
                         <Badge tone={est.tone} dot>
                           {est.label}
                         </Badge>
                       </td>
-                      <td>
+                      <td className="ui-admin-col--dos-pasos">
                         {u.segundo_factor ? (
                           <span className="ui-admin-si">
                             <Icon name="shield-check" size={16} /> Sí
@@ -447,13 +460,16 @@ export default function UsuariosAdmin() {
                           <span className="ui-muted">No</span>
                         )}
                       </td>
-                      <td>
+                      <td
+                        className="ui-admin-col--ultimo"
+                        title={`${ultimoTexto} · ${sesionesTexto}`}
+                      >
                         <div className="ui-titulo-fila">
-                          <strong className="ui-admin-celda">{u.ultimo_acceso ? haceCuanto(u.ultimo_acceso) : 'Nunca'}</strong>
-                          <span>{u.sesiones ? `${u.sesiones} sesión${u.sesiones === 1 ? '' : 'es'} abierta${u.sesiones === 1 ? '' : 's'}` : 'Sin sesiones'}</span>
+                          <strong className="ui-admin-celda">{ultimoTexto}</strong>
+                          <span>{sesionesTexto}</span>
                         </div>
                       </td>
-                      <td style={{ textAlign: 'right' }}>
+                      <td style={{ textAlign: 'right' }} className="ui-admin-col--accion">
                         <MenuAcciones label={`Opciones de ${u.nombre_completo}`} items={acciones(u)} />
                       </td>
                     </tr>

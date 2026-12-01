@@ -56,7 +56,7 @@ function Incluidas({ lista, q, personalizar }) {
                   </span>
                   <strong>{x.pregunta}</strong>
                 </div>
-                <span style={{ flex: 1 }} />
+                <span className="ui-consola-respuesta__espacio" />
                 {x.personalizada && <Badge tone="success">Personalizada</Badge>}
                 <Button variant="secondary" size="sm" icon="pencil" onClick={() => personalizar(x)}>
                   Personalizar
@@ -154,7 +154,7 @@ export default function BancoConsola() {
               value={vista}
               onChange={setVista}
             />
-            <span style={{ flex: 1 }} />
+            <span className="ui-consola-respuesta__espacio" />
             <Buscador valor={q} cambiar={setQ} placeholder="Buscar pregunta o respuesta…" />
             {vista === 'propias' && (
               <>
@@ -208,7 +208,7 @@ export default function BancoConsola() {
                           Reemplaza una incluida
                         </Badge>
                       )}
-                      <span style={{ flex: 1 }} />
+                      <span className="ui-consola-respuesta__espacio" />
                       <Toggle checked={r.activa} ariaLabel={r.activa ? 'Desactivar' : 'Activar'} onChange={() => alternar(r)} />
                       <MenuAcciones
                         items={[

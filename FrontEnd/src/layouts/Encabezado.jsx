@@ -99,12 +99,13 @@ export function Encabezado({ eyebrow, titulo, acciones, volver }) {
 
       {notif.montado && (
         <div className={`ui-popover ui-popover--notif${notif.saliendo ? ' is-saliendo' : ''}`} role="dialog" aria-label="Notificaciones">
-          <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '12px 12px 8px' }}>
+          {/* En pantallas angostas «Marcar como leídas» baja a su renglón en vez de cortarse. */}
+          <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '4px 10px', padding: '12px 12px 8px' }}>
             <strong style={{ fontSize: 17, lineHeight: '24px' }}>Notificaciones</strong>
             {noLeidas > 0 && <Badge tone="danger">{noLeidas} sin leer</Badge>}
             <div style={{ flex: 1 }} />
             {noLeidas > 0 && (
-              <button type="button" className="ui-link" onClick={() => marcarLeidas()}>
+              <button type="button" className="ui-link" style={{ whiteSpace: 'nowrap', marginLeft: 'auto' }} onClick={() => marcarLeidas()}>
                 Marcar como leídas
               </button>
             )}

@@ -259,13 +259,13 @@ export function UsuariosPage() {
             <table className="nc-table ui-tabla-tarjetas ui-usuarios__tabla">
               <thead>
                 <tr>
-                  <th>Nombre</th>
-                  <th>Rol</th>
-                  <th>Área</th>
-                  <th>Dispositivo</th>
-                  <th>Estado</th>
-                  <th>Último acceso</th>
-                  <th />
+                  <th className="ui-usuarios__tabla__nombre">Nombre</th>
+                  <th className="ui-usuarios__tabla__rol">Rol</th>
+                  <th className="ui-usuarios__tabla__area">Área</th>
+                  <th className="ui-usuarios__tabla__dispositivo">Dispositivo</th>
+                  <th className="ui-usuarios__tabla__estado">Estado</th>
+                  <th className="ui-usuarios__tabla__ultimo">Último acceso</th>
+                  <th className="ui-usuarios__tabla__accion" />
                 </tr>
               </thead>
               <tbody>
@@ -275,7 +275,7 @@ export function UsuariosPage() {
                   const activo = u.estado_usuario === 'ACT'
                   return (
                     <tr key={u.num}>
-                      <td style={{ paddingTop: 12, paddingBottom: 12 }}>
+                      <td className="ui-usuarios__tabla__nombre" style={{ paddingTop: 12, paddingBottom: 12 }}>
                         <div className="nc-table__device">
                           <Avatar name={nombreCompleto(u)} src={fotoDe(u)} size={36} />
                           <div>
@@ -284,7 +284,7 @@ export function UsuariosPage() {
                           </div>
                         </div>
                       </td>
-                      <td>
+                      <td className="ui-usuarios__tabla__rol">
                         <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
                           <Badge tone={ROL_TONO[u.rol]}>{ROL[u.rol]}</Badge>
                           {u.rol === 'OPER' && u.acceso_agente && (
@@ -294,15 +294,15 @@ export function UsuariosPage() {
                           )}
                         </div>
                       </td>
-                      <td title={area}>{area}</td>
-                      <td title={disp?.nombre ?? 'Sin dispositivo'}>{disp ? disp.nombre : '—'}</td>
-                      <td>
+                      <td className="ui-usuarios__tabla__area" title={area}>{area}</td>
+                      <td className="ui-usuarios__tabla__dispositivo" title={disp?.nombre ?? 'Sin dispositivo'}>{disp ? disp.nombre : '—'}</td>
+                      <td className="ui-usuarios__tabla__estado">
                         <Badge tone={activo ? 'success' : 'offline'} dot>
                           {activo ? 'Activo' : u.estado_usuario === 'BLQ' ? 'Bloqueado' : 'Inactivo'}
                         </Badge>
                       </td>
-                      <td>{haceCuanto(u.ultimo_acceso)}</td>
-                      <td style={{ textAlign: 'right' }}>
+                      <td className="ui-usuarios__tabla__ultimo" title={haceCuanto(u.ultimo_acceso)}>{haceCuanto(u.ultimo_acceso)}</td>
+                      <td className="ui-usuarios__tabla__accion" style={{ textAlign: 'right' }}>
                         <MenuAcciones label={`Opciones de ${nombreCompleto(u)}`} items={acciones(u)} />
                       </td>
                     </tr>

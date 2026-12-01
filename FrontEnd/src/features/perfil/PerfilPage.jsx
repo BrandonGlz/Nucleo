@@ -130,9 +130,9 @@ export function PerfilPage() {
                 </div>
               </div>
             </div>
-            <div className="ui-grid-2">
-              <Input label="Nombre" value={nombre} readOnly hint="Lo cambia el administrador." />
-              <Input label="Correo" type="email" icon="mail" value={usuario.correo} readOnly hint="Lo cambia el administrador." />
+            <div className="ui-grid-2 ui-perfil__datos">
+              <Input label="Nombre" value={nombre} title={nombre} readOnly hint="Lo cambia el administrador." />
+              <Input label="Correo" type="email" icon="mail" value={usuario.correo} title={usuario.correo} readOnly hint="Lo cambia el administrador." />
             </div>
             <div className="ui-separado" style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
               {usuario.debe_cambiar_password && (

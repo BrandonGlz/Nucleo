@@ -30,7 +30,7 @@ const ETIQUETA_CORTA = { TEMP: 'Temp.', HUM: 'Humedad', AIRE: 'Aire' }
 const sinAcentos = (t) => t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
 
 const FILTROS = [
-  ['all', 'Todos', null],
+  ['all', 'Todos', 'list'],
   ['normal', 'Normal', 'circle-check'],
   ['warning', 'Advertencia', 'triangle-alert'],
   ['critical', 'Crítico', 'octagon-alert'],
@@ -76,7 +76,7 @@ function TarjetaDispositivo({ d, area, umbrales, abrir }) {
       <div className="ui-disp-card__cabeza">
         <IconCircle name="cpu" size="md" tone={apagado ? 'neutral' : 'ink'} />
         <div className="ui-titulo-fila" style={{ flex: 1 }}>
-          <strong>{d.nombre}</strong>
+          <strong title={d.nombre}>{d.nombre}</strong>
           <span>
             {d.codigo_mqtt} · {area}
           </span>
@@ -222,12 +222,17 @@ export function DispositivosPage() {
           <Tabs
             value={filtro}
             onChange={setFiltro}
-            items={FILTROS.map(([id, label, icon]) => ({
-              id,
-              label,
-              icon,
-              count: id === 'all' ? delArea.length : delArea.filter((d) => d.status === id).length,
-            }))}
+            items={FILTROS.map(([id, label, icon]) => {
+              const total = id === 'all' ? delArea.length : delArea.filter((d) => d.status === id).length
+              return {
+                id,
+                icon,
+                label: <span className="ui-filtros__estado-texto">{label}</span>,
+                count: total,
+                ariaLabel: `${label}: ${total}`,
+                title: label,
+              }
+            })}
           />
         </div>
         <div className="ui-filtros__derecha">
@@ -289,44 +294,44 @@ export function DispositivosPage() {
           </div>
         ) : (
           <div className="nc-table-wrap nc-scroll">
-            <table className="nc-table ui-tabla-tarjetas">
+            <table className="nc-table ui-tabla-tarjetas ui-disp-tabla">
               <thead>
                 <tr>
-                  <th>Dispositivo</th>
-                  <th>Área</th>
-                  <th>Estado</th>
-                  <th>Batería</th>
-                  <th>Señal</th>
-                  <th>Última lectura</th>
-                  <th>Muestreo</th>
-                  <th />
+                  <th className="ui-disp-tabla__disp">Dispositivo</th>
+                  <th className="ui-disp-tabla__area">Área</th>
+                  <th className="ui-disp-tabla__estado">Estado</th>
+                  <th className="ui-disp-tabla__bateria">Batería</th>
+                  <th className="ui-disp-tabla__senal">Señal</th>
+                  <th className="ui-disp-tabla__ultima">Última lectura</th>
+                  <th className="ui-disp-tabla__muestreo">Muestreo</th>
+                  <th className="ui-disp-tabla__accion" />
                 </tr>
               </thead>
               <tbody>
                 {lista.map((d) => (
                   <tr key={d.num} style={{ cursor: 'pointer' }} onClick={() => navegar(`/dispositivos/${d.num}`)}>
-                    <td>
+                    <td className="ui-disp-tabla__disp">
                       <div className="nc-table__device">
                         <IconCircle name="cpu" size="sm" />
                         <div>
-                          <strong>{d.nombre}</strong>
-                          <span>{d.codigo_mqtt}</span>
+                          <strong title={d.nombre}>{d.nombre}</strong>
+                          <span title={d.codigo_mqtt}>{d.codigo_mqtt}</span>
                         </div>
                       </div>
                     </td>
-                    <td>{nombreArea(d.area)}</td>
-                    <td>
+                    <td className="ui-disp-tabla__area" title={nombreArea(d.area)}>{nombreArea(d.area)}</td>
+                    <td className="ui-disp-tabla__estado">
                       <StatusBadge status={d.status} label={d.label} />
                     </td>
-                    <td>
+                    <td className="ui-disp-tabla__bateria">
                       <Battery level={d.nivel_bateria} />
                     </td>
-                    <td>
+                    <td className="ui-disp-tabla__senal">
                       <SignalBars level={senal(d)} />
                     </td>
-                    <td>{haceCuanto(d.ultima_conexion)}</td>
-                    <td className="ui-num">Cada {d.intervalo_muestreo_seg} s</td>
-                    <td style={{ textAlign: 'right' }}>
+                    <td className="ui-disp-tabla__ultima">{haceCuanto(d.ultima_conexion)}</td>
+                    <td className="ui-num ui-disp-tabla__muestreo">Cada {d.intervalo_muestreo_seg} s</td>
+                    <td className="ui-disp-tabla__accion" style={{ textAlign: 'right' }}>
                       <IconButton icon="chevron-right" label="Ver detalle" variant="ghost" size="sm" />
                     </td>
                   </tr>

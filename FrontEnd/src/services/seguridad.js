@@ -1,7 +1,11 @@
 import { AUDITORIA, TOKEN_API, TOKENS_API, WEBHOOK, WEBHOOK_PROBAR, WEBHOOKS } from '../api'
 import { API_BASE_URL, ApiError, OPCIONES_SESION } from './api/client'
-import { USAR_MOCKS, pedir } from './config'
+import { pedir } from './config'
 import * as mock from './mock/consola'
+
+// Constante local (no importada de config): así el build la resuelve al podar y no incluye
+// services/mock cuando VITE_USE_MOCKS no es true.
+const USAR_MOCKS = import.meta.env.VITE_USE_MOCKS === 'true'
 
 // La bitácora y las integraciones viven en la consola de administración (admin.<dominio>): el
 // superusuario las ve de todas las organizaciones y elige una con ?organizacion=.

@@ -87,7 +87,10 @@ flowchart LR
   listener WebSocket de Mosquitto (solo local). El ESP valida el certificado con las raíces de
   Let's Encrypt y Google que lleva el firmware. En ese subdominio solo quedan además el respaldo
   HTTPS de Nico, la actualización del firmware y la hora (`/api/v1/puente/`, `/api/v1/health/`).
-- **Web:** Vite la compila contra la API real y Caddy la sirve como archivos estáticos.
+- **Web:** Vite la compila contra la API real (sin los datos simulados) y Caddy la sirve como
+  archivos estáticos: las rutas sin extensión y `/restablecer/*` van a `index.html` (la SPA); un
+  archivo que no existe o `/.well-known/*` da 404 en vez de la página con 200 (`deploy/nucleo.caddy`).
+  `robots.txt` solo deja indexar `/` y `/acceso`.
 - **API y tiempo real:** Daphne atiende HTTP y WebSocket (`/ws/panel/`) como servicio
   `nucleo-daphne`; Redis reparte los eventos en vivo.
 - **Lecturas:** `nucleo-mqtt` recibe las lecturas del broker Mosquitto y las guarda en

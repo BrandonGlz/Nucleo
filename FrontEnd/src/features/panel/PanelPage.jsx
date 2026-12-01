@@ -31,6 +31,14 @@ const CIFRAS_CARGANDO = {
   ],
 }
 
+// Rótulos y tonos de la banda del Panel, los mismos de la app.
+const TEXTO_NIVEL = { normal: 'En rango', warning: 'Cerca del límite', critical: 'Fuera de rango' }
+const TONO_NIVEL = { normal: 'verde', warning: 'advertencia', critical: 'peligro' }
+
+// Rango de advertencia: el mismo que usa la app en la banda del Panel («20 – 26.5 °C»).
+const rangoAdvertencia = (u, unidad) =>
+  u ? `${Number(u.advertencia_min)} – ${Number(u.advertencia_max)} ${unidad ?? ''}`.trim() : '—'
+
 // Cifras de la franja negra. Las lecturas (temperatura, humedad y aire) son las últimas del
 // dispositivo elegido en el selector, igual que las gráficas; «En línea» y «Pendientes» son de
 // todo el alcance del usuario. Sin conexión se muestran las últimas guardadas y de cuándo son.
@@ -44,7 +52,7 @@ function cifrasPanel({ dispositivos, umbrales, alertas }, d) {
   const t = lectura('TEMP')
   const u = umbral('TEMP')
   const temp = t ? Number(t.valor) : null
-  const fuera = temp != null && nivelLectura(temp, u) !== 'normal'
+  const nivel = temp == null ? null : nivelLectura(temp, u)
   let barra = null
   if (u) {
     const [min, max] = [Number(u.advertencia_min), Number(u.advertencia_max)]
@@ -73,11 +81,11 @@ function cifrasPanel({ dispositivos, umbrales, alertas }, d) {
       valor: num(temp),
       unidad: '°C',
       tonoValor: temp == null ? 'apagado' : vivo ? undefined : 'tenue',
-      tonoUnidad: fuera && vivo ? 'peligro' : undefined,
+      tonoUnidad: vivo && nivel && nivel !== 'normal' ? TONO_NIVEL[nivel] : undefined,
       sub: temp == null
         ? 'Sin lecturas guardadas'
-        : `${fuera ? 'Fuera de rango' : 'En rango'} · ${rangoUmbral(u, '°C')} · ${vivo ? cuando : 'sin conexión'}`,
-      tonoSub: temp == null ? undefined : fuera ? 'peligro' : 'verde',
+        : `${TEXTO_NIVEL[nivel]} · ${rangoAdvertencia(u, '°C')} · ${vivo ? cuando : 'sin conexión'}`,
+      tonoSub: temp == null ? undefined : TONO_NIVEL[nivel],
     },
     barra,
     cifras: [

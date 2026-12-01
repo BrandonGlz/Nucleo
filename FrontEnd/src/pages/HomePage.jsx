@@ -6,7 +6,7 @@ export function HomePage() {
   const { status, data, error, refresh } = useHealthCheck()
 
   return (
-    <section className="home">
+    <main className="home">
       <div className="home__intro">
         <p className="eyebrow">Entorno de desarrollo</p>
         <h1>Núcleo está funcionando</h1>
@@ -40,6 +40,6 @@ export function HomePage() {
           </ul>
         </article>
       </div>
-    </section>
+    </main>
   )
 }

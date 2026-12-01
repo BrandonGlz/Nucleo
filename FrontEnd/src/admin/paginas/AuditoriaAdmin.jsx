@@ -113,51 +113,65 @@ export default function AuditoriaAdmin() {
         <Select label="Acción" value={accion} options={ACCIONES} onChange={(e) => setAccion(e.target.value)} />
         <Select label="Periodo" value={dias} options={DIAS} onChange={(e) => setDias(e.target.value)} />
         <div style={{ flex: 1 }} />
-        <Buscador valor={busqueda} cambiar={setBusqueda} placeholder="Buscar por persona, IP o descripción…" />
+        <Buscador valor={busqueda} cambiar={setBusqueda} placeholder="Buscar por persona, correo o IP…" />
       </div>
       {estado === 'error' && <ErrorCarga error={error} reintentar={reintentar} />}
       {estado === 'cargando' && <Skeleton variant="card" />}
       {estado === 'listo' && (
         <Card className="nc-grow">
           <div className="nc-table-wrap nc-scroll">
-            <table className="nc-table ui-tabla-tarjetas">
+            <table className="nc-table ui-tabla-tarjetas ui-admin-tabla ui-admin-tabla--auditoria">
               <thead>
                 <tr>
-                  <th>Fecha</th>
-                  <th>Persona</th>
-                  <th>Organización</th>
-                  <th>Acción</th>
-                  <th>Sobre</th>
-                  <th>Detalle</th>
-                  <th>IP</th>
+                  <th className="ui-admin-col--fecha">Fecha</th>
+                  <th className="ui-admin-col--persona">Persona</th>
+                  <th className="ui-admin-col--org">Organización</th>
+                  <th className="ui-admin-col--evento">Acción</th>
+                  <th className="ui-admin-col--sobre">Sobre</th>
+                  <th className="ui-admin-col--detalle">Detalle</th>
+                  <th className="ui-admin-col--ip">IP</th>
                 </tr>
               </thead>
               <tbody>
-                {lista.map((r) => (
+                {lista.map((r) => {
+                  const fechaTexto = `${esHoy(r.fecha_hora) ? 'Hoy' : fechaCorta(r.fecha_hora)}, ${hora(r.fecha_hora)}`
+                  return (
                   <tr key={r.num}>
-                    <td style={{ whiteSpace: 'nowrap' }}>
-                      {esHoy(r.fecha_hora) ? 'Hoy' : fechaCorta(r.fecha_hora)}, {hora(r.fecha_hora)}
+                    <td style={{ whiteSpace: 'nowrap' }} className="ui-admin-col--fecha" title={fechaTexto}>
+                      {fechaTexto}
                     </td>
-                    <td>
+                    <td
+                      className="ui-admin-col--persona"
+                      title={[r.usuario_nombre || r.usuario_correo || 'Sistema', r.usuario_correo, organizaciones.find((o) => o.num === r.organizacion)?.nombre].filter(Boolean).join(' · ')}
+                    >
                       <div className="nc-table__device">
                         <div>
                           <strong>{r.usuario_nombre || r.usuario_correo || 'Sistema'}</strong>
                           {r.usuario_nombre && <span>{r.usuario_correo}</span>}
+                          {/* En la columna angosta la organización se muestra aquí, bajo la persona. */}
+                          <span className="ui-admin-tabla__org">
+                            {organizaciones.find((o) => o.num === r.organizacion)?.nombre ?? '—'}
+                          </span>
                         </div>
                       </div>
                     </td>
-                    <td>{organizaciones.find((o) => o.num === r.organizacion)?.nombre ?? '—'}</td>
-                    <td>
+                    <td className="ui-admin-col--org">{organizaciones.find((o) => o.num === r.organizacion)?.nombre ?? '—'}</td>
+                    <td className="ui-admin-col--evento" title={r.accion_nombre}>
                       <Badge tone={TONO[r.accion] ?? 'neutral'}>{r.accion_nombre}</Badge>
                     </td>
-                    <td>{r.recurso ? `${RECURSO[r.recurso] ?? r.recurso}${r.recurso_num ? ` #${r.recurso_num}` : ''}` : '—'}</td>
-                    <td className="ui-admin-detalle">
+                    <td className="ui-admin-col--sobre">{r.recurso ? `${RECURSO[r.recurso] ?? r.recurso}${r.recurso_num ? ` #${r.recurso_num}` : ''}` : '—'}</td>
+                    <td className="ui-admin-detalle ui-admin-col--detalle">
+                      {/* En la columna angosta «Sobre» se muestra aquí, sobre el detalle. */}
+                      <span className="ui-admin-tabla__sobre">
+                        Sobre: {r.recurso ? `${RECURSO[r.recurso] ?? r.recurso}${r.recurso_num ? ` #${r.recurso_num}` : ''}` : '—'}
+                      </span>
                       {r.descripcion && <div style={{ fontSize: 13 }}>{r.descripcion}</div>}
                       <Cambios cambios={r.cambios} />
                     </td>
-                    <td style={{ fontFamily: 'var(--font-mono, monospace)', fontSize: 12, whiteSpace: 'nowrap' }}>{r.ip || '—'}</td>
+                    <td style={{ fontFamily: 'var(--font-mono, monospace)', fontSize: 12, whiteSpace: 'nowrap' }} className="ui-admin-col--ip">{r.ip || '—'}</td>
                   </tr>
-                ))}
+                  )
+                })}
               </tbody>
             </table>
             <Recorte datos={datos} mostrados={registros.length} />

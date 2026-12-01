@@ -23,7 +23,41 @@
    - rejillas intrínsecas repeat(auto-fit, minmax(min(100%, X), 1fr));
    - @container cifras (la franja negra): 720 px → la cifra principal en su renglón; 520 px → de dos en dos;
    - @container contenido (la columna .app__main): 720 px → las acciones del encabezado bajan de renglón;
-     528 px (≈ celular) → tablas como tarjetas, filtros y formularios en una columna. */
+     528 px (≈ celular) → tablas como tarjetas, filtros y formularios en una columna. Los ajustes de
+     las terminales B y C que quedan, en orden:
+       528  → tablas como tarjetas (Histórico pasa a lista);
+       529–700 → tablas de admin: se ocultan columnas secundarias;
+       529–820 → Panel de la consola admin: las cifras y la tabla en una columna;
+       565  → Histórico compacta el relleno para que quepa «Normal»;
+       620  → Núcleos deja ESP y Estado con su ícono y da ancho a dispositivo, área y operador;
+              Usuarios oculta «Dispositivo» y da ancho al rol, área y estado;
+       620–950 → Políticas: formulario en dos columnas (la primera tarjeta ocupa el ancho);
+       621  → tablas de admin con anchos fijos; en 529–620 usan su ancho natural;
+       631  → Dispositivos oculta «Señal» y fija Estado/Batería/Acción (el primer ancho donde
+              la tabla ya cabe sin cortar «Advertencia» y «Sin conexión»);
+       660  → Dispositivos ajusta Estado/Última lectura;
+       661  → Dispositivos oculta el ícono decorativo y deja nombre y código en un renglón;
+       700  → filtros de Histórico a su renglón; Usuarios e Histórico con columnas compactas;
+              Detalle oculta la pista del intervalo (los errores se conservan);
+       730  → Umbrales pasa a 2 columnas y la vista previa ocupa la celda libre;
+       820  → Detalle oculta el rol del operador;
+       870  → Dispositivos oculta «Muestreo» y reparte columnas; acción de 44 px;
+       900  → Sugerencias de la consola Nico: la columna de ajustes se acota para que el
+              buscador de la tarjeta derecha no se salga;
+       1000 → Umbrales compacta barra y tarjetas; etiqueta «Dispositivo» oculta a la vista;
+              Núcleos: la X de ESP baja de renglón y «Marcar ESP» queda con su ícono;
+              tablas de admin: se ocultan columnas secundarias;
+       1100 → tablas de las consolas; Firmware apila los campos en dos columnas;
+       1150 → Organizaciones con columnas proporcionadas.
+     Contenedores propios: umbral 290 px (tarjeta de Umbrales en 3 columnas), intervalo 270 px
+     (botón «Guardar» corto en Detalle) y vista (retirado: su `container-type: size` recortaba la
+     vista previa; ahora la gráfica usa flex y min-height de 110 px).
+   - @container chat (Nico AI y el chat de la consola): 560 px → compositor y barra compactos; 420 px → mínimo y
+     sugerencias de 12 px; por alto 820 px → inicio bajo y tarjetas compactas; 700 px → sin descripción e inicio
+     más compacto; 620 px → más compacto; 701 px → inicio centrado en la columna alta; 421–560 px de ancho con
+     ≥780 px de alto → sugerencias en 2×2. En escritorio (≥901 px) las cuatro sugerencias van en rejilla, sin scroll.
+   - @container notificaciones (consola Nico): 600 px → pestañas con ícono y contador.
+   - @container alertas (consola admin): 560 px → pestañas con ícono y contador. */
 :root {
   /* Tipografía (tokens de typography.css) */
   --display-xl-size: clamp(44px, 37.54px + 1.795vw, 72px);

@@ -4,7 +4,7 @@ import { LogoMark } from '../design-system/componentes/index.js'
 // principal: { etiqueta, valor, unidad, titulo, sub, tonoValor, tonoUnidad, tonoSub }
 // barra: { desde, ancho, marca } en porcentaje · cifras: [{ etiqueta, valor, unidad, sub, tono }]
 // controles: nodo opcional que afecta solo a la banda (p. ej. la variable); va antes de la etiqueta.
-// Los tonos son verde, peligro, tenue, apagado o claro.
+// Los tonos son verde, advertencia, peligro, tenue, apagado o claro.
 const tono = (t) => (t ? `tono-${t}` : undefined)
 
 export function CifrasClave({ principal, barra, cifras = [], controles }) {

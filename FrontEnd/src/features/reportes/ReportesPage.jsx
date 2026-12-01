@@ -409,7 +409,7 @@ export function ReportesPage() {
       label: 'Hacer predeterminado',
       icon: 'circle-check',
       disabled: ed.formato.esPlantilla || ed.formato.predeterminado,
-      nota: ed.formato.esPlantilla ? 'Duplica la plantilla primero' : undefined,
+      nota: ed.formato.esPlantilla ? (movil ? 'Desde una computadora' : 'Duplica la plantilla primero') : undefined,
       onClick: hacerPredeterminado,
     },
     { label: 'Predeterminado de áreas…', icon: 'map-pin', disabled: ed.formato.esPlantilla, onClick: abrirAreas },
@@ -429,17 +429,7 @@ export function ReportesPage() {
   const accionEstado = actual ? badgeEstado(actual) : null
   // El «⋯» reúne, en dos grupos, la edición del formato y las acciones del reporte abierto.
   // Cada grupo deja su acción de archivar al final y en rojo.
-  const conFormato = puedeEditar && ed.formato.num
-  const accionesMenu = [
-    ...(conFormato
-      ? [
-          { seccion: 'Formato' },
-          accionEditar,
-          ...accionesFormato,
-          { label: 'Archivar formato', icon: 'circle-x', peligro: true, disabled: ed.formato.esPlantilla, onClick: archivarFormato },
-          { seccion: 'Reporte' },
-        ]
-      : []),
+  const reporteOpciones = [
     { label: 'Historial de envíos', icon: 'send', onClick: () => setModalEnvios(actual) },
     { label: 'Generar de nuevo', icon: 'refresh-cw', onClick: () => repetir(actual) },
     {
@@ -448,6 +438,25 @@ export function ReportesPage() {
       peligro: !actual?.archivado,
       onClick: () => archivarReporte(actual),
     },
+  ]
+  // El editor necesita la lista de tarjetas y la hoja a la vez: «Personalizar» (o «Duplicar para
+  // editar») solo va en escritorio. En el celular quedan «Formato…» y la gestión que no lo abre.
+  const gestionFormato = puedeEditar && ed.formato.num
+  const formatoOpciones = [
+    ...(movil ? [{ label: 'Formato…', icon: 'file-text', onClick: () => setModalFormatoReporte(true) }] : []),
+    ...(!movil && gestionFormato ? [accionEditar] : []),
+    ...(gestionFormato
+      ? [
+          ...accionesFormato,
+          { label: 'Archivar formato', icon: 'circle-x', peligro: true, disabled: ed.formato.esPlantilla, onClick: archivarFormato },
+        ]
+      : []),
+  ]
+  // Un grupo de un solo elemento no lleva encabezado; los de dos o más, sí.
+  const conSeccion = (titulo, opciones) => (opciones.length >= 2 ? [{ seccion: titulo }, ...opciones] : opciones)
+  const accionesMenu = [
+    ...conSeccion('Formato', formatoOpciones),
+    ...conSeccion('Reporte', reporteOpciones),
   ]
   const barra = movil ? (
     <div className={`ui-reportes__barra ui-reportes__barra--movil${edPagina.editando ? ' ui-reportes__barra--edicion' : ''}`}>
@@ -507,10 +516,7 @@ export function ReportesPage() {
           </Button>
           <MenuAcciones
             label="Más acciones del reporte"
-            items={[
-              { label: 'Formato…', icon: 'file-text', onClick: () => setModalFormatoReporte(true) },
-              ...accionesMenu,
-            ]}
+            items={accionesMenu}
           />
         </div>
       ) : null}
@@ -554,6 +560,9 @@ export function ReportesPage() {
             {!ocultarEtiquetaFormato && <span className="ui-reportes__etiqueta">Formato</span>}
             <Desplegable
               size="sm"
+              icon="file-text"
+              ariaLabel={`Formato: ${ed.formato.nombre}`}
+              title={ed.formato.nombre}
               value={ed.formato.id}
               onChange={async (v) => ed.asignar(actual.num, v)}
               options={ed.formatos.map((f) => ({ value: f.id, label: f.nombre }))}

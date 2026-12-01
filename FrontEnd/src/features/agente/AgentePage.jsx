@@ -12,7 +12,7 @@ import {
   ThumbsDown,
   ThumbsUp,
 } from 'lucide-react'
-import { Button, Card, Icon, Skeleton, TrendChart } from '../../design-system/componentes/index.js'
+import { Button, Card, Icon, IconButton, Skeleton, TrendChart } from '../../design-system/componentes/index.js'
 import { Desplegable } from '../../components/Desplegable'
 import { useCierre, useSalida } from '../../hooks/useSalida'
 import { CONSULTA_MOVIL, useEsMovil } from '../../hooks/useMenuMovil'
@@ -807,6 +807,13 @@ export function AgentePage({ eyebrow = 'Pregunta sobre los sensores de tu organi
   const [ampliado, setAmpliado] = useState(false)
   const panelVisible = panel && !visor
   const salidaPanel = useSalida(panelVisible)
+  // En el celular el panel de conversaciones se cierra con Escape, además de su X y el fondo.
+  useEffect(() => {
+    if (!movil || !panel) return undefined
+    const tecla = (e) => e.key === 'Escape' && setPanel(false)
+    document.addEventListener('keydown', tecla)
+    return () => document.removeEventListener('keydown', tecla)
+  }, [movil, panel])
   const cerrarVisor = useCallback(() => {
     setVisor(null)
     setAmpliado(false)
@@ -1075,17 +1082,34 @@ export function AgentePage({ eyebrow = 'Pregunta sobre los sensores de tu organi
     <Pantalla eyebrow={eyebrow} titulo="Nico AI" acciones={acciones}>
       <div className={`ui-ia${panelVisible ? '' : ' is-sin-panel'}${visor ? ' con-visor' : ''}`}>
         {(panelVisible || (movil && salidaPanel.montado)) && !visor && (
-          <aside className={`ui-ia-panel${salidaPanel.saliendo ? ' is-saliendo' : ''}`} aria-label="Conversaciones">
-            <button
-              type="button"
-              className="ui-ia-nueva"
-              onClick={() => {
-                nueva()
-                if (movil) setPanel(false)
-              }}
-            >
-              <SquarePen size={16} /> Nueva conversación
-            </button>
+          <>
+            {movil && (
+              <div
+                className={`ui-ia-panel-fondo${panelVisible ? ' is-visible' : ''}${salidaPanel.saliendo ? ' is-saliendo' : ''}`}
+                aria-hidden="true"
+                onClick={() => setPanel(false)}
+              />
+            )}
+            <aside className={`ui-ia-panel${salidaPanel.saliendo ? ' is-saliendo' : ''}`} aria-label="Conversaciones">
+            <div className="ui-ia-panel__cabecera">
+              <button
+                type="button"
+                className="ui-ia-nueva"
+                onClick={() => {
+                  nueva()
+                  if (movil) setPanel(false)
+                }}
+              >
+                <SquarePen size={16} /> Nueva conversación
+              </button>
+              <IconButton
+                icon="x"
+                label="Cerrar conversaciones"
+                variant="ghost"
+                className="ui-ia-panel__cerrar"
+                onClick={() => setPanel(false)}
+              />
+            </div>
             <span className="ui-eyebrow ui-ia-panel__titulo">Recientes</span>
             <label className="ui-ia-buscador">
               <Icon name="search" size={14} />
@@ -1169,6 +1193,7 @@ export function AgentePage({ eyebrow = 'Pregunta sobre los sensores de tu organi
               ))}
             </div>
           </aside>
+          </>
         )}
         <section className="ui-ia-principal">
           <div className="ui-ia-barra">
@@ -1187,7 +1212,8 @@ export function AgentePage({ eyebrow = 'Pregunta sobre los sensores de tu organi
             <div className="ui-ia-agente">
               <span className={`ui-ia-estado${ag.agenteActivo ? ' is-activo' : ''}`}>
                 <span className="ui-ia-estado__punto" aria-hidden />
-                {estadoTexto}
+                <span className="ui-ia-estado__texto" aria-hidden>{estadoTexto}</span>
+                <span className="ui-sr-only">Estado: {estadoTexto}</span>
               </span>
               {/* Un solo selector de alcance: dispositivos, áreas visibles y, para ADMIN y SUPER, toda la organización. */}
               <Desplegable
@@ -1225,6 +1251,7 @@ export function AgentePage({ eyebrow = 'Pregunta sobre los sensores de tu organi
 
           {mensajes.length === 0 && !pensando ? (
             <div className="ui-ia-inicio">
+              <div className="ui-ia-inicio__cuerpo">
               <Marca grande />
               <h2>{consola ? <>Hola, soy <span>Nico</span></> : saludo}</h2>
               <p className="ui-muted">
@@ -1295,10 +1322,11 @@ export function AgentePage({ eyebrow = 'Pregunta sobre los sensores de tu organi
                   </Card>
                 </div>
               )}
+              </div>
               <div className="ui-ia-inicio__compositor">{compositor}</div>
               <div className="ui-ia-sugerencias">
                 {sugerenciasInicio.map((s) => (
-                  <button key={s.texto} type="button" onClick={() => preguntar(s.texto)}>
+                  <button key={s.texto} type="button" title={s.texto} aria-label={`${s.titulo}. ${s.texto}`} onClick={() => preguntar(s.texto)}>
                     <span className="ui-ia-sugerencias__icono">
                       <Icon name={s.icono} size={16} />
                     </span>

@@ -103,10 +103,31 @@ export default function NotificacionesConsola() {
       <Card className="nc-grow ui-consola-notif__lista">
         <div className="ui-consola-barra">
           <Tabs
+            className="ui-consola-notif__tabs"
             items={[
-              { id: 'todas', label: 'Todas', count: notificaciones.length },
-              { id: 'sinLeer', label: 'Sin leer', count: noLeidas },
-              ...Object.entries(TIPOS_AVISO).map(([id, t]) => ({ id, label: t.label })),
+              {
+                id: 'todas',
+                label: <span className="ui-consola-tab-texto">Todas</span>,
+                ariaLabel: `Todas (${notificaciones.length})`,
+                title: `Todas (${notificaciones.length})`,
+                icon: 'list',
+                count: notificaciones.length,
+              },
+              {
+                id: 'sinLeer',
+                label: <span className="ui-consola-tab-texto">Sin leer</span>,
+                ariaLabel: `Sin leer (${noLeidas})`,
+                title: `Sin leer (${noLeidas})`,
+                icon: 'bell',
+                count: noLeidas,
+              },
+              ...Object.entries(TIPOS_AVISO).map(([id, t]) => ({
+                id,
+                label: <span className="ui-consola-tab-texto">{t.label}</span>,
+                ariaLabel: t.label,
+                title: t.label,
+                icon: t.icon,
+              })),
             ]}
             value={filtro}
             onChange={setFiltro}

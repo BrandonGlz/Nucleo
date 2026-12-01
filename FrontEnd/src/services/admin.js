@@ -22,9 +22,13 @@ import {
   CONSOLA_USUARIO_RESTABLECER,
   CONSOLA_USUARIOS,
 } from '../api'
-import { USAR_MOCKS, pedir } from './config'
+import { pedir } from './config'
 import * as mock from './mock/consola'
 import { descargarCsv, guardarArchivo } from './seguridad'
+
+// Constante local (no importada de config): así el build la resuelve al podar y no incluye
+// services/mock cuando VITE_USE_MOCKS no es true.
+const USAR_MOCKS = import.meta.env.VITE_USE_MOCKS === 'true'
 
 // Consola de administración (admin.<dominio>): solo con sesión de superusuario. Con
 // VITE_USE_MOCKS=true responde services/mock/consola.js.

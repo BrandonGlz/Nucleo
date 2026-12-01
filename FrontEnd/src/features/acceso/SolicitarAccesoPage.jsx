@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Button, Input, Logo, Select } from '../../design-system/componentes/index.js'
-import nicoAsoma from '../../assets/nico/nico-asoma.webp'
+import { NicoAsoma } from './NicoAsoma'
 import * as solicitudes from '../../services/solicitudes'
 
 const VACIO = {
@@ -79,9 +79,7 @@ export function SolicitarAccesoPage() {
 
   return (
     <div className="acceso">
-      <div className="acceso__anillo" aria-hidden="true">
-        <img className="acceso__nico" src={nicoAsoma} alt="" />
-      </div>
+      <NicoAsoma />
       <div className="acceso__lema">
         <Logo size={48} inverse />
         <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
@@ -91,7 +89,7 @@ export function SolicitarAccesoPage() {
           <h2>Temperatura, humedad y calidad del aire, claras y bajo control.</h2>
         </div>
       </div>
-      <div className="acceso__panel">
+      <main className="acceso__panel">
         {estado === 'enviada' ? (
           <div className="acceso__form">
             <Encabezado
@@ -208,7 +206,7 @@ export function SolicitarAccesoPage() {
           </form>
         )}
         <span className="acceso__pie">Núcleo · Monitoreo ambiental</span>
-      </div>
+      </main>
     </div>
   )
 }

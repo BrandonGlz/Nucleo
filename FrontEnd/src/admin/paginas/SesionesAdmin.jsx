@@ -73,53 +73,70 @@ export default function SesionesAdmin() {
       {estado === 'listo' && sesiones.length > 0 && (
         <Card className="nc-grow">
           <div className="nc-table-wrap nc-scroll">
-            <table className="nc-table ui-tabla-tarjetas">
+            <table className="nc-table ui-tabla-tarjetas ui-admin-tabla ui-admin-tabla--sesiones">
               <thead>
                 <tr>
-                  <th>Persona</th>
-                  <th>Organización</th>
-                  <th>Equipo</th>
-                  <th>IP</th>
-                  <th>Abierta</th>
-                  <th>Último uso</th>
-                  <th />
+                  <th className="ui-admin-col--persona">Persona</th>
+                  <th className="ui-admin-col--org">Organización</th>
+                  <th className="ui-admin-col--equipo">Equipo</th>
+                  <th className="ui-admin-col--ip">IP</th>
+                  <th className="ui-admin-col--abierta">Abierta</th>
+                  <th className="ui-admin-col--ultimo">Último uso</th>
+                  <th className="ui-admin-col--accion" />
                 </tr>
               </thead>
               <tbody>
                 {sesiones.map((s) => (
                   <tr key={s.id} className={s.actual ? 'ui-admin-actual' : undefined}>
-                    <td style={{ paddingTop: 12, paddingBottom: 12 }}>
+                    <td
+                      style={{ paddingTop: 12, paddingBottom: 12 }}
+                      className="ui-admin-col--persona"
+                      title={[s.usuario.nombre_completo, s.usuario.correo, s.usuario.organizacion?.nombre ?? 'Plataforma'].filter(Boolean).join(' · ')}
+                    >
                       <div className="nc-table__device">
                         <Avatar name={s.usuario.nombre_completo} src={fotoDe(s.usuario)} size={36} />
                         <div>
                           <strong>{s.usuario.nombre_completo}</strong>
                           <span>{s.usuario.correo}</span>
+                          {/* En la columna angosta la organización se muestra aquí, bajo el correo. */}
+                          <span className="ui-admin-tabla__org">
+                            {s.usuario.organizacion?.nombre ?? 'Plataforma'}
+                          </span>
                         </div>
                       </div>
                     </td>
-                    <td>
+                    <td className="ui-admin-col--org">
                       <div className="ui-titulo-fila">
                         <strong className="ui-admin-celda">{s.usuario.organizacion?.nombre ?? 'Plataforma'}</strong>
                         <span>{ROL[s.usuario.rol] ?? s.usuario.rol}</span>
                       </div>
                     </td>
-                    <td>
+                    <td className="ui-admin-col--equipo">
                       <span className="ui-admin-equipo">
                         <Icon name={CLIENTE[s.cliente]?.icon ?? 'layout-grid'} size={16} />
-                        {s.dispositivo || CLIENTE[s.cliente]?.label || s.cliente}
+                        <span className="ui-admin-equipo__texto">
+                          {s.dispositivo || CLIENTE[s.cliente]?.label || s.cliente}
+                        </span>
                         {s.actual && <Badge tone="accent">Esta sesión</Badge>}
                       </span>
                     </td>
-                    <td className="ui-admin-mono">{s.ip || '—'}</td>
-                    <td>{fecha(s.creada)}</td>
-                    <td>{haceCuanto(s.ultimo_uso)}</td>
-                    <td style={{ textAlign: 'right' }}>
+                    <td className="ui-admin-mono ui-admin-col--ip">{s.ip || '—'}</td>
+                    <td className="ui-admin-col--abierta">{fecha(s.creada)}</td>
+                    <td className="ui-admin-col--ultimo">{haceCuanto(s.ultimo_uso)}</td>
+                    <td style={{ textAlign: 'right' }} className="ui-admin-col--accion">
                       {s.actual ? (
                         <span className="ui-muted ui-consola-cuenta" title="Para salir usa «Cerrar sesión» en el menú de tu avatar">
                           Con la que estás aquí
                         </span>
                       ) : (
-                        <Button variant="secondary" size="sm" icon="log-out" onClick={() => setCerrando(s)}>
+                        <Button
+                          variant="secondary"
+                          size="sm"
+                          icon="log-out"
+                          aria-label={`Cerrar sesión de ${s.usuario.nombre_completo}`}
+                          title="Cerrar sesión"
+                          onClick={() => setCerrando(s)}
+                        >
                           Cerrar
                         </Button>
                       )}

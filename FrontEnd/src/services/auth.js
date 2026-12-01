@@ -13,8 +13,13 @@ import {
   AUTH_YO,
 } from '../api'
 import { apiRequest } from './api/client'
-import { USAR_MOCKS, pedir } from './config'
+import { pedir } from './config'
+import * as mockCuenta from './mock/cuenta'
 import * as mock from './mock/handlers'
+
+// Constante local (no importada de config): así el build la resuelve al podar y no incluye
+// services/mock cuando VITE_USE_MOCKS no es true.
+const USAR_MOCKS = import.meta.env.VITE_USE_MOCKS === 'true'
 
 // `codigo`: segundo paso (app de autenticación o código de recuperación) si la cuenta lo tiene.
 export async function login(correo, password, codigo) {
@@ -81,18 +86,22 @@ export async function restablecer(uid, token, password_nueva) {
 
 // Verificación en dos pasos
 export async function segundoFactor() {
-  if (USAR_MOCKS) return { activo: false, obligatorio: false, codigos_restantes: 0 }
+  if (USAR_MOCKS) return mockCuenta.segundoFactor()
   return pedir(AUTH_2FA)
 }
 export async function configurarSegundoFactor() {
+  if (USAR_MOCKS) return mockCuenta.configurarSegundoFactor()
   return pedir(AUTH_2FA_CONFIGURAR, { metodo: 'POST', cuerpo: {} })
 }
 export async function activarSegundoFactor(codigo) {
+  if (USAR_MOCKS) return mockCuenta.activarSegundoFactor(codigo)
   return pedir(AUTH_2FA_ACTIVAR, { metodo: 'POST', cuerpo: { codigo } })
 }
 export async function desactivarSegundoFactor(password, codigo) {
+  if (USAR_MOCKS) return mockCuenta.desactivarSegundoFactor(password, codigo)
   return pedir(AUTH_2FA_DESACTIVAR, { metodo: 'POST', cuerpo: { password, codigo } })
 }
 export async function nuevosCodigos(codigo) {
+  if (USAR_MOCKS) return mockCuenta.nuevosCodigos(codigo)
   return pedir(AUTH_2FA_CODIGOS, { metodo: 'POST', cuerpo: { codigo } })
 }

@@ -36,6 +36,10 @@ documento de su componente, enlazado en cada sección.
   `/.git`, `.php`), `/admin` solo desde México y un límite de 5 peticiones cada 10 s por IP en
   inicio de sesión, recuperación y restablecimiento de contraseña. Bot Fight Mode queda apagado
   porque bloquearía a los ESP32, la app y el vigía.
+- Caddy no responde con la web a lo que parece un archivo: una ruta con extensión que no existe en
+  el build (`/llms.txt`, `/config.json`…) o bajo `/.well-known/` da 404 en vez de `index.html` con
+  200, así los escáneres no reciben falsos positivos; solo las rutas de la SPA (sin extensión) y
+  `/restablecer/*` van a `index.html`. `robots.txt` solo deja indexar `/` y `/acceso`.
 - Detrás del túnel la IP real llega en `CF-Connecting-IP`; con
   `NUCLEO_CONFIAR_CF_CONNECTING_IP=True` los límites por IP y la auditoría la usan
   (`common/red.py`). Sin eso, todas las visitas parecerían venir de `127.0.0.1`.

@@ -1,6 +1,10 @@
 import { USUARIO, USUARIOS } from '../api'
-import { USAR_MOCKS, pedir } from './config'
+import { pedir } from './config'
 import * as mock from './mock/handlers'
+
+// Constante local (no importada de config): así el build la resuelve al podar y no incluye
+// services/mock cuando VITE_USE_MOCKS no es true.
+const USAR_MOCKS = import.meta.env.VITE_USE_MOCKS === 'true'
 
 export async function lista() {
   if (USAR_MOCKS) return mock.usuarios()

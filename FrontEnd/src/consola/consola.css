@@ -20,6 +20,25 @@
 .ui-consola-barra .ui-desplegable {
   min-width: 200px;
 }
+/* En el encabezado de la consola los dos selectores del chat comparten el ancho disponible: con
+   uno de 200 px fijos el segundo se sale de la pantalla del celular. */
+@container contenido (max-width: 720px) {
+  .ui-consola-filtros {
+    flex-wrap: wrap;
+    min-width: 0;
+  }
+  .ui-consola-filtros .ui-desplegable {
+    flex: 1 1 140px;
+    min-width: 0;
+  }
+  /* La empresa necesita más ancho que el área (los nombres de empresa son más largos). */
+  .ui-consola-filtros .ui-desplegable:first-child {
+    flex: 1.3 1 160px;
+  }
+  .ui-consola-filtros .ui-desplegable:last-child {
+    flex: 0.7 1 120px;
+  }
+}
 
 /* Dashboard de inicio */
 .ui-consola-dash {
@@ -188,6 +207,38 @@
   gap: 12px;
   align-items: center;
 }
+/* Separador flexible de la cabecera de la tarjeta; en móvil se oculta con una clase, sin
+   depender del atributo style. */
+.ui-consola-respuesta__espacio {
+  flex: 1;
+}
+/* En la tarjeta angosta la pregunta ocupa su renglón y el distintivo, el botón y el interruptor
+   bajan al siguiente; si no, el título se queda en una tira de 0 px y se parte letra por letra. */
+@container contenido (max-width: 528px) {
+  .ui-consola-respuesta__cabeza {
+    flex-wrap: wrap;
+    align-items: flex-start;
+  }
+  .ui-consola-respuesta__cabeza > .ui-titulo-fila {
+    order: 2;
+    flex: 1 1 100%;
+    min-width: 0;
+  }
+  .ui-consola-respuesta__cabeza > .ui-consola-respuesta__espacio {
+    display: none;
+  }
+  .ui-consola-respuesta__cabeza > .nc-badge {
+    order: 3;
+  }
+  .ui-consola-respuesta__cabeza > .nc-btn {
+    order: 4;
+    margin-left: auto;
+  }
+  .ui-consola-respuesta__cabeza > .nc-toggle,
+  .ui-consola-respuesta__cabeza > .ui-menu-acciones {
+    order: 5;
+  }
+}
 .ui-consola-respuesta__cabeza strong {
   font-size: 15px;
   line-height: 21px;
@@ -254,6 +305,7 @@
 }
 .ui-consola-pregunta__cabeza {
   display: flex;
+  flex-wrap: wrap;
   gap: 8px;
   align-items: center;
 }
@@ -339,6 +391,20 @@
 .ui-consola-ejemplo {
   font-size: 12px;
   color: var(--text-muted);
+}
+/* En una columna angosta la descripción y el ejemplo ocupan el renglón completo y los controles
+   bajan al siguiente, en vez de dejar el texto en una tira de 150 px. */
+@container contenido (max-width: 528px) {
+  .ui-consola-herramienta {
+    flex-wrap: wrap;
+    align-items: flex-start;
+  }
+  .ui-consola-herramienta__texto {
+    flex: 1 1 calc(100% - 46px);
+  }
+  .ui-consola-herramienta > .nc-iconbtn {
+    margin-left: auto;
+  }
 }
 
 /* Documentos */
@@ -457,6 +523,39 @@
   display: flex;
   gap: 12px;
   align-items: center;
+}
+/* Los botones del pie del editor no caben en la columna del editor a 1024 px: la acción principal
+   ocupa su renglón y Descartar/Guardar quedan a la derecha, en vez de salirse de la tarjeta. */
+.ui-consola-docs__acciones {
+  flex-wrap: wrap;
+}
+@container contenido (max-width: 1100px) {
+  .ui-consola-docs__acciones > .nc-btn:first-child {
+    flex: 1 1 100%;
+    height: auto;
+    min-height: 40px;
+    padding-block: 8px;
+    white-space: normal;
+  }
+  /* La cabecera del editor deja el interruptor en su propio renglón, con la etiqueta completa. */
+  .ui-consola-docs__cabeza {
+    flex-wrap: wrap;
+  }
+  .ui-consola-docs__cabeza > .ui-titulo-fila {
+    flex: 1 1 100%;
+  }
+}
+/* En el celular la lista de secciones y el editor van uno debajo del otro; el editor deja de
+   tener scroll propio y la página se desplaza completa. */
+@media (max-width: 900px) {
+  .ui-consola-docs {
+    flex: none;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .ui-consola-docs__lista,
+  .ui-consola-docs__editor {
+    overflow: visible;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -585,8 +684,15 @@
   flex: 1;
   min-height: 0;
   display: grid;
-  grid-template-columns: minmax(320px, 420px) minmax(0, 1fr);
+  grid-template-columns: minmax(300px, 330px) minmax(0, 1fr);
   gap: 16px;
+}
+/* Con más contenido la columna de ajustes puede crecer; en 901/960 el buscador de la tarjeta
+   de la derecha necesita el ancho y no debe salirse. */
+@container contenido (min-width: 900px) {
+  .ui-consola-sugerencias {
+    grid-template-columns: minmax(320px, 420px) minmax(0, 1fr);
+  }
 }
 .ui-consola-sugerencias__col {
   display: flex;
@@ -634,6 +740,15 @@
 }
 .ui-consola-ajuste .ui-desplegable {
   width: 170px;
+}
+/* Con la columna angosta el interruptor y el selector no caben: el selector pasa a su renglón. */
+@container contenido (max-width: 700px) {
+  .ui-consola-ajuste {
+    flex-wrap: wrap;
+  }
+  .ui-consola-ajuste .ui-desplegable {
+    width: 100%;
+  }
 }
 .ui-consola-fuentes,
 .ui-consola-fijadas,
@@ -769,6 +884,11 @@
   flex: 1;
   min-width: 0;
 }
+/* El buscador de «Todas las sugerencias» mide 280 px; a 901 la columna baja a ~257 y la caja
+   exterior se salía de la tarjeta. Se acota a su contenedor, no solo al input de adentro. */
+.ui-consola-sugerencias__lista .ui-consola-barra > .nc-search {
+  max-width: 100%;
+}
 .ui-consola-ensenada {
   flex: none;
 }
@@ -783,6 +903,9 @@
   grid-template-columns: minmax(0, 1fr) clamp(280px, 25vw, 320px);
   gap: 16px;
 }
+.ui-consola-notif__lista {
+  container: notificaciones / inline-size;
+}
 /* Si los filtros no caben en una fila, pasan a dos sin partir las etiquetas. */
 .ui-consola-notif__lista .nc-tabs {
   flex-wrap: wrap;
@@ -790,6 +913,33 @@
 }
 .ui-consola-notif__lista .nc-tab {
   white-space: nowrap;
+}
+/* En la tarjeta angosta las siete pestañas se quedan con su ícono (y su contador las dos
+   primeras). Se usan el relleno y la separación de Alertas admin, sin !important: 32 px de alto
+   como mínimo, el título completo en `title` y el contador en el `aria-label`. */
+@container notificaciones (max-width: 600px) {
+  .ui-consola-notif__tabs.nc-tabs {
+    flex-wrap: nowrap;
+    width: 100%;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .ui-consola-notif__tabs.nc-tabs::-webkit-scrollbar {
+    display: none;
+  }
+  .ui-consola-notif__tabs .ui-consola-tab-texto {
+    display: none;
+  }
+  .ui-consola-notif__lista .ui-consola-notif__tabs .nc-tab {
+    flex: 0 0 auto;
+    gap: 4px;
+    min-height: 32px;
+    padding-inline: 8px;
+  }
+  .ui-consola-notif__lista .ui-consola-notif__tabs .nc-tab__count {
+    min-width: 18px;
+    padding-inline: 4px;
+  }
 }
 .ui-consola-notif > .nc-card {
   min-height: 0;
@@ -874,7 +1024,13 @@
   overflow: hidden;
 }
 .ui-consola-dash--llena .nc-card { min-height: 0; }
-.ui-consola-dash--llena .ui-consola-barras { flex: 1; justify-content: space-evenly; }
+/* Seis filas de «Cómo se resolvieron» tienen que caber en la tarjeta sin cortar la última. */
+.ui-consola-dash--llena .ui-consola-barras { flex: 1; gap: 8px; justify-content: space-evenly; }
+/* Escritorio bajo: menos aire entre filas para que la última no quede fuera de la tarjeta. */
+@media (min-width: 901px) and (max-height: 820px) {
+  .ui-consola-dash--llena .ui-consola-barras { gap: 6px; font-size: 12px; }
+  .ui-consola-dash--llena .nc-card__head { margin-bottom: 8px; }
+}
 .ui-grafica--barras { min-height: 120px; }
 @media (max-width: 900px) {
   .ui-consola-dash { flex: none; grid-template-columns: minmax(0, 1fr); }

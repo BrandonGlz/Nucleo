@@ -23,12 +23,13 @@ contrato de `Context/api/contrato-api.md`.
 
 ```text
 FrontEnd/
-├── public/favicon.svg
+├── public/               # favicon.svg y robots.txt, se sirven tal cual
 ├── src/
 │   ├── api/
 │   │   ├── <modulo>.js   # rutas del backend como constantes, un archivo por módulo
 │   │   └── index.js      # punto único de importación
 │   ├── assets/logos/     # logos oficiales e index.js que los exporta
+│   ├── assets/nico/      # Nico del acceso (nico-asoma en 240/320/460/620/724 px) y del chat
 │   ├── components/
 │   │   ├── Pantalla.jsx       # encabezado + tarjeta de cifras + contenido
 │   │   ├── CifrasClave.jsx    # tarjeta oscura nc-ink de cada pantalla
@@ -63,8 +64,9 @@ FrontEnd/
 │   ├── pages/HomePage.jsx     # diagnóstico de la API en /estado
 │   ├── services/
 │   │   ├── api/               # client.js (fetch y errores) y health.js
-│   │   ├── config.js          # USAR_MOCKS, token y pedir() con Authorization
-│   │   ├── mock/              # datos.js, formatos.js y handlers.js
+│   │   ├── config.js          # token y pedir() con Authorization
+│   │   ├── mock/              # datos.js, handlers.js, formatos.js, analitica.js, cuenta.js (2FA y
+│   │   │                      # solicitudes), consola.js (admin) y nico.js (consola de Nico AI)
 │   │   └── <dominio>.js       # auth, dispositivos, lecturas, alertas, umbrales,
 │   │                          # reportes, formatos, usuarios, organizaciones, agente,
 │   │                          # seguridad (auditoría, integraciones y descarga de CSV)
@@ -99,7 +101,9 @@ FrontEnd/
 - `/` redirige a `/panel` si hay sesión y a `/acceso` si no.
 - `/estado` muestra el diagnóstico de la API.
 - El resto va dentro de `MainLayout` y exige sesión. Una ruta con `roles` devuelve al
-  panel a quien no tiene el rol.
+  panel a quien no tiene el rol. Un módulo puede llevar además `permiso(usuario)`
+  (`puedeVer(m, rol, usuario)`): `/agente` se oculta y se bloquea al OPER sin `acceso_agente`, como
+  exige la API y la app (`puedeUsarAgente`).
 
 El menú lateral se agrupa en Monitoreo (Panel, Dispositivos, Histórico, Alertas),
 Análisis (Reportes y Analítica para ADMIN, SUPER y ANALISTA; Nico AI), Configuración (Umbrales;
@@ -110,7 +114,13 @@ consola de administración. Histórico y Alertas tienen **Exportar CSV** con los
 pantalla. `/dispositivos/:num`, `/perfil`, `/notificaciones` y `/solicitudes/:num` (ADMIN y
 ADMINPLAT, enlace del correo de una solicitud de acceso) no aparecen en el menú; perfil y
 notificaciones se abren desde los menús del encabezado. `/solicitar-acceso` es pública, con el
-marco del acceso.
+marco del acceso; el acceso la enlaza con «¿Necesitas acceso? Solicita una cuenta» (igual que la app).
+
+Las páginas públicas (acceso, recuperar, solicitar acceso) comparten `features/acceso/NicoAsoma.jsx`:
+el anillo con Nico asomado detrás del panel usa `<picture>` con `srcSet` de cinco anchos
+(240–724 px), `sizes` según el alto de la ventana y `fetchPriority="high"`; en móvil (≤900 px) el
+anillo está oculto y la fuente es un GIF vacío, así que Nico no se descarga. El panel del formulario
+es el `<main>` de la página (también `/estado`).
 
 ## Pantallas de monitoreo
 
@@ -119,12 +129,16 @@ marco del acceso.
   filtro de periodo Hoy / 7 días / 30 días para las tres. La franja muestra la última temperatura
   de ese dispositivo con su barra de rango de advertencia y de cuándo es la lectura, su humedad y
   su aire, y del alcance completo los dispositivos en línea y las alertas pendientes (con las
-  críticas). Se actualiza cada 30 s y con el canal en vivo (`useMonitoreo`). En escritorio franja y
+  críticas). El rótulo de la temperatura usa los mismos textos y tonos que la app según el nivel:
+  «En rango» (`verde`), «Cerca del límite» (`advertencia`, ámbar) o «Fuera de rango» (`peligro`),
+  seguido del rango de advertencia (`advertencia_min – advertencia_max`), no del de peligro.
+  `CifrasClave` acepta los tonos `verde`, `advertencia`, `peligro`, `tenue`, `apagado` y `claro`. Se actualiza cada 30 s y con el canal en vivo (`useMonitoreo`). En escritorio franja y
   gráficas se reparten el alto sin scroll; en `baja` humedad y aire ceden el subtítulo y las
   gráficas quedan compactas.
 - **Histórico** (`/mediciones`): sin gráfica. La franja de cifras da máximo, mínimo y promedio del
   periodo; la tabla ocupa todo el ancho con el histórico real del periodo por páginas («Cargar
-  más») y el CSV exporta dispositivo, variable y periodo elegidos.
+  más») y el CSV exporta dispositivo, variable y periodo elegidos. Con el contenido ≤528 px la tabla
+  pasa a una lista (`ui-lecturas-lista`: hora, fecha, ícono del estado y las tres variables).
 - **Alertas:** atender o descartar exige una **nota** (5 a 500 caracteres, igual que la API:
   «¿Qué se hizo para atenderla?» o por qué se descarta); la nota se ve después en las resueltas.
 
@@ -166,18 +180,55 @@ filas, cifras de la franja negra y alto de las gráficas se interpolan entre 360
 que depende de los dos ejes toma el menor. En una PC grande los valores son los originales. La
 fórmula está al inicio del archivo.
 
-Solo quedan **dos puntos de quiebre** por pantalla:
+Solo quedan **dos puntos de quiebre con nombre** (no hay otros `@media` de ancho, como los viejos
+560 o 1200 px):
 
-- `(max-width: 900px)`: el menú lateral pasa a cajón (☰) y la página hace scroll completo
+- `movil` = `(max-width: 900px)`: el menú lateral pasa a cajón (☰) y la página hace scroll completo
   (`CONSULTA_MOVIL` de `hooks/useMenuMovil.js` debe coincidir).
-- `(min-width: 901px) and (max-height: 820px)`: escritorio bajo (`baja`); se ocultan textos
-  secundarios y Panel, Umbrales, detalle de dispositivo y panel de la consola de administración se
-  compactan para caber sin scroll. El menú lateral se desliza si sus grupos no caben.
+- `baja` = `(min-width: 901px) and (max-height: 820px)`: escritorio bajo; se ocultan textos
+  secundarios (también la versión bajo la tarjeta del usuario del menú) y Panel, Umbrales, detalle
+  de dispositivo y panel de la consola de administración se compactan para caber sin scroll. El
+  menú lateral se desliza si sus grupos no caben.
+
+**Escritorio sin scroll:** desde 901 px ni el documento ni la columna `.app__main` se desplazan;
+solo las listas y tablas largas, dentro de su tarjeta. Las excepciones son Mi perfil de 901 a
+~1150 px (es un formulario; decisión del usuario) y lo que no quepa en `baja` (p. ej. Umbrales a
+901–1024 × 720, que desplaza `.app__main` como mucho 40 px).
 
 Lo demás responde al ancho de su contenedor: rejillas `repeat(auto-fit, minmax(min(100%, X), 1fr))`,
 `@container cifras` (720 px: la cifra principal en su renglón; 520 px: de dos en dos) y
 `@container contenido` (720 px: las acciones del encabezado bajan; 528 px: tablas como tarjetas con
-`data-label` de `utils/tablasMovil.js`, filtros y formularios en una columna).
+`data-label` de `utils/tablasMovil.js`, filtros y formularios en una columna). Entre 528 y 1150 px de
+`contenido` cada pantalla tiene sus propios umbrales (ocultar columnas secundarias, compactar
+filtros, pasar Umbrales a 2 columnas a 730…); la lista completa, en orden, está en el comentario
+inicial de `fluido.css`. Hay además contenedores propios: `umbral` (290 px), `intervalo` (270 px),
+`chat` (por ancho 560/420 y por alto 820/700/620), `notificaciones` (consola Nico, 600 px) y
+`alertas` (consola admin, 560 px).
+
+**Tablas angostas:** las columnas se nombran con una clase por columna (`ui-admin-col--<columna>` en
+las consolas, `ui-nucleos-col--<columna>` en Núcleos…) y los anchos y lo que se oculta van por clase,
+no por posición. Las tablas de admin usan anchos fijos desde 621 px de contenido y ocultan columnas
+secundarias en 529–1000; en **529–620** usan su ancho natural con scroll horizontal: la primera
+columna (nombre, persona, equipo o fecha) y la de acción quedan fijas (`position: sticky`) y una
+sombra en el borde (más un degradado junto a la acción) avisa que hay más. En **≤528** todas las
+tablas son tarjetas.
+
+**Accesibilidad y contraste** (tokens en `design-system/estilos/colors.css`, iguales en claro y
+oscuro salvo donde se dice):
+
+- `--accent-contrast` es verde oscuro `#0B4128` (no blanco): texto e íconos sobre el verde de marca
+  `--accent` y `--accent-hover` pasan de 2.3:1 a ≥4.5:1. `--accent-contrast-soft` es ese verde al 94 %.
+- `--accent-hover` en claro es `#4BD08F` (más claro, como en oscuro), para que el texto oscuro siga
+  contrastando al pasar el mouse.
+- `--accent-thumb` (blanco) es la perilla del interruptor encendido, que no es texto.
+- `--success-contrast` es el texto sobre `--success` (pestañas y chips activos en claro): blanco en
+  claro, `#0B4128` en oscuro.
+- `Input` y `Select` generan un `id` con `useId` si no lo reciben y la etiqueta (`Field`) lo apunta
+  con `htmlFor`. Todo `Input type="password"` trae el botón de mostrar u ocultar la contraseña
+  (`.nc-input__ver`, `aria-pressed`, ícono `eye`/`eye-off`; se oculta el ojo propio de Edge). Un
+  campo de solo lectura termina en «…» si no cabe y lleva el valor completo en `title`.
+- `Desplegable` acepta `ariaLabel` y `title` para el botón (p. ej. el selector de formato de
+  Reportes, que en la barra angosta queda solo con su ícono).
 
 **Movimiento:** las salidas usan `useSalida` (menús y listas) y `useCierre` (modales) con la clase
 `is-saliendo`; `Tabs` tiene indicador deslizante. Todo respeta `prefers-reduced-motion`.
@@ -208,7 +259,8 @@ aplican, `seleccion` + `alSeleccionar({dimension, valor})` con atenuado del rest
 aparte (lazy) y solo deja entrar al administrador de plataforma (superusuario):
 
 - `nicoai.<dominio>` → `src/consola/` (consola de Nico AI): Agente (Panel, Chat), Conocimiento
-  (Banco de respuestas, Registro de preguntas) y Configuración (Herramientas, Sugerencias,
+  (Respuestas, Preguntas: rótulos cortos del menú; el título de cada página sigue siendo «Banco de
+  respuestas» y «Registro de preguntas») y Configuración (Herramientas, Sugerencias,
   Documento, Notificaciones). El Chat usa cualquier dispositivo, aun sin ESP (modo de pruebas).
 - `admin.<dominio>` → `src/admin/` (consola de administración): Seguridad (Panel, Alertas de
   seguridad con lista, detalle y **Exportar CSV** con los filtros de la lista, Auditoría, Políticas), Accesos (Usuarios, Sesiones
@@ -220,7 +272,8 @@ Las dos consolas declaran sus secciones en `secciones.js` (ruta, título, ícono
 lazy) con los mismos nombres e íconos que la web (Panel `layout-dashboard`, Alertas `bell`,
 Usuarios `users`, Dispositivos `cpu`), comparten el lenguaje visual de la web (menú lateral por
 grupos, franja de cifras, listas con detalle) y cada una tiene su campana con desplegable a una
-línea y página de notificaciones.
+línea y página de notificaciones. En `movil` las dos usan el mismo cajón (☰) que la web
+(`useMenuMovil`; se cierra con su X, el fondo o Escape) y el menú compacto guardado no aplica.
 
 En esos hosts `services/api/client.js` usa la API de su propio dominio (Caddy la sirve igual),
 así la cookie de sesión es del mismo origen. En desarrollo se abren en
@@ -231,8 +284,13 @@ cookie no viaja entre `admin.localhost` y `localhost`) y el backend con `admin.l
 ## Datos y servicios
 
 Cada servicio exporta funciones `async` con nombres de negocio y decide con
-`USAR_MOCKS`: devuelve `services/mock/handlers.js` o llama a `apiRequest` con las rutas
-de `src/api/` y el encabezado `Authorization: Token <token>`. Los mocks responden con la
+`USAR_MOCKS`: devuelve `services/mock/` o llama a `apiRequest` con las rutas
+de `src/api/` y el encabezado `Authorization: Token <token>`. Cada servicio declara su propia
+constante `const USAR_MOCKS = import.meta.env.VITE_USE_MOCKS === 'true'` (no la importa de
+`config.js`): así el build la resuelve al podar y, con `treeshake.moduleSideEffects` de
+`vite.config.js` (marca sin efectos `services/mock/` y los módulos de `design-system/componentes/`),
+los mocks no entran en el paquete de producción y las gráficas salen del trozo inicial; el acceso
+descarga ~27 % menos JavaScript. Un servicio nuevo sigue el mismo patrón. Los mocks responden con la
 forma del contrato: listas paginadas `{ count, next, previous, results }`, campos del
 modelo relacional, fechas ISO 8601, unidades del catálogo (`°C`, `%HR`, `ppm`), estados
 `LINEA`… y roles `ADMIN`… Las pantallas convierten esa forma a las props de los
@@ -240,6 +298,9 @@ componentes con `utils/convertir.js`.
 
 - La sesión simulada acepta cualquier correo y contraseña; `error@nucleo.mx` devuelve
   el error de credenciales y el rol sale de `VITE_MOCK_ROL` (por defecto `SUPER`).
+- `mock/cuenta.js` simula la verificación en dos pasos (vale cualquier código de 6 dígitos salvo
+  `000000`) y las solicitudes de acceso (1 pendiente, 2 aprobada, 3 rechazada); `mock/nico.js`, la
+  consola de Nico AI (`?nico=caido` simula la API caída), y `mock/consola.js`, la de administración.
 - Con la API real, `pedir()` agrega `page_size=1000` a cada `GET` y las pantallas
   desempaquetan `results` con `pagina()`.
 - `services/reportes.js` convierte las cifras que guarda la API (variables y series por
@@ -250,7 +311,10 @@ componentes con `utils/convertir.js`.
   archiva, marca predeterminados y consulta versiones. `personalizacion.js` mantiene una
   caché compartida y `useEdicion` carga el formato del reporte (`formato` y `formato_conf`),
   guarda el borrador por la API y cambia el reporte con `POST /reportes/{num}/formato/`.
-  Las plantillas no se editan: se duplican antes de modificarlas. Si un ADMIN o SUPER
+  Las plantillas no se editan: se duplican antes de modificarlas. Editar un formato
+  («Personalizar», «Duplicar para editar») es solo de escritorio: en `movil` el menú «⋯» deja
+  «Formato…» y la gestión que no abre el editor (archivar, predeterminado…), y los grupos del menú
+  solo llevan encabezado si tienen dos o más opciones. Si un ADMIN o SUPER
   conserva formatos viejos en `nucleo.reportes.formatos`, Reportes le ofrece subirlos a la
   organización o descartarlos; ANALISTA no ve ese aviso y su navegador no se toca.
 - Reportes muestra el historial de envíos de cada reporte (`envios`) y filtra por periodo con
@@ -264,7 +328,9 @@ componentes con `utils/convertir.js`.
   con `motivo` de `/agente/estado/` muestra el aviso y deshabilita el campo. Cada respuesta
   muestra «Basado en» (`fuente`) con enlace a `/mediciones`, acciones (copiar, regenerar,
   calificar) y, si trae `alertas`, permite atenderlas o descartarlas. Las conversaciones se
-  guardan en `localStorage` con su `etiqueta` de alcance (historial con buscador).
+  guardan en `localStorage` con su `etiqueta` de alcance (historial con buscador; en `movil` es un
+  panel con fondo que se cierra con su X, el fondo o Escape). En escritorio las cuatro sugerencias
+  del inicio van completas en una rejilla, sin scroll; en columnas angostas y altas, en 2×2.
 - El PDF de un reporte lo genera el servidor con la versión de formato del reporte; la web
   solo lo descarga con `descargarArchivo`, igual que la app y los correos. La vista previa
   de `DashboardReporte` sigue siendo la previsualización en pantalla.
@@ -322,4 +388,7 @@ No hay framework de pruebas. La compilación y el lint (con el único aviso espe
 - Añadir pruebas.
 
 El build estático se compila en el equipo de compilación y Caddy lo sirve en el servidor
-([`deploy/README.md`](../../deploy/README.md#despliegue-en-dos-equipos)).
+([`deploy/README.md`](../../deploy/README.md#despliegue-en-dos-equipos)). Caddy manda a
+`index.html` solo las rutas sin extensión (las de la SPA, cuyos nombres legibles usan a-z, 0-9 y
+guiones) y `/restablecer/*`; un archivo inexistente (`/llms.txt`, `/algo.json`) o
+`/.well-known/*` da 404. `public/robots.txt` deja indexar solo `/` y `/acceso`.

@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { Button, Input, Logo } from '../../design-system/componentes/index.js'
-import nicoAsoma from '../../assets/nico/nico-asoma.webp'
+import { NicoAsoma } from './NicoAsoma'
 import * as auth from '../../services/auth'
 
 // Sin sesión: /recuperar pide el enlace por correo y /restablecer/<uid>.<token> (el enlace del correo)
@@ -15,9 +15,7 @@ export function RecuperarPage() {
   const token = punto > 0 ? codigo.slice(punto + 1) : busqueda.get('token')
   return (
     <div className="acceso">
-      <div className="acceso__anillo" aria-hidden="true">
-        <img className="acceso__nico" src={nicoAsoma} alt="" />
-      </div>
+      <NicoAsoma />
       <div className="acceso__lema">
         <Logo size={48} inverse />
         <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
@@ -27,10 +25,10 @@ export function RecuperarPage() {
           <h2>Temperatura, humedad y calidad del aire, claras y bajo control.</h2>
         </div>
       </div>
-      <div className="acceso__panel">
+      <main className="acceso__panel">
         {uid && token ? <Restablecer uid={uid} token={token} /> : <Pedir />}
         <span className="acceso__pie">Núcleo · Monitoreo ambiental</span>
-      </div>
+      </main>
     </div>
   )
 }

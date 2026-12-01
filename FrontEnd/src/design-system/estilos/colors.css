@@ -1,11 +1,13 @@
 /* Núcleo — color tokens. Light (Claro) on :root, Oscuro via [data-theme="dark"]. Same names in both. */
+/* --accent-contrast: texto e íconos sobre --accent y --accent-hover (verde oscuro, ≥4.5:1; el blanco daba 2.3:1).
+   --success-contrast: lo mismo sobre --success. --accent-thumb: la perilla del interruptor encendido (no es texto). */
 :root{
 --background:#EAECE6;--surface:#FFFFFF;--surface-elevated:#FFFFFF;--surface-muted:#F3F4F0;
 --border:#DEE1D8;--border-strong:#7D8279;
 --text-primary:#121413;--text-secondary:#4A4F4B;--text-muted:#62675F;
---accent:#2BC47A;--accent-hover:#24AD6B;--accent-soft:#D3F1E1;--accent-contrast:#FFFFFF;--accent-contrast-muted:#0B4128;--accent-contrast-soft:rgba(255,255,255,0.82);
+--accent:#2BC47A;--accent-hover:#4BD08F;--accent-soft:#D3F1E1;--accent-contrast:#0B4128;--accent-contrast-muted:#0B4128;--accent-contrast-soft:rgba(11,65,40,0.94);--accent-thumb:#FFFFFF;
 --accent-secondary:#1FA463;
---success:#0F7A45;--success-soft:#E3F4E8;
+--success:#0F7A45;--success-soft:#E3F4E8;--success-contrast:#FFFFFF;
 --warning:#9A5B00;--warning-soft:#FDF0D5;
 --danger:#C4291C;--danger-soft:#FDE6E3;--danger-contrast:#FFFFFF;
 --offline:#62675F;--offline-soft:#ECEDEA;
@@ -29,9 +31,9 @@
 --background:#0E0F0F;--surface:#1A1C1C;--surface-elevated:#232626;--surface-muted:#202323;
 --border:#2C302F;--border-strong:#6B716E;
 --text-primary:#F3F5F2;--text-secondary:#B4BAB6;--text-muted:#8C928E;
---accent:#2BC47A;--accent-hover:#4BD08F;--accent-soft:#10291D;--accent-contrast:#FFFFFF;--accent-contrast-muted:#0B4128;--accent-contrast-soft:rgba(255,255,255,0.82);
+--accent:#2BC47A;--accent-hover:#4BD08F;--accent-soft:#10291D;--accent-contrast:#0B4128;--accent-contrast-muted:#0B4128;--accent-contrast-soft:rgba(11,65,40,0.94);--accent-thumb:#FFFFFF;
 --accent-secondary:#4BD08F;
---success:#3DD68C;--success-soft:#16301F;
+--success:#3DD68C;--success-soft:#16301F;--success-contrast:#0B4128;
 --warning:#F5B53D;--warning-soft:#33280F;
 --danger:#FF6B5E;--danger-soft:#3A1916;--danger-contrast:#1A0B09;
 --offline:#8C928E;--offline-soft:#262928;

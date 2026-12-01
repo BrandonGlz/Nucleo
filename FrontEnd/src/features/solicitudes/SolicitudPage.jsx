@@ -197,7 +197,7 @@ export function SolicitudPage() {
               onChange={campo('segundo_apellido')}
               disabled={!pendiente}
             />
-            <Input label="Correo" type="email" icon="mail" value={s.correo} readOnly hint="Será su usuario para entrar." />
+            <Input label="Correo" type="email" icon="mail" value={s.correo} title={s.correo} readOnly hint="Será su usuario para entrar." />
             {pendiente ? (
               <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 12, flexWrap: 'wrap' }}>
                 <Button variant="ghost" icon="user-x" disabled={enviando} onClick={rechazar}>

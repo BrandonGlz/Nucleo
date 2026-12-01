@@ -211,15 +211,15 @@ export function OrganizacionesPage() {
             )}
           </div>
           <div className="nc-table-wrap nc-scroll">
-            <table className="nc-table ui-tabla-tarjetas">
+            <table className="nc-table ui-tabla-tarjetas ui-organizaciones__tabla">
               <thead>
                 <tr>
-                  <th>Organización</th>
-                  <th>Dirección</th>
-                  <th>Teléfono</th>
-                  <th>Estado</th>
-                  <th>Alta</th>
-                  <th style={{ width: 56 }} />
+                  <th className="ui-organizaciones__tabla__org">Organización</th>
+                  <th className="ui-organizaciones__tabla__direccion">Dirección</th>
+                  <th className="ui-organizaciones__tabla__telefono">Teléfono</th>
+                  <th className="ui-organizaciones__tabla__estado">Estado</th>
+                  <th className="ui-organizaciones__tabla__alta">Alta</th>
+                  <th className="ui-organizaciones__tabla__accion" />
                 </tr>
               </thead>
               <tbody>
@@ -235,7 +235,7 @@ export function OrganizacionesPage() {
                   const direccion = [[o.dir_calle, o.dir_numero].filter(Boolean).join(' '), o.dir_colonia, o.ciudad].filter(Boolean).join(', ')
                   return (
                     <tr key={o.num}>
-                      <td>
+                      <td className="ui-organizaciones__tabla__org">
                         <div className="nc-table__device">
                           <IconCircle name="building-2" size="sm" />
                           <div>
@@ -244,15 +244,15 @@ export function OrganizacionesPage() {
                           </div>
                         </div>
                       </td>
-                      <td>{direccion || '—'}</td>
-                      <td>{o.telefono || '—'}</td>
-                      <td>
+                      <td className="ui-organizaciones__tabla__direccion">{direccion || '—'}</td>
+                      <td className="ui-organizaciones__tabla__telefono">{o.telefono || '—'}</td>
+                      <td className="ui-organizaciones__tabla__estado">
                         <Badge tone={e.tone} dot>
                           {e.label}
                         </Badge>
                       </td>
-                      <td>{o.fecha_registro ? new Date(o.fecha_registro).toLocaleDateString('es-MX', { day: 'numeric', month: 'short', year: 'numeric' }) : '—'}</td>
-                      <td style={{ textAlign: 'right' }}>
+                      <td className="ui-organizaciones__tabla__alta">{o.fecha_registro ? new Date(o.fecha_registro).toLocaleDateString('es-MX', { day: 'numeric', month: 'short', year: 'numeric' }) : '—'}</td>
+                      <td className="ui-organizaciones__tabla__accion" style={{ textAlign: 'right' }}>
                         <MenuAcciones
                           label={`Opciones de ${o.nombre}`}
                           items={[

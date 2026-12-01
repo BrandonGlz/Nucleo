@@ -8,6 +8,9 @@ import { VIAS } from '../catalogos'
 import { BarrasHorizontales } from '../comunes'
 
 const dia = (iso) => new Date(`${iso}T12:00:00`).toLocaleDateString('es-MX', { day: 'numeric', month: 'short' }).replace('.', '')
+// En las barras de la tarjeta angosta «Interpretada por IA» no cabe: se abrevia solo ahí.
+const VIA_CORTA = { ENRUTADA: 'Enrutada' }
+const via = (codigo) => VIA_CORTA[codigo] ?? VIAS[codigo]?.label ?? codigo
 const porcentaje = (n, total) => (total ? Math.round((n / total) * 100) : 0)
 // La barra resaltada al abrir: la de más preguntas.
 const mayor = (serie) => serie.reduce((m, x, i) => (x.total > serie[m].total ? i : m), 0)
@@ -37,7 +40,7 @@ export default function PanelConsola() {
         <div className="ui-consola-dash ui-consola-dash--llena">
           <Card className="ui-consola-dash__ancha" title="Preguntas por día" subtitle="Últimos 14 días, sin las precargas del chat.">
             <BarrasAjustables
-              data={d.por_dia.map((x) => ({ label: dia(x.fecha), value: x.total }))}
+              data={d.por_dia.map((x, i) => ({ label: i % 2 === 0 ? dia(x.fecha) : '', value: x.total }))}
               decimals={0}
               unit="preg."
               label="Preguntas por día"
@@ -51,7 +54,7 @@ export default function PanelConsola() {
                 .sort((a, b) => b.total - a.total)
                 .map((x) => ({
                   clave: x.via,
-                  etiqueta: VIAS[x.via]?.label ?? x.via,
+                  etiqueta: via(x.via),
                   valor: x.total,
                   color: VIAS[x.via]?.color,
                   nota: `${porcentaje(x.total, d.preguntas)} %`,
@@ -73,7 +76,7 @@ export default function PanelConsola() {
                 .sort((a, b) => b.segundos - a.segundos)
                 .map((x) => ({
                   clave: x.via,
-                  etiqueta: VIAS[x.via]?.label ?? x.via,
+                  etiqueta: via(x.via),
                   valor: x.segundos,
                   texto: `${x.segundos.toLocaleString('es-MX', { minimumFractionDigits: 1, maximumFractionDigits: 1 })} s`,
                   color: VIAS[x.via]?.color,

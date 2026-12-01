@@ -18,10 +18,10 @@ import { Confirmar, ErrorCarga, Recorte } from '../comunes'
 import { mensajeError, useDiferido } from '../utilidades'
 
 const PESTANAS = [
-  ['nueva', 'Nuevas'],
-  ['revisada', 'Revisadas'],
-  ['descartada', 'Descartadas'],
-  ['todas', 'Todas'],
+  ['nueva', 'Nuevas', 'bell'],
+  ['revisada', 'Revisadas', 'circle-check'],
+  ['descartada', 'Descartadas', 'circle-x'],
+  ['todas', 'Todas', 'list'],
 ]
 const NIVELES = [
   { value: '', label: 'Todos los niveles' },
@@ -335,7 +335,18 @@ export default function AlertasAdmin() {
           <Card className="nc-grow">
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8, marginBottom: 8 }}>
               <Tabs
-                items={PESTANAS.map(([id, label]) => ({ id, label, count: conteos.datos?.[id] }))}
+                className="ui-admin-alertas__tabs"
+                items={PESTANAS.map(([id, label, icon]) => {
+                  const cuenta = conteos.datos?.[id]
+                  return {
+                    id,
+                    label: <span className="ui-admin-tab-texto">{label}</span>,
+                    ariaLabel: cuenta != null ? `${label} (${cuenta})` : label,
+                    title: cuenta != null ? `${label} (${cuenta})` : label,
+                    icon,
+                    count: cuenta,
+                  }
+                })}
                 value={pestana}
                 onChange={(v) => {
                   setPestana(v)

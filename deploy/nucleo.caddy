@@ -107,7 +107,17 @@ http://:8081 {
 		header @pagina Cache-Control no-cache
 		header /assets/* Cache-Control "public, max-age=31536000, immutable"
 		root * __RAIZ__/FrontEnd/dist
-		try_files {path} /index.html
+		# Las rutas de la SPA (/panel, /dispositivos/nucleo-a-01…) no llevan extensión: los nombres legibles
+		# solo usan a-z, 0-9 y guiones. Esas van a index.html; lo que parece archivo (/llms.txt,
+		# /ai-catalog.json…) o cae en /.well-known/ se sirve si existe en dist (robots.txt, favicon.svg,
+		# /assets/…) y si no da 404, en vez de un index.html con 200. Excepción: el enlace del correo
+		# /restablecer/<uid>.<token> lleva punto y es de la SPA.
+		@spa {
+			not path_regexp \.[A-Za-z0-9]+$
+			not path /.well-known/*
+		}
+		rewrite @spa /index.html
+		rewrite /restablecer/* /index.html
 		file_server
 	}
 }

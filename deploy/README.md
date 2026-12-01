@@ -100,7 +100,9 @@ cae, se cae Núcleo y el vigilante avisa por correo; no hay conmutación automá
     y lo demás lo manda a la web.
 - Los DNS son CNAME del túnel en Cloudflare: `cloudflared tunnel route dns nucleo <host>` por cada
   nombre (`bynucleo.com`, `www`, `app`, `info`, `nicoai`, `admin`, `dispositivos`).
-- Caddy sirve la web compilada y pasa `/api`, `/admin` y `/ws` a Daphne (`127.0.0.1:8001`).
+- Caddy sirve la web compilada y pasa `/api`, `/admin` y `/ws` a Daphne (`127.0.0.1:8001`). Solo
+  las rutas sin extensión y `/restablecer/*` caen en `index.html`; un archivo inexistente o
+  `/.well-known/*` da 404.
 - systemd: `nucleo-daphne` (API y WebSocket), `nucleo-mqtt` (lecturas del broker),
   `nucleo-sin-conexion`, `nucleo-reportes-cola` (cola de reportes: `procesar_reportes` calcula,
   redacta y arma el PDF de los que están `GENERANDO`), `nucleo-reportes.timer` (programados, cada 15 min),

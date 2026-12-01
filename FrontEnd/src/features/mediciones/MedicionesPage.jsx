@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { Button, Card, PeriodFilter, StatusBadge } from '../../design-system/componentes/index.js'
+import { Button, Card, Icon, PeriodFilter, STATUS, StatusBadge } from '../../design-system/componentes/index.js'
 import { Buscador } from '../../components/Buscador'
 import { Select } from '../../components/Desplegable'
 import { EsqueletoTabla } from '../../components/Esqueleto'
@@ -296,7 +296,35 @@ export function MedicionesPage() {
               pastillas={[4]}
             />
           ) : (
-          <div className="nc-table-wrap nc-scroll">
+          <>
+          <ul className="ui-lecturas-lista" aria-label="Lecturas del periodo">
+            {!filasVisibles.length && (
+              <li className="ui-muted ui-lecturas-vacia">
+                {vista.filas.length ? 'Ninguna medición cargada coincide con el filtro' : 'Sin lecturas en este periodo'}
+              </li>
+            )}
+            {filasVisibles.map((f) => {
+              const peor = estadoFila(f, lect.datos.umbrales)
+              const estado = STATUS[peor]
+              return (
+                <li key={f.fecha_hora} className="ui-lectura">
+                  <div className="ui-lectura__cabeza">
+                    <strong className="ui-num">{horaSeg(f.fecha_hora)}</strong>
+                    <span className="ui-muted">{fechaCorta(f.fecha_hora)}</span>
+                    <span className={`ui-lectura__estado is-${peor}`} role="img" aria-label={estado.label} title={estado.label}>
+                      <Icon name={estado.icon} size={16} />
+                    </span>
+                  </div>
+                  <div className="ui-lectura__datos">
+                    <span className={variable === 'TEMP' ? 'ui-strong' : undefined}>{num(f.TEMP)} °C</span>
+                    <span className={variable === 'HUM' ? 'ui-strong' : undefined}>{num(f.HUM)} %HR</span>
+                    <span className={variable === 'AIRE' ? 'ui-strong' : undefined}>{num(f.AIRE, 0)} ppm</span>
+                  </div>
+                </li>
+              )
+            })}
+          </ul>
+          <div className="nc-table-wrap nc-scroll ui-lecturas-tabla">
             <table className="nc-table">
               <thead>
                 <tr>
@@ -339,6 +367,7 @@ export function MedicionesPage() {
               </tbody>
             </table>
           </div>
+          </>
           )}
           {vista && vista.filas.length > 0 && (
             <div className="ui-lecturas-pie">

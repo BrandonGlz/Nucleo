@@ -347,6 +347,96 @@
 
 /* Piezas de cada pantalla. Algunas llevan la composición de escritorio en style={{…}}, por eso
    aquí se sobrescribe con !important solo dentro de los breakpoints. */
+/* Histórico: con contenido ≤700 px (móvil o columna de escritorio angosta) los filtros de la
+   tabla bajan de renglón para que el título y el subtítulo no se partan. */
+@container contenido (max-width: 700px) {
+  .ui-lecturas-cabeza {
+    flex-wrap: wrap;
+  }
+  .ui-lecturas-filtros {
+    flex: 1 1 100%;
+    justify-content: flex-start;
+  }
+}
+/* Histórico: con contenido 529–565 la tabla natural deja el distintivo «Normal» fuera; se
+   compacta el relleno de las columnas (la lista llega hasta 528). */
+@container contenido (min-width: 529px) and (max-width: 565px) {
+  .ui-lecturas-tabla .nc-table th,
+  .ui-lecturas-tabla .nc-table td {
+    padding-inline: 6px;
+  }
+}
+/* Histórico: en contenido ≤528 la tabla pasa a una lista compacta de dos renglones (hora y
+   estado en el primero; las tres lecturas en el segundo), sin dejar Aire y Estado fuera. */
+.ui-lecturas-lista {
+  display: none;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+@container contenido (max-width: 528px) {
+  .ui-lecturas-tabla {
+    display: none;
+  }
+  .ui-lecturas-lista {
+    display: flex;
+    flex-direction: column;
+  }
+  .ui-lectura {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding: 8px 2px;
+    border-bottom: 1px solid var(--border);
+  }
+  .ui-lectura:last-child {
+    border-bottom: 0;
+  }
+  .ui-lectura__cabeza {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 13px;
+    line-height: 18px;
+  }
+  .ui-lectura__cabeza strong {
+    font-size: 13px;
+  }
+  .ui-lectura__cabeza .ui-muted {
+    font-size: 12px;
+  }
+  .ui-lectura__estado {
+    display: inline-flex;
+    margin-left: auto;
+  }
+  .ui-lectura__estado.is-normal {
+    color: var(--success);
+  }
+  .ui-lectura__estado.is-warning {
+    color: var(--warning);
+  }
+  .ui-lectura__estado.is-critical {
+    color: var(--danger);
+  }
+  .ui-lectura__datos {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 2px 6px;
+    color: var(--text-secondary);
+    font-size: 13px;
+    line-height: 18px;
+    font-variant-numeric: tabular-nums;
+  }
+  .ui-lectura__datos span + span::before {
+    content: '·';
+    margin-right: 6px;
+    color: var(--text-muted);
+  }
+  .ui-lecturas-vacia {
+    padding: 24px 0;
+    text-align: center;
+  }
+}
 @media (max-width: 900px) {
   /* Encabezado de tarjeta: el título no se aprieta, las acciones bajan de renglón */
   .nc-card__head > [style*='flex: 1'] {
@@ -356,14 +446,8 @@
     overflow-wrap: anywhere;
   }
 
-  /* Histórico: los filtros de la tabla bajan de renglón y se reparten */
-  .ui-lecturas-cabeza {
-    flex-wrap: wrap;
-  }
-  .ui-lecturas-filtros {
-    flex: 1 1 100%;
-    justify-content: flex-start;
-  }
+  /* Histórico: el buscador y el selector se reparten el renglón. El corte de la cabecera
+     (título/filtros) lo decide el @container contenido (max-width: 700px). */
   .ui-lecturas-filtros > .ui-buscador {
     flex: 1 1 200px;
     width: auto !important;
@@ -439,7 +523,10 @@
   .ui-filtros .ui-buscador {
     width: 100% !important;
   }
+}
 
+/* Tablas como tarjetas apiladas: la primera celda es el título y cada dato lleva su columna. */
+@container contenido (max-width: 528px) {
   /* Tablas como tarjetas apiladas: la primera celda es el título y cada dato lleva su columna */
   .nc-table.ui-tabla-tarjetas,
   .ui-tabla-tarjetas tbody {
@@ -472,7 +559,6 @@
     border: 0;
     white-space: normal !important;
     text-align: left !important;
-    overflow-wrap: anywhere;
   }
   .ui-tabla-tarjetas td > * {
     min-width: 0;
@@ -518,9 +604,26 @@
   .ui-tabla-tarjetas .nc-table__device {
     min-width: 0;
   }
+}
 
+@container contenido (max-width: 528px) {
   .ui-ficha__datos {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* Organización: las tres pestañas caben en un renglón (con su ícono y contador) en vez de partir
+   «Núcleos» a un segundo renglón; cada una reparte el ancho por igual. */
+@container contenido (max-width: 528px) {
+  .ui-org-filtros .ui-org-filtros__tabs.nc-tabs {
+    flex-wrap: nowrap;
+    overflow: hidden;
+  }
+  .ui-org-filtros .ui-org-filtros__tabs.nc-tabs .nc-tab {
+    flex: 1 1 0;
+    min-width: 0;
+    gap: 4px;
+    padding: 0 6px;
   }
 }
 
@@ -554,6 +657,29 @@
   }
   .ui-ia-panel.is-saliendo {
     animation: ui-sale-panel-ia var(--duration-base) var(--ease-standard) forwards;
+    pointer-events: none;
+  }
+  .ui-ia-panel__cerrar {
+    display: inline-flex;
+  }
+  /* Fondo del panel: toca fuera para cerrarlo; la salida la anima la clase is-saliendo del panel. */
+  .ui-ia-panel-fondo {
+    display: block;
+    position: absolute;
+    z-index: 2;
+    inset: 0;
+    background: var(--scrim);
+    opacity: 0;
+    pointer-events: none;
+    animation: ui-aparece-fondo var(--duration-base) var(--ease-standard);
+    transition: opacity var(--duration-base) var(--ease-standard);
+  }
+  .ui-ia-panel-fondo.is-visible {
+    opacity: 1;
+    pointer-events: auto;
+  }
+  .ui-ia-panel-fondo.is-saliendo {
+    opacity: 0;
     pointer-events: none;
   }
   .ui-ia-conv__borrar {
@@ -623,6 +749,10 @@
   .ui-ia-panel.is-saliendo {
     animation: none;
   }
+  .ui-ia-panel-fondo {
+    animation: none;
+    transition: none;
+  }
 }
 
 /* Al elegir una alerta el detalle se lleva a la vista sin quedar bajo el encabezado fijo */
@@ -676,6 +806,24 @@
   }
   /* Reportes: solo los 5 más recientes hasta pulsar «Ver todos» */
   .ui-recientes:not(.is-todos) .ui-reciente:nth-of-type(n + 6) {
+    display: none;
+  }
+}
+
+/* 3.1 · Las cinco pestañas de estado con su texto no caben en la columna angosta: se quedan
+   el ícono y el contador (el nombre sigue en title y aria), como en Alertas y Usuarios. */
+@container contenido (max-width: 700px) {
+  .ui-filtros.ui-filtros--dispositivos .ui-filtros__estado .nc-tabs {
+    width: 100%;
+    flex-wrap: nowrap;
+    justify-content: space-between;
+  }
+  .ui-filtros.ui-filtros--dispositivos .ui-filtros__estado .nc-tab {
+    flex: 1 1 auto;
+    justify-content: center;
+    padding: 0 6px;
+  }
+  .ui-filtros__estado-texto {
     display: none;
   }
 }
