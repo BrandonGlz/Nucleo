@@ -1,8 +1,10 @@
+from datetime import timedelta
+
 from django.db import IntegrityError, transaction
 from django.utils import timezone
 
-from apps.alertas.models import Alerta, Notificacion
-from apps.usuarios.models import TelefonoPush
+from apps.alertas.models import Alerta, AlertaLeida, Notificacion
+from apps.usuarios.models import Sesion, TelefonoPush
 from common.testing import Escenario, PruebaBase, cliente_de
 
 
@@ -141,6 +143,110 @@ class AlertaApiTests(PruebaBase):
         self.assertIsNone(Notificacion.objects.get().telefono_push)
 
 
+class AlertaLeidaTests(PruebaBase):
+    """Marca de lectura por persona, compartida entre la web y la app."""
+
+    def setUp(self):
+        self.e = Escenario()
+        self.alerta = crear_alerta(self.e)
+        self.advertencia = crear_alerta(
+            self.e, lectura_num=2, nivel=Alerta.Nivel.ADVERTENCIA
+        )
+        self.otro = Escenario("b")
+        self.ajena = crear_alerta(self.otro)
+
+    def url(self):
+        return "/api/v1/alertas/marcar-leidas/"
+
+    def leida(self, usuario, alerta=None):
+        cliente = cliente_de(usuario)
+        filas = cliente.get("/api/v1/alertas/").json()["results"]
+        return next(
+            fila["leida"] for fila in filas if fila["num"] == (alerta or self.alerta).pk
+        )
+
+    def test_marcar_una_alerta_es_por_persona(self):
+        r = cliente_de(self.e.operador).post(
+            self.url(), {"alertas": [self.alerta.pk]}, format="json"
+        )
+        self.assertEqual(r.status_code, 200, r.content)
+        self.assertEqual(r.json(), {"marcadas": 1})
+        self.assertTrue(self.leida(self.e.operador))
+        self.assertFalse(self.leida(self.e.supervisor))
+        self.assertFalse(self.leida(self.e.admin))
+        self.assertEqual(
+            AlertaLeida.objects.filter(
+                usuario=self.e.operador, alerta=self.alerta
+            ).count(),
+            1,
+        )
+
+    def test_marcar_todas_sin_cuerpo_respeta_el_alcance(self):
+        r = cliente_de(self.e.admin).post(self.url(), {}, format="json")
+        self.assertEqual(r.status_code, 200, r.content)
+        self.assertEqual(r.json(), {"marcadas": 2})
+        self.assertTrue(self.leida(self.e.admin, self.alerta))
+        self.assertTrue(self.leida(self.e.admin, self.advertencia))
+        self.assertFalse(
+            AlertaLeida.objects.filter(
+                usuario=self.e.admin, alerta=self.ajena
+            ).exists()
+        )
+        self.assertEqual(
+            AlertaLeida.objects.filter(usuario=self.e.admin).count(), 2
+        )
+
+    def test_no_marca_la_ajena_y_es_idempotente(self):
+        cliente = cliente_de(self.e.operador)
+        ajenas = cliente.post(
+            self.url(),
+            {"alertas": [self.ajena.pk, self.alerta.pk]},
+            format="json",
+        )
+        self.assertEqual(ajenas.status_code, 200, ajenas.content)
+        self.assertEqual(ajenas.json(), {"marcadas": 1})
+        self.assertFalse(
+            AlertaLeida.objects.filter(
+                usuario=self.e.operador, alerta=self.ajena
+            ).exists()
+        )
+        otra_vez = cliente.post(
+            self.url(), {"alertas": [self.alerta.pk]}, format="json"
+        )
+        self.assertEqual(otra_vez.json(), {"marcadas": 0})
+        self.assertEqual(
+            AlertaLeida.objects.filter(
+                usuario=self.e.operador, alerta=self.alerta
+            ).count(),
+            1,
+        )
+
+    def test_todos_los_roles_pueden_marcar_su_alerta(self):
+        for usuario in (
+            self.e.admin,
+            self.e.supervisor,
+            self.e.analista,
+            self.e.operador,
+        ):
+            with self.subTest(usuario=usuario.rol_id):
+                r = cliente_de(usuario).post(
+                    self.url(), {"alertas": [self.alerta.pk]}, format="json"
+                )
+                self.assertEqual(r.status_code, 200, r.content)
+                self.assertEqual(r.json(), {"marcadas": 1})
+                self.assertTrue(self.leida(usuario))
+
+    def test_cuerpo_invalido_y_lista_vacia(self):
+        cliente = cliente_de(self.e.operador)
+        for cuerpo in ({"alertas": "no"}, {"alertas": [0]}, {"alertas": [-1]}):
+            with self.subTest(cuerpo=cuerpo):
+                self.assertEqual(cliente.post(self.url(), cuerpo, format="json").status_code, 400)
+        r = cliente.post(self.url(), {"alertas": []}, format="json")
+        self.assertEqual(r.status_code, 200, r.content)
+        self.assertEqual(r.json(), {"marcadas": 0})
+        self.assertFalse(AlertaLeida.objects.exists())
+
+
 class PushExpoTests(PruebaBase):
     def setUp(self):
         self.e = Escenario()
@@ -161,6 +267,36 @@ class PushExpoTests(PruebaBase):
             notificaciones, "_post_expo", side_effect=error, return_value=respuesta
         ) as post:
             return notificaciones.enviar_push(self.telefono, alerta), post
+
+    def test_omite_telefonos_de_sesiones_caducadas_y_conserva_el_legado(self):
+        from django.test import override_settings
+
+        from apps.alertas import services
+        from common.autenticacion import crear_sesion
+
+        vigente, _ = crear_sesion(self.e.supervisor)
+        telefono_vigente = TelefonoPush.objects.create(
+            usuario=self.e.supervisor,
+            token_expo="ExponentPushToken[vigente]",
+            plataforma="ANDROID",
+            sesion=vigente,
+        )
+        caducada, _ = crear_sesion(self.e.operador)
+        telefono_caducado = TelefonoPush.objects.create(
+            usuario=self.e.operador,
+            token_expo="ExponentPushToken[caducada]",
+            plataforma="IOS",
+            sesion=caducada,
+        )
+        Sesion.objects.filter(pk=caducada.pk).update(
+            ultimo_uso=timezone.now() - timedelta(days=8)
+        )
+        with override_settings(NUCLEO_PUSH_HABILITADO=True):
+            envios = services.destinatarios(self.e.dispositivo)
+        tokens = [telefono.token_expo for _, canal, telefono in envios if canal == "PUSH"]
+        self.assertIn(self.telefono.token_expo, tokens)  # legado, sin sesión
+        self.assertIn(telefono_vigente.token_expo, tokens)
+        self.assertNotIn(telefono_caducado.token_expo, tokens)
 
     def test_expo_acepta_el_mensaje(self):
         salio, post = self.enviar({"data": {"status": "ok", "id": "1"}})

@@ -13,6 +13,7 @@ from rest_framework.views import APIView
 
 from apps.auditoria.models import RegistroAuditoria
 from apps.auditoria.servicios import registrar
+from common.autenticacion import cerrar_sesion
 
 from .models import Sesion
 
@@ -55,7 +56,7 @@ class MiSesionView(APIView):
             raise ValidationError(
                 {"detail": "Es la sesión con la que estás aquí: usa «Cerrar sesión»."}
             )
-        sesion.delete()
+        cerrar_sesion(sesion)
         registrar(
             RegistroAuditoria.Accion.MODIFICAR,
             organizacion_id=request.user.organizacion_id,

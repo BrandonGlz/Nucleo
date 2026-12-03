@@ -2,7 +2,7 @@
 
 Dos bases en Docker:
 
-- **`nucleo_db`** (PostgreSQL 17): 41 tablas propias que crean las migraciones de Django a
+- **`nucleo_db`** (PostgreSQL 17): 42 tablas propias que crean las migraciones de Django a
   partir de los modelos de `BackEnd/apps/` (negocio, Analítica, avisos, consolas, auditoría e
   integraciones). `Database/Web-Mobile/tables.sql` conserva solo el esquema original de práctica
   (16 tablas, en `nucleo_test`); la fuente de verdad son las migraciones.
@@ -42,6 +42,7 @@ tablero_analitica ─┬─ version_tablero
 
 umbral ── alerta ── notificacion ─┬─ usuario
                                   └─ telefono_push (solo canal PUSH)
+usuario ── alerta_leida            (marca de lectura por persona, compartida web/app)
 usuario ── aviso                   (campana: dispositivos, usuarios, reportes y Nico AI)
 organizacion ─┬─ solicitud_acceso  (persona sin cuenta que pide entrar; área opcional)
 area ─────────┘   (atendida_por y usuario_creado → usuario)
@@ -84,7 +85,8 @@ usuario        num, organizacion_num (opcional), area_num (opcional), rol_codigo
                ultimo_acceso, fecha_registro
                CHECK (rol_codigo = 'ADMINPLAT') = (organizacion_num IS NULL)
                ÍNDICE (organizacion_num, area_num)
-telefono_push  num, usuario_num, token_expo (único), plataforma, fecha_registro
+telefono_push  num, usuario_num, sesion_num (FK sesion, opcional, CASCADE),
+               token_expo (único), plataforma, fecha_registro
                CHECK plataforma en ANDROID, IOS
 dispositivo    num, area_num, estado_dispositivo_codigo, operador_num (opcional),
                registrado_por, nombre, codigo_mqtt (único), intervalo_muestreo_seg
@@ -116,6 +118,9 @@ alerta         num (bigint), umbral_num, atendida_por (opcional), lectura_num,
                CHECK estado en PENDIENTE, ATENDIDA, DESCARTADA
                ÍNDICE ÚNICO (umbral_num, nivel) WHERE estado = 'PENDIENTE'
                ÍNDICE (estado, fecha_hora DESC)
+alerta_leida   num (bigint), usuario_num (CASCADE), alerta_num (CASCADE), leida_en (def. now())
+               UNIQUE (usuario_num, alerta_num)
+               ÍNDICE (usuario_num, leida_en DESC)
 notificacion   num (bigint), alerta_num, usuario_num, telefono_push_num (opcional),
                canal, estado_envio, fecha_envio
                CHECK canal en CORREO, PUSH; CHECK estado_envio en ENVIADA, FALLIDA
@@ -287,6 +292,8 @@ calentamiento del CCS811: no generan alertas ni entran en los reportes.
   genera otra.
 - Una notificación push siempre apunta a un teléfono registrado; el correo no.
 - Una alerta y sus notificaciones se registran juntas en una transacción de `nucleo_db`.
+- La lectura de una alerta es de la persona: `alerta_leida` guarda una fila por usuario y
+  alerta; la web y la app consultan la misma marca (`leida`).
 - Cada sensor avisa su cambio preventivo una sola vez a los 30 días y otra al cumplir las
   20 000 h por cada puesta en servicio; registrar una fecha nueva reinicia la cuenta.
 - Una lectura tiene variable conocida y valor en el rango físico.

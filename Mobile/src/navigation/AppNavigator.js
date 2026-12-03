@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Keyboard, View } from 'react-native'
+import { Keyboard, useWindowDimensions, View } from 'react-native'
 import { DarkTheme, DefaultTheme, NavigationContainer, createNavigationContainerRef } from '@react-navigation/native'
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs'
 import { createNativeStackNavigator } from '@react-navigation/native-stack'
@@ -16,11 +16,12 @@ const Stack = createNativeStackNavigator()
 const Tab = createBottomTabNavigator()
 const permitido = (usuario) => (m) => !m.permiso || m.permiso(usuario)
 const pestanasDe = (usuario) => modulos.filter((m) => m.pestana && permitido(usuario)(m))
-const apiladas = modulos.filter((m) => !m.pestana)
+const apiladasDe = (usuario) => modulos.filter((m) => !m.pestana && permitido(usuario)(m))
 
 // Barra flotante a 16 px de los lados y 24 px del borde inferior, con el contador de alertas pendientes.
 function BarraInferior({ state, navigation }) {
   const inset = useSafeAreaInsets()
+  const { width } = useWindowDimensions()
   const { usuario } = useSesion()
   const pestanas = pestanasDe(usuario)
   const { datos } = useOperador()
@@ -36,8 +37,10 @@ function BarraInferior({ state, navigation }) {
     }
   }, [])
   if (teclado) return null
+  // En 320 px las cinco pestañas con su etiqueta necesitan casi todo el ancho: el margen baja a 8.
+  const margen = width < 360 ? 8 : 16
   return (
-    <View style={{ position: 'absolute', left: 16, right: 16, bottom: 24 + inset.bottom }}>
+    <View style={{ position: 'absolute', left: margen, right: margen, bottom: 24 + inset.bottom }}>
       <TabBar
         items={pestanas.map((m) => ({ id: m.nombre, label: m.titulo, icon: m.pestana, count: m.nombre === 'Alertas' ? pendientes : 0 }))}
         active={state.routes[state.index].name}
@@ -91,7 +94,7 @@ export function AppNavigator() {
       {usuario ? (
         <>
           <Stack.Screen name="Principal" component={Principal} />
-          {apiladas.map(({ nombre, Pantalla }) => (
+          {apiladasDe(usuario).map(({ nombre, Pantalla }) => (
             <Stack.Screen key={nombre} name={nombre} component={Pantalla} />
           ))}
         </>

@@ -1,7 +1,8 @@
 import { useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
+import './detalleDispositivo.css'
 import {
-  Alert, Avatar, Badge, Battery, Button, Card, IconCircle, Input, PeriodFilter, SignalBars, Skeleton,
+  Alert, Avatar, Badge, Battery, Button, Card, IconButton, IconCircle, Input, PeriodFilter, SignalBars, Skeleton,
   StatusBadge,
 } from '../../design-system/componentes/index.js'
 import { GraficaAjustable } from '../../components/GraficaAjustable'
@@ -9,15 +10,16 @@ import { BotonVolver, Migas } from '../../components/BotonVolver'
 import { EstadoError } from '../../components/EstadoError'
 import { Modal } from '../../components/Modal'
 import { Pantalla } from '../../components/Pantalla'
+import { aviso as avisar } from '../../components/confirmacion'
 import { useSesion } from '../../context/SesionContext'
 import { estadoForzado, useDatos } from '../../hooks/useDatos'
+import { cargarNombres, olvidarNombres } from '../../navegacion/nombres'
 import * as dispositivosApi from '../../services/dispositivos'
 import * as lecturasApi from '../../services/lecturas'
 import * as organizacionesApi from '../../services/organizaciones'
 import * as umbralesApi from '../../services/umbrales'
-import * as usuariosApi from '../../services/usuarios'
 import {
-  enLinea, nivelLectura, statusDispositivo, nombreCompleto, pagina, puedeEditar, rangoUmbral, UNIDAD, VARIABLE,
+  enLinea, nivelLectura, statusDispositivo, pagina, puedeEditar, rangoUmbral, UNIDAD, VARIABLE,
 } from '../../utils/convertir'
 import { avisoUltima, fechaLarga, haceCuanto, miles, num, puntoSerie } from '../../utils/formato'
 import { fotoDe } from '../../utils/foto'
@@ -203,14 +205,11 @@ async function cargar(numDisp) {
     umbralesApi.lista(numDisp),
     organizacionesApi.areas(),
   ])
-  let operador = null
-  if (d.operador) {
-    try {
-      operador = pagina(await usuariosApi.lista()).find((u) => u.num === d.operador) ?? null
-    } catch {
-      operador = null // La lista de usuarios es solo para ADMIN y SUPER.
-    }
-  }
+  // El nombre y la foto del operador ya vienen en el dispositivo: no se pide /usuarios/,
+  // que ANALISTA y OPER no pueden listar (regla 27).
+  const operador = d.operador
+    ? { nombre: d.operador_nombre || 'Operador', foto_url: d.operador_foto || undefined }
+    : null
   return { d, lecturas, umbrales: pagina(umb), area: pagina(areas).find((a) => a.num === d.area), operador }
 }
 
@@ -411,6 +410,10 @@ export function DetalleDispositivo() {
   const { estado, datos, reintentar, actualizar } = useDatos(() => cargar(numDisp), [numDisp], { cadaMs: 30000, enVivo: true })
   const [intervalo, setIntervalo] = useState(null)
   const [aviso, setAviso] = useState(null)
+  const [renombrando, setRenombrando] = useState(false)
+  const [nombreBorrador, setNombreBorrador] = useState('')
+  const [errorNombre, setErrorNombre] = useState('')
+  const [guardandoNombre, setGuardandoNombre] = useState(false)
 
   if (estado === 'error') {
     return (
@@ -450,6 +453,36 @@ export function DetalleDispositivo() {
     }
   }
 
+  const abrirRenombrar = () => {
+    setNombreBorrador(d.nombre)
+    setErrorNombre('')
+    setGuardandoNombre(false)
+    setRenombrando(true)
+  }
+
+  const guardarNombre = async () => {
+    const nombre = nombreBorrador.trim()
+    if (!nombre) {
+      setErrorNombre('Escribe un nombre para el dispositivo.')
+      return
+    }
+    setGuardandoNombre(true)
+    setErrorNombre('')
+    try {
+      const nuevo = await dispositivosApi.cambiarNombre(d.num, nombre)
+      actualizar((x) => ({ ...x, d: { ...x.d, nombre: nuevo.nombre } }))
+      setRenombrando(false)
+      setGuardandoNombre(false)
+      olvidarNombres()
+      // Vuelve a cargar los nombres para que la dirección visible deje el nombre anterior.
+      cargarNombres('dispositivos', { forzar: true })
+      avisar('Nombre guardado.')
+    } catch (error) {
+      setErrorNombre(error?.datos?.nombre?.[0] ?? 'No se pudo guardar el nombre.')
+      setGuardandoNombre(false)
+    }
+  }
+
   return (
     <Pantalla
       eyebrow={<Migas a="/dispositivos" modulo="Dispositivos" actual={d.codigo_mqtt} />}
@@ -465,11 +498,23 @@ export function DetalleDispositivo() {
       cifras={cifrasDetalle(datos, sinConexion)}
     >
       <Card>
-        <div className="ui-ficha" style={{ display: 'flex', alignItems: 'center', gap: 20 }}>
+        <div className="ui-ficha ui-detalle-dispositivo__ficha">
           <IconCircle name="cpu" size="lg" tone="ink" />
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 2, minWidth: 0 }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-              <strong className="ui-ficha__nombre">{d.nombre}</strong>
+          <div className="ui-detalle-dispositivo__identidad">
+            <div className="ui-detalle-dispositivo__nombre-fila">
+              <strong className="ui-ficha__nombre ui-detalle-dispositivo__nombre" title={d.nombre}>{d.nombre}</strong>
+              {rol === 'ADMIN' && (
+                <span className="ui-detalle-dispositivo__accion">
+                  <IconButton
+                    icon="pencil"
+                    label="Renombrar dispositivo"
+                    title="Renombrar dispositivo"
+                    variant="ghost"
+                    size="sm"
+                    onClick={abrirRenombrar}
+                  />
+                </span>
+              )}
               <StatusBadge {...(sinConexion ? { status: 'offline', label: 'Sin conexión' } : statusDispositivo(d, datos.lecturas, umbrales))} />
             </div>
             <span className="ui-muted" style={{ fontSize: 14 }}>
@@ -494,8 +539,8 @@ export function DetalleDispositivo() {
               <span className="ui-eyebrow">Asignado a</span>
               {operador ? (
                 <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                  <Avatar name={nombreCompleto(operador)} src={fotoDe(operador)} size={24} />
-                  <strong style={{ fontSize: 14 }}>{nombreCompleto(operador)}</strong>
+                  <Avatar name={operador.nombre} src={fotoDe(operador)} size={24} />
+                  <strong style={{ fontSize: 14 }}>{operador.nombre}</strong>
                   <span className="ui-muted ui-ficha__rol" style={{ fontSize: 13 }}>
                     · Operador
                   </span>
@@ -560,6 +605,35 @@ export function DetalleDispositivo() {
           )}
         </div>
       </div>
+      {renombrando && (
+        <Modal
+          titulo="Renombrar dispositivo"
+          sub="Solo el administrador puede cambiar el nombre del equipo."
+          cerrar={() => setRenombrando(false)}
+          acciones={
+            <Button onClick={guardarNombre} disabled={guardandoNombre || !nombreBorrador.trim()}>
+              {guardandoNombre ? 'Guardando…' : 'Guardar'}
+            </Button>
+          }
+        >
+          <Input
+            label="Nombre"
+            value={nombreBorrador}
+            maxLength={60}
+            error={errorNombre}
+            onChange={(e) => {
+              setErrorNombre('')
+              setNombreBorrador(e.target.value)
+            }}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' && !e.nativeEvent.isComposing) {
+                e.preventDefault()
+                if (!guardandoNombre && nombreBorrador.trim()) guardarNombre()
+              }
+            }}
+          />
+        </Modal>
+      )}
     </Pantalla>
   )
 }

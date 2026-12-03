@@ -51,6 +51,23 @@ class AutenticacionTests(PruebaBase):
         self.assertNotEqual(self.e.admin.password, CLAVE)
         self.assertTrue(self.e.admin.check_password(CLAVE))
 
+    def test_cambiar_la_password_cierra_sesiones_y_telefonos(self):
+        cliente = cliente_de(self.e.operador)
+        TelefonoPush.objects.create(
+            usuario=self.e.operador,
+            token_expo="ExponentPushToken[propia]",
+            plataforma="ANDROID",
+        )
+        r = cliente.post(
+            "/api/v1/auth/cambiar-password/",
+            {"password_actual": CLAVE, "password_nueva": "Otra-Clave-Segura-77"},
+            format="json",
+        )
+        self.assertEqual(r.status_code, 204, r.content)
+        self.assertFalse(Sesion.objects.filter(usuario=self.e.operador).exists())
+        self.assertFalse(self.e.operador.telefonos_push.exists())
+        self.assertEqual(cliente.get("/api/v1/auth/yo/").status_code, 401)
+
 
 class GestionDeUsuariosTests(PruebaBase):
     def setUp(self):
@@ -110,6 +127,82 @@ class GestionDeUsuariosTests(PruebaBase):
         self.assertEqual(self.e.operador.estado_usuario_id, roles.USUARIO_INACTIVO)
         self.assertFalse(self.e.operador.is_active)
 
+    def test_desactivar_o_bloquear_cierra_sesiones_y_telefonos(self):
+        admin = cliente_de(self.e.admin)
+        for estado in (roles.USUARIO_INACTIVO, roles.USUARIO_BLOQUEADO):
+            self.e.operador.estado_usuario_id = roles.USUARIO_ACTIVO
+            self.e.operador.save(update_fields=["estado_usuario"])
+            _, clave = crear_sesion(self.e.operador)
+            TelefonoPush.objects.create(
+                usuario=self.e.operador,
+                token_expo=f"ExponentPushToken[{estado}]",
+                plataforma="ANDROID",
+            )
+            r = admin.patch(
+                f"/api/v1/usuarios/{self.e.operador.pk}/",
+                {"estado_usuario": estado},
+                format="json",
+            )
+            self.assertEqual(r.status_code, 200, r.content)
+            self.assertFalse(Sesion.objects.filter(usuario=self.e.operador).exists())
+            self.assertFalse(self.e.operador.telefonos_push.exists())
+            viejo = APIClient()
+            viejo.credentials(HTTP_AUTHORIZATION=f"Token {clave}")
+            self.assertEqual(viejo.get("/api/v1/auth/yo/").status_code, 401)
+            # Al reactivar no revive la sesión anterior: hay que volver a entrar.
+            admin.patch(
+                f"/api/v1/usuarios/{self.e.operador.pk}/",
+                {"estado_usuario": roles.USUARIO_ACTIVO},
+                format="json",
+            )
+            self.assertEqual(viejo.get("/api/v1/auth/yo/").status_code, 401)
+
+    def test_el_admin_cambia_la_password_y_cierra_sesiones_y_telefonos(self):
+        _, clave = crear_sesion(self.e.operador)
+        TelefonoPush.objects.create(
+            usuario=self.e.operador,
+            token_expo="ExponentPushToken[cambio-admin]",
+            plataforma="ANDROID",
+        )
+        r = cliente_de(self.e.admin).patch(
+            f"/api/v1/usuarios/{self.e.operador.pk}/",
+            {"password": "Otra-clave-segura-77"},
+            format="json",
+        )
+        self.assertEqual(r.status_code, 200, r.content)
+        self.assertFalse(Sesion.objects.filter(usuario=self.e.operador).exists())
+        self.assertFalse(self.e.operador.telefonos_push.exists())
+        viejo = APIClient()
+        viejo.credentials(HTTP_AUTHORIZATION=f"Token {clave}")
+        self.assertEqual(viejo.get("/api/v1/auth/yo/").status_code, 401)
+        self.assertEqual(
+            APIClient().post(
+                "/api/v1/auth/login/",
+                {"correo": self.e.operador.correo, "password": CLAVE},
+                format="json",
+            ).status_code,
+            401,
+        )
+        self.assertEqual(
+            APIClient().post(
+                "/api/v1/auth/login/",
+                {"correo": self.e.operador.correo, "password": "Otra-clave-segura-77"},
+                format="json",
+            ).status_code,
+            200,
+        )
+
+    def test_el_admin_conserva_su_sesion_al_desactivar_a_otro(self):
+        admin = cliente_de(self.e.admin)
+        r = admin.patch(
+            f"/api/v1/usuarios/{self.e.operador.pk}/",
+            {"estado_usuario": roles.USUARIO_INACTIVO},
+            format="json",
+        )
+        self.assertEqual(r.status_code, 200, r.content)
+        self.assertEqual(admin.get("/api/v1/auth/yo/").status_code, 200)
+        self.assertTrue(Sesion.objects.filter(usuario=self.e.admin).exists())
+
     def test_rechaza_contrasena_debil(self):
         r = cliente_de(self.e.admin).post(
             "/api/v1/usuarios/", self.datos(password="123"), format="json"
@@ -134,11 +227,41 @@ class TelefonosPushTests(PruebaBase):
         self.assertEqual(r.status_code, 200, r.content)
         telefono = TelefonoPush.objects.get()
         self.assertEqual(telefono.usuario, self.e.operador)
+        self.assertIsNotNone(telefono.sesion)
+        self.assertEqual(telefono.sesion.usuario, self.e.operador)
 
         cliente = cliente_de(self.e.operador)
         r = cliente.post("/api/v1/auth/logout/", {"token_expo": "ExponentPushToken[abc]"})
         self.assertEqual(r.status_code, 204)
         self.assertFalse(TelefonoPush.objects.exists())
+
+    def test_un_logout_sin_token_quita_solo_el_telefono_de_esa_sesion(self):
+        primera = self.login(token_expo="ExponentPushToken[1]", plataforma="ANDROID").json()
+        self.login(token_expo="ExponentPushToken[2]", plataforma="IOS")
+        telefono1 = TelefonoPush.objects.get(token_expo="ExponentPushToken[1]")
+        telefono2 = TelefonoPush.objects.get(token_expo="ExponentPushToken[2]")
+        self.assertNotEqual(telefono1.sesion_id, telefono2.sesion_id)
+        cliente = APIClient()
+        cliente.credentials(HTTP_AUTHORIZATION=f"Token {primera['token']}")
+        self.assertEqual(cliente.post("/api/v1/auth/logout/").status_code, 204)
+        self.assertFalse(TelefonoPush.objects.filter(token_expo="ExponentPushToken[1]").exists())
+        self.assertTrue(TelefonoPush.objects.filter(token_expo="ExponentPushToken[2]").exists())
+        self.assertTrue(Sesion.objects.filter(pk=telefono2.sesion_id).exists())
+
+    def test_cerrar_una_sesion_desde_la_consola_quita_su_telefono(self):
+        token = self.login(
+            token_expo="ExponentPushToken[consola]", plataforma="ANDROID"
+        ).json()["token"]
+        telefono = TelefonoPush.objects.get(token_expo="ExponentPushToken[consola]")
+        sesion = telefono.sesion
+        cliente = cliente_de(self.e.plataforma)
+        r = cliente.delete(f"/api/v1/consola/sesiones/{sesion.num}/")
+        self.assertEqual(r.status_code, 204, r.content)
+        self.assertFalse(TelefonoPush.objects.filter(pk=telefono.pk).exists())
+        # El token de la app ya no sirve.
+        app = APIClient()
+        app.credentials(HTTP_AUTHORIZATION=f"Token {token}")
+        self.assertEqual(app.get("/api/v1/auth/yo/").status_code, 401)
 
     def test_el_perfil_activa_y_desactiva_los_push_sin_cerrar_sesion(self):
         cliente = cliente_de(self.e.operador)
@@ -147,7 +270,10 @@ class TelefonosPushTests(PruebaBase):
             "/api/v1/auth/telefono/", {**token, "plataforma": "ANDROID"}, format="json"
         )
         self.assertEqual(r.status_code, 204, r.content)
-        self.assertEqual(TelefonoPush.objects.get().usuario, self.e.operador)
+        telefono = TelefonoPush.objects.get()
+        self.assertEqual(telefono.usuario, self.e.operador)
+        self.assertIsNotNone(telefono.sesion)
+        self.assertEqual(telefono.sesion.usuario, self.e.operador)
         self.assertEqual(
             cliente.post("/api/v1/auth/telefono/", token, format="json").status_code, 400
         )
@@ -166,7 +292,10 @@ class TelefonosPushTests(PruebaBase):
             {"correo": self.e.supervisor.correo, "password": CLAVE, **datos},
             format="json",
         )
-        self.assertEqual(TelefonoPush.objects.get().usuario, self.e.supervisor)
+        telefono = TelefonoPush.objects.get()
+        self.assertEqual(telefono.usuario, self.e.supervisor)
+        self.assertIsNotNone(telefono.sesion)
+        self.assertEqual(telefono.sesion.usuario, self.e.supervisor)
 
     def test_token_y_plataforma_van_juntos(self):
         self.assertEqual(self.login(token_expo="x").status_code, 400)
@@ -381,6 +510,17 @@ class CaducidadDelTokenTests(PruebaBase):
         ajustar_politica(dias_sesion=2)
         self.envejecer(days=3)
         self.assertEqual(self.cliente.get("/api/v1/auth/yo/").status_code, 401)
+
+    def test_la_caducidad_quita_el_telefono_de_la_sesion(self):
+        telefono = TelefonoPush.objects.create(
+            usuario=self.e.operador,
+            token_expo="ExponentPushToken[caduca]",
+            plataforma="ANDROID",
+            sesion=self.sesion,
+        )
+        self.envejecer(days=8)
+        self.assertEqual(self.cliente.get("/api/v1/auth/yo/").status_code, 401)
+        self.assertFalse(TelefonoPush.objects.filter(pk=telefono.pk).exists())
 
     def test_el_token_de_una_cuenta_inactiva_no_sirve(self):
         self.e.operador.estado_usuario_id = "INA"

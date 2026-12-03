@@ -84,6 +84,48 @@ class Alerta(models.Model):
         return f"Alerta {self.num} · {self.nivel} · {self.tipo} · {self.estado}"
 
 
+class AlertaLeida(models.Model):
+    """Marca de lectura de una alerta por una persona.
+
+    La lectura es de la persona, no del navegador: la web y la app comparten el mismo
+    estado y una alerta marcada en una pantalla aparece leída en la otra. ``leida_en``
+    queda con la fecha de la primera marca; volver a marcarla no la cambia.
+    """
+
+    num = models.BigAutoField(primary_key=True)
+    usuario = models.ForeignKey(
+        "usuarios.Usuario",
+        on_delete=models.CASCADE,
+        db_column="usuario_num",
+        related_name="alertas_leidas",
+    )
+    alerta = models.ForeignKey(
+        Alerta,
+        on_delete=models.CASCADE,
+        db_column="alerta_num",
+        related_name="leidas_por",
+    )
+    leida_en = models.DateTimeField(db_default=Now(), editable=False)
+
+    class Meta:
+        db_table = "alerta_leida"
+        ordering = ["-leida_en"]
+        verbose_name = "alerta leída"
+        verbose_name_plural = "alertas leídas"
+        constraints = [
+            models.UniqueConstraint(
+                fields=["usuario", "alerta"],
+                name="uq_alerta_leida_usuario_alerta",
+            )
+        ]
+        indexes = [
+            models.Index(fields=["usuario", "-leida_en"], name="idx_alerta_leida_usuario"),
+        ]
+
+    def __str__(self):
+        return f"Alerta {self.alerta_id} leída por {self.usuario_id}"
+
+
 class Notificacion(models.Model):
     """Aviso enviado por una alerta a un responsable.
 

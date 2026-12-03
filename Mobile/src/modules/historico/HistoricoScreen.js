@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
-import { Alert, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native'
+import { Alert, Platform, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native'
+import { Alerta } from '../../components/Alerta'
 import { EstadoError, EstadoVacio } from '../../components/EstadoError'
 import { Pantalla } from '../../components/Pantalla'
 import { SelectorDispositivo } from '../../components/SelectorDispositivo'
@@ -26,7 +27,7 @@ const VARIABLES = ['TEMP', 'HUM', 'AIRE']
 export function HistoricoScreen({ navigation, route }) {
   const { c } = useTema()
   const { fontScale } = useWindowDimensions()
-  const { estado: estadoOp, datos: op, elegir } = useOperador()
+  const { estado: estadoOp, datos: op, elegir, reintentar: reintentarOp } = useOperador()
   const fijo = route?.params?.desde && route?.params?.hasta
     ? {
         id: 'fuente',
@@ -44,6 +45,7 @@ export function HistoricoScreen({ navigation, route }) {
   const [variable, setVariable] = useState('TEMP')
   const [rangoId, setRangoId] = useState('24h')
   const [exportando, setExportando] = useState(false)
+  const [aviso, setAviso] = useState(null)
   const rango = fijo ?? RANGOS.find((x) => x.id === rangoId)
   const u = umbralDe(op, variable)
   const info = VARIABLE[variable]
@@ -73,10 +75,13 @@ export function HistoricoScreen({ navigation, route }) {
 
   const compartir = async () => {
     setExportando(true)
+    setAviso(null)
     try {
       await lecturasApi.compartirCsv(d.num, variable, fijo ? fijo.desde : new Date(Date.now() - rango.ms).toISOString())
     } catch (e) {
-      Alert.alert('No se pudo exportar', e.message)
+      // En la web Alert.alert no muestra nada: el aviso va en la hoja para que el botón no quede mudo.
+      if (Platform.OS === 'web') setAviso(e.message)
+      else Alert.alert('No se pudo exportar', e.message)
     } finally {
       setExportando(false)
     }
@@ -114,6 +119,14 @@ export function HistoricoScreen({ navigation, route }) {
     </>
   )
 
+  if (estadoOp === 'error') {
+    return (
+      <Pantalla zona={zona}>
+        <EstadoError onReintentar={reintentarOp} />
+      </Pantalla>
+    )
+  }
+
   if (estadoOp !== 'cargando' && !d) {
     return (
       <Pantalla zona={zona}>
@@ -124,6 +137,7 @@ export function HistoricoScreen({ navigation, route }) {
 
   return (
     <Pantalla zona={zona} onRecargar={serie.reintentar}>
+      {aviso ? <Alerta tono="danger" titulo="No se pudo exportar" texto={aviso} /> : null}
       {fijo ? (
         <View style={s.chips}>
           <View style={[s.rangoFijo, { backgroundColor: c.surface, borderColor: c.border }]}>
@@ -227,7 +241,7 @@ export function HistoricoScreen({ navigation, route }) {
 
 const s = StyleSheet.create({
   entre: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 },
-  csv: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: 8, paddingHorizontal: 12, borderRadius: 999, backgroundColor: 'rgba(243,245,242,0.08)' },
+  csv: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, minHeight: 44, paddingVertical: 8, paddingHorizontal: 12, borderRadius: 999, backgroundColor: 'rgba(243,245,242,0.08)' },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   rangoFijo: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 8, paddingHorizontal: 12, borderRadius: 14, borderWidth: 1, maxWidth: '100%' },
   tres: { flexDirection: 'row', gap: 10 },

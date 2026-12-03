@@ -5,23 +5,26 @@ import { conNombreLegible } from '../navegacion/conNombreLegible'
 import { redirigirA } from '../navegacion/Redirigir'
 
 // Cada sección se descarga al abrirla: la primera carga solo trae el marco y el acceso.
-const AgentePage = lazy(() => import('./agente/AgentePage').then((m) => ({ default: m.AgentePage })))
-const AlertasPage = lazy(() => import('./alertas/AlertasPage').then((m) => ({ default: m.AlertasPage })))
-const AreasPage = lazy(() => import('./areas/AreasPage').then((m) => ({ default: m.AreasPage })))
-const DetalleDispositivo = lazy(() => import('./dispositivos/DetalleDispositivo').then((m) => ({ default: m.DetalleDispositivo })))
-const DispositivosPage = lazy(() => import('./dispositivos/DispositivosPage').then((m) => ({ default: m.DispositivosPage })))
-const MedicionesPage = lazy(() => import('./mediciones/MedicionesPage').then((m) => ({ default: m.MedicionesPage })))
-const OrganizacionesPage = lazy(() => import('./organizaciones/OrganizacionesPage').then((m) => ({ default: m.OrganizacionesPage })))
-const NotificacionesPage = lazy(() => import('./notificaciones/NotificacionesPage').then((m) => ({ default: m.NotificacionesPage })))
-const PanelPage = lazy(() => import('./panel/PanelPage').then((m) => ({ default: m.PanelPage })))
-const PerfilPage = lazy(() => import('./perfil/PerfilPage').then((m) => ({ default: m.PerfilPage })))
-const ReportesPage = lazy(() => import('./reportes/ReportesPage').then((m) => ({ default: m.ReportesPage })))
-const AnaliticaPage = lazy(() => import('./analitica/AnaliticaPage').then((m) => ({ default: m.AnaliticaPage })))
-const UmbralesPage = lazy(() => import('./umbrales/UmbralesPage').then((m) => ({ default: m.UmbralesPage })))
-const RecuperarPage = lazy(() => import('./acceso/RecuperarPage').then((m) => ({ default: m.RecuperarPage })))
-const SolicitarAccesoPage = lazy(() => import('./acceso/SolicitarAccesoPage').then((m) => ({ default: m.SolicitarAccesoPage })))
-const SolicitudPage = lazy(() => import('./solicitudes/SolicitudPage').then((m) => ({ default: m.SolicitudPage })))
-const UsuariosPage = lazy(() => import('./usuarios/UsuariosPage').then((m) => ({ default: m.UsuariosPage })))
+// `cargar` queda en el lazy para que el error de ruta pueda reintentar la importación: React.lazy
+// memoriza el fallo y un lazy nuevo vuelve a pedir el trozo (p. ej. tras un deploy).
+const diferir = (cargar) => Object.assign(lazy(cargar), { cargar })
+const AgentePage = diferir(() => import('./agente/AgentePage').then((m) => ({ default: m.AgentePage })))
+const AlertasPage = diferir(() => import('./alertas/AlertasPage').then((m) => ({ default: m.AlertasPage })))
+const AreasPage = diferir(() => import('./areas/AreasPage').then((m) => ({ default: m.AreasPage })))
+const DetalleDispositivo = diferir(() => import('./dispositivos/DetalleDispositivo').then((m) => ({ default: m.DetalleDispositivo })))
+const DispositivosPage = diferir(() => import('./dispositivos/DispositivosPage').then((m) => ({ default: m.DispositivosPage })))
+const MedicionesPage = diferir(() => import('./mediciones/MedicionesPage').then((m) => ({ default: m.MedicionesPage })))
+const OrganizacionesPage = diferir(() => import('./organizaciones/OrganizacionesPage').then((m) => ({ default: m.OrganizacionesPage })))
+const NotificacionesPage = diferir(() => import('./notificaciones/NotificacionesPage').then((m) => ({ default: m.NotificacionesPage })))
+const PanelPage = diferir(() => import('./panel/PanelPage').then((m) => ({ default: m.PanelPage })))
+const PerfilPage = diferir(() => import('./perfil/PerfilPage').then((m) => ({ default: m.PerfilPage })))
+const ReportesPage = diferir(() => import('./reportes/ReportesPage').then((m) => ({ default: m.ReportesPage })))
+const AnaliticaPage = diferir(() => import('./analitica/AnaliticaPage').then((m) => ({ default: m.AnaliticaPage })))
+const UmbralesPage = diferir(() => import('./umbrales/UmbralesPage').then((m) => ({ default: m.UmbralesPage })))
+const RecuperarPage = diferir(() => import('./acceso/RecuperarPage').then((m) => ({ default: m.RecuperarPage })))
+const SolicitarAccesoPage = diferir(() => import('./acceso/SolicitarAccesoPage').then((m) => ({ default: m.SolicitarAccesoPage })))
+const SolicitudPage = diferir(() => import('./solicitudes/SolicitudPage').then((m) => ({ default: m.SolicitudPage })))
+const UsuariosPage = diferir(() => import('./usuarios/UsuariosPage').then((m) => ({ default: m.UsuariosPage })))
 
 // Registro único de módulos: App.jsx crea las rutas y MainLayout el menú a partir de esta lista.
 // seccion e icono los ubican en el menú lateral; sin seccion la ruta existe pero no aparece en él.

@@ -16,9 +16,16 @@ export async function cargarMonitoreo() {
     alertasApi.lista(),
   ])
   const dispositivos = pagina(disp)
-  const lecturas = await Promise.all(dispositivos.map((d) => dispositivosApi.ultimasLecturas(d.num)))
+  // Una sola consulta para todos los equipos del alcance: antes se pedía uno por uno cada 30 s.
+  const lecturas = await dispositivosApi.ultimasLecturasAlcance()
+  const porDispositivo = new Map()
+  for (const lectura of lecturas) {
+    const lista = porDispositivo.get(lectura.dispositivo) ?? []
+    lista.push(lectura)
+    porDispositivo.set(lectura.dispositivo, lista)
+  }
   return {
-    dispositivos: dispositivos.map((d, i) => ({ ...d, lecturas: lecturas[i] })),
+    dispositivos: dispositivos.map((d) => ({ ...d, lecturas: porDispositivo.get(d.num) ?? [] })),
     umbrales: pagina(umb),
     areas: pagina(areas),
     alertas: pagina(alertas),

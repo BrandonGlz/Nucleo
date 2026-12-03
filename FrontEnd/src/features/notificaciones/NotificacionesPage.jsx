@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { ActivityFeed, Button, Card, IconCircle, Tabs, Toggle } from '../../design-system/componentes/index.js'
+import { Button, Card, EmptyState, IconCircle, Tabs, Toggle } from '../../design-system/componentes/index.js'
 import { Pantalla } from '../../components/Pantalla'
 import { useAvisos } from '../../context/AvisosContext'
 import { TIPOS_NOTIFICACION } from '../../utils/convertir'
@@ -40,6 +40,12 @@ export function NotificacionesPage() {
   }
   const ultima = notificaciones.find((n) => !n.leida)
   const cuenta = (f) => notificaciones.filter(f).length
+  // El vacío de la bandeja no es el de Alertas: aquí puede haber avisos y notificaciones ya leídas.
+  const vacio = soloSinLeer
+    ? { titulo: 'No tienes notificaciones sin leer', mensaje: 'Estás al día. Las nuevas aparecerán aquí.' }
+    : tipo !== 'todas'
+      ? { titulo: 'No hay notificaciones de este tipo', mensaje: 'Prueba con otra pestaña.' }
+      : { titulo: 'No hay notificaciones', mensaje: 'Aquí verás las alertas y los avisos de tu organización.' }
 
   return (
     <Pantalla
@@ -79,7 +85,7 @@ export function NotificacionesPage() {
           </div>
         </div>
         <div className="nc-scroll">
-          {grupos.length === 0 && <ActivityFeed items={[]} />}
+          {grupos.length === 0 && <EmptyState icon="bell-off" title={vacio.titulo} message={vacio.mensaje} compact />}
           {grupos.map((g) => (
             <div key={g.etiqueta}>
               <span className="ui-eyebrow" style={{ display: 'block', padding: '16px 12px 6px' }}>

@@ -523,7 +523,7 @@ function CuerpoTarjeta({ tarjeta, datos, cargando, seleccion, alSeleccionar, alG
             <View style={[s.iconoColor, { backgroundColor: borde.suave }]}>
               <Icon name={ICONOS_TIPO[tarjeta.tipo] || 'activity'} size={16} color={borde.fuerte} />
             </View>
-            <T peso={700} size={letraTitulo} lh={letraTitulo + 5} numberOfLines={2} style={{ flex: 1, textAlign: ap.alinear === 'centro' ? 'center' : 'left' }}>{tarjeta.titulo}</T>
+            <T peso={700} size={letraTitulo} lh={letraTitulo + 5} numberOfLines={2} style={{ flex: 1, minWidth: 0, textAlign: ap.alinear === 'centro' ? 'center' : 'left' }}>{tarjeta.titulo}</T>
           </View>
         )}
         {cargando && !datos ? (

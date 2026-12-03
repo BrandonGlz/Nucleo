@@ -369,7 +369,7 @@ def reporte_listo(reporte, usuario):
         Nivel.INFO,
         f"Reporte {reporte.num} listo",
         f"{_periodo(reporte)}.",
-        "/reportes",
+        f"/reportes?reporte={reporte.num}",
     )
 
 
@@ -395,7 +395,7 @@ def reporte_enviado(reporte, destinatarios):
         Nivel.INFO,
         titulo,
         f"{_periodo(reporte)}. Se envió por correo con el PDF adjunto.",
-        "/reportes",
+        f"/reportes?reporte={reporte.num}",
     )
 
 

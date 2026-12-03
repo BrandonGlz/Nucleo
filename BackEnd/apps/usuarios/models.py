@@ -179,8 +179,11 @@ class Usuario(AbstractBaseUser):
 class TelefonoPush(models.Model):
     """Teléfono registrado para recibir notificaciones push con Expo.
 
-    El token se registra al iniciar sesión en la app y se elimina al cerrarla; un
-    usuario puede tener varios teléfonos.
+    El token se registra al iniciar sesión en la app y queda ligado a esa ``Sesion``: al
+    cerrarla, por cualquier camino (logout, consola o caducidad), la FK en cascada borra el
+    teléfono y ningún otro. Un usuario puede tener varios teléfonos (uno por sesión). Los
+    teléfonos anteriores a esta liga pueden quedar con ``sesion`` nula; se conservan hasta el
+    siguiente inicio de sesión o hasta cerrar todas las sesiones.
     """
 
     class Plataforma(models.TextChoices):
@@ -193,6 +196,14 @@ class TelefonoPush(models.Model):
         on_delete=models.CASCADE,
         db_column="usuario_num",
         related_name="telefonos_push",
+    )
+    sesion = models.ForeignKey(
+        "Sesion",
+        on_delete=models.CASCADE,
+        db_column="sesion_num",
+        related_name="telefonos_push",
+        null=True,
+        blank=True,
     )
     token_expo = models.CharField(max_length=255, unique=True)
     plataforma = models.CharField(max_length=10, choices=Plataforma.choices)

@@ -1,0 +1,33 @@
+.estado__grid {
+  max-width: 640px;
+}
+
+.estado__volver {
+  margin-top: 24px;
+}
+
+.estado__enlace {
+  text-decoration: none;
+}
+
+.estado__detalles {
+  display: grid;
+  gap: 8px;
+  margin: 16px 0;
+}
+
+.estado__fila {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.estado__etiqueta {
+  color: var(--text-muted);
+  font-size: 14px;
+}
+
+.estado__valor {
+  margin: 0;
+  font-weight: 600;
+}

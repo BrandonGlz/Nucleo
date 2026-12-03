@@ -1,44 +1,38 @@
+import { Link } from 'react-router-dom'
+import { Logo } from '../design-system/componentes/index.js'
 import { HealthStatusCard } from '../components/HealthStatusCard'
+import { useSesion } from '../context/SesionContext'
+import { inicioDe } from '../features'
 import { useHealthCheck } from '../hooks/useHealthCheck'
-import { API_BASE_URL } from '../services/api/client'
+import './estado.css'
 
+// Página pública de estado: solo la tarjeta de salud del servicio, con textos de producto.
+// La web no muestra rutas internas ni pasos de desarrollo en una pantalla que ve el cliente.
 export function HomePage() {
-  const { status, data, error, refresh } = useHealthCheck()
+  const { status, data, refresh } = useHealthCheck()
+  const { usuario, rol } = useSesion()
+  const destino = usuario ? inicioDe(rol) : '/acceso'
+  const texto = usuario ? (rol === 'ADMINPLAT' ? 'Ir a Organizaciones' : 'Ir al panel') : 'Ir al acceso'
 
   return (
     <main className="home">
       <div className="home__intro">
-        <p className="eyebrow">Entorno de desarrollo</p>
-        <h1>Núcleo está funcionando</h1>
+        <Logo size={40} />
+        <p className="eyebrow">Plataforma</p>
+        <h1>Estado de la API</h1>
         <p className="home__lead">
-          Base inicial para la gestión y el monitoreo del ambiente. El frontend
-          está preparado para consumir la API de Django, mientras el firmware IoT
-          y PostgreSQL completan el entorno local.
+          Comprueba si el servicio de Núcleo responde. Si no está disponible, vuelve a intentarlo en unos minutos.
         </p>
       </div>
 
-      <div className="home__grid">
-        <HealthStatusCard
-          status={status}
-          data={data}
-          error={error}
-          onRefresh={refresh}
-        />
+      <div className="home__grid estado__grid">
+        <HealthStatusCard status={status} data={data} onRefresh={refresh} />
+      </div>
 
-        <article className="info-card">
-          <p className="eyebrow">Configuración</p>
-          <h2>Endpoint de la API</h2>
-          <code className="endpoint">{API_BASE_URL}</code>
-          <p>
-            La URL se define con <code>VITE_API_BASE_URL</code>. El frontend
-            consulta <code>/health/</code> al cargar esta pantalla.
-          </p>
-          <ul className="next-steps">
-            <li>Backend Django y PostgreSQL se inician por separado.</li>
-            <li>Las credenciales viven en archivos <code>.env</code> locales.</li>
-            <li>El firmware ESP32 se compila de forma independiente.</li>
-          </ul>
-        </article>
+      <div className="estado__volver">
+        <Link to={destino} className="nc-btn nc-btn--md nc-btn--secondary estado__enlace">
+          {texto}
+        </Link>
       </div>
     </main>
   )

@@ -162,6 +162,7 @@ const TABLEROS = [
 
 export async function tableros() {
   await esperar()
+  if (ESTADO_FORZADO === 'vacio') return pagina([])
   return pagina(copia(TABLEROS.filter((t) => t.activo)))
 }
 

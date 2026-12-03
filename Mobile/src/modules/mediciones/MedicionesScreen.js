@@ -22,7 +22,7 @@ export function MedicionesScreen({ navigation, route }) {
   const info = VARIABLE[variable]
   const unidad = UNIDAD[variable]
   const { c } = useTema()
-  const { datos: op } = useOperador()
+  const { estado: estadoOp, datos: op, reintentar } = useOperador()
   const d = op?.dispositivo
   const l = lecturaDe(op, variable)
   const u = umbralDe(op, variable)
@@ -49,14 +49,14 @@ export function MedicionesScreen({ navigation, route }) {
               <View style={s.fila6}>
                 <View style={[s.punto, { backgroundColor: vivo ? colors.dark.success : colors.dark.offline }]} />
                 <T peso={600} size={12} color={colors.dark.textSecondary}>
-                  {vivo ? 'En vivo' : 'Sin conexión'}
+                  {estadoOp === 'error' ? 'Sin datos' : vivo ? 'En vivo' : 'Sin conexión'}
                 </T>
               </View>
               <T peso={800} size={variable === 'AIRE' ? 60 : 72} lh={76} num style={{ letterSpacing: -3.6 }}>
                 {num(l?.valor, dec)}
               </T>
               <T peso={600} size={15} color={vivo ? TONO[nivel] : colors.dark.textMuted}>
-                {`${unidad} · ${vivo ? TEXTO[nivel] : 'última lectura'}`}
+                {`${unidad} · ${estadoOp === 'error' ? 'sin datos' : vivo ? TEXTO[nivel] : 'última lectura'}`}
               </T>
             </Medidor>
             <View style={[s.entre, { width: 200, marginTop: -28 }]}>
@@ -70,7 +70,9 @@ export function MedicionesScreen({ navigation, route }) {
         </>
       }
     >
-      {serie.estado === 'error' ? (
+      {estadoOp === 'error' ? (
+        <EstadoError onReintentar={reintentar} />
+      ) : serie.estado === 'error' ? (
         <EstadoError onReintentar={serie.reintentar} />
       ) : (
         <>

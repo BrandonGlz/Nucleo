@@ -3,6 +3,7 @@ from rest_framework import serializers
 
 from apps.dispositivos import firmware
 from apps.dispositivos.models import HORAS_VIDA_SENSOR, Dispositivo, Sensor
+from apps.usuarios.fotos import url_foto
 from common import roles
 from common.scoping import areas_visibles, dispositivos_visibles
 from common.serializers import ValoresPorDefectoDeBaseMixin
@@ -79,6 +80,7 @@ class SensorSerializer(serializers.ModelSerializer):
 class DispositivoSerializer(ValoresPorDefectoDeBaseMixin, serializers.ModelSerializer):
     sensores = SensorSerializer(many=True, read_only=True)
     operador_nombre = serializers.SerializerMethodField()
+    operador_foto = serializers.SerializerMethodField()
     # Versión de firmware publicada para la actualización remota (null si no hay ninguna): con
     # version_firmware el cliente sabe si el equipo está al día.
     version_firmware_publicada = serializers.SerializerMethodField()
@@ -102,6 +104,7 @@ class DispositivoSerializer(ValoresPorDefectoDeBaseMixin, serializers.ModelSeria
             "configuracion_pendiente",
             "puente_ia",
             "operador_nombre",
+            "operador_foto",
             "ultima_conexion",
             "ultimo_arranque",
             "fecha_alta",
@@ -123,6 +126,7 @@ class DispositivoSerializer(ValoresPorDefectoDeBaseMixin, serializers.ModelSeria
             "version_reportada_en",
             "puente_ia",
             "operador_nombre",
+            "operador_foto",
         ]
 
     def get_configuracion_pendiente(self, dispositivo):
@@ -131,6 +135,11 @@ class DispositivoSerializer(ValoresPorDefectoDeBaseMixin, serializers.ModelSeria
 
     def get_operador_nombre(self, dispositivo):
         return dispositivo.operador.get_full_name() if dispositivo.operador_id else ""
+
+    def get_operador_foto(self, dispositivo):
+        # La foto viaja con el dispositivo: el detalle no debe pedir /usuarios/ solo por el avatar
+        # (ANALISTA y OPER no pueden listar usuarios y recibían 403).
+        return url_foto(dispositivo.operador) if dispositivo.operador_id else None
 
     def get_version_firmware_publicada(self, dispositivo):
         # Se lee una vez por respuesta (es un archivo), no una por dispositivo de la lista.
@@ -151,6 +160,12 @@ class DispositivoSerializer(ValoresPorDefectoDeBaseMixin, serializers.ModelSeria
 
     def validate(self, datos):
         actor = self.context["request"].user
+        # El nombre solo lo cambia el administrador. Va antes que la regla del supervisor para
+        # que un SUPER que lo intente reciba el motivo real y no el del intervalo.
+        if "nombre" in datos and actor.rol_id != roles.ADMIN:
+            raise serializers.ValidationError(
+                {"nombre": "Solo el administrador puede cambiar el nombre del dispositivo."}
+            )
         if actor.rol_id == roles.SUPERVISOR:
             # El supervisor solo ajusta el intervalo de muestreo.
             prohibidos = set(datos) - {"intervalo_muestreo_seg"}

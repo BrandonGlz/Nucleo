@@ -345,6 +345,11 @@ export async function actualizarDispositivo(num, cambios) {
     }
     d.intervalo_muestreo_seg = s
   }
+  if (cambios.nombre != null) {
+    const nombre = String(cambios.nombre).trim()
+    if (!nombre) throw new ApiError('La API respondió con el estado 400.', 400, { nombre: ['Este campo no puede estar vacío.'] })
+    d.nombre = nombre
+  }
   return copia(conOperadorNombre(d))
 }
 export async function ultimasLecturas(num) {
@@ -353,6 +358,15 @@ export async function ultimasLecturas(num) {
   if (new URLSearchParams(busquedaReal()).get('nico') === 'sin-lecturas') return []
   iniciarVivo()
   return copia(db.ultimas[Number(num)] ?? noEncontrado())
+}
+export async function ultimasLecturasAlcance({ dispositivo } = {}) {
+  await esperar()
+  iniciarVivo()
+  return copia(
+    db.dispositivos
+      .filter((d) => !dispositivo || d.num === Number(dispositivo))
+      .flatMap((d) => (db.ultimas[d.num] ?? []).map((l) => ({ ...l, dispositivo: d.num }))),
+  )
 }
 
 // Umbrales
@@ -474,6 +488,20 @@ export async function conteoAvisos() {
   await esperar()
   return { no_leidos: db.avisos.filter((a) => !a.leido).length }
 }
+// Alertas leídas por la persona (la API real las guarda en alerta_leida). Sin lista, todas.
+export async function marcarAlertasLeidas({ alertas } = {}) {
+  await esperar()
+  const todos = !alertas?.length
+  let marcadas = 0
+  for (const a of db.alertas) {
+    if (!a.leida && (todos || alertas.includes(a.num))) {
+      a.leida = true
+      marcadas++
+    }
+  }
+  return { marcadas }
+}
+
 export async function marcarAvisosLeidos({ nums } = {}) {
   await esperar()
   const todos = !nums?.length
@@ -526,8 +554,18 @@ export async function reportes(params = {}) {
     lista = lista.filter((r) => !r.archivado)
   }
   if (params.q) {
-    const q = String(params.q).toLowerCase()
-    lista = lista.filter((r) => String(r.cifras?.titulo ?? '').toLowerCase().includes(q))
+    // Como la API: sin acentos ni mayúsculas, por formato, área, «Toda la organización»
+    // y folio; no por el periodo que muestra la tarjeta.
+    const normalizar = (t) => String(t ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+    const q = normalizar(params.q).trim()
+    const folio = /^\s*r?[- ]?0*(\d+)\s*$/i.exec(params.q)
+    lista = lista.filter((r) => {
+      const area = db.areas.find((a) => a.num === r.area)
+      const texto = normalizar(
+        `${r.cifras?.titulo ?? ''} ${r.formato_nombre ?? ''} ${area?.nombre ?? ''} ${r.area == null ? 'Toda la organización' : ''}`,
+      )
+      return texto.includes(q) || (folio && r.num === Number(folio[1]))
+    })
   }
   if (params.area) {
     const area = Number(params.area)

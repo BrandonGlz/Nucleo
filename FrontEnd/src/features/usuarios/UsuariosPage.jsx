@@ -151,8 +151,8 @@ export function UsuariosPage() {
     (u) => (filtro === 'todos' || u.rol === filtro) && (!texto || sinAcentos(`${nombreCompleto(u)} ${u.correo}`).includes(texto)),
   )
   const org = datos?.organizacion?.nombre ?? ''
-  // Un supervisor no puede dar ni quitar el rol de administrador.
-  const roles = rol === 'ADMIN' ? ROLES_ALTA : ROLES_ALTA.filter((r) => r !== 'ADMIN')
+  // Un supervisor no puede dar ni quitar el rol de administrador; solo gestiona operadores.
+  const roles = rol === 'ADMIN' ? ROLES_ALTA : ['OPER']
 
   const reemplazar = (u) => actualizar((d) => ({ ...d, usuarios: d.usuarios.map((x) => (x.num === u.num ? u : x)) }))
   const cambiar = async (u, cambios, mensaje) => {

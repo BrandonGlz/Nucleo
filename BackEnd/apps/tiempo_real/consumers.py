@@ -7,9 +7,15 @@ from channels.generic.websocket import AsyncJsonWebsocketConsumer
 from django.conf import settings
 from django.http import parse_cookie
 
-from apps.tiempo_real.eventos import AVISO_NUEVO, grupo_de, grupo_de_usuario
+from apps.tiempo_real.eventos import (
+    ALERTA_LEIDA,
+    AVISO_NUEVO,
+    grupo_de,
+    grupo_de_sesion,
+    grupo_de_usuario,
+)
 from common import roles
-from common.autenticacion import token_de_cookie, usuario_de_token
+from common.autenticacion import sesion_de_clave, token_de_cookie
 
 CODIGO_NO_AUTORIZADO = 4401
 
@@ -42,23 +48,32 @@ class PanelConsumer(AsyncJsonWebsocketConsumer):
             # origen propio, para que otra página no abra el canal con la cookie del usuario.
             cabeceras = dict(self.scope.get("headers") or [])
             clave = token_de_cookie(parse_cookie(cabeceras.get(b"cookie", b"").decode()))
-        usuario = await database_sync_to_async(usuario_de_token)(clave)
+        sesion = await database_sync_to_async(sesion_de_clave)(clave)
+        usuario = sesion.usuario if sesion else None
         if usuario is None or usuario.organizacion_id is None:
             await self.close(code=CODIGO_NO_AUTORIZADO)
             return
         self.usuario = usuario
+        self.grupo_sesion = grupo_de_sesion(sesion.pk)
         self.grupo = grupo_de(usuario.organizacion_id)
         self.grupo_personal = grupo_de_usuario(usuario.pk)
+        await self.channel_layer.group_add(self.grupo_sesion, self.channel_name)
         await self.channel_layer.group_add(self.grupo, self.channel_name)
         await self.channel_layer.group_add(self.grupo_personal, self.channel_name)
         await self.accept()
         await self.send_json({"tipo": "conectado", "usuario": usuario.pk})
 
     async def disconnect(self, code):
+        if hasattr(self, "grupo_sesion"):
+            await self.channel_layer.group_discard(self.grupo_sesion, self.channel_name)
         if hasattr(self, "grupo"):
             await self.channel_layer.group_discard(self.grupo, self.channel_name)
         if hasattr(self, "grupo_personal"):
             await self.channel_layer.group_discard(self.grupo_personal, self.channel_name)
+
+    async def sesion_cerrada(self, evento):
+        """La sesión de esta conexión se cerró (logout, baja, bloqueo o cambio de contraseña)."""
+        await self.close(code=CODIGO_NO_AUTORIZADO)
 
     async def receive_json(self, contenido, **kwargs):
         if contenido.get("tipo") == "ping":
@@ -81,3 +96,7 @@ class PanelConsumer(AsyncJsonWebsocketConsumer):
         await self.send_json(
             {"tipo": AVISO_NUEVO, "aviso": evento["datos"], "datos": evento["datos"]}
         )
+
+    async def alerta_leida(self, evento):
+        """Solo a las conexiones de la persona que marcó sus alertas como leídas."""
+        await self.send_json({"tipo": ALERTA_LEIDA, "datos": evento["datos"]})

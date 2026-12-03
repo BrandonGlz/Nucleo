@@ -24,7 +24,7 @@ Cada componente conserva su propio número porque se publica por separado.
 | Componente | Versión actual |
 | --- | --- |
 | Proyecto | 0.9.0 |
-| App Android | 0.2.22 (código 34) |
+| App Android | 0.2.23 (código 35) |
 | Firmware del ESP32 | 1.1.6 |
 | Web | 0.1.0 |
 | API | 0.1.0 |
@@ -79,6 +79,20 @@ Los 13 criterios del SRS que faltan (74 de 87 cumplidos, 85 %); detalle y criter
   periodo deslizante; Nico AI con el botón «Conversaciones» y contador (sin «Recientes» en el chat);
   hoja de foto de perfil con galería o cámara, vista previa en círculo y reducción a 1024 px antes de
   subir.
+- App Android 0.2.23 (código 35): revisión completa del diseño en cualquier celular y con cada rol,
+  campana con los mismos números que la web, salida inmediata al cerrarse la sesión, renombrar el
+  dispositivo (solo ADMIN), búsqueda de Reportes en el servidor y foto de perfil en el navegador.
+- Alertas leídas por persona en el servidor: lo que se marca en la web aparece leído en la app y al
+  revés, también en vivo (`POST /alertas/marcar-leidas/`).
+- Renombrar un dispositivo desde su detalle (solo ADMIN, web y app); la búsqueda de Reportes ignora
+  acentos y encuentra área, formato y folio; `GET /dispositivos/ultimas-lecturas/` da en una sola
+  consulta las últimas lecturas de todo el alcance; `/estado` es una tarjeta de salud del servicio.
+
+### Cambiado
+
+- Cerrar una sesión (salir, cambiar la contraseña, desactivar o bloquear la cuenta, o desde la
+  consola) corta al momento su conexión en vivo y saca a la web y a la app; cerrar la sesión de un
+  teléfono le quita los avisos push y ya no se envían a sesiones caducadas.
 
 ### Agregado (despliegue)
 
@@ -96,6 +110,12 @@ Los 13 criterios del SRS que faltan (74 de 87 cumplidos, 85 %); detalle y criter
   explica un 502/504 como «el servidor puede estar actualizándose».
 - El PNG y el PDF de Analítica se arman más rápido (copian solo los estilos necesarios: ~7 veces
   menos datos) y avisan «Preparando el PDF…».
+- Validación funcional con el backend real (23 fallas corregidas): la web ya no queda en blanco sin
+  conexión o tras un despliegue, Reportes no pierde el foco al buscar ni corta el término, el
+  detalle de dispositivo y Alertas ya no piden la lista de usuarios a roles que no pueden verla, la
+  gráfica de barras no encima el valor con la meta ni las etiquetas, avisos de reporte que abren su
+  reporte, mensajes de error claros en acceso, usuarios, organizaciones y tableros, y el CSV grande
+  avisa mientras se descarga.
 
 ### Agregado antes del 2026-11-26
 

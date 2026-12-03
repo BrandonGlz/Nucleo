@@ -10,7 +10,7 @@ import { USAR_MOCKS } from '../../services/config'
 import { nombreCompleto, ROL } from '../../utils/convertir'
 import { MarcoAcceso } from './MarcoAcceso'
 
-const ORDEN_ROL = ['ADMIN', 'SUPER', 'ANALISTA', 'OPER']
+const ORDEN_ROL = ['ADMINPLAT', 'ADMIN', 'SUPER', 'ANALISTA', 'OPER']
 
 // En modo simulado: una fila por cuenta para entrar con un toque y revisar cada rol.
 function CuentasDemo({ entrar, enviando }) {
@@ -96,7 +96,12 @@ export function AccesoScreen({ navigation }) {
       } else if (err.status === 429) {
         setErrorApi('Demasiados intentos. Espera un minuto e inténtalo de nuevo.')
       } else {
-        setErrorApi(MENSAJES[err.status] ?? 'No se pudo conectar con Núcleo. Revisa tu conexión e inténtalo de nuevo.')
+        // La API explica el caso (credenciales o cuenta no activa); no se recorta.
+        setErrorApi(
+          err.datos?.detail ||
+            MENSAJES[err.status] ||
+            'No se pudo conectar con Núcleo. Revisa tu conexión e inténtalo de nuevo.',
+        )
       }
       setEnviando(false)
     }
@@ -213,7 +218,7 @@ export function AccesoScreen({ navigation }) {
           error={errores.password}
         />
         <Pressable
-          style={{ alignSelf: 'flex-end' }}
+          style={{ alignSelf: 'flex-end', paddingVertical: 12 }}
           onPress={() => {
             setErrorApi(null)
             setAviso(null)
@@ -231,7 +236,7 @@ export function AccesoScreen({ navigation }) {
         </Button>
       )}
       {!pideCodigo && (
-        <Pressable accessibilityRole="link" hitSlop={8} onPress={() => navigation.navigate('SolicitarAcceso')}>
+        <Pressable accessibilityRole="link" hitSlop={8} style={{ paddingVertical: 11 }} onPress={() => navigation.navigate('SolicitarAcceso')}>
           <T size={14} lh={22} color={c.textMuted}>
             ¿Necesitas acceso?{' '}
             <T peso={600} size={14} lh={22}>

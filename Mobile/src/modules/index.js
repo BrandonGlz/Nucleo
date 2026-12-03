@@ -37,7 +37,7 @@ export const modulos = [
   { nombre: 'Perfil', titulo: 'Mi perfil', Pantalla: PerfilScreen, pestana: 'user' },
   { nombre: 'Variable', titulo: 'Detalle de variable', Pantalla: MedicionesScreen },
   { nombre: 'DetalleAlerta', titulo: 'Alerta', Pantalla: DetalleAlertaScreen },
-  { nombre: 'Estado', titulo: 'Estado de la API', Pantalla: EstadoScreen },
+  { nombre: 'Estado', titulo: 'Estado de la API', Pantalla: EstadoScreen, permiso: (u) => u?.rol === 'ADMIN' },
   { nombre: 'Notificaciones', titulo: 'Notificaciones', Pantalla: NotificacionesScreen, permiso: conOrganizacion },
   // Reportes: ADMIN, SUPER y ANALISTA (como /reportes en la web); se abre desde Mi perfil y los avisos.
   { nombre: 'Reportes', titulo: 'Reportes', Pantalla: ReportesScreen, permiso: puedeVerReportes },

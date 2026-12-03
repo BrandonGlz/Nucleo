@@ -11,13 +11,15 @@ export const guardarToken = (t) => {
 }
 export const leerToken = () => token
 
-// Si la API rechaza el token (401: sesión caducada por inactividad o cerrada desde otro equipo),
-// SesionContext borra la sesión guardada y vuelve al acceso. El login no manda token, así que una
-// contraseña incorrecta no llega aquí.
+// Si la API rechaza el token (401: sesión caducada por inactividad o cerrada desde otro equipo) o
+// el WebSocket se cierra con 4401, SesionContext borra la sesión guardada y vuelve al acceso. El
+// login no manda token, así que una contraseña incorrecta no llega aquí.
 let alSinSesion = null
 export const alCaducarSesion = (fn) => {
   alSinSesion = fn
 }
+// La misma puerta que un 401: la usa también el cierre 4401 del WebSocket.
+export const avisarSinSesion = (motivo = 'caducada') => alSinSesion?.(motivo)
 
 // Las listas de la API van paginadas; la app pide hasta 1000 registros por consulta.
 const POR_PAGINA = 1000
@@ -41,10 +43,10 @@ export function pedir(ruta, { metodo = 'GET', cuerpo, params } = {}) {
     body: cuerpo ? JSON.stringify(cuerpo) : undefined,
   }).catch((error) => {
     if (error instanceof ApiError && enviado && enviado === token) {
-      if (error.status === 401) alSinSesion?.('caducada')
+      if (error.status === 401) avisarSinSesion('caducada')
       // Sesión restaurada de una cuenta cuyo rol ahora exige la verificación en dos pasos: fuera
       // de /auth/ todo responde 403 {segundo_factor_pendiente}.
-      else if (error.status === 403 && error.datos?.segundo_factor_pendiente) alSinSesion?.('segundo_factor')
+      else if (error.status === 403 && error.datos?.segundo_factor_pendiente) avisarSinSesion('segundo_factor')
     }
     throw error
   })

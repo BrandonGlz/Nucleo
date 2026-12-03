@@ -1,4 +1,4 @@
-import { ALERTA, ALERTA_ATENDER, ALERTA_DESCARTAR, ALERTAS, NOTIFICACIONES } from '../api'
+import { ALERTA, ALERTAS_MARCAR_LEIDAS, ALERTA_ATENDER, ALERTA_DESCARTAR, ALERTAS, NOTIFICACIONES } from '../api'
 import { USAR_MOCKS, pedir } from './config'
 import * as mock from './mock/handlers'
 
@@ -13,6 +13,12 @@ export async function detalle(num) {
 export async function notificaciones() {
   if (USAR_MOCKS) return mock.notificaciones()
   return pedir(NOTIFICACIONES)
+}
+// Marca alertas como leídas para la persona. Sin nums (o con la lista vacía) marca todas las
+// de su alcance; la API ignora las ajenas.
+export async function marcarLeidas(nums) {
+  if (USAR_MOCKS) return mock.marcarAlertasLeidas({ alertas: nums })
+  return pedir(ALERTAS_MARCAR_LEIDAS, { metodo: 'POST', cuerpo: nums?.length ? { alertas: nums } : {} })
 }
 
 // Atender o descartar (ADMIN y SUPER). accion: 'atender' | 'descartar'. La API exige

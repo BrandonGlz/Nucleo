@@ -90,7 +90,7 @@ misma guía.
   tableros de Analítica con versiones, 15 tipos de tarjeta, caché y hallazgos de Nico AI.
 - **Web:** panel en vivo, dispositivos, histórico, alertas, reportes, Analítica (tableros de
   indicadores con editor, PNG, PDF y correo), Nico AI, umbrales, usuarios y organización; además, administración de organizaciones para la plataforma.
-- **App Android (0.2.22):** dispositivo en vivo, alertas, histórico, Nico AI, reportes (con historial
+- **App Android (0.2.23):** dispositivo en vivo, alertas, histórico, Nico AI, reportes (con historial
   de envíos y tableros de Analítica) y perfil con foto, con notificaciones push.
 - **Nico AI:** responde con las lecturas y alertas de cada dispositivo, de un área o de toda la
   organización (cada área tiene su ESP de Nico), dice en qué datos se basa, deja atender alertas

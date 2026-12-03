@@ -1,10 +1,12 @@
-import { useEffect, useState } from 'react'
-import { Alert, Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native'
+import { useEffect, useRef, useState } from 'react'
+import { Alert, Modal, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native'
+import { Alerta } from '../../components/Alerta'
 import { Cabecera } from '../../components/Cabecera'
 import { EstadoError, EstadoVacio } from '../../components/EstadoError'
 import { Pantalla } from '../../components/Pantalla'
 import { Aparece, Badge, Button, Chip, IconCircle, Input, Skeleton, T, Tabs } from '../../components/ui'
 import { useTema } from '../../context/TemaContext'
+import { useAnimaciones } from '../../context/PreferenciasContext'
 import { useDatos } from '../../hooks/useDatos'
 import * as reportesApi from '../../services/reportes'
 import { cuando, fechaLarga, hora, miles, periodo } from '../../utils/formato'
@@ -39,6 +41,16 @@ function rangoDe(id) {
   if (id === 'pasado') return { desde: new Date(hoy.getFullYear(), hoy.getMonth() - 1, 1).toISOString(), hasta: inicioMes(hoy).toISOString() }
   if (id === '7d') return { desde: new Date(hoy.getTime() - 7 * 86400000).toISOString(), hasta: new Date(hoy.getTime() + 86400000).toISOString() }
   return {}
+}
+// Espera a que la persona deje de escribir: la búsqueda va a la API y no conviene pedir
+// una consulta por cada letra.
+function useTextoConEspera(texto, espera = 350) {
+  const [valor, setValor] = useState(texto)
+  useEffect(() => {
+    const timer = setTimeout(() => setValor(texto), espera)
+    return () => clearTimeout(timer)
+  }, [texto, espera])
+  return valor
 }
 
 // Un reporte en una tarjeta (sin tablas): periodo, estado, origen, cifras clave, un extracto del
@@ -84,7 +96,7 @@ function TarjetaReporte({ r, resaltar, abriendo, onPdf, onEnvios }) {
         <IconCircle name="file-text" size="sm" tone={resaltar ? 'success' : 'neutral'} />
         <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
           <T peso={700} size={14} lh={19} numberOfLines={2}>
-            {r.titulo || `Reporte R-${String(r.num).padStart(4, '0')}`}
+            {r.tituloCorto || r.titulo || `Reporte R-${String(r.num).padStart(4, '0')}`}
           </T>
           <T size={12} color={c.textMuted}>
             {periodo(r.periodo_inicio, r.periodo_fin)} · {r.formato_nombre || 'Predeterminado'}
@@ -140,40 +152,85 @@ export function ReportesScreen({ navigation, route }) {
   // Un aviso de reporte abre directamente «Reportes», aunque se hubiera quedado en «Tableros».
   const [pestana, setPestana] = useState('reportes')
   const [busquedaTableros, setBusquedaTableros] = useState('')
-  useEffect(() => {
-    // eslint-disable-next-line react/set-state-in-effect -- abrir desde un aviso de reporte cambia de pestaña
-    if (resaltado || aviso) setPestana('reportes')
-  }, [resaltado, aviso])
-  const [periodo, setPeriodo] = useState('todos')
-  const { estado, datos, reintentar } = useDatos(() => reportesApi.lista(rangoDe(periodo)), [periodo], { esVacio: (d) => !d.length })
-  const [abriendo, setAbriendo] = useState(null)
   const [busqueda, setBusqueda] = useState('')
   const [origen, setOrigen] = useState('')
+  const [periodo, setPeriodo] = useState('todos')
+  // La app busca y filtra en la API, igual que la web: `q` y `origen` van al servidor,
+  // que devuelve solo lo que coincide (con sus acentos y su paginación).
+  const busquedaApi = useTextoConEspera(busqueda.trim())
+  const filtrosActivos = Boolean(busquedaApi || origen || periodo !== 'todos')
+  useEffect(() => {
+    if (!resaltado && !aviso) return
+    /* eslint-disable react/set-state-in-effect -- abrir desde un aviso de reporte cambia de pestaña y limpia filtros */
+    setPestana('reportes')
+    // El aviso abre su reporte aunque la lista estuviera buscando algo: se limpian los
+    // filtros que podrían dejarlo fuera, como hace la web.
+    setBusqueda('')
+    setOrigen('')
+    setPeriodo('todos')
+    /* eslint-enable react/set-state-in-effect */
+  }, [resaltado, aviso])
+  const { estado, datos, reintentar } = useDatos(
+    () => reportesApi.lista({ ...rangoDe(periodo), q: busquedaApi || undefined, origen: origen || undefined }),
+    [busquedaApi, origen, periodo],
+    { esVacio: (d) => !d.length && !filtrosActivos },
+  )
+  const [abriendo, setAbriendo] = useState(null)
+  const [avisoPdf, setAvisoPdf] = useState(null)
   const [envios, setEnvios] = useState(null)
+  const scrollRef = useRef(null)
+  const refsTarjetas = useRef({})
+  const desplazada = useRef(false)
+  const animar = useAnimaciones()
+  const desplazarAResaltado = (num) => {
+    if (num !== resaltado || desplazada.current) return
+    const nodo = refsTarjetas.current[num]
+    const scroll = scrollRef.current
+    if (!nodo?.measureLayout || !scroll) return
+    const relativo = scroll.getInnerViewNode?.() ?? scroll.getScrollableNode?.() ?? scroll
+    nodo.measureLayout(
+      relativo,
+      (x, y) => {
+        if (desplazada.current) return
+        desplazada.current = true
+        scroll.scrollTo({ y: Math.max(0, y - 12), animated: animar })
+      },
+      () => {},
+    )
+  }
+  useEffect(() => {
+    desplazada.current = false
+    if (!resaltado || !datos) return undefined
+    // La tarjeta puede estar fuera de la ventana: se deja medir el layout y se lleva a la vista.
+    const timer = setTimeout(() => desplazarAResaltado(resaltado), 80)
+    return () => clearTimeout(timer)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [resaltado, datos])
   const cambiarPestana = (id) => {
     setPestana(id)
     if (id !== 'reportes') setEnvios(null)
   }
-  const filtrados = (datos ?? []).filter((r) => {
-    const texto = busqueda.trim().toLowerCase()
-    const coincide = !texto || `${r.titulo ?? ''} ${r.area_nombre}`.toLowerCase().includes(texto)
-    return coincide && (!origen || r.origen === origen)
-  })
 
   const abrir = (num) => {
     const reporte = (datos ?? []).find((r) => r.num === num)
+    setAvisoPdf(null)
+    // En web el aviso va arriba de la lista; en nativo Alert.alert sí muestra el diálogo.
+    const avisar = (tono, titulo, texto) => {
+      if (Platform.OS === 'web') setAvisoPdf({ tono, titulo, texto })
+      else Alert.alert(titulo, texto)
+    }
     if (reporte?.estado === 'GENERANDO') {
-      Alert.alert('Generando…', 'El reporte todavía se está generando. Inténtalo en unos segundos.')
+      avisar('warning', 'Generando…', 'El reporte todavía se está generando. Inténtalo en unos segundos.')
       return
     }
     if (reporte?.estado === 'FALLO') {
-      Alert.alert('No se pudo generar', reporte.error || 'Vuelve a pedirlo desde la web o a Nico AI.')
+      avisar('danger', 'No se pudo generar', reporte.error || 'Vuelve a pedirlo desde la web o a Nico AI.')
       return
     }
     setAbriendo(num)
     reportesApi
       .abrirPdf(num)
-      .catch((e) => Alert.alert('No se pudo abrir el PDF', e?.message || 'Revisa tu conexión e inténtalo de nuevo.'))
+      .catch((e) => avisar('danger', 'No se pudo abrir el PDF', e?.message || 'Revisa tu conexión e inténtalo de nuevo.'))
       .finally(() => setAbriendo(null))
   }
 
@@ -238,7 +295,7 @@ export function ReportesScreen({ navigation, route }) {
   )
 
   return (
-    <Pantalla zona={zona} pestanas={false} compacta onRecargar={pestana === 'reportes' ? reintentar : undefined}>
+    <Pantalla zona={zona} pestanas={false} compacta scrollRef={scrollRef} onRecargar={pestana === 'reportes' ? reintentar : undefined}>
       {pestana === 'tableros' ? (
         <ListaTableros
           busqueda={busquedaTableros}
@@ -246,6 +303,7 @@ export function ReportesScreen({ navigation, route }) {
         />
       ) : (
         <>
+          {avisoPdf ? <Alerta tono={avisoPdf.tono} titulo={avisoPdf.titulo} texto={avisoPdf.texto} /> : null}
           {estado === 'error' ? (
             <EstadoError onReintentar={reintentar} />
           ) : estado === 'vacio' ? (
@@ -253,12 +311,23 @@ export function ReportesScreen({ navigation, route }) {
           ) : !datos ? (
             [0, 1, 2].map((i) => <EsqueletoReporte key={i} />)
           ) : (
-            filtrados.length === 0 ? (
-              <T size={13} color={c.textMuted}>No hay reportes con ese filtro.</T>
-            ) : filtrados.map((r, i) => (
-              <Aparece key={r.num} indice={i}>
-                <TarjetaReporte r={r} resaltar={r.num === resaltado} abriendo={abriendo === r.num} onPdf={() => abrir(r.num)} onEnvios={() => setEnvios(r)} />
-              </Aparece>
+            datos.length === 0 ? (
+              <T size={13} color={c.textMuted}>No hay reportes con esos filtros.</T>
+            ) : datos.map((r, i) => (
+              <View
+                key={r.num}
+                ref={(el) => {
+                  if (el) refsTarjetas.current[r.num] = el
+                  else delete refsTarjetas.current[r.num]
+                }}
+                onLayout={() => {
+                  if (r.num === resaltado) desplazarAResaltado(r.num)
+                }}
+              >
+                <Aparece indice={i}>
+                  <TarjetaReporte r={r} resaltar={r.num === resaltado} abriendo={abriendo === r.num} onPdf={() => abrir(r.num)} onEnvios={() => setEnvios(r)} />
+                </Aparece>
+              </View>
             ))
           )}
           {resaltado && datos && !datos.some((r) => r.num === resaltado) ? (

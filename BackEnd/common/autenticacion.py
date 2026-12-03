@@ -8,16 +8,21 @@ vez por minuto) y la sesión caduca tras los días sin uso de la política de se
 """
 
 import hashlib
+import logging
 import secrets
 from datetime import timedelta
 
+from asgiref.sync import async_to_sync
+from channels.layers import get_channel_layer
 from django.conf import settings
+from django.db import transaction
 from django.utils import timezone
 from rest_framework.authentication import BaseAuthentication, get_authorization_header
 from rest_framework.exceptions import AuthenticationFailed, PermissionDenied
 from rest_framework.permissions import SAFE_METHODS
 
 _RENOVAR_DESPUES_DE = timedelta(minutes=1)
+logger = logging.getLogger(__name__)
 
 
 def _vigencia():
@@ -102,9 +107,47 @@ def crear_sesion(usuario, request=None):
     return sesion, clave
 
 
+def _avisar_cierre(nums):
+    """Avisa a los WebSocket de las sesiones cerradas, al confirmar la transacción."""
+    if not nums:
+        return
+    transaction.on_commit(lambda: _enviar_cierre(nums))
+
+
+def _enviar_cierre(nums):
+    capa = get_channel_layer()
+    if capa is None:
+        return
+    from apps.tiempo_real.eventos import grupo_de_sesion
+
+    for num in nums:
+        try:
+            async_to_sync(capa.group_send)(
+                grupo_de_sesion(num), {"type": "sesion.cerrada"}
+            )
+        except Exception:
+            logger.exception("No se pudo cerrar el WebSocket de la sesión %s", num)
+
+
+def cerrar_sesion(sesion):
+    """Cierra una sola sesión y avisa a su WebSocket (logout o «cerrar esta sesión»)."""
+    num = sesion.pk
+    sesion.delete()
+    _avisar_cierre([num])
+
+
 def cerrar_sesiones(usuario):
-    """Cierra todas las sesiones de una persona (cambio de contraseña, baja, consola)."""
-    return usuario.sesiones.all().delete()[0]
+    """Cierra todas las sesiones de una persona (cambio de contraseña, baja, consola).
+
+    Al cerrar las sesiones también se quitan sus teléfonos de push: una cuenta sin sesión
+    abierta no debe seguir recibiendo avisos en el teléfono.
+    """
+    nums = list(usuario.sesiones.values_list("pk", flat=True))
+    usuario.sesiones.all().delete()
+    usuario.telefonos_push.all().delete()
+    _avisar_cierre(nums)
+    # Las sesiones borradas, no los teléfonos que la cascada de TelefonoPush suma al delete().
+    return len(nums)
 
 
 def sesion_de_clave(clave):
@@ -117,7 +160,7 @@ def sesion_de_clave(clave):
     if sesion is None:
         return None
     if sesion_caducada(sesion):
-        sesion.delete()
+        cerrar_sesion(sesion)
         return None
     if not sesion.usuario.is_active:
         return None

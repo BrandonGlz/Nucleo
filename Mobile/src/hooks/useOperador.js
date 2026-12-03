@@ -31,11 +31,11 @@ export async function cargarOperador(usuario, elegido) {
   if (!dispositivo) return SIN_DATOS
   const [area, lecturas, umbrales, alertas] = await Promise.all([
     organizacionesApi.area(dispositivo.area).catch(() => null),
-    dispositivosApi.ultimasLecturas(dispositivo.num),
+    dispositivosApi.ultimasLecturasAlcance({ dispositivo: dispositivo.num }),
     umbralesApi.lista(dispositivo.num).then(pagina),
     oper
       ? alertasApi.lista({ dispositivo: dispositivo.num }).then((r) => pagina(r).filter((a) => a.dispositivo === dispositivo.num))
-      : alertasApi.lista({ page_size: 200 }).then(pagina),
+      : alertasApi.lista({ page_size: 1000 }).then(pagina),
   ])
   return { dispositivo, dispositivos, area, lecturas, umbrales, alertas }
 }

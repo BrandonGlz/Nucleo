@@ -12,8 +12,7 @@ import { useDatos } from '../../hooks/useDatos'
 import { useOperador } from '../../hooks/useOperador'
 import * as alertasApi from '../../services/alertas'
 import * as lecturasApi from '../../services/lecturas'
-import * as usuariosApi from '../../services/usuarios'
-import { ESTADO_ALERTA, NIVEL_ALERTA, nombreCorto, pagina, tituloAlerta, VARIABLE } from '../../utils/convertir'
+import { ESTADO_ALERTA, NIVEL_ALERTA, pagina, tituloAlerta, VARIABLE } from '../../utils/convertir'
 import { cuando, fechaCorta, hora, horaSeg, num } from '../../utils/formato'
 import { colors, marca } from '../../theme'
 
@@ -21,16 +20,13 @@ async function cargarDetalle(num_) {
   const a = await alertasApi.detalle(num_)
   const desde = new Date(new Date(a.fecha_hora).getTime() - 20 * 60000).toISOString()
   const hasta = new Date(new Date(a.fecha_hora).getTime() + 15 * 60000).toISOString()
-  const [serie, notificaciones, usuarios] = await Promise.all([
+  const [serie, notificaciones] = await Promise.all([
     lecturasApi.serie(a.dispositivo, a.variable, { intervalo: 'minuto', desde, hasta }),
     alertasApi.notificaciones().then(pagina),
-    // Solo administradores y supervisores pueden listar usuarios; los demás ven «tu supervisor».
-    a.atendida_por ? usuariosApi.lista().then(pagina).catch(() => []) : Promise.resolve([]),
   ])
   return {
     a, serie,
     notificaciones: notificaciones.filter((n) => n.alerta === a.num),
-    quien: usuarios.find((u) => u.num === a.atendida_por),
   }
 }
 
@@ -63,8 +59,8 @@ export function DetalleAlertaScreen({ navigation, route }) {
   const est = ESTADO_ALERTA[a.estado]
   const notif = datos.notificaciones[0]
   const descartada = a.estado === 'DESCARTADA'
-  // Quién la resolvió: de la lista de usuarios (si se puede listar) o el nombre que da la API.
-  const quien = nombreCorto(datos.quien) || a.atendida_por_nombre || (oper ? 'tu supervisor' : 'el supervisor')
+  // Quién la resolvió: la API ya manda el nombre; no se lista usuarios (OPER/ANALISTA reciben 403).
+  const quien = a.atendida_por_nombre || (oper ? 'tu supervisor' : 'el supervisor')
   const linea = [
     { level: peligro ? 'critical' : 'warning', title: 'Creada', meta: `Lectura de ${num(valor, dec)} ${a.unidad} a las ${horaSeg(a.lectura_fecha_hora)}`, time: hora(a.fecha_hora) },
     notif && {

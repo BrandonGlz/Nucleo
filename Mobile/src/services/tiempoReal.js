@@ -1,6 +1,6 @@
 import { WS_PANEL } from '../api'
 import { API_BASE_URL } from './api/client'
-import { USAR_MOCKS, leerToken } from './config'
+import { USAR_MOCKS, avisarSinSesion, leerToken } from './config'
 
 // Canal en vivo de la API (/ws/panel/), como en la web: alertas nuevas, atendidas o descartadas y
 // cambios de estado de los dispositivos, ya filtrados por el alcance del usuario. `alEvento` recibe
@@ -17,6 +17,9 @@ export function escucharPanel(alEvento) {
   const abrir = () => {
     const token = leerToken()
     if (!token || cerrado) return
+    // Se compara contra el token actual al cerrar: un socket viejo no debe sacar a una
+    // sesión nueva, y un cierre normal o de red (1006) tampoco.
+    const tokenDeSocket = token
     socket = new WebSocket(`${base}${WS_PANEL}?token=${encodeURIComponent(token)}`)
     socket.onopen = () => {
       espera = 1000
@@ -30,9 +33,16 @@ export function escucharPanel(alEvento) {
         // Un mensaje que no es JSON se ignora.
       }
     }
-    socket.onclose = () => {
+    socket.onclose = (e) => {
       clearInterval(ping)
       if (cerrado) return
+      // 4401: la sesión ya no existe (logout, baja, bloqueo o cambio de contraseña). Se sale
+      // al instante por la misma puerta que un 401, pero solo si este socket es de la sesión
+      // actual; no se reintenta.
+      if (e.code === 4401) {
+        if (tokenDeSocket === leerToken()) avisarSinSesion('caducada')
+        return
+      }
       reintento = setTimeout(abrir, espera)
       espera = Math.min(espera * 2, 30000)
     }

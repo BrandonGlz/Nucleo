@@ -37,12 +37,15 @@ async function cargar(filtros = {}) {
     archivados: filtros.archivados ? 1 : undefined,
     ...rangoDeFiltro(filtros),
   }
-  const [r, p, a] = await Promise.all([
-    reportesApi.lista(params),
+  // La promesa de áreas se comparte: `/reportes/` arranca a la vez que `/areas/` y la
+  // resuelve `contexto()` cuando llega, sin encadenar una consulta detrás de la otra.
+  const areasPromesa = organizacionesApi.areas()
+  const [r, p, areasLista] = await Promise.all([
+    reportesApi.lista(params, areasPromesa),
     reportesApi.programaciones(),
-    organizacionesApi.areas(),
+    areasPromesa,
   ])
-  return { reportes: pagina(r), programaciones: pagina(p), areas: pagina(a) }
+  return { reportes: pagina(r), programaciones: pagina(p), areas: pagina(areasLista) }
 }
 
 const ESTADO_REPORTE = {
@@ -213,12 +216,21 @@ export function ReportesPage() {
   const [filtros, setFiltros] = useState(FILTROS_VACIOS)
   const [panelFiltros, setPanelFiltros] = useState(false)
   const salidaFiltros = useSalida(panelFiltros)
-  const claveFiltros = JSON.stringify(filtros)
+  // La búsqueda se aplica 350 ms después de la última letra: el input no se desmonta y no
+  // se manda una petición por cada tecla. Los demás filtros se aplican al instante.
+  const [qAplicada, setQAplicada] = useState(filtros.q)
+  useEffect(() => {
+    if (filtros.q === qAplicada) return undefined
+    const timer = setTimeout(() => setQAplicada(filtros.q), 350)
+    return () => clearTimeout(timer)
+  }, [filtros.q, qAplicada])
+  const filtrosCarga = { ...filtros, q: qAplicada }
+  const claveFiltros = JSON.stringify(filtrosCarga)
   const { estado, datos, reintentar, recargar, actualizar } = useDatos(
-    () => cargar(filtros),
+    () => cargar(filtrosCarga),
     [claveFiltros],
   )
-  const [params] = useSearchParams()
+  const [params, setParams] = useSearchParams()
   const [elegido, setElegido] = useState(() => Number(params.get('reporte')) || null)
   const [vistaAbierta, setVistaAbierta] = useState(false)
   const [listaAbierta, setListaAbierta] = useState(() => window.innerWidth >= 901)
@@ -230,9 +242,94 @@ export function ReportesPage() {
   const [modalEnvios, setModalEnvios] = useState(null)
   const [areasElegidas, setAreasElegidas] = useState([])
   const [versiones, setVersiones] = useState(null)
+  const [descargando, setDescargando] = useState(null)
+  const actualizando = estado === 'cargando' && Boolean(datos)
+  // El CSS oculta el texto de «Filtros» cuando la lista mide ≤300 px, salvo que la pantalla
+  // mida ≥1000 px (ahí el buscador ocupa el ancho y el botón baja con texto). El `title` solo
+  // se pone cuando queda el ícono; el `aria-label` va siempre. No se usa `movil`.
+  const listaRef = useRef(null)
+  const [filtrosIcono, setFiltrosIcono] = useState(false)
   const reportes = datos?.reportes ?? []
-  const actual = reportes.find((r) => r.num === elegido) ?? reportes[0]
+  const [reporteNoDisponible, setReporteNoDisponible] = useState(null)
+  const reporteParam = params.get('reporte')
+  const quitarReporteParam = () => {
+    if (!reporteParam) return
+    setParams((previos) => {
+      const siguiente = new URLSearchParams(previos)
+      siguiente.delete('reporte')
+      return siguiente
+    }, { replace: true })
+  }
+  // Un aviso abre ?reporte=N. Si el reporte no está en la lista visible (búsqueda, filtros o
+  // archivados), se limpian para mostrarlo; si no existe o no es accesible, se avisa y no se
+  // cae al primer reporte. El parámetro se consume una sola vez.
+  useEffect(() => {
+    const num = Number(reporteParam)
+    if (!num) return undefined
+    const enLista = reportes.some((r) => r.num === num)
+    if (enLista) {
+      /* eslint-disable react/set-state-in-effect */
+      setReporteNoDisponible(null)
+      setElegido(num)
+      setPestana('reportes')
+      if (window.matchMedia('(max-width: 900px)').matches) setVistaAbierta(true)
+      /* eslint-enable react/set-state-in-effect */
+      quitarReporteParam()
+      return undefined
+    }
+    let vivo = true
+    reportesApi
+      .lista({ archivados: 1, q: String(num) })
+      .then((lista) => {
+        if (!vivo) return
+        const encontrado = lista.find((r) => r.num === num)
+        if (!encontrado) {
+          /* eslint-disable react/set-state-in-effect */
+          setElegido(null)
+          setReporteNoDisponible('Ese reporte ya no está disponible.')
+          /* eslint-enable react/set-state-in-effect */
+          aviso('Ese reporte ya no está disponible.', { tipo: 'error' })
+        } else {
+          /* eslint-disable react/set-state-in-effect */
+          setReporteNoDisponible(null)
+          setElegido(num)
+          setPestana('reportes')
+          if (window.matchMedia('(max-width: 900px)').matches) setVistaAbierta(true)
+          setFiltros({ ...FILTROS_VACIOS, archivados: Boolean(encontrado.archivado) })
+          /* eslint-enable react/set-state-in-effect */
+        }
+        quitarReporteParam()
+      })
+      .catch(() => {
+        if (!vivo) return
+        /* eslint-disable react/set-state-in-effect */
+        setElegido(null)
+        setReporteNoDisponible('No se pudo cargar el reporte. Intenta de nuevo.')
+        /* eslint-enable react/set-state-in-effect */
+        aviso('No se pudo cargar el reporte. Intenta de nuevo.', { tipo: 'error' })
+      })
+    return () => {
+      vivo = false
+    }
+    // Solo al cambiar el parámetro: los datos y filtros se leen en ese momento.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [reporteParam])
+  const actual = reporteNoDisponible
+    ? null
+    : (reportes.find((r) => r.num === elegido) ?? (elegido == null ? reportes[0] : null))
   const ed = useEdicion(actual)
+  const descargar = async (tipo, reporte) => {
+    if (!reporte || descargando) return
+    setDescargando(tipo)
+    try {
+      if (tipo === 'pdf') await reportesApi.descargarArchivo(reporte.num, tituloDe(reporte))
+      else await reportesApi.descargarCsv(reporte.num, tituloDe(reporte))
+    } catch {
+      aviso(`No se pudo descargar el ${tipo.toUpperCase()}. Intenta de nuevo.`, { tipo: 'error' })
+    } finally {
+      setDescargando(null)
+    }
+  }
   const puedeEditar = rol === 'ADMIN' || rol === 'SUPER'
   const edPagina = ed.modo === 'nuevo' ? { ...ed, editando: false } : ed
   const generando = reportes.some((r) => r.estado === 'GENERANDO')
@@ -342,6 +439,7 @@ export function ReportesPage() {
     setModal(true)
   }
   const abrirReporte = (r) => {
+    setReporteNoDisponible(null)
     setElegido(r.num)
     if (movil) setVistaAbierta(true)
   }
@@ -359,6 +457,24 @@ export function ReportesPage() {
     window.addEventListener('nucleo:reporte', alCambiarReporte)
     return () => window.removeEventListener('nucleo:reporte', alCambiarReporte)
   }, [recargar])
+
+  useLayoutEffect(() => {
+    const el = listaRef.current
+    if (!el || typeof ResizeObserver === 'undefined') return undefined
+    // Dos medidas: la caja de la lista decide si el texto de «Filtros» cabe (≤300 px) y
+    // el ancho del contenido de la pantalla decide si va en su propio renglón (≥1000 px).
+    const observador = new ResizeObserver(([entrada]) => {
+      const contenido = el.closest('.app__main')
+      let anchoContenido = 0
+      if (contenido) {
+        const cs = getComputedStyle(contenido)
+        anchoContenido = contenido.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight)
+      }
+      setFiltrosIcono(anchoContenido < 1000 && entrada.contentRect.width <= 300)
+    })
+    observador.observe(el)
+    return () => observador.disconnect()
+  }, [estado])
 
   const divisor = <span className="ui-reportes__divisor" aria-hidden />
   const barraRef = useRef(null)
@@ -491,28 +607,24 @@ export function ReportesPage() {
             size="sm"
             icon="download"
             className="ui-reportes__pdf"
-            disabled={!listo(actual)}
-            onClick={() =>
-              reportesApi
-                .descargarArchivo(actual.num, tituloDe(actual))
-                .catch(() => aviso('No se pudo descargar el PDF. Intenta de nuevo.', { tipo: 'error' }))
-            }
+            disabled={!listo(actual) || Boolean(descargando)}
+            aria-busy={descargando === 'pdf' || undefined}
+            aria-label={descargando === 'pdf' ? 'Descargando PDF' : 'Descargar PDF'}
+            onClick={() => descargar('pdf', actual)}
           >
-            PDF
+            {descargando === 'pdf' ? 'Descargando…' : 'PDF'}
           </Button>
           <Button
             variant="secondary"
             size="sm"
             icon="download"
             className="ui-reportes__csv"
-            disabled={!listo(actual)}
-            onClick={() =>
-              reportesApi
-                .descargarCsv(actual.num, tituloDe(actual))
-                .catch(() => aviso('No se pudo descargar el CSV. Intenta de nuevo.', { tipo: 'error' }))
-            }
+            disabled={!listo(actual) || Boolean(descargando)}
+            aria-busy={descargando === 'csv' || undefined}
+            aria-label={descargando === 'csv' ? 'Descargando CSV' : 'Descargar CSV'}
+            onClick={() => descargar('csv', actual)}
           >
-            CSV
+            {descargando === 'csv' ? 'Descargando…' : 'CSV'}
           </Button>
           <MenuAcciones
             label="Más acciones del reporte"
@@ -579,28 +691,24 @@ export function ReportesPage() {
               size="sm"
               icon="download"
               className="ui-reportes__pdf"
-              disabled={!listo(actual)}
-              onClick={() =>
-                reportesApi
-                  .descargarArchivo(actual.num, tituloDe(actual))
-                  .catch(() => aviso('No se pudo descargar el PDF. Intenta de nuevo.', { tipo: 'error' }))
-              }
+              disabled={!listo(actual) || Boolean(descargando)}
+              aria-busy={descargando === 'pdf' || undefined}
+              aria-label={descargando === 'pdf' ? 'Descargando PDF' : 'Descargar PDF'}
+              onClick={() => descargar('pdf', actual)}
             >
-              PDF
+              {descargando === 'pdf' ? 'Descargando…' : 'PDF'}
             </Button>
             <Button
               variant="secondary"
               size="sm"
               icon="download"
               className="ui-reportes__csv"
-              disabled={!listo(actual)}
-              onClick={() =>
-                reportesApi
-                  .descargarCsv(actual.num, tituloDe(actual))
-                  .catch(() => aviso('No se pudo descargar el CSV. Intenta de nuevo.', { tipo: 'error' }))
-              }
+              disabled={!listo(actual) || Boolean(descargando)}
+              aria-busy={descargando === 'csv' || undefined}
+              aria-label={descargando === 'csv' ? 'Descargando CSV' : 'Descargar CSV'}
+              onClick={() => descargar('csv', actual)}
             >
-              CSV
+              {descargando === 'csv' ? 'Descargando…' : 'CSV'}
             </Button>
             <MenuAcciones label="Más acciones del reporte" items={accionesMenu} />
           </div>
@@ -637,15 +745,24 @@ export function ReportesPage() {
         />
       )}
       {estado === 'error' && <EstadoError reintentar={reintentar} />}
-      {estado === 'cargando' && <EsqueletoReportes />}
-      {estado === 'listo' && (
-        <Card className={`ui-reportes${vistaAbierta ? ' is-vista' : ''}${listaAbierta ? '' : ' is-sin-lista'}`}>
-          <aside id="lista-reportes" className="ui-reportes__lista">
+      {estado === 'cargando' && !datos && <EsqueletoReportes />}
+      {(estado === 'listo' || actualizando) && (
+        <Card
+          className={`ui-reportes${vistaAbierta ? ' is-vista' : ''}${listaAbierta ? '' : ' is-sin-lista'}`}
+          aria-busy={actualizando || undefined}
+        >
+          <aside id="lista-reportes" ref={listaRef} className="ui-reportes__lista">
             {edPagina.editando ? (
               <ListaTarjetas ed={edPagina} areas={datos.areas} r={actual} />
             ) : (
               <>
-                <Tabs className="ui-reportes__tabs" items={PESTANAS} value={pestana} onChange={setPestana} />
+                <div className="ui-reportes__tabs-fila">
+                  <Tabs className="ui-reportes__tabs" items={PESTANAS} value={pestana} onChange={setPestana} />
+                  <span className={`ui-reportes__actualizando${actualizando ? ' is-visible' : ''}`} role="status">
+                    <span className="ui-reportes__spinner" aria-hidden />
+                    <span className="ui-sr-only">{actualizando ? 'Actualizando reportes' : ''}</span>
+                  </span>
+                </div>
                 {pestana === 'programados' ? (
                   <div className="ui-reportes__programados nc-scroll">
                     <Programaciones
@@ -670,9 +787,13 @@ export function ReportesPage() {
                           variant="secondary"
                           size="sm"
                           icon="sliders-horizontal"
+                          aria-label={`Filtros${activos.length ? ` (${activos.length})` : ''}`}
+                          title={filtrosIcono ? `Filtros${activos.length ? ` · ${activos.length} ${activos.length === 1 ? 'activo' : 'activos'}` : ''}` : undefined}
                           onClick={() => (panelFiltros ? cerrarFiltros() : setPanelFiltros(true))}
                         >
-                          Filtros{activos.length ? ` · ${activos.length}` : ''}
+                          <span className="ui-reportes__filtros-texto">
+                            Filtros{activos.length ? ` · ${activos.length}` : ''}
+                          </span>
                         </Button>
                       </div>
                       {salidaFiltros.montado && (
@@ -754,7 +875,11 @@ export function ReportesPage() {
           <section className="ui-reportes__vista">
             <ProveedorZoom zoomInicial={1}>
               {barra}
-              {actual && ['LISTO', 'ENVIADO'].includes(actual.estado ?? 'LISTO') ? (
+              {reporteNoDisponible ? (
+                <Card className="ui-reportes__pendiente">
+                  <p className="ui-muted">{reporteNoDisponible}</p>
+                </Card>
+              ) : actual && ['LISTO', 'ENVIADO'].includes(actual.estado ?? 'LISTO') ? (
                 <div className={`ui-reportes__hoja${entrando ? ' is-entrando' : ''}`}>
                   <DashboardReporte r={actual} areas={datos.areas} ed={edPagina} controlZoom />
                 </div>

@@ -31,6 +31,7 @@ const VIGENCIA_MS = 5 * 60 * 1000
 
 const cache = {}
 const pendientes = {}
+const fallos = {}
 const oyentes = new Set()
 
 function indexar(lista) {
@@ -56,10 +57,16 @@ export function cargarNombres(tipo, { forzar = false } = {}) {
   pendientes[tipo] = CARGADORES[tipo]()
     .then((r) => {
       cache[tipo] = indexar(pagina(r))
+      delete fallos[tipo]
       oyentes.forEach((fn) => fn(tipo))
       return cache[tipo]
     })
-    .catch(() => cache[tipo] || null)
+    .catch((error) => {
+      // Si ya había nombres en caché se usan; si no, se recuerda el fallo para que el resolvedor
+      // pueda distinguir «no existe» de «la API no respondió».
+      fallos[tipo] = error
+      return cache[tipo] || null
+    })
     .finally(() => {
       delete pendientes[tipo]
     })
@@ -79,6 +86,7 @@ export function nombreDe(tipo, num) {
 export async function numDe(tipo, nombre) {
   let indice = await cargarNombres(tipo)
   if (!indice?.porNombre.has(nombre)) indice = await cargarNombres(tipo, { forzar: true })
+  if (!indice && fallos[tipo]) throw fallos[tipo]
   return indice?.porNombre.get(nombre) ?? null
 }
 
@@ -89,4 +97,5 @@ export function alCambiarNombres(fn) {
 
 export function olvidarNombres() {
   Object.keys(cache).forEach((k) => delete cache[k])
+  Object.keys(fallos).forEach((k) => delete fallos[k])
 }

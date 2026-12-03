@@ -3,8 +3,8 @@
 Cada evento se publica en el grupo de la organización; el consumidor de cada conexión
 decide si el evento entra en el alcance de su rol. Los avisos de la campana (``aviso.nuevo``)
 son personales: van al grupo ``usuario.<num>`` de su destinatario, al que solo se unen las
-conexiones de esa cuenta. Publicar nunca interrumpe a quien lo
-llama: si Redis no responde, el error se registra y las alertas y lecturas siguen su curso.
+conexiones de esa cuenta. ``alerta.leida`` también es personal. Publicar nunca interrumpe a
+quien lo llama: si Redis no responde, el error se registra y las alertas y lecturas siguen su curso.
 """
 
 import logging
@@ -20,6 +20,7 @@ ALERTA_ATENDIDA = "alerta.atendida"
 ALERTA_DESCARTADA = "alerta.descartada"
 DISPOSITIVO_ESTADO = "dispositivo.estado"
 AVISO_NUEVO = "aviso.nuevo"
+ALERTA_LEIDA = "alerta.leida"
 
 
 def grupo_de(organizacion_num):
@@ -28,6 +29,11 @@ def grupo_de(organizacion_num):
 
 def grupo_de_usuario(usuario_num):
     return f"usuario.{usuario_num}"
+
+
+def grupo_de_sesion(sesion_num):
+    """Conexiones WebSocket de una sesión concreta (para cerrarlas al cerrar la sesión)."""
+    return f"sesion.{sesion_num}"
 
 
 def _enviar(organizacion_num, tipo, area_num, operador_num, datos):
@@ -104,3 +110,23 @@ def _enviar_aviso(usuario_num, datos):
 def aviso(usuario_num, datos):
     """Publica un aviso de la campana solo a las conexiones de su destinatario."""
     transaction.on_commit(lambda: _enviar_aviso(usuario_num, datos))
+
+
+def _enviar_alerta_leida(usuario_num, alertas):
+    capa = get_channel_layer()
+    if capa is None:
+        return
+    try:
+        async_to_sync(capa.group_send)(
+            grupo_de_usuario(usuario_num),
+            {"type": "alerta_leida", "datos": {"alertas": alertas}},
+        )
+    except Exception:
+        logger.exception("No se pudo publicar la lectura de alertas %s", alertas)
+
+
+def alerta_leida(usuario_num, alertas):
+    """Avisa a las conexiones de la persona que esas alertas quedaron leídas."""
+    if not alertas:
+        return
+    transaction.on_commit(lambda: _enviar_alerta_leida(usuario_num, alertas))

@@ -950,8 +950,7 @@ button.ui-menuitem:hover {
   gap: 24px;
   margin-top: 24px;
 }
-.status-card,
-.info-card {
+.status-card {
   padding: 24px;
   border-radius: 24px;
   background: var(--surface);
@@ -972,26 +971,6 @@ button.ui-menuitem:hover {
 }
 .status-card--offline .status-card__indicator {
   background: var(--danger);
-}
-.status-card__error {
-  color: var(--danger);
-}
-.endpoint {
-  display: block;
-  padding: 8px 12px;
-  border-radius: 12px;
-  background: var(--surface-muted);
-}
-.home .button {
-  height: 40px;
-  padding: 0 16px;
-  border: 0;
-  border-radius: 999px;
-  background: var(--accent);
-  color: var(--accent-contrast);
-  font: inherit;
-  font-weight: 600;
-  cursor: pointer;
 }
 
 /* Gráfica que llena el espacio libre de su tarjeta (GraficaAjustable) */
@@ -6734,6 +6713,13 @@ button.ui-link.ui-marca__quitar { color: var(--text-muted); }
   padding: 0;
   overflow: hidden;
 }
+
+/* D-06: en pantallas muy anchas la lista crece a 320 px; en 1280/1440 se queda en 264
+   para que el visor conserve el ancho de HEAD. El buscador y «Filtros» se reparten en dos
+   renglones solo donde hay espacio de sobra; 901/1024 y móvil conservan la fila única. */
+@container contenido (min-width: 1300px) {
+  .ui-reportes { grid-template-columns: 320px minmax(0, 1fr); }
+}
 .ui-reportes__lista,
 .ui-reportes__vista {
   min-width: 0;
@@ -6755,6 +6741,26 @@ button.ui-link.ui-marca__quitar { color: var(--text-muted); }
 .ui-reportes__filtros { position: relative; flex: none; display: flex; flex-direction: column; gap: 8px; }
 .ui-reportes__buscador { display: flex; align-items: center; gap: 8px; }
 .ui-reportes__buscador > .ui-buscador { flex: 1; min-width: 0; }
+/* En la lista de 264 px el botón de filtros se compacta a su ícono: así el buscador
+   conserva un ancho usable. El nombre y el contador quedan en aria-label/title. */
+@container lista-reportes (max-width: 300px) {
+  .ui-reportes__filtros-texto { display: none; }
+}
+/* Con la lista de 264 px el buscador ocupa todo el ancho y «Filtros» baja a su propio
+   renglón con el texto visible: así caben el término completo y el botón sin quitarle
+   ancho al visor. En 901/1024 no se aplica y el botón se compacta a su ícono. */
+@container contenido (min-width: 1000px) {
+  .ui-reportes__buscador {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .ui-reportes__buscador > .nc-btn {
+    align-self: flex-start;
+  }
+  .ui-reportes__filtros-texto {
+    display: inline;
+  }
+}
 .ui-reportes__panel-filtros {
   position: absolute;
   z-index: 5;
@@ -7497,6 +7503,47 @@ button.ui-link.ui-marca__quitar { color: var(--text-muted); }
 .ui-reportes__tabs .nc-tab:focus:not(:focus-visible) {
   outline: none;
 }
+/* Indicador discreto al recargar filtros o búsqueda sin desmontar el buscador. */
+.ui-reportes__tabs-fila {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+.ui-reportes__tabs-fila .ui-reportes__tabs {
+  flex: 1;
+  min-width: 0;
+}
+/* Indicador de la recarga: un giro de 12 px junto a las pestañas. No ocupa el ancho del
+   texto «Actualizando…» y por eso cabe también en la lista de 264 px (901/1024). */
+.ui-reportes__actualizando {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 12px;
+  height: 12px;
+  overflow: hidden;
+  border-radius: 50%;
+  color: var(--accent-secondary);
+}
+.ui-reportes__spinner {
+  box-sizing: border-box;
+  width: 12px;
+  height: 12px;
+  border: 2px solid var(--border);
+  border-top-color: currentColor;
+  border-radius: 50%;
+  opacity: 0;
+  transition: opacity 120ms linear;
+}
+.ui-reportes__actualizando.is-visible .ui-reportes__spinner {
+  opacity: 1;
+  animation: ui-gira 800ms linear infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .ui-reportes__spinner { transition: none; }
+  .ui-reportes__actualizando.is-visible .ui-reportes__spinner { animation: none; }
+}
 .ui-programados__cabeza {
   display: flex;
   align-items: center;
@@ -7860,6 +7907,16 @@ button.ui-link.ui-marca__quitar { color: var(--text-muted); }
   font-weight: 600;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+/* Con la lista de 320 px el título completo no cabe en un renglón: se parte en dos
+   (sin cortar palabras) en vez de mostrar «…». En 901/1024 se mantiene el recorte anterior. */
+@container lista-reportes (min-width: 281px) and (max-width: 300px) {
+  .ui-reportes__items .ui-reciente__formato {
+    overflow: visible;
+    text-overflow: clip;
+    white-space: normal;
+  }
 }
 .ui-reciente__meta {
   display: flex;

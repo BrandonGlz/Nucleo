@@ -16,6 +16,7 @@ const FILTROS = [
   ['todas', 'Todas', () => true],
   ['pendientes', 'Pendientes', (a) => a.estado === 'PENDIENTE'],
   ['atendidas', 'Atendidas', (a) => a.estado === 'ATENDIDA'],
+  ['descartadas', 'Descartadas', (a) => a.estado === 'DESCARTADA'],
 ]
 // Atienden y descartan alertas el administrador y el supervisor (como en la web).
 export const puedeResolver = (u) => u?.rol === 'ADMIN' || u?.rol === 'SUPER'
@@ -169,6 +170,20 @@ export function AlertasScreen({ navigation }) {
       </View>
       {estado === 'cargando' ? (
         <Skeleton height={96} width={180} />
+      ) : estado === 'error' ? (
+        <View style={[s.fila14, { paddingTop: 8, paddingBottom: 4 }]}>
+          <View style={[s.check, { backgroundColor: colors.dark.dangerSoft }]}>
+            <Icon name="wifi-off" size={30} color={colors.dark.danger} />
+          </View>
+          <View style={{ flex: 1, gap: 2 }}>
+            <T peso={700} size={24} lh={30} style={{ letterSpacing: -0.5 }}>
+              Sin datos
+            </T>
+            <T size={13} color={colors.dark.textSecondary}>
+              No se pudieron cargar las alertas.
+            </T>
+          </View>
+        </View>
       ) : vacio ? (
         <View style={[s.fila14, { paddingTop: 8, paddingBottom: 4 }]}>
           <View style={s.check}>
@@ -198,7 +213,7 @@ export function AlertasScreen({ navigation }) {
           </View>
         </View>
       )}
-      {estado !== 'cargando' && !vacio && (
+      {estado !== 'cargando' && estado !== 'error' && !vacio && (
         <View style={s.gravedad}>
           {[
             [criticas, criticas === 1 ? 'crítica' : 'críticas', colors.dark.danger],
@@ -221,7 +236,7 @@ export function AlertasScreen({ navigation }) {
       ) : (
         <>
           {!vacio && estado !== 'cargando' && (
-            <Input icon="search" placeholder="Buscar por variable o dispositivo" value={buscar} onChangeText={setBuscar} accessibilityLabel="Buscar alertas" />
+            <Input icon="search" placeholder="Buscar alertas…" value={buscar} onChangeText={setBuscar} accessibilityLabel="Buscar alertas" />
           )}
           <View style={s.chips}>
             {FILTROS.map(([k, etiqueta]) => (

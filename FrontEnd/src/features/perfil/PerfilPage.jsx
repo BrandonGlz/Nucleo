@@ -51,7 +51,7 @@ async function cargar(usuario) {
 }
 
 export function PerfilPage() {
-  const { usuario, logout, tema, setTema } = useSesion()
+  const { usuario, logout, cerrarLocal, tema, setTema } = useSesion()
   const { alertas } = useAvisos()
   const navegar = useNavigate()
   const { datos } = useDatos(() => cargar(usuario), [usuario?.num])
@@ -76,7 +76,15 @@ export function PerfilPage() {
     setAvisoPass(null)
     try {
       await auth.cambiarPassword(pass.actual, pass.nueva)
-      await logout()
+      // El cambio ya cerró la sesión en la API: se limpia solo lo local para no pedir un logout
+      // que respondería 401. El aviso va en sessionStorage porque el redirect de Protegida puede
+      // ganarle al estado de navegación.
+      try {
+        sessionStorage.setItem('nucleo.aviso_acceso', 'Contraseña cambiada, entra de nuevo.')
+      } catch {
+        // Sin almacenamiento el acceso se abre sin el aviso.
+      }
+      cerrarLocal()
       navegar('/acceso', { replace: true })
     } catch (err) {
       // El servidor explica qué falló (contraseña actual incorrecta, o por qué la nueva es insegura).

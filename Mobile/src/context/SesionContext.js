@@ -171,7 +171,7 @@ export function SesionProvider({ children }) {
   // Cambios del propio usuario que devuelve la API (p. ej. la foto de perfil), al instante.
   const actualizarUsuario = useCallback((cambios) => setUsuario((u) => (u ? { ...u, ...cambios } : u)), [])
 
-  const valor = useMemo(() => ({ usuario, login, logout, actualizarUsuario }), [usuario, login, logout, actualizarUsuario])
+  const valor = useMemo(() => ({ usuario, login, logout, cerrarLocal: olvidar, actualizarUsuario }), [usuario, login, logout, olvidar, actualizarUsuario])
   return <SesionContext.Provider value={valor}>{restaurando ? <Cargando /> : children}</SesionContext.Provider>
 }
 

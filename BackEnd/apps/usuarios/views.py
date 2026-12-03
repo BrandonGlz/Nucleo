@@ -20,6 +20,7 @@ from apps.usuarios.serializers import (
 )
 from common import roles
 from common.autenticacion import (
+    cerrar_sesion,
     cerrar_sesiones,
     crear_sesion,
     es_cliente_web,
@@ -91,10 +92,15 @@ class LoginView(APIView):
         sesion, clave = crear_sesion(usuario, request)
         update_last_login(None, usuario)
         if "token_expo" in datos:
-            # Un teléfono pertenece a una sola persona: si cambia de usuario, se reasigna.
+            # Un teléfono pertenece a una sola persona y a la sesión que lo registró: si
+            # cambia de usuario o de sesión, se reasigna; al cerrar esa sesión la FK lo borra.
             TelefonoPush.objects.update_or_create(
                 token_expo=datos["token_expo"],
-                defaults={"usuario": usuario, "plataforma": datos["plataforma"]},
+                defaults={
+                    "usuario": usuario,
+                    "plataforma": datos["plataforma"],
+                    "sesion": sesion,
+                },
             )
         registrar(
             Accion.LOGIN,
@@ -125,7 +131,7 @@ class LogoutView(APIView):
         if token_expo:
             TelefonoPush.objects.filter(usuario=request.user, token_expo=token_expo).delete()
         if isinstance(request.auth, Sesion):
-            request.auth.delete()
+            cerrar_sesion(request.auth)
         registrar(Accion.LOGOUT)
         return quitar_cookie_sesion(Response(status=status.HTTP_204_NO_CONTENT))
 
@@ -144,7 +150,11 @@ class TelefonoView(APIView):
             raise ValidationError({"plataforma": "Indique la plataforma del teléfono."})
         TelefonoPush.objects.update_or_create(
             token_expo=datos["token_expo"],
-            defaults={"usuario": request.user, "plataforma": datos["plataforma"]},
+            defaults={
+                "usuario": request.user,
+                "plataforma": datos["plataforma"],
+                "sesion": request.auth if isinstance(request.auth, Sesion) else None,
+            },
         )
         return Response(status=status.HTTP_204_NO_CONTENT)
 
@@ -206,7 +216,15 @@ class UsuarioViewSet(viewsets.ModelViewSet):
     def perform_update(self, serializer):
         antes = serializer.instance
         rol, area, estado = antes.rol_id, antes.area_id, antes.estado_usuario_id
+        cambia_password = "password" in serializer.validated_data
         usuario = serializer.save()
+        # Una cuenta que se desactiva/bloquea o cuya contraseña cambia no puede conservar sus
+        # sesiones (ni sus teléfonos de push): al reactivarla, la cookie anterior ya no sirve.
+        if cambia_password or (
+            usuario.estado_usuario_id != estado
+            and usuario.estado_usuario_id in avisos.ESTADOS_BAJA
+        ):
+            cerrar_sesiones(usuario)
         actor = self.request.user
         if usuario.estado_usuario_id != estado:
             if usuario.estado_usuario_id in avisos.ESTADOS_BAJA:
@@ -220,6 +238,5 @@ class UsuarioViewSet(viewsets.ModelViewSet):
         instancia.estado_usuario_id = roles.USUARIO_INACTIVO
         instancia.save(update_fields=["estado_usuario"])
         cerrar_sesiones(instancia)
-        instancia.telefonos_push.all().delete()
         if anterior != roles.USUARIO_INACTIVO:
             avisos.usuario_baja(instancia, self.request.user)

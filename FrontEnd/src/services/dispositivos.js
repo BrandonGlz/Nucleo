@@ -1,4 +1,4 @@
-import { DISPOSITIVO, DISPOSITIVO_ULTIMAS_LECTURAS, DISPOSITIVOS, SENSOR } from '../api'
+import { DISPOSITIVO, DISPOSITIVO_ULTIMAS_LECTURAS, DISPOSITIVO_ULTIMAS_LECTURAS_ALCANCE, DISPOSITIVOS, SENSOR } from '../api'
 import { pedir } from './config'
 import * as mock from './mock/handlers'
 
@@ -21,6 +21,16 @@ export async function cambiarIntervalo(num, intervalo_muestreo_seg) {
 export async function ultimasLecturas(num) {
   if (USAR_MOCKS) return mock.ultimasLecturas(num)
   return pedir(DISPOSITIVO_ULTIMAS_LECTURAS(num))
+}
+// Última lectura de cada variable de todos los equipos del alcance, en una consulta.
+// `dispositivo` limita a uno (la app lo usa para el equipo a la vista).
+export async function ultimasLecturasAlcance({ dispositivo } = {}) {
+  if (USAR_MOCKS) return mock.ultimasLecturasAlcance({ dispositivo })
+  return pedir(DISPOSITIVO_ULTIMAS_LECTURAS_ALCANCE, { params: { dispositivo } })
+}
+export async function cambiarNombre(num, nombre) {
+  if (USAR_MOCKS) return mock.actualizarDispositivo(num, { nombre })
+  return pedir(DISPOSITIVO(num), { metodo: 'PATCH', cuerpo: { nombre } })
 }
 export async function cambiarArea(num, area) {
   if (USAR_MOCKS) return mock.actualizarDispositivo(num, { area })

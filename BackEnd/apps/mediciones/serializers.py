@@ -60,3 +60,28 @@ class UltimaLecturaSerializer(serializers.ModelSerializer):
 
     def get_sensor_modelo(self, lectura):
         return self.context["sensores"].get(lectura.sensor_num)
+
+
+class UltimaLecturaAlcanceSerializer(UltimaLecturaSerializer):
+    """Igual que la última lectura de un equipo, con el dispositivo al que pertenece.
+
+    Es la respuesta de ``GET /dispositivos/ultimas-lecturas/``: la web y la app pintan el alcance
+    completo con una sola consulta en vez de pedir cada equipo por separado.
+    """
+
+    dispositivo = serializers.SerializerMethodField()
+
+    class Meta(UltimaLecturaSerializer.Meta):
+        fields = [
+            "dispositivo",
+            "variable",
+            "unidad",
+            "valor",
+            "fecha_hora",
+            "recibida_en",
+            "sensor_modelo",
+        ]
+        read_only_fields = fields
+
+    def get_dispositivo(self, lectura):
+        return self.context["dispositivos"].get(lectura.sensor_num)

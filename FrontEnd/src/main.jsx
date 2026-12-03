@@ -5,11 +5,45 @@ import App from './App.jsx'
 import { ProveedorConfirmacion } from './components/Confirmar'
 import { SesionProvider } from './context/SesionContext'
 import { crearHistorial } from './navegacion/historial'
+import { servidorResponde } from './utils/recarga'
 import './design-system/estilos/index.css'
 import './styles/fluido.css'
 import './styles/global.css'
 import './styles/analitica.css'
 import './styles/movil.css'
+
+// Vite avisa aquí cuando un trozo diferido ya no existe (deploy: `rsync --delete`). Se recarga
+// una sola vez para pedir el index nuevo; si el trozo sigue faltando, el error boundary de la ruta
+// muestra el aviso en lugar de entrar en un bucle de recargas.
+const CLAVE_PRELOAD = 'nucleo.recarga-preload'
+const ESPERA_PRELOAD_MS = 15000
+let comprobandoPreload = false
+
+const preloadReciente = () => {
+  try {
+    return Date.now() - (Number(sessionStorage.getItem(CLAVE_PRELOAD)) || 0) < ESPERA_PRELOAD_MS
+  } catch {
+    return true
+  }
+}
+
+window.addEventListener('vite:preloadError', () => {
+  if (comprobandoPreload || preloadReciente()) return
+  comprobandoPreload = true
+  servidorResponde()
+    .then((responde) => {
+      if (!responde || preloadReciente()) return
+      try {
+        sessionStorage.setItem(CLAVE_PRELOAD, String(Date.now()))
+      } catch {
+        return
+      }
+      window.location.reload()
+    })
+    .finally(() => {
+      comprobandoPreload = false
+    })
+})
 
 // nicoai.bynucleo.com (o nicoai.localhost en desarrollo) abre la consola de Nico AI y
 // admin.bynucleo.com (admin.localhost) la consola de administración: la misma web con otro marco,

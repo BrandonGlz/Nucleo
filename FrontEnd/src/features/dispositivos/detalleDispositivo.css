@@ -1,0 +1,73 @@
+/* Detalle de dispositivo: el nombre puede llegar a 60 caracteres y no debe empujar el lápiz ni
+   la ficha fuera de la tarjeta. La base .ui-ficha__nombre usa nowrap para los nombres cortos. */
+.ui-detalle-dispositivo__ficha {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  min-width: 0;
+}
+.ui-detalle-dispositivo__identidad {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  flex: 0 1 auto;
+  min-width: 0;
+}
+.ui-detalle-dispositivo__nombre-fila {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+.ui-ficha__nombre.ui-detalle-dispositivo__nombre {
+  /* Usa todo el ancho libre de la ficha y solo se recorta («…», nombre completo en title) cuando
+     ya no cabe junto a los datos. */
+  flex: 0 1 auto;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ui-detalle-dispositivo__nombre-fila > .nc-badge {
+  flex: 0 0 auto;
+}
+/* El lápiz (40 px) no agranda el renglón del nombre: se sale 8 px arriba y abajo hacia el relleno
+   de la tarjeta, así la ficha mide lo mismo que en HEAD. */
+.ui-detalle-dispositivo__accion {
+  flex: 0 0 auto;
+  display: inline-flex;
+  margin-block: -8px;
+}
+
+/* Columna angosta de escritorio (901–1150 px de ventana): nombre, lápiz, distintivo y los cuatro datos
+   no caben en un renglón. Se quita el ícono decorativo (el chip ya dice que es un equipo) para darle
+   ese ancho al nombre, y el distintivo baja bajo el nombre solo si no cabe; la ficha conserva su alto. */
+@container contenido (min-width: 529px) and (max-width: 850px) {
+  .ui-detalle-dispositivo__ficha > .nc-iconcircle {
+    display: none;
+  }
+  .ui-detalle-dispositivo__nombre-fila {
+    flex-wrap: wrap;
+    row-gap: 4px;
+  }
+}
+
+/* En móvil la ficha ya se apila (movil.css): el nombre puede usar el ancho completo y partirse. */
+@media (max-width: 900px) {
+  .ui-detalle-dispositivo__nombre-fila {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .ui-detalle-dispositivo__accion {
+    margin-block: 0;
+  }
+  .ui-ficha__nombre.ui-detalle-dispositivo__nombre {
+    flex: 0 1 auto;
+    max-width: none;
+    white-space: normal;
+    overflow: visible;
+    text-overflow: clip;
+    overflow-wrap: break-word;
+  }
+}

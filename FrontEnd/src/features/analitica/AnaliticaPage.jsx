@@ -991,8 +991,8 @@ export function AnaliticaPage() {
       } else {
         await iniciarEdicion(actual)
       }
-    } catch {
-      setErrorNuevo('No se pudo crear el tablero.')
+    } catch (error) {
+      setErrorNuevo(mensajeError(error))
     } finally {
       setCreando(false)
     }
@@ -1135,10 +1135,22 @@ export function AnaliticaPage() {
     return (
       <Pantalla eyebrow={eyebrow} titulo="Analítica">
         <EmptyState
-          icon="layout-dashboard"
-          title="Aún no hay tableros"
-          message={puedeEditar ? 'Crea el primero para empezar a consultar los datos de tu organización.' : 'Cuando tu organización cree uno, aparecerá aquí.'}
-          action={puedeEditar ? <Button className="ui-analitica__nuevo-tablero" icon="plus" onClick={() => setNuevoAbierto(true)}>Nuevo tablero</Button> : undefined}
+          icon={verArchivados ? 'archive-restore' : 'layout-dashboard'}
+          title={verArchivados ? 'No hay tableros archivados' : 'Aún no hay tableros'}
+          message={verArchivados
+            ? 'Los tableros que archives aparecerán aquí para que puedas restaurarlos.'
+            : puedeEditar ? 'Crea el primero para empezar a consultar los datos de tu organización.' : 'Cuando tu organización cree uno, aparecerá aquí.'}
+          action={puedeEditar ? (
+            <div className="ui-analitica__vacio-acciones">
+              <Button className="ui-analitica__nuevo-tablero" icon="plus" onClick={() => setNuevoAbierto(true)}>Nuevo tablero</Button>
+              {/* Aunque no queden tableros activos, los archivados se pueden recuperar desde aquí. */}
+              {verArchivados ? (
+                <Button variant="secondary" onClick={() => setVerArchivados(false)}>Ver activos</Button>
+              ) : (
+                <Button variant="secondary" icon="archive-restore" onClick={() => setVerArchivados(true)}>Ver archivados</Button>
+              )}
+            </div>
+          ) : undefined}
         />
         {modalNuevo}
       </Pantalla>

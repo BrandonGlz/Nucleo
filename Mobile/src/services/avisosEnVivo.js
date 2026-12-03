@@ -1,48 +1,134 @@
+import * as alertasApi from './alertas'
 import * as avisosApi from './avisos'
 import { pagina } from '../utils/convertir'
 
-// Avisos del sistema de la campana (dispositivos, usuarios, reportes, Nico AI) en memoria, para
-// todas las pantallas. Se piden al entrar y al volver la app al frente (useOperador) y cada vez
-// que se abre el Panel o la campana (useAvisos); los nuevos llegan por el canal en vivo
-// (`aviso.nuevo`). Una consulta a la vez.
+// Estado compartido de la campana para toda la app: avisos del sistema, conteo de no leídos del
+// servidor y notificaciones de alerta de la cuenta. Panel y Notificaciones leen lo mismo; marcar
+// como leído en una pantalla se refleja en la otra sin volver a pedirlo.
 let avisos = []
+let conteo = 0
+let notifs = { usuario: null, firma: '', filas: [], cargada: false }
 const oyentes = new Set()
-const avisar = () => oyentes.forEach((f) => f(avisos))
+const estado = () => ({ avisos, conteo, notifs })
+const avisar = () => oyentes.forEach((f) => f(estado()))
 
 export const avisosActuales = () => avisos
+export const conteoActual = () => conteo
+export const estadoAvisos = () => estado()
+
 export function escucharAvisos(f) {
   oyentes.add(f)
   return () => oyentes.delete(f)
 }
+
 export function cambiarAvisos(nuevos) {
   avisos = nuevos
   avisar()
 }
 
-let pidiendo = null
+export function cambiarConteo(valor) {
+  conteo = Math.max(0, Number(valor) || 0)
+  avisar()
+}
+
+let pidiendoLista = null
+let pidiendoConteo = null
+let pidiendoNotifs = null
+let ultimaLista = 0
 // Cambia al olvidar los avisos: una consulta que salió con la cuenta anterior no los repone.
 let generacion = 0
+
+// Lista y conteo juntos: el contador de la campana es el de la API y no depende de los 50 que se
+// muestran. Si hay más de 50 sin leer, se pide la lista completa (todos los avisos, no solo tantos
+// como sin leer: los leídos más nuevos ocuparían lugares) para que «Sin leer» no oculte ninguno.
 export function recargarAvisos() {
-  if (pidiendo) return pidiendo
+  if (pidiendoLista) return pidiendoLista
+  // Panel y Notificaciones comparten la lista: no se vuelve a pedir al abrir la segunda si la
+  // primera acaba de cargarla. El canal en vivo mantiene al día lo que llega después.
+  if (Date.now() - ultimaLista < 5000) return Promise.resolve()
   const deEsta = generacion
-  const consulta = avisosApi
-    .lista()
-    .then((r) => deEsta === generacion && cambiarAvisos(pagina(r)))
+  const consulta = Promise.all([avisosApi.lista(), avisosApi.conteo()])
+    .then(async ([r, c]) => {
+      if (deEsta !== generacion) return
+      const total = c?.no_leidos ?? 0
+      cambiarConteo(total)
+      cambiarAvisos(pagina(r))
+      if (total > 50) {
+        const completo = await avisosApi.lista({ page_size: Math.min(1000, Math.max(total, r?.count ?? 0)) })
+        if (deEsta === generacion) cambiarAvisos(pagina(completo))
+      }
+      if (deEsta === generacion) ultimaLista = Date.now()
+    })
     .catch(() => {})
     .finally(() => {
-      if (pidiendo === consulta) pidiendo = null
+      if (pidiendoLista === consulta) pidiendoLista = null
     })
-  pidiendo = consulta
+  pidiendoLista = consulta
   return consulta
 }
-// Aviso que llega por el canal en vivo: se agrega arriba (si ya estaba, se reemplaza).
+
+export function recargarConteo() {
+  if (pidiendoConteo) return pidiendoConteo
+  const deEsta = generacion
+  const consulta = avisosApi
+    .conteo()
+    .then((c) => deEsta === generacion && cambiarConteo(c?.no_leidos ?? 0))
+    .catch(() => {})
+    .finally(() => {
+      if (pidiendoConteo === consulta) pidiendoConteo = null
+    })
+  pidiendoConteo = consulta
+  return consulta
+}
+
+// Notificaciones de alerta: el ADMIN no las usa (ve todas las alertas) y no se piden por él.
+// Para los demás se guardan una vez por cuenta y conjunto de alertas.
+export function cargarNotifs(usuarioNum, organizacion, admin, firma) {
+  if (!organizacion || admin) {
+    if (notifs.usuario !== (usuarioNum ?? null) || notifs.filas.length || notifs.cargada) {
+      notifs = { usuario: usuarioNum ?? null, firma: '', filas: [], cargada: true }
+      avisar()
+    }
+    return Promise.resolve()
+  }
+  if (notifs.usuario === usuarioNum && notifs.firma === firma && notifs.cargada) return Promise.resolve()
+  if (pidiendoNotifs) return pidiendoNotifs
+  const deEsta = generacion
+  const consulta = alertasApi
+    .notificaciones()
+    .then((r) => {
+      if (deEsta !== generacion) return
+      notifs = { usuario: usuarioNum, firma, filas: pagina(r), cargada: true }
+      avisar()
+    })
+    .catch(() => {})
+    .finally(() => {
+      if (pidiendoNotifs === consulta) pidiendoNotifs = null
+    })
+  pidiendoNotifs = consulta
+  return consulta
+}
+
+// Aviso que llega por el canal en vivo: se agrega arriba y el contador se mueve en el acto. Si
+// reemplaza a uno ya cargado no se cuenta dos veces.
 export function agregarAviso(aviso) {
   if (!aviso?.num) return
+  const previo = avisos.find((v) => v.num === aviso.num)
+  const eraSinLeer = Boolean(previo && !previo.leido)
   cambiarAvisos([aviso, ...avisos.filter((v) => v.num !== aviso.num)])
+  if (!aviso.leido && !eraSinLeer) cambiarConteo(conteo + 1)
+  else if (aviso.leido && eraSinLeer) cambiarConteo(conteo - 1)
 }
-// Al cerrar la sesión (o cambiar de cuenta) los avisos de esa cuenta se olvidan.
+
+// Al cerrar la sesión (o cambiar de cuenta) los datos de esa cuenta se olvidan.
 export const olvidarAvisos = () => {
   generacion++
-  pidiendo = null
-  cambiarAvisos([])
+  pidiendoLista = null
+  pidiendoConteo = null
+  pidiendoNotifs = null
+  ultimaLista = 0
+  avisos = []
+  conteo = 0
+  notifs = { usuario: null, firma: '', filas: [], cargada: false }
+  avisar()
 }

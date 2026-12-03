@@ -39,6 +39,57 @@ function Enlace({ icono, titulo, texto, borde, onPress }) {
   )
 }
 
+// Correo de la cuenta: se mide el texto real; si no cabe en el ancho disponible se parte
+// antes de la @ (nunca en el guion) y se conserva completo para los lectores de pantalla.
+function CorreoPerfil({ correo }) {
+  const { c } = useTema()
+  const [ancho, setAncho] = useState(0)
+  const [texto, setTexto] = useState(0)
+  const [local, dominio = ''] = correo.split('@')
+  const enDos = ancho > 0 && texto > ancho + 1
+  return (
+    <View
+      accessible
+      accessibilityLabel={correo}
+      onLayout={(e) => setAncho(e.nativeEvent.layout.width)}
+      style={{ flex: 1, alignItems: 'flex-end' }}
+    >
+      {enDos ? (
+        <>
+          <T peso={600} size={13} lh={18} style={{ textAlign: 'right' }}>
+            {local}
+          </T>
+          <T peso={600} size={13} lh={18} color={c.textMuted} style={{ textAlign: 'right' }}>
+            {`@${dominio}`}
+          </T>
+        </>
+      ) : (
+        <T peso={600} size={13} lh={18} style={{ textAlign: 'right' }}>
+          {correo}
+        </T>
+      )}
+      <View
+        pointerEvents="none"
+        accessible={false}
+        importantForAccessibility="no-hide-descendants"
+        aria-hidden
+        style={{ position: 'absolute', left: 0, top: 0, width: 2000, opacity: 0 }}
+      >
+        <T
+          peso={600}
+          size={13}
+          lh={18}
+          numberOfLines={1}
+          style={{ alignSelf: 'flex-start' }}
+          onLayout={(e) => setTexto(e.nativeEvent.layout.width)}
+        >
+          {correo}
+        </T>
+      </View>
+    </View>
+  )
+}
+
 // Mi perfil: datos de la cuenta, preferencias del teléfono (tema incluido), seguridad (sesiones
 // abiertas y contraseña) y cierre de sesión.
 export function PerfilScreen({ navigation }) {
@@ -118,9 +169,13 @@ export function PerfilScreen({ navigation }) {
               <T size={13} color={c.textMuted} style={{ width: 96 }}>
                 {f.k}
               </T>
-              <T peso={600} size={13} lh={18} style={{ flex: 1, textAlign: 'right' }} color={f.verde ? c.success : undefined}>
-                {f.v}
-              </T>
+              {f.k === 'Correo' ? (
+                <CorreoPerfil correo={usuario.correo} />
+              ) : (
+                <T peso={600} size={13} lh={18} style={{ flex: 1, textAlign: 'right' }} color={f.verde ? c.success : undefined}>
+                  {f.v}
+                </T>
+              )}
             </View>
           ))}
         </View>
@@ -178,6 +233,16 @@ export function PerfilScreen({ navigation }) {
           ))}
         </View>
       </View>
+      {usuario.rol === 'ADMIN' && (
+        <View style={s.seccion}>
+          <T mayus color={c.textMuted}>
+            Diagnóstico
+          </T>
+          <View style={[s.tarjeta, { backgroundColor: c.surface }]}>
+            <Enlace icono="activity" titulo="Estado de la API" texto="Diagnóstico de la conexión" onPress={() => navigation.navigate('Estado')} />
+          </View>
+        </View>
+      )}
       <Button
         variant="danger"
         size="lg"

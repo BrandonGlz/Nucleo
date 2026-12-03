@@ -6,23 +6,25 @@ import { EVENTO, escucharPanel } from '../services/tiempoReal'
 import { limiteAlerta, NIVEL_ALERTA, pagina, TIPOS_NOTIFICACION, TONO_NIVEL, tituloAlerta, valorAlerta } from '../utils/convertir'
 
 const AvisosContext = createContext(null)
-const CLAVE_LEIDAS = 'nucleo.notificaciones.leidas'
+// Clave de la versión anterior: las alertas leídas vivían en este navegador. Ahora las guarda
+// la API por persona; se envía una vez lo guardado y se borra.
+const CLAVE_LEIDAS_VIEJA = 'nucleo.notificaciones.leidas'
 // Avisos por página: la campana y /notificaciones cargan la primera y piden más con «Cargar más».
 const AVISOS_POR_PAGINA = 50
 
 // Los avisos llevan su propia clave para no chocar con los números de las notificaciones de alertas.
 const claveAviso = (num) => `v${num}`
 
-// El contrato no guarda si una notificación de alerta se leyó: se recuerda en este navegador.
-// Los avisos sí traen `leido` de la API.
-const leerLeidas = () => {
-  try {
-    return new Set(JSON.parse(localStorage.getItem(CLAVE_LEIDAS)) || [])
-  } catch {
-    return new Set()
-  }
+// Avisos de reporte anteriores a la Etapa 26 guardaban «/reportes» sin folio; el título
+// («Reporte 91 listo», «Reporte programado 91 enviado») sí lo trae.
+function rutaDeAviso(v, porTipo) {
+  const ruta = v.ruta || porTipo
+  if (v.tipo !== 'REPORTE' || /[?&]reporte=\d+/.test(ruta)) return ruta
+  const num = Number(/\bReporte (?:programado )?(\d+)/.exec(v.titulo ?? '')?.[1])
+  return num ? `/reportes?reporte=${num}` : ruta
 }
 
+// Lo leído de una alerta viene de la API en `leida` (por persona); ya no se guarda aquí.
 // Alertas pendientes (contador del menú) y notificaciones del usuario (campana y su pantalla):
 // las de alertas de medición más los avisos de dispositivos, usuarios, reportes y Nico AI, en una
 // sola lista de la más reciente a la más vieja.
@@ -44,7 +46,15 @@ export function AvisosProvider({ children }) {
   useEffect(() => {
     numsAvisos.current = new Set(avisos.map((v) => v.num))
   }, [avisos])
-  const [leidas, setLeidas] = useState(leerLeidas)
+  const [cargado, setCargado] = useState(false)
+  const [pendienteVieja] = useState(() => {
+    try {
+      return JSON.parse(localStorage.getItem(CLAVE_LEIDAS_VIEJA)) || []
+    } catch {
+      return []
+    }
+  })
+  const migrada = useRef(false)
   const [vuelta, setVuelta] = useState(0)
 
   useEffect(() => {
@@ -56,6 +66,7 @@ export function AvisosProvider({ children }) {
         if (!vivo) return
         setAlertas(pagina(a))
         setNotifs(pagina(n))
+        setCargado(true)
       })
       .catch(() => {})
     avisosApi
@@ -138,7 +149,7 @@ export function AvisosProvider({ children }) {
           nivel: a.nivel,
           ...NIVEL_ALERTA[a.nivel],
           ruta: '/alertas',
-          leida: leidas.has(n.num),
+          leida: Boolean(a.leida),
         }
       })
       .filter(Boolean)
@@ -154,39 +165,82 @@ export function AvisosProvider({ children }) {
         nivel: v.nivel,
         icon: tipo.icon,
         tone: TONO_NIVEL[v.nivel] ?? 'neutral',
-        ruta: v.ruta || tipo.ruta,
+        ruta: rutaDeAviso(v, tipo.ruta),
         leida: Boolean(v.leido),
       }
     })
     return [...deAlertas, ...deAvisos].sort((x, y) => (x.fecha < y.fecha ? 1 : -1))
-  }, [alertas, notifs, avisos, leidas, todas])
+  }, [alertas, notifs, avisos, todas])
 
-  // Sin `nums` marca todas: las de alertas en este navegador y los avisos en la API.
+  // Envía una sola vez lo que la versión anterior guardaba en este navegador. Los ids `a…`
+  // del ADMIN ya son la alerta; los `n…` se cruzan con las notificaciones cargadas.
+  useEffect(() => {
+    if (migrada.current || !cargado) return
+    migrada.current = true
+    try {
+      localStorage.removeItem(CLAVE_LEIDAS_VIEJA)
+    } catch {
+      // Sin almacenamiento no hay nada que borrar.
+    }
+    if (!pendienteVieja.length) return
+    const porNotificacion = new Map(
+      notificaciones
+        .filter((n) => n.aviso == null)
+        .map((n) => [String(n.num), n.alerta?.num ?? n.alerta]),
+    )
+    const nums = [
+      ...new Set(
+        pendienteVieja
+          .map((id) => {
+            const texto = String(id)
+            return texto.startsWith('a') ? Number(texto.slice(1)) : porNotificacion.get(texto)
+          })
+          .filter(Boolean),
+      ),
+    ]
+    if (nums.length) alertasApi.marcarLeidas(nums).then(recargar).catch(() => {})
+  }, [cargado, notificaciones, pendienteVieja, recargar])
+
+  // Sin `nums` marca todas: las alertas en la API y los avisos en la API.
   const marcarLeidas = useCallback(
     (nums) => {
       const lista = nums ?? notificaciones.map((x) => x.num)
-      const deAvisos = new Set(notificaciones.filter((n) => n.aviso != null && lista.includes(n.num)).map((n) => n.aviso))
-      const nuevo = new Set(leidas)
-      for (const n of lista) if (!String(n).startsWith('v')) nuevo.add(n)
-      setLeidas(nuevo)
-      try {
-        localStorage.setItem(CLAVE_LEIDAS, JSON.stringify([...nuevo]))
-      } catch {
-        // Sin almacenamiento se pierde al recargar.
+      const seleccion = new Set(lista)
+      const alertasMarcar = new Set(
+        notificaciones
+          .filter((n) => n.aviso == null && seleccion.has(n.num))
+          .map((n) => n.alerta?.num ?? n.alerta),
+      )
+      const avisosMarcar = new Set(
+        notificaciones
+          .filter((n) => n.aviso != null && seleccion.has(n.num))
+          .map((n) => n.aviso),
+      )
+      if (nums && !alertasMarcar.size && !avisosMarcar.size) return
+      if (!nums || alertasMarcar.size) {
+        setAlertas((actual) =>
+          actual.map((a) => (!nums || alertasMarcar.has(a.num) ? { ...a, leida: true } : a)),
+        )
+        alertasApi
+          .marcarLeidas(nums ? [...alertasMarcar] : undefined)
+          .catch(() => {})
       }
-      if (nums && !deAvisos.size) return
-      // Se marca de inmediato en pantalla; si la API falla, la siguiente recarga lo corrige.
-      // Sin `nums` también se marcan los avisos que aún no se cargan (la API marca todos).
-      const sinLeer = avisos.filter((v) => !v.leido && deAvisos.has(v.num)).length
-      setAvisos((vs) => vs.map((v) => (!nums || deAvisos.has(v.num) ? { ...v, leido: true } : v)))
-      setAvisosSinLeer((n) => (nums ? Math.max(0, n - sinLeer) : 0))
-      avisosApi
-        .marcarLeidos(nums ? [...deAvisos] : undefined)
-        .then(() => avisosApi.conteo())
-        .then((c) => setAvisosSinLeer(c?.no_leidos ?? 0))
-        .catch(() => {})
+      if (!nums || avisosMarcar.size) {
+        // Se marca de inmediato en pantalla; si la API falla, la siguiente recarga lo corrige.
+        // Sin `nums` también se marcan los avisos que aún no se cargan (la API marca todos).
+        const sinLeer = avisos.filter((v) => !v.leido && (!nums || avisosMarcar.has(v.num))).length
+        setAvisos((vs) =>
+          vs.map((v) => (!nums || avisosMarcar.has(v.num) ? { ...v, leido: true } : v)),
+        )
+        setAvisosSinLeer((n) => (nums ? Math.max(0, n - sinLeer) : 0))
+        avisosApi
+          .marcarLeidos(nums ? [...avisosMarcar] : undefined)
+          .then(() => avisosApi.conteo())
+          .then((c) => setAvisosSinLeer(c?.no_leidos ?? 0))
+          .catch(() => {})
+      }
     },
-    [leidas, notificaciones, avisos],
+    [notificaciones, avisos],
   )
 
   const valor = useMemo(

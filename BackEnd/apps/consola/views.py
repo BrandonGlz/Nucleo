@@ -27,7 +27,7 @@ from apps.usuarios.fotos import url_foto
 from apps.usuarios.models import SegundoFactor, Sesion, Usuario
 from apps.usuarios.seguridad import enlace_recuperacion
 from common import correo, roles
-from common.autenticacion import cerrar_sesiones
+from common.autenticacion import cerrar_sesion, cerrar_sesiones
 from common.validadores import validar_password
 
 from .alertas import cuentas_sin_2fa
@@ -273,7 +273,6 @@ class UsuarioConsolaSerializer(serializers.ModelSerializer):
         u.save()
         if u.estado_usuario_id != roles.USUARIO_ACTIVO:
             cerrar_sesiones(u)
-            u.telefonos_push.all().delete()
         return u
 
 
@@ -435,13 +434,14 @@ class SesionViewSet(
                 {"detail": "Es la sesión con la que estás aquí: usa «Cerrar sesión»."}
             )
         u = sesion.usuario
-        sesion.delete()
+        num, agente, cliente = sesion.num, sesion.agente, sesion.cliente
+        cerrar_sesion(sesion)
         registrar(
             Accion.MODIFICAR,
             organizacion_id=u.organizacion_id,
             recurso="sesion",
-            recurso_num=sesion.num,
-            descripcion=f"Cerró una sesión de {u.correo} ({sesion.agente or sesion.cliente})"[:255],
+            recurso_num=num,
+            descripcion=f"Cerró una sesión de {u.correo} ({agente or cliente})"[:255],
             request=self.request,
         )
 

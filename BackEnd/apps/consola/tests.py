@@ -8,7 +8,7 @@ from rest_framework.test import APIClient
 from apps.auditoria.models import RegistroAuditoria
 from apps.consola.models import AlertaSeguridad
 from apps.dispositivos import firmware
-from apps.usuarios.models import SegundoFactor, Sesion, Usuario
+from apps.usuarios.models import SegundoFactor, Sesion, TelefonoPush, Usuario
 from common import roles
 from common.autenticacion import crear_sesion
 from common.testing import CLAVE, Escenario, PruebaBase, ajustar_politica, cliente_de
@@ -137,9 +137,16 @@ class UsuariosConsolaTests(PruebaBase):
         r = self.c.post(f"/api/v1/consola/usuarios/{self.e.analista.pk}/quitar-2fa/")
         self.assertEqual(r.status_code, 200)
         self.assertFalse(SegundoFactor.objects.filter(usuario=self.e.analista).exists())
-        crear_sesion(self.e.analista)
+        sesion, _ = crear_sesion(self.e.analista)
+        TelefonoPush.objects.create(
+            usuario=self.e.analista,
+            token_expo="ExponentPushToken[consola]",
+            plataforma="ANDROID",
+            sesion=sesion,
+        )
         crear_sesion(self.e.analista)
         r = self.c.post(f"/api/v1/consola/usuarios/{self.e.analista.pk}/cerrar-sesiones/")
+        # La cascada borra el teléfono de una sesión, pero «cerradas» cuenta solo sesiones.
         self.assertEqual(r.data["cerradas"], 2)
         self.assertTrue(
             RegistroAuditoria.objects.filter(descripcion__startswith="Cerró 2 sesiones").exists()

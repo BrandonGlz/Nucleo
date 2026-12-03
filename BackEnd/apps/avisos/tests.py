@@ -265,7 +265,9 @@ class ReporteTests(PruebaBase):
         self.assertEqual(r.status_code, 201, r.content)
         call_command("procesar_reportes", "--una-vez", stdout=StringIO())
         aviso = de(self.e.analista)[0]
-        self.assertEqual((aviso.tipo, aviso.ruta), (Tipo.REPORTE, "/reportes"))
+        self.assertEqual(
+            (aviso.tipo, aviso.ruta), (Tipo.REPORTE, f"/reportes?reporte={r.data['num']}")
+        )
         self.assertIn("listo", aviso.titulo)
         self.assertEqual(Aviso.objects.count(), 1)
 
@@ -289,6 +291,10 @@ class ReporteTests(PruebaBase):
         )
         reportes.enviar_reporte(reporte, [self.e.analista.pk])
         self.assertIn("15–21 nov 2026", mail.outbox[-1].subject)
+        self.assertIn(
+            f"/reportes?reporte={reporte.num}",
+            [a.ruta for a in de(self.e.analista)],
+        )
         # Un fin a media tarde (no medianoche) cuenta ese día; un periodo dentro del día, uno solo.
         tarde = datetime(2026, 11, 22, 18, 30, tzinfo=UTC)  # 22/11 10:30 en Tijuana
         self.assertEqual(periodo_texto(inicio, tarde), "15/11/2026 al 22/11/2026")

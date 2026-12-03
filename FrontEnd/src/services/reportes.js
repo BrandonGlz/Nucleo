@@ -37,15 +37,26 @@ function adaptar(r, areas, nombres) {
   return { ...r, cifras: cifrasHoja(r.cifras ?? {}, { area, nombres }) }
 }
 
-async function contexto() {
-  const [areas, dispositivos] = await Promise.all([pedir(AREAS), pedir(DISPOSITIVOS)])
-  return [pagina(areas), Object.fromEntries(pagina(dispositivos).map((d) => [d.codigo_mqtt, d.nombre]))]
+// `areas` puede venir como lista o como promesa: así la lista de reportes no espera a
+// que termine `/areas/` para pedir `/reportes/` (las dos salen en paralelo).
+async function contexto(areas = null) {
+  const [areasLista, dispositivos] = await Promise.all([
+    areas ? Promise.resolve(areas).then(pagina) : pedir(AREAS).then(pagina),
+    pedir(DISPOSITIVOS),
+  ])
+  return [
+    areasLista,
+    Object.fromEntries(pagina(dispositivos).map((d) => [d.codigo_mqtt, d.nombre])),
+  ]
 }
 
-export async function lista(params = {}) {
+export async function lista(params = {}, areas = null) {
   if (USAR_MOCKS) return mock.reportes(params)
-  const [respuesta, [areas, nombres]] = await Promise.all([pedir(REPORTES, { params }), contexto()])
-  return pagina(respuesta).map((r) => adaptar(r, areas, nombres))
+  const [respuesta, [areasLista, nombres]] = await Promise.all([
+    pedir(REPORTES, { params }),
+    contexto(areas),
+  ])
+  return pagina(respuesta).map((r) => adaptar(r, areasLista, nombres))
 }
 export async function archivar(num) {
   if (USAR_MOCKS) return mock.archivarReporte(num)

@@ -6,6 +6,9 @@ import * as db from './datos'
 // EXPO_PUBLIC_MOCK_ESTADO fuerza un estado para revisar el diseño:
 // cargando, vacio (sin alertas), error o sinConexion (el dispositivo deja de reportar).
 export const ESTADO_FORZADO = process.env.EXPO_PUBLIC_MOCK_ESTADO || null
+// Disparador aparte para revisar el error al cerrar una sesión: con EXPO_PUBLIC_MOCK_CERRAR_SESION=error
+// la lista de sesiones carga normal y solo falla el cierre (así la hoja puede mostrar su error).
+export const FALLA_CERRAR_SESION = process.env.EXPO_PUBLIC_MOCK_CERRAR_SESION === 'error'
 if (ESTADO_FORZADO === 'sinConexion') {
   db.dispositivos[0].estado_dispositivo = 'SINCONEX'
   db.dispositivos[0].ultima_conexion = db.hace(6 * 60)
@@ -77,6 +80,7 @@ export async function sesiones() {
 }
 export async function cerrarSesion(num) {
   await esperar()
+  if (FALLA_CERRAR_SESION) throw new ApiError('La API respondió con el estado 500.', 500)
   sesionesMock = (sesionesMock ?? []).filter((x) => x.num !== Number(num))
   return null
 }
@@ -115,10 +119,24 @@ export async function dispositivo(num) {
   iniciarVivo()
   return copia(db.dispositivos.find((d) => d.num === Number(num)) ?? noEncontrado())
 }
-export async function ultimasLecturas(num) {
+export async function ultimasLecturasAlcance({ dispositivo } = {}) {
   await esperar()
   iniciarVivo()
-  return copia(db.ultimas[Number(num)] ?? noEncontrado())
+  return copia(
+    db.dispositivos
+      .filter((d) => !dispositivo || d.num === Number(dispositivo))
+      .flatMap((d) => (db.ultimas[d.num] ?? []).map((l) => ({ ...l, dispositivo: d.num }))),
+  )
+}
+export async function actualizarDispositivo(num, cambios) {
+  await esperar()
+  const d = db.dispositivos.find((x) => x.num === Number(num)) ?? noEncontrado()
+  if (cambios.nombre != null) {
+    const nombre = String(cambios.nombre).trim()
+    if (!nombre) throw new ApiError('La API respondió con el estado 400.', 400, { nombre: ['Este campo no puede estar vacío.'] })
+    d.nombre = nombre
+  }
+  return copia(d)
 }
 export async function umbrales({ dispositivo } = {}) {
   await esperar()
@@ -204,6 +222,20 @@ export async function conteoAvisos() {
   await esperar()
   return { no_leidos: db.avisos.filter((a) => !a.leido).length }
 }
+// Alertas leídas por la persona (la API real las guarda en alerta_leida). Sin lista, todas.
+export async function marcarAlertasLeidas({ alertas } = {}) {
+  await esperar()
+  const todos = !alertas?.length
+  let marcadas = 0
+  for (const a of db.alertas) {
+    if (!a.leida && (todos || alertas.includes(a.num))) {
+      a.leida = true
+      marcadas++
+    }
+  }
+  return { marcadas }
+}
+
 export async function marcarAvisosLeidos({ nums } = {}) {
   await esperar()
   const todos = !nums?.length
@@ -284,22 +316,29 @@ export async function sugerenciasAgente(dispositivo) {
 // Reportes: filtra por texto, origen y solapamiento de periodo como la API.
 export async function reportes(params = {}) {
   await esperar()
-  let lista = copia(db.reportes)
+  const nombres = Object.fromEntries(db.areas.map((a) => [a.num, a.nombre]))
+  let lista = (ESTADO_FORZADO === 'vacio' ? [] : copia(db.reportes)).map((r) => ({
+    ...r,
+    area_nombre: r.area ? nombres[r.area] ?? `Área ${r.area}` : 'Todas las áreas',
+    titulo: r.titulo || r.cifras?.titulo || `Reporte R-${String(r.num).padStart(4, '0')}`,
+  }))
   if (params.q) {
-    const q = String(params.q).toLowerCase()
-    lista = lista.filter((r) => `${r.titulo ?? ''} ${r.cifras?.titulo ?? ''}`.toLowerCase().includes(q))
+    // Como la API: sin acentos ni mayúsculas, por formato, área, «Toda la organización»
+    // y folio; no por el periodo que muestra la tarjeta.
+    const normalizar = (t) => String(t ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+    const q = normalizar(params.q).trim()
+    const folio = /^\s*r?[- ]?0*(\d+)\s*$/i.exec(params.q)
+    lista = lista.filter((r) => {
+      const texto = normalizar(
+        `${r.cifras?.titulo ?? ''} ${r.formato_nombre ?? ''} ${r.area_nombre ?? ''} ${r.area == null ? 'Toda la organización' : ''}`,
+      )
+      return texto.includes(q) || (folio && r.num === Number(folio[1]))
+    })
   }
   if (params.origen) lista = lista.filter((r) => r.origen === params.origen)
   if (params.desde) lista = lista.filter((r) => r.periodo_fin > params.desde)
   if (params.hasta) lista = lista.filter((r) => r.periodo_inicio < params.hasta)
-  const nombres = Object.fromEntries(db.areas.map((a) => [a.num, a.nombre]))
-  return pagina(
-    lista.map((r) => ({
-      ...r,
-      area_nombre: r.area ? nombres[r.area] ?? `Área ${r.area}` : 'Todas las áreas',
-      titulo: r.titulo || r.cifras?.titulo || `Reporte R-${String(r.num).padStart(4, '0')}`,
-    })),
-  )
+  return pagina(lista)
 }
 
 // Agente IA: uno por dispositivo; responde con los datos del dispositivo elegido.

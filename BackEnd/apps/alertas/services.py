@@ -12,6 +12,7 @@ from apps.integraciones import envio as webhooks
 from apps.tiempo_real import eventos
 from apps.usuarios.models import Usuario
 from common import roles
+from common.autenticacion import sesion_caducada
 
 logger = logging.getLogger(__name__)
 
@@ -45,11 +46,13 @@ def destinatarios(dispositivo):
 
     envios = [(usuario, Notificacion.Canal.CORREO, None) for usuario in responsables.values()]
     if settings.NUCLEO_PUSH_HABILITADO:
+        ahora = timezone.now()
         for usuario in responsables.values():
-            envios.extend(
-                (usuario, Notificacion.Canal.PUSH, telefono)
-                for telefono in usuario.telefonos_push.all()
-            )
+            for telefono in usuario.telefonos_push.select_related("sesion"):
+                # Un teléfono de una sesión caducada ya no recibe; el legado sin sesión sí.
+                if telefono.sesion_id and sesion_caducada(telefono.sesion, ahora):
+                    continue
+                envios.append((usuario, Notificacion.Canal.PUSH, telefono))
     return envios
 
 

@@ -3,9 +3,10 @@ import hmac
 import json
 from unittest import mock
 
+from django.utils import timezone
 from rest_framework.test import APIClient
 
-from apps.alertas.models import Alerta
+from apps.alertas.models import Alerta, AlertaLeida
 from apps.integraciones import envio
 from apps.integraciones.models import TokenAPI, Webhook
 from common.testing import Escenario, PruebaBase, cliente_de
@@ -57,6 +58,27 @@ class TokenAPITests(PruebaBase):
         self.assertEqual(r.status_code, 403)
         # Las rutas que no aceptan tokens de API los ignoran.
         self.assertEqual(cliente.get("/api/v1/usuarios/").status_code, 401)
+
+    def test_la_cuenta_de_integracion_no_tiene_lecturas_propias(self):
+        clave = self.crear()["clave"]
+        alerta = Alerta.objects.create(
+            umbral=self.e.umbral_temp,
+            lectura_num=1,
+            lectura_fecha_hora=timezone.now(),
+            lectura_valor=30,
+            nivel=Alerta.Nivel.PELIGRO,
+            tipo=Alerta.Tipo.POR_ENCIMA,
+        )
+        cliente = self.cliente_api(clave)
+        r = cliente.get("/api/v1/alertas/")
+        self.assertEqual(r.status_code, 200, r.content)
+        self.assertEqual(len(r.data["results"]), 1)
+        self.assertFalse(r.data["results"][0]["leida"])
+        r = cliente.post(
+            "/api/v1/alertas/marcar-leidas/", {"alertas": [alerta.pk]}, format="json"
+        )
+        self.assertEqual(r.status_code, 403, r.content)
+        self.assertFalse(AlertaLeida.objects.exists())
 
     def test_revocado_deja_de_servir(self):
         datos = self.crear()

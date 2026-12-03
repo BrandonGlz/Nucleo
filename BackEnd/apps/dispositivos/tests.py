@@ -10,6 +10,7 @@ from django.utils import timezone
 from apps.avisos.models import Aviso
 from apps.dispositivos.models import AvisoVidaSensor, Dispositivo, Sensor
 from apps.dispositivos.services import marcar_sin_conexion, revisar_vida_sensores
+from apps.mediciones.models import Lectura
 from common import roles
 from common.testing import Escenario, PruebaBase, cliente_de
 
@@ -65,6 +66,21 @@ class AccesoADispositivosTests(PruebaBase):
         self.assertEqual(self.ids(self.e.operador), {self.e.dispositivo.pk})
         self.assertEqual(self.ids(otro_operador), set())
 
+    def test_el_detalle_trae_el_nombre_y_la_foto_del_operador(self):
+        url = f"/api/v1/dispositivos/{self.e.dispositivo.pk}/"
+        # El nombre ya viaja en el dispositivo: ANALISTA y OPER no necesitan listar usuarios.
+        for usuario in (self.e.analista, self.e.operador):
+            r = cliente_de(usuario).get(url)
+            self.assertEqual(r.status_code, 200, r.content)
+            self.assertEqual(r.json()["operador_nombre"], self.e.operador.get_full_name())
+            self.assertIsNone(r.json()["operador_foto"])
+        self.e.operador.foto = "fotos/0123456789abcdef0123456789abcdef.webp"
+        self.e.operador.save(update_fields=["foto"])
+        r = cliente_de(self.e.analista).get(url)
+        self.assertEqual(
+            r.json()["operador_foto"], "/api/v1/fotos/0123456789abcdef0123456789abcdef.webp"
+        )
+
     def test_solo_el_administrador_da_de_alta_dispositivos(self):
         datos = {"area": self.e.area.pk, "nombre": "Nuevo", "codigo_mqtt": "NUC-NEW"}
         self.assertEqual(
@@ -87,6 +103,148 @@ class AccesoADispositivosTests(PruebaBase):
         self.assertEqual(r.status_code, 204)
         self.e.dispositivo.refresh_from_db()
         self.assertEqual(self.e.dispositivo.estado_dispositivo_id, roles.DISPOSITIVO_BAJA)
+
+    def test_solo_el_administrador_renombra(self):
+        url = f"/api/v1/dispositivos/{self.e.dispositivo.pk}/"
+        r = cliente_de(self.e.supervisor).patch(url, {"nombre": "Otro"}, format="json")
+        self.assertEqual(r.status_code, 400, r.content)
+        self.assertIn("Solo el administrador", r.json()["nombre"][0])
+        r = cliente_de(self.e.admin).patch(url, {"nombre": "Nodo renombrado"}, format="json")
+        self.assertEqual(r.status_code, 200, r.content)
+        self.assertEqual(r.json()["nombre"], "Nodo renombrado")
+        self.e.dispositivo.refresh_from_db()
+        self.assertEqual(self.e.dispositivo.nombre, "Nodo renombrado")
+        # El nombre vacío lo rechaza el campo del modelo.
+        self.assertEqual(
+            cliente_de(self.e.admin).patch(url, {"nombre": ""}, format="json").status_code,
+            400,
+        )
+
+
+class UltimasLecturasAlcanceTests(PruebaBase):
+    """El endpoint agregado devuelve solo los equipos del alcance con su última lectura."""
+
+    def setUp(self):
+        self.e = Escenario()
+        self.otro = Escenario("b")
+        self.segundo = Dispositivo.objects.create(
+            area=self.e.otra_area,
+            nombre="Nodo segundo",
+            codigo_mqtt="NUC-SEGUNDO",
+            registrado_por=self.e.admin,
+        )
+        self.sensor_segundo = Sensor.objects.create(dispositivo=self.segundo, modelo="DHT22")
+        ahora = timezone.now()
+        for sensor, variable, valor in (
+            (self.e.dht22, "TEMP", 21),
+            (self.e.dht22, "HUM", 40),
+            (self.e.ccs811, "AIRE", 500),
+            (self.sensor_segundo, "TEMP", 22),
+            (self.otro.dht22, "TEMP", 23),
+        ):
+            Lectura.objects.create(
+                sensor_num=sensor.pk,
+                variable_codigo=variable,
+                valor=valor,
+                fecha_hora=ahora,
+            )
+
+    def consultar(self, usuario, **params):
+        r = cliente_de(usuario).get("/api/v1/dispositivos/ultimas-lecturas/", params)
+        self.assertEqual(r.status_code, 200, r.content)
+        return r.json()
+
+    def dispositivos(self, usuario, **params):
+        return {fila["dispositivo"] for fila in self.consultar(usuario, **params)}
+
+    def test_alcance_por_rol(self):
+        self.assertEqual(
+            self.dispositivos(self.e.admin), {self.e.dispositivo.pk, self.segundo.pk}
+        )
+        self.assertEqual(self.dispositivos(self.e.supervisor), {self.e.dispositivo.pk})
+        self.assertEqual(self.dispositivos(self.e.analista), {self.e.dispositivo.pk})
+        self.assertEqual(self.dispositivos(self.e.operador), {self.e.dispositivo.pk})
+        self.assertEqual(self.dispositivos(self.otro.admin), {self.otro.dispositivo.pk})
+
+    def test_filtro_por_dispositivo_y_otro_alcance(self):
+        filas = self.consultar(self.e.admin, dispositivo=self.segundo.pk)
+        self.assertEqual({fila["dispositivo"] for fila in filas}, {self.segundo.pk})
+        self.assertEqual(self.consultar(self.e.supervisor, dispositivo=self.segundo.pk), [])
+        self.assertEqual(self.consultar(self.e.admin, dispositivo="no-es-numero"), [])
+
+    def test_devuelve_la_ultima_estabilizada(self):
+        ahora = timezone.now()
+        Lectura.objects.create(
+            sensor_num=self.e.dht22.pk,
+            variable_codigo="TEMP",
+            valor=19,
+            fecha_hora=ahora - timedelta(hours=1),
+        )
+        Lectura.objects.create(
+            sensor_num=self.e.dht22.pk,
+            variable_codigo="TEMP",
+            valor=24,
+            fecha_hora=ahora + timedelta(minutes=1),
+            estabilizada=False,
+        )
+        filas = [
+            fila
+            for fila in self.consultar(self.e.operador)
+            if fila["variable"] == "TEMP"
+        ]
+        self.assertEqual(len(filas), 1)
+        self.assertEqual(filas[0]["dispositivo"], self.e.dispositivo.pk)
+        self.assertEqual(float(filas[0]["valor"]), 21.0)
+        self.assertEqual(filas[0]["sensor_modelo"], "DHT22")
+
+    def test_ignora_lecturas_de_mas_de_siete_dias(self):
+        ahora = timezone.now()
+        tercero = Dispositivo.objects.create(
+            area=self.e.otra_area,
+            nombre="Nodo antiguo",
+            codigo_mqtt="NUC-ANTIGUO",
+            registrado_por=self.e.admin,
+        )
+        sensor = Sensor.objects.create(dispositivo=tercero, modelo="DHT22")
+        Lectura.objects.create(
+            sensor_num=sensor.pk,
+            variable_codigo="TEMP",
+            valor=18,
+            fecha_hora=ahora - timedelta(days=8),
+        )
+        self.assertNotIn(tercero.pk, self.dispositivos(self.e.admin))
+        Lectura.objects.create(
+            sensor_num=sensor.pk,
+            variable_codigo="TEMP",
+            valor=19,
+            fecha_hora=ahora - timedelta(days=6),
+        )
+        self.assertIn(tercero.pk, self.dispositivos(self.e.admin))
+
+    def test_la_consulta_agregada_no_crece_con_mas_equipos(self):
+        cliente = cliente_de(self.e.admin)
+        url = "/api/v1/dispositivos/ultimas-lecturas/"
+        # La primera petición estrena la sesión (y sus catálogos); se calienta fuera de la medida.
+        self.assertEqual(cliente.get(url).status_code, 200)
+        with self.assertNumQueries(4):
+            self.assertEqual(cliente.get(url).status_code, 200)
+        ahora = timezone.now()
+        for i in range(5):
+            equipo = Dispositivo.objects.create(
+                area=self.e.otra_area,
+                nombre=f"Nodo {i}",
+                codigo_mqtt=f"NUC-AGREGADO-{i}",
+                registrado_por=self.e.admin,
+            )
+            sensor = Sensor.objects.create(dispositivo=equipo, modelo="DHT22")
+            Lectura.objects.create(
+                sensor_num=sensor.pk,
+                variable_codigo="TEMP",
+                valor=20 + i,
+                fecha_hora=ahora,
+            )
+        with self.assertNumQueries(4):
+            self.assertEqual(cliente.get(url).status_code, 200)
 
 
 class SinConexionTests(PruebaBase):

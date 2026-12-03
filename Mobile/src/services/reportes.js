@@ -18,11 +18,15 @@ export async function lista(params = {}) {
   const [reportes, areas] = await Promise.all([pedir(REPORTES, { params }), pedir(AREAS).then(pagina).catch(() => [])])
   const nombres = Object.fromEntries(areas.map((a) => [a.num, a.nombre]))
   return pagina(reportes)
-    .map((r) => ({
-      ...r,
-      area_nombre: r.area ? (nombres[r.area] ?? `Área ${r.area}`) : 'Todas las áreas',
-      titulo: r.cifras?.titulo || `Reporte R-${String(r.num).padStart(4, '0')}`,
-    }))
+    .map((r) => {
+      const areaNombre = r.area ? (nombres[r.area] ?? `Área ${r.area}`) : 'Todas las áreas'
+      const titulo = r.titulo || `Reporte R-${String(r.num).padStart(4, '0')}`
+      // La tarjeta muestra «formato · área»; el periodo ya va en el subtítulo. La búsqueda la hace
+      // la API (`q`: formato, área, título y folio, sin distinguir acentos), igual que en la web.
+      const partes = titulo.split(' · ')
+      const tituloCorto = partes.length >= 3 ? `${partes[0]} · ${partes[1]}` : `${r.formato_nombre || 'Reporte'} · ${areaNombre}`
+      return { ...r, area_nombre: areaNombre, titulo, tituloCorto }
+    })
     .sort((a, b) => (a.fecha_generacion < b.fecha_generacion ? 1 : -1))
 }
 

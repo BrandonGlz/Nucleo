@@ -33,8 +33,15 @@ const U = (num, area, rol, nombre, primer, segundo, estado = 'ACT') => ({
   // Los operadores usan el agente IA solo si un administrador o supervisor se lo permite.
   acceso_agente: rol !== 'OPER' || num === 6,
 })
+// Cuenta de plataforma: no tiene organización, así que no ve Alertas, Histórico, Nico AI ni Reportes.
+const PLATAFORMA = {
+  ...U(10, null, 'ADMINPLAT', 'Plataforma', 'Núcleo', 'Demo'),
+  organizacion: null,
+  correo: 'plataforma@nucleo.local',
+}
 // En modo simulado se entra con el correo de cualquiera de estas cuentas y cualquier contraseña.
 export const usuarios = [
+  PLATAFORMA,
   U(1, null, 'ADMIN', 'Andrés', 'Villalobos', 'Ruiz'),
   U(3, 1, 'SUPER', 'Mariana', 'Cruz', 'León'),
   U(5, null, 'ANALISTA', 'Karla', 'Méndez', 'Soto'),

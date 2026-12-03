@@ -151,7 +151,7 @@ export function SolicitarAccesoScreen({ navigation }) {
       <Button size="lg" icon="send" block disabled={estado === 'enviando' || !orgs} onPress={enviar}>
         {estado === 'enviando' ? 'Enviando…' : 'Enviar solicitud'}
       </Button>
-      <Pressable accessibilityRole="link" hitSlop={8} onPress={volver}>
+      <Pressable accessibilityRole="link" hitSlop={8} style={{ paddingVertical: 13 }} onPress={volver}>
         <T peso={600} size={14}>
           Volver a iniciar sesión
         </T>

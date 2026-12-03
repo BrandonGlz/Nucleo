@@ -1,21 +1,22 @@
+import { Button } from '../design-system/componentes/index.js'
 import { formatDateTime } from '../utils/formatDate'
 
 const statusContent = {
   checking: {
-    title: 'Comprobando la API…',
-    description: 'Consultando el endpoint de salud del backend.',
+    title: 'Comprobando el servicio…',
+    description: 'Estamos consultando el estado de Núcleo.',
   },
   online: {
-    title: 'API disponible',
-    description: 'El frontend se comunicó correctamente con el backend.',
+    title: 'Servicio disponible',
+    description: 'Núcleo responde con normalidad.',
   },
   offline: {
-    title: 'API no disponible',
-    description: 'Revisa que Django esté ejecutándose y que la URL sea correcta.',
+    title: 'Servicio no disponible',
+    description: 'No pudimos conectar con Núcleo. Inténtalo de nuevo en unos minutos.',
   },
 }
 
-export function HealthStatusCard({ status, data, error, onRefresh }) {
+export function HealthStatusCard({ status, data, onRefresh }) {
   const content = statusContent[status] ?? statusContent.checking
   const isChecking = status === 'checking'
 
@@ -24,44 +25,33 @@ export function HealthStatusCard({ status, data, error, onRefresh }) {
       <div className="status-card__heading">
         <span className="status-card__indicator" aria-hidden="true" />
         <div>
-          <p className="eyebrow">Backend</p>
+          <p className="eyebrow">Servicio</p>
           <h2>{content.title}</h2>
         </div>
       </div>
 
       <p className="status-card__description">{content.description}</p>
 
-      {error && (
-        <p className="status-card__error" role="alert">
-          {error}
-        </p>
-      )}
-
       {data && (
-        <dl className="status-card__details">
-          <div>
-            <dt>Servicio</dt>
-            <dd>{data.service}</dd>
+        <dl className="estado__detalles">
+          <div className="estado__fila">
+            <dt className="estado__etiqueta">Servicio</dt>
+            <dd className="estado__valor">{data.service}</dd>
           </div>
-          <div>
-            <dt>Versión</dt>
-            <dd>{data.version}</dd>
+          <div className="estado__fila">
+            <dt className="estado__etiqueta">Versión</dt>
+            <dd className="estado__valor">{data.version}</dd>
           </div>
-          <div>
-            <dt>Última respuesta</dt>
-            <dd>{formatDateTime(data.timestamp)}</dd>
+          <div className="estado__fila">
+            <dt className="estado__etiqueta">Última respuesta</dt>
+            <dd className="estado__valor">{formatDateTime(data.timestamp)}</dd>
           </div>
         </dl>
       )}
 
-      <button
-        className="button"
-        type="button"
-        onClick={onRefresh}
-        disabled={isChecking}
-      >
-        {isChecking ? 'Comprobando…' : 'Volver a comprobar'}
-      </button>
+      <Button variant="secondary" icon="refresh-cw" disabled={isChecking} onClick={onRefresh}>
+        {isChecking ? 'Reintentando…' : 'Reintentar'}
+      </Button>
     </section>
   )
 }

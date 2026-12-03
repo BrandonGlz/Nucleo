@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Animated, Easing, Image, Pressable, StyleSheet, TextInput, View } from 'react-native'
+import { Animated, Easing, Image, Platform, Pressable, StyleSheet, TextInput, View } from 'react-native'
 import { useAnimaciones } from '../../context/PreferenciasContext'
 import { useTema } from '../../context/TemaContext'
 import { font, radius } from '../../theme'
@@ -109,20 +109,46 @@ const iniciales = (n = '') =>
 // `foto`: fuente de la imagen ({uri, headers}); si falta o no carga, quedan las iniciales.
 export function Avatar({ name, size = 40, foto }) {
   const { c } = useTema()
-  const [fallida, setFallida] = useState(null)
-  const conFoto = !!foto?.uri && fallida !== foto.uri
-  // Misma fuente mientras no cambien la ruta ni el token: un objeto nuevo en cada render haría
-  // que la imagen se volviera a pedir.
+  const [fallida, setFallida] = useState(null) // { uri, auth } de la imagen que no cargó
+  const [cargada, setCargada] = useState(null) // { uri, auth, url } del blob web
   const uri = foto?.uri
   const auth = foto?.headers?.Authorization
-  const fuente = useMemo(() => (uri ? { uri, ...(auth ? { headers: { Authorization: auth } } : {}) } : null), [uri, auth])
+  // react-native-web ignora los headers de <Image>: en la web la foto se pide con fetch y el
+  // token, y se muestra con un blob local. En nativo el Image sí manda el encabezado.
+  useEffect(() => {
+    if (Platform.OS !== 'web' || !uri || !auth) return undefined
+    let vivo = true
+    let creada = null
+    fetch(uri, { headers: { Authorization: auth } })
+      .then((respuesta) => (respuesta.ok ? respuesta.blob() : null))
+      .then((blob) => {
+        if (!vivo || !blob) return
+        creada = URL.createObjectURL(blob)
+        setCargada({ uri, auth, url: creada })
+      })
+      .catch(() => {})
+    return () => {
+      vivo = false
+      if (creada) URL.revokeObjectURL(creada)
+    }
+  }, [uri, auth])
+  const urlWeb = cargada && cargada.uri === uri && cargada.auth === auth ? cargada.url : null
+  // Misma fuente mientras no cambien la ruta ni el token: un objeto nuevo en cada render haría
+  // que la imagen se volviera a pedir.
+  const fuente = useMemo(() => {
+    if (!uri) return null
+    if (Platform.OS === 'web' && auth) return urlWeb ? { uri: urlWeb } : null
+    return { uri, ...(auth ? { headers: { Authorization: auth } } : {}) }
+  }, [uri, auth, urlWeb])
+  const falloActual = fallida && fallida.uri === uri && fallida.auth === auth
+  const conFoto = !!fuente?.uri && !falloActual
   return (
     <View style={[s.circulo, { width: size, height: size, backgroundColor: c.accentSoft, borderWidth: 1, borderColor: c.border, overflow: 'hidden' }]}>
       {conFoto ? (
         <Image
           source={fuente}
           style={{ width: size, height: size }}
-          onError={() => setFallida(foto.uri)}
+          onError={() => setFallida({ uri, auth })}
           accessibilityLabel={name ? `Foto de ${name}` : 'Foto de perfil'}
         />
       ) : (
@@ -159,7 +185,7 @@ export function Card({ padding = 'md', style, children }) {
 }
 
 const ALTO_BOTON = { sm: 36, md: 44, lg: 56 }
-export function Button({ variant = 'primary', size = 'md', icon, block, disabled, onPress, paddingHorizontal, children }) {
+export function Button({ variant = 'primary', size = 'md', icon, block, disabled, onPress, paddingHorizontal, accessibilityLabel, children }) {
   const { c } = useTema()
   const colores = {
     primary: [c.accent, c.accentContrast, 'transparent'],
@@ -172,8 +198,11 @@ export function Button({ variant = 'primary', size = 'md', icon, block, disabled
   return (
     <Pressable
       accessibilityRole="button"
+      accessibilityLabel={accessibilityLabel}
       disabled={disabled}
       onPress={onPress}
+      // El botón pequeño mide 36: el hitSlop vertical le da los 44 de toque sin agrandarlo.
+      hitSlop={size === 'sm' ? { top: 4, bottom: 4 } : undefined}
       style={({ pressed }) => [
         s.boton,
         { height: ALTO_BOTON[size], paddingHorizontal: paddingHorizontal ?? (size === 'lg' ? 32 : size === 'md' ? 20 : 16), backgroundColor: bg, borderColor: borde },
@@ -219,8 +248,11 @@ export function IconButton({ icon, label, badge, size = 'md', variant = 'seconda
   )
 }
 
+// Con secureTextEntry agrega al final el botón para mostrar u ocultar la contraseña (como la web).
 export function Input({ label, icon, suffix, error, secureTextEntry, ...rest }) {
   const { c } = useTema()
+  const [visible, setVisible] = useState(false)
+  const textoVer = visible ? 'Ocultar contraseña' : 'Mostrar contraseña'
   return (
     <View style={{ gap: 6 }}>
       {label && (
@@ -232,7 +264,7 @@ export function Input({ label, icon, suffix, error, secureTextEntry, ...rest }) 
         {icon && <Icon name={icon} size={18} color={c.textMuted} />}
         <TextInput
           {...rest}
-          secureTextEntry={secureTextEntry}
+          secureTextEntry={secureTextEntry && !visible}
           placeholderTextColor={c.textMuted}
           style={[s.campo, { color: c.textPrimary, fontFamily: font[500] }]}
         />
@@ -240,6 +272,19 @@ export function Input({ label, icon, suffix, error, secureTextEntry, ...rest }) 
           <T peso={600} size={13} color={c.textMuted}>
             {suffix}
           </T>
+        )}
+        {secureTextEntry && (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={textoVer}
+            accessibilityState={{ selected: visible }}
+            onPress={() => setVisible(!visible)}
+            // El ícono mide 20: el hitSlop da 44 de toque sin agrandar el campo.
+            hitSlop={12}
+            style={({ pressed }) => pressed && { opacity: 0.6 }}
+          >
+            <Icon name={visible ? 'eye-off' : 'eye'} size={20} color={c.textMuted} />
+          </Pressable>
         )}
       </View>
       {error ? (
@@ -265,6 +310,8 @@ export function Chip({ selected, count, onPress, children }) {
       accessibilityRole="button"
       accessibilityState={{ selected: !!selected }}
       onPress={onPress}
+      // El chip mide 40 de alto: el hitSlop vertical completa los 44 de toque.
+      hitSlop={{ top: 2, bottom: 2 }}
       style={({ pressed }) => pressed && { transform: [{ scale: 0.95 }] }}
     >
       <Animated.View style={[s.chip, { backgroundColor: fondo, borderColor: borde }]}>
@@ -334,6 +381,8 @@ export function Tabs({ items, value, onChange, compacto, lleno }) {
             accessibilityRole="tab"
             accessibilityState={{ selected: activo }}
             onPress={() => onChange?.(it.id)}
+            // La pestaña mide 36 (32 compacta): el hitSlop solo es vertical, para no invadir la vecina.
+            hitSlop={compacto ? { top: 6, bottom: 6 } : { top: 4, bottom: 4 }}
             onLayout={(e) => {
               const { x: px, y: py, width, height } = e.nativeEvent.layout
               const a = medidas[it.id]
@@ -360,13 +409,14 @@ export function Toggle({ label, value, onChange }) {
       accessibilityRole="switch"
       accessibilityState={{ checked: !!value }}
       onPress={() => onChange?.(!value)}
+      hitSlop={{ top: 8, bottom: 8 }}
       style={s.toggleFila}
     >
       <T peso={500} size={14} style={{ flex: 1 }}>
         {label}
       </T>
       <View style={[s.toggle, { backgroundColor: value ? c.accent : c.borderStrong }]}>
-        <Animated.View style={[s.pulgar, { backgroundColor: value ? c.accentContrast : c.surface, transform: [{ translateX: x }] }]} />
+        <Animated.View style={[s.pulgar, { backgroundColor: value ? c.accentThumb : c.surface, transform: [{ translateX: x }] }]} />
       </View>
     </Pressable>
   )
@@ -467,7 +517,7 @@ const s = StyleSheet.create({
   cuenta: { minWidth: 20, height: 20, paddingHorizontal: 6, borderRadius: 10, alignItems: 'center' },
   tabs: { flexDirection: 'row', gap: 4, padding: 4, borderRadius: 999 },
   tabPieza: { position: 'absolute', left: 0 },
-  tabCompacto: { height: 28, paddingHorizontal: 10 },
+  tabCompacto: { height: 32, paddingHorizontal: 10 },
   tab: { height: 36, paddingHorizontal: 16, borderRadius: 999, alignItems: 'center', justifyContent: 'center' },
   toggleFila: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 28 },
   toggle: { width: 48, height: 28, borderRadius: 14 },

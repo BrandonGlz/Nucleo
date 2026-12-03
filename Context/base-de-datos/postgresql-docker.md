@@ -62,6 +62,32 @@ La imagen de TimescaleDB crea la extensión `timescaledb` automáticamente en
 `nucleo_iot`. Las tablas de telemetría y sus hypertables se definirán cuando se
 implemente la ingesta.
 
+## Extensión `unaccent` (búsqueda sin acentos)
+
+La búsqueda de Reportes ignora acentos y mayúsculas (`«almacen»` encuentra «Almacén»,
+`«organizacion»` encuentra «Toda la organización»). Para eso usa el lookup
+`__unaccent__icontains` de `django.contrib.postgres`, que necesita la extensión
+`unaccent` de PostgreSQL. La crea la migración `reportes.0016_unaccent`
+(`UnaccentExtension`), así que se aplica sola con `manage.py migrate` en local, en las
+pruebas y en cada despliegue.
+
+- **Contenedores locales y producción:** el backend usa el usuario del contenedor
+  (`POSTGRES_USER`, superusuario dentro de su base), que puede crear la extensión.
+- **CI:** el servicio de PostgreSQL usa el usuario `nucleo`, superusuario del contenedor,
+  así que la base de pruebas también la crea.
+- **Roles restringidos (`Database/crear-roles.sh`):** el rol `nucleo_backend` es dueño de
+  `nucleo_db` y `unaccent` es una extensión **de confianza** desde PostgreSQL 13, por lo
+  que puede crearla con `CREATE EXTENSION` sin ser superusuario. Si en algún servidor se
+  revoca ese permiso, se crea una vez con el administrador del contenedor
+  (`docker exec nucleo_postgres psql -U nucleo_app -d nucleo_db -c "CREATE EXTENSION IF NOT EXISTS unaccent"`)
+  y se vuelve a ejecutar `migrate`; la migración no falla si ya existe.
+- **Comprobación:**
+  `docker exec nucleo_postgres psql -U nucleo_app -d nucleo_db -c "SELECT extname FROM pg_extension WHERE extname = 'unaccent';"`.
+  Debe devolver una fila. `SELECT unaccent('Almacén');` devuelve `Almacen`.
+
+Las pruebas de Django crean su base con el mismo usuario y aplican la migración, por lo que
+los tests de búsqueda con acentos corren en esas condiciones sin pasos extra.
+
 ## Comandos de operación
 
 ```bash

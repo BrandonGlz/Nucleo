@@ -79,6 +79,11 @@ UMBRALES = {
 SENSORES = [("DHT22", "Temperatura y humedad relativa"), ("CCS811", "Calidad del aire (eCO2)")]
 SENSOR_DE = {"TEMP": "DHT22", "HUM": "DHT22", "AIRE": "CCS811"}
 
+# Un ESP de Nico (puente de IA) por organización: la consola de administración y Organización ›
+# Núcleos necesitan al menos uno para poder asignarlo al área. NUC-001 es el ESP32 piloto; en la
+# clínica se usa el primer equipo de Urgencias.
+PUENTES_IA = {"NUC-001", "NC-0901"}
+
 # Lecturas finales forzadas para que la demostración arranque con alertas pendientes.
 FORZADAS = {"NC-0417": ("HUM", 71.0), "NC-0342": ("TEMP", 27.8), "NC-0502": ("HUM", 73.5)}
 
@@ -284,6 +289,7 @@ class Command(BaseCommand):
                 ultima_conexion=ultima,
                 ultimo_arranque=self.ahora - timedelta(days=self.azar.randint(2, 9)),
                 estado_dispositivo_id=estado,
+                puente_ia=codigo in PUENTES_IA,
             )
             for modelo, funcion in SENSORES:
                 Sensor.objects.create(

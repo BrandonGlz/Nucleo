@@ -1,7 +1,9 @@
 import { useState } from 'react'
-import { Alert, StyleSheet, View } from 'react-native'
+import { StyleSheet, View } from 'react-native'
+import { Alerta } from '../../components/Alerta'
 import { Cabecera } from '../../components/Cabecera'
 import { EstadoError } from '../../components/EstadoError'
+import { HojaInferior } from '../../components/HojaInferior'
 import { Pantalla } from '../../components/Pantalla'
 import { Aparece, Badge, Button, IconCircle, Skeleton, T } from '../../components/ui'
 import { useTema } from '../../context/TemaContext'
@@ -12,27 +14,43 @@ import { colors } from '../../theme'
 
 // Sesiones abiertas de la cuenta (como «Sesiones» en la web): dónde está conectada y desde
 // cuándo. Las demás se pueden cerrar desde aquí; la de este teléfono se cierra en «Cerrar sesión».
+// La confirmación es una hoja propia: en la web Alert.alert no muestra nada.
 export function SesionesScreen({ navigation }) {
   const { c } = useTema()
   const { estado, datos, reintentar, refrescar } = useDatos(() => auth.sesiones(), [])
   const [cerrando, setCerrando] = useState(null)
+  const [confirmar, setConfirmar] = useState(null)
+  // La última sesión elegida se conserva mientras la hoja sale (280 ms), para que el texto no
+  // cambie a «Teléfono tendrá que volver a entrar» al vaciar `confirmar`.
+  const [ultima, setUltima] = useState(null)
+  const [aviso, setAviso] = useState(null)
+  const nombreDe = (x) => x?.agente || (x?.cliente === 'web' ? 'Navegador' : 'Teléfono')
+  const sesion = confirmar ?? ultima
 
-  const cerrar = (x) =>
-    Alert.alert('¿Cerrar esta sesión?', `${x.agente || (x.cliente === 'web' ? 'Navegador' : 'Teléfono')} tendrá que volver a entrar.`, [
-      { text: 'Cancelar', style: 'cancel' },
-      {
-        text: 'Cerrar sesión',
-        style: 'destructive',
-        onPress: () => {
-          setCerrando(x.num)
-          auth
-            .cerrarSesion(x.num)
-            .then(refrescar)
-            .catch(() => Alert.alert('No se pudo cerrar', 'Revisa tu conexión e inténtalo de nuevo.'))
-            .finally(() => setCerrando(null))
-        },
-      },
-    ])
+  const abrir = (x) => {
+    setAviso(null)
+    setUltima(x)
+    setConfirmar(x)
+  }
+
+  const cerrarHoja = () => {
+    if (cerrando != null) return
+    setAviso(null)
+    setConfirmar(null)
+  }
+
+  const cerrar = (x) => {
+    setCerrando(x.num)
+    setAviso(null)
+    auth
+      .cerrarSesion(x.num)
+      .then(() => {
+        setConfirmar(null)
+        refrescar()
+      })
+      .catch(() => setAviso('No se pudo cerrar. Revisa tu conexión e inténtalo de nuevo.'))
+      .finally(() => setCerrando(null))
+  }
 
   const zona = (
     <>
@@ -57,7 +75,7 @@ export function SesionesScreen({ navigation }) {
                 <IconCircle name={x.cliente === 'web' ? 'monitor' : 'smartphone'} size="sm" tone={x.actual ? 'success' : 'neutral'} />
                 <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
                   <T peso={700} size={14} numberOfLines={1}>
-                    {x.agente || (x.cliente === 'web' ? 'Navegador' : 'Teléfono')}
+                    {nombreDe(x)}
                   </T>
                   <T size={12} color={c.textMuted}>
                     {`${x.ip ?? 'IP desconocida'} · ${x.actual ? 'activa ahora' : `usada ${haceCuanto(x.ultimo_uso)}`}`}
@@ -66,7 +84,13 @@ export function SesionesScreen({ navigation }) {
                 {x.actual && <Badge tone="success">Este teléfono</Badge>}
               </View>
               {!x.actual && (
-                <Button variant="secondary" size="sm" icon="log-out" disabled={cerrando === x.num} onPress={() => cerrar(x)}>
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  icon="log-out"
+                  disabled={cerrando === x.num}
+                  onPress={() => abrir(x)}
+                >
                   {cerrando === x.num ? 'Cerrando…' : 'Cerrar esta sesión'}
                 </Button>
               )}
@@ -74,6 +98,32 @@ export function SesionesScreen({ navigation }) {
           </Aparece>
         ))
       )}
+      <HojaInferior
+        visible={!!confirmar}
+        titulo="¿Cerrar esta sesión?"
+        onCerrar={cerrarHoja}
+        etiquetaCerrar="Cerrar confirmación"
+      >
+        <T size={13} lh={19} color={c.textSecondary}>
+          {`${nombreDe(sesion)} tendrá que volver a entrar.`}
+        </T>
+        {aviso ? <Alerta tono="danger" titulo={aviso} /> : null}
+        <View style={s.botones}>
+          <Button variant="secondary" size="lg" block disabled={cerrando != null} onPress={cerrarHoja}>
+            Cancelar
+          </Button>
+          <Button
+            variant="destructive"
+            size="lg"
+            icon="log-out"
+            block
+            disabled={!confirmar || cerrando != null}
+            onPress={() => confirmar && cerrar(confirmar)}
+          >
+            {cerrando != null ? 'Cerrando…' : 'Cerrar sesión'}
+          </Button>
+        </View>
+      </HojaInferior>
     </Pantalla>
   )
 }
@@ -81,4 +131,5 @@ export function SesionesScreen({ navigation }) {
 const s = StyleSheet.create({
   tarjeta: { gap: 12, padding: 14, borderRadius: 22 },
   fila: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  botones: { gap: 10 },
 })

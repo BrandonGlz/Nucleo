@@ -1,13 +1,16 @@
+from django.db.models import BooleanField, Exists, OuterRef, Value
 from django.utils import timezone
 from rest_framework import mixins, status, viewsets
 from rest_framework.decorators import action
+from rest_framework.exceptions import PermissionDenied
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 
-from apps.alertas.models import Alerta, Notificacion
+from apps.alertas.models import Alerta, AlertaLeida, Notificacion
 from apps.alertas.serializers import (
     AlertaSerializer,
     AtencionSerializer,
+    MarcarLeidasSerializer,
     NotificacionSerializer,
 )
 from apps.integraciones import envio as webhooks
@@ -34,13 +37,30 @@ class AlertaViewSet(viewsets.ReadOnlyModelViewSet):
     roles_acciones = {
         "atender": (roles.ADMIN, roles.SUPERVISOR),
         "descartar": (roles.ADMIN, roles.SUPERVISOR),
+        # Cada persona marca sus alertas: todos los roles de la organización, con su alcance.
+        "marcar_leidas": roles.TODOS,
     }
 
     def get_queryset(self):
         peticion = self.request
-        consulta = Alerta.objects.filter(
-            umbral__dispositivo__in=dispositivos_visibles(peticion.user)
-        ).select_related("umbral__variable", "umbral__dispositivo", "atendida_por")
+        # Una cuenta de integración no es una persona: no tiene lecturas propias y su
+        # ``leida`` es constante, sin una subconsulta que use una FK de Usuario.
+        if getattr(peticion.user, "es_integracion", False):
+            leida = Value(False, output_field=BooleanField())
+        else:
+            # Una sola subconsulta para todas las filas, no una por alerta.
+            leida = Exists(
+                AlertaLeida.objects.filter(
+                    alerta=OuterRef("pk"), usuario=peticion.user
+                )
+            )
+        consulta = (
+            Alerta.objects.filter(
+                umbral__dispositivo__in=dispositivos_visibles(peticion.user)
+            )
+            .select_related("umbral__variable", "umbral__dispositivo", "atendida_por")
+            .annotate(leida=leida)
+        )
 
         estado = peticion.query_params.get("estado")
         if estado:
@@ -129,6 +149,42 @@ class AlertaViewSet(viewsets.ReadOnlyModelViewSet):
                 ]
 
         return respuesta_csv(request, "alertas", encabezado, filas())
+
+    @action(detail=False, methods=["post"], url_path="marcar-leidas")
+    def marcar_leidas(self, request):
+        """Marca como leídas las alertas del alcance de la persona.
+
+        Con ``{"alertas": [nums]}`` marca solo esas (las ajenas se ignoran); sin el
+        campo, todas las de su alcance. Es idempotente: devuelve las marcas nuevas.
+        """
+        if getattr(request.user, "es_integracion", False):
+            # La cuenta de integración es de solo lectura; no marca alertas de nadie.
+            raise PermissionDenied("La cuenta de integración no marca alertas.")
+        entrada = MarcarLeidasSerializer(data=request.data)
+        entrada.is_valid(raise_exception=True)
+        consulta = Alerta.objects.filter(
+            umbral__dispositivo__in=dispositivos_visibles(request.user)
+        )
+        nums = entrada.validated_data.get("alertas")
+        if nums is not None:
+            consulta = consulta.filter(pk__in=nums)
+        alertas = list(consulta.values_list("pk", flat=True))
+        if not alertas:
+            return Response({"marcadas": 0})
+        existentes = set(
+            AlertaLeida.objects.filter(
+                usuario=request.user, alerta_id__in=alertas
+            ).values_list("alerta_id", flat=True)
+        )
+        nuevas = [
+            AlertaLeida(usuario=request.user, alerta_id=num)
+            for num in alertas
+            if num not in existentes
+        ]
+        if nuevas:
+            AlertaLeida.objects.bulk_create(nuevas, ignore_conflicts=True)
+            eventos.alerta_leida(request.user.pk, [marca.alerta_id for marca in nuevas])
+        return Response({"marcadas": len(nuevas)})
 
     @action(detail=True, methods=["post"])
     def atender(self, request, pk=None):

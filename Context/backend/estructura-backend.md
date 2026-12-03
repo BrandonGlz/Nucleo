@@ -64,7 +64,7 @@ servicios.
 
 ## Modelo de datos
 
-Las migraciones de Django crean 41 tablas propias en PostgreSQL (`nucleo_db`) y la
+Las migraciones de Django crean 42 tablas propias en PostgreSQL (`nucleo_db`) y la
 hypertable `lectura` en TimescaleDB (`nucleo_iot`). Los nombres de tabla y de
 columna son los del modelo (`db_table` y `db_column`), por ejemplo
 `usuario.estado_usuario_codigo` o `lectura.recibida_en`.
@@ -162,8 +162,10 @@ configura otro motor.
   activa (las de una organización suspendida o dada de baja no entran). El
   administrador de plataforma no tiene organización.
 - El inicio de sesión de la app móvil puede enviar `token_expo` y `plataforma`; se
-  guarda en `telefono_push` (un usuario puede tener varios, y un token que cambia de
-  usuario se reasigna). `POST /auth/logout/` con `token_expo` lo elimina.
+  guarda en `telefono_push` ligado a la `Sesion` que lo registró (un usuario puede tener
+  varios, y un token que cambia de usuario o de sesión se reasigna). Cerrar esa sesión por
+  cualquier camino borra su teléfono en cascada; los teléfonos anteriores sin liga se
+  conservan hasta el siguiente inicio de sesión o hasta cerrar todas las sesiones.
 - `common/permissions.py` define `PermisoPorRol`: cada vista declara qué roles
   leen, qué roles escriben y qué roles ejecutan cada acción especial.
 - `common/scoping.py` aísla los datos. Toda consulta parte de la organización del
@@ -231,10 +233,10 @@ la API (código de cierre 4401 si falta, es falso, está caducado o es del admin
 de plataforma), une la conexión al grupo `org.<n>` y entrega solo los eventos que el rol
 puede ver; además la une a su grupo personal `usuario.<n>`. `eventos.py` publica `alerta.nueva`,
 `alerta.atendida`, `alerta.descartada` y `dispositivo.estado` (al grupo de la organización) y
-`aviso.nuevo` (al grupo personal del destinatario) con `transaction.on_commit`; si Redis no responde, el error se registra y
-quien publicó sigue su curso. Redis (servicio `redis` de Docker Compose) hace de capa de
-canales entre procesos (consumidor MQTT, servidor web y cron). Los formatos están en
-`Context/api/contrato-api.md`.
+`aviso.nuevo` y `alerta.leida` (al grupo personal del destinatario) con `transaction.on_commit`;
+si Redis no responde, el error se registra y quien publicó sigue su curso. Redis (servicio
+`redis` de Docker Compose) hace de capa de canales entre procesos (consumidor MQTT, servidor
+web y cron). Los formatos están en `Context/api/contrato-api.md`.
 
 ## Avisos de la campana
 

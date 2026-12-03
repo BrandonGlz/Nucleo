@@ -124,13 +124,13 @@ export function TabBar({ items, active, onChange }) {
             }}
             style={({ pressed }) => [
               s.item,
-              activo && { paddingLeft: 10, paddingRight: 14 },
+              activo && { paddingLeft: 8, paddingRight: 10 },
               activo && !pastilla && { backgroundColor: c.accent },
               pressed && !activo && { transform: [{ scale: 0.92 }] },
             ]}
           >
             <View>
-              <Icon name={it.icon} size={22} color={color} />
+              <Icon name={it.icon} size={20} color={color} />
               {it.count ? <View style={[s.punto, { backgroundColor: c.danger, borderColor: c.sidebar }]} /> : null}
             </View>
             {activo && <Etiqueta color={color}>{it.label}</Etiqueta>}
@@ -143,13 +143,13 @@ export function TabBar({ items, active, onChange }) {
 
 const s = StyleSheet.create({
   barra: {
-    flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 4, padding: 8,
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 2, padding: 8,
     borderRadius: 999, borderWidth: 1, shadowColor: '#000', shadowOpacity: 0.3, shadowRadius: 24,
     shadowOffset: { width: 0, height: 12 }, elevation: 12,
   },
   // left: -1 compensa el borde de la barra (las medidas de onLayout lo incluyen)
   tapa: { position: 'absolute', top: 8, left: -1, width: ALTO, height: ALTO, borderRadius: ALTO / 2 },
   centro: { position: 'absolute', top: 8, left: -1, width: BASE, height: ALTO },
-  item: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, height: 52, minWidth: 46, paddingHorizontal: 9, borderRadius: 999 },
+  item: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 4, height: 52, minWidth: 44, paddingHorizontal: 8, borderRadius: 999 },
   punto: { position: 'absolute', top: -1, right: -2, width: 10, height: 10, borderRadius: 5, borderWidth: 2 },
 })

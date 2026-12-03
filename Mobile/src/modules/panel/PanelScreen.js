@@ -1,11 +1,13 @@
-import { useState } from 'react'
-import { Pressable, StyleSheet, View } from 'react-native'
+import { useEffect, useState } from 'react'
+import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native'
+import { Alerta } from '../../components/Alerta'
 import { EstadoError, EstadoVacio } from '../../components/EstadoError'
 import { BarraRango } from '../../components/BarraRango'
+import { HojaInferior } from '../../components/HojaInferior'
 import { SelectorDispositivo } from '../../components/SelectorDispositivo'
 import { BarraCrece, PuntoVivo, useCuenta } from '../../components/Movimiento'
 import { Pantalla } from '../../components/Pantalla'
-import { Avatar, Icon, IconButton, Skeleton, Sparkline, T, Tabs } from '../../components/ui'
+import { Avatar, Button, Icon, IconButton, Input, Skeleton, Sparkline, T, Tabs } from '../../components/ui'
 import { useSesion } from '../../context/SesionContext'
 import { TemaFijo, useTema } from '../../context/TemaContext'
 import { useAvisos } from '../../hooks/useAvisos'
@@ -14,6 +16,7 @@ import { useDatos } from '../../hooks/useDatos'
 import { lecturaDe, umbralDe, useOperador } from '../../hooks/useOperador'
 import { ESTADO_FORZADO } from '../../services/mock/handlers'
 import { USAR_MOCKS } from '../../services/config'
+import * as dispositivosApi from '../../services/dispositivos'
 import * as lecturasApi from '../../services/lecturas'
 import { enLinea, ESTADO_DISPOSITIVO, escala, nivelLectura, posicion, UNIDAD, VARIABLE } from '../../utils/convertir'
 import { cuando, diaRelativo, esAyer, esHoy, fechaCorta, haceCuanto, hoyTexto, num } from '../../utils/formato'
@@ -35,7 +38,7 @@ function Equipo({ punto, icono, children }) {
       accessibilityRole={abrir ? 'button' : undefined}
       accessibilityLabel={abrir ? `${children}. Cambiar de dispositivo` : undefined}
       hitSlop={8}
-      style={({ pressed }) => [s.fila6, { alignSelf: 'flex-start' }, pressed && { opacity: 0.7 }]}
+      style={({ pressed }) => [s.fila6, { alignSelf: 'stretch' }, abrir && s.toque, pressed && { opacity: 0.7 }]}
     >
       {icono ? <Icon name={icono} size={13} color={c.textMuted} /> : <PuntoVivo color={punto} />}
       <T mayus color={c.textMuted} numberOfLines={1} style={{ flexShrink: 1 }}>
@@ -52,7 +55,7 @@ function Equipo({ punto, icono, children }) {
   )
 }
 
-function ZonaPanel({ usuario, op, estado, sinConexion, onAvisos }) {
+function ZonaPanel({ usuario, op, estado, sinConexion, onAvisos, puedeRenombrar, alRenombrar }) {
   const { c } = useTema()
   const { sinLeer } = useAvisos()
   const temp = useCuenta(lecturaDe(op, 'TEMP')?.valor)
@@ -74,18 +77,29 @@ function ZonaPanel({ usuario, op, estado, sinConexion, onAvisos }) {
     </View>
   )
   if (estado === 'error' || !d) {
+    // Sin dispositivo (cuenta de plataforma o cuenta sin equipos) no hay lectura que mostrar:
+    // se deja solo la etiqueta, sin cifra gigante ni barra, para no simular una carga eterna.
+    const sinDispositivo = estado !== 'error' && estado !== 'cargando'
     return (
       <>
         {cabeza}
-        <View style={{ gap: 4 }}>
+        {sinDispositivo ? (
           <T mayus color={c.textMuted}>
-            {estado === 'error' ? 'Sin datos' : estado === 'cargando' ? 'Conectando…' : 'Sin dispositivo'}
+            Sin dispositivo
           </T>
-          <T peso={800} size={88} lh={90} style={[s.gigante, { color: 'rgba(243,245,242,0.16)' }]}>
-            --.-
-          </T>
-        </View>
-        <BarraRango />
+        ) : (
+          <>
+            <View style={{ gap: 4 }}>
+              <T mayus color={c.textMuted}>
+                {estado === 'error' ? 'Sin datos' : 'Conectando…'}
+              </T>
+              <T peso={800} size={88} lh={90} num style={[s.gigante, { color: 'rgba(243,245,242,0.16)' }]}>
+                --.-
+              </T>
+            </View>
+            <BarraRango />
+          </>
+        )}
       </>
     )
   }
@@ -94,7 +108,14 @@ function ZonaPanel({ usuario, op, estado, sinConexion, onAvisos }) {
       <>
         {cabeza}
         <View style={{ gap: 4 }}>
-          <Equipo icono="wifi-off">{`${d.nombre} · temperatura`}</Equipo>
+          <View style={s.fila6}>
+            <View style={{ flex: 1, minWidth: 0 }}>
+              <Equipo icono="wifi-off">{`${d.nombre} · temperatura`}</Equipo>
+            </View>
+            {puedeRenombrar && (
+              <IconButton icon="square-pen" label="Renombrar dispositivo" inverse onPress={alRenombrar} />
+            )}
+          </View>
           <T peso={800} size={88} lh={90} num style={[s.gigante, { color: 'rgba(243,245,242,0.42)' }]}>
             {num(l?.valor)}
             <T peso={800} size={32} color="rgba(243,245,242,0.42)">{` ${UNIDAD.TEMP}`}</T>
@@ -115,7 +136,14 @@ function ZonaPanel({ usuario, op, estado, sinConexion, onAvisos }) {
       {cabeza}
       <View style={{ gap: 4 }}>
         {/* Recién encendido, el sensor de aire se estabiliza unos 20 min: el punto va en ámbar. */}
-        <Equipo punto={calentando ? colors.dark.warning : marca.verde}>{`${d.nombre} · temperatura en vivo`}</Equipo>
+        <View style={s.fila6}>
+          <View style={{ flex: 1, minWidth: 0 }}>
+            <Equipo punto={calentando ? colors.dark.warning : marca.verde}>{`${d.nombre} · temperatura en vivo`}</Equipo>
+          </View>
+          {puedeRenombrar && (
+            <IconButton icon="square-pen" label="Renombrar dispositivo" inverse onPress={alRenombrar} />
+          )}
+        </View>
         <T peso={800} size={88} lh={90} num style={s.gigante}>
           {temp}
           <T peso={800} size={32} color={color} style={{ letterSpacing: -0.6 }}>{` ${UNIDAD.TEMP}`}</T>
@@ -142,10 +170,17 @@ function ZonaPanel({ usuario, op, estado, sinConexion, onAvisos }) {
 // Mosaico de una variable: verde (humedad), tinta (aire) o apagado sin conexión.
 function Mosaico({ variable, lectura, serie, tipo, sinConexion, desde, cargando, onPress }) {
   const { c, oscuro } = useTema()
+  const { width } = useWindowDimensions()
+  // En 320 px la cifra de humedad con su unidad no cabe en la tarjeta y la unidad brinca de renglón.
+  const chico = width < 360
   const info = VARIABLE[variable]
   const verde = tipo === 'verde' && !sinConexion
   const tinta = tipo === 'tinta' && !sinConexion
   const tenue = tinta ? colors.dark.textMuted : c.textMuted
+  const tam = chico ? 35 : 42
+  const tamUnidad = chico ? 15 : variable === 'AIRE' ? 16 : 18
+  // En tableta la tarjeta es más ancha: la sparkline crece para no quedar perdida a la izquierda.
+  const anchoSerie = width >= 600 ? 200 : 128
   const contenido = (
     <Pressable
       onPress={onPress}
@@ -165,9 +200,9 @@ function Mosaico({ variable, lectura, serie, tipo, sinConexion, desde, cargando,
           {info.corta}
         </T>
       </View>
-      <T peso={800} size={42} lh={46} num color={sinConexion ? c.textMuted : verde ? marca.tinta : undefined} style={{ letterSpacing: -1.8 }}>
+      <T peso={800} size={tam} lh={tam + 4} num color={sinConexion ? c.textMuted : verde ? marca.tinta : undefined} style={{ letterSpacing: -1.8 }}>
         {num(lectura?.valor, info.decimales)}
-        <T peso={800} size={variable === 'AIRE' ? 16 : 18} color={verde ? marca.tinta : tenue}>
+        <T peso={800} size={tamUnidad} color={verde ? marca.tinta : tenue}>
           {variable === 'AIRE' ? ` ${UNIDAD[variable]}` : UNIDAD[variable]}
         </T>
       </T>
@@ -182,9 +217,9 @@ function Mosaico({ variable, lectura, serie, tipo, sinConexion, desde, cargando,
         ) : cargando ? (
           // El esqueleto ocupa el lugar de la sparkline hasta que llega la serie, igual que la
           // tarjeta de temperatura; así las tres gráficas se ven desde el primer momento.
-          <Skeleton width={128} height={36} style={{ borderRadius: 8 }} />
+          <Skeleton width={anchoSerie} height={36} style={{ borderRadius: 8 }} />
         ) : (
-          <Sparkline data={serie} width={128} height={36} color={verde ? marca.tinta : marca.verde} />
+          <Sparkline data={serie} width={anchoSerie} height={36} color={verde ? marca.tinta : marca.verde} />
         )}
       </View>
     </Pressable>
@@ -221,7 +256,7 @@ function BarrasTemp({ serie, ultima, dispositivo, cargando = false, onPress }) {
   return (
     <View style={[s.tarjeta, { backgroundColor: c.surface, gap: 10 }]}>
       <View style={s.entre}>
-        <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={`${titulo}: ver detalle`} style={[s.fila6, { flexShrink: 1 }]}>
+        <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={`${titulo}: ver detalle`} style={[s.fila6, s.toqueTitulo, { flexShrink: 1 }]}>
           <T peso={700} size={15} numberOfLines={1} style={{ flexShrink: 1 }}>
             {titulo}
           </T>
@@ -294,9 +329,13 @@ function BarrasTemp({ serie, ultima, dispositivo, cargando = false, onPress }) {
 // celda va en columna (ícono y etiqueta arriba, valor abajo) para que los valores no se corten.
 function EstadoEquipo({ d }) {
   const { c } = useTema()
+  const { width } = useWindowDimensions()
   const est = ESTADO_DISPOSITIVO[d.estado_dispositivo]
   const vivo = enLinea(d)
   const baja = d.nivel_bateria != null && d.nivel_bateria < 20
+  // A 320 la celda de «Lectura» queda 2 px corta para «cada 120 s»: el relleno del separador
+  // baja solo ahí para que el dato se lea completo. A 360 y más se conserva el de siempre.
+  const rellenoCelda = width < 360 ? 8 : 12
   const celdas = [
     { k: 'Estado', v: est?.label ?? d.estado_dispositivo, icono: vivo ? 'signal' : 'wifi-off', color: vivo ? c.success : c.offline },
     {
@@ -310,7 +349,7 @@ function EstadoEquipo({ d }) {
   return (
     <View style={[s.tarjeta, s.equipo, { backgroundColor: c.surface }]}>
       {celdas.map((x, i) => (
-        <View key={x.k} style={[s.celda, i > 0 && { borderLeftWidth: 1, borderLeftColor: c.border, paddingLeft: 12 }]}>
+        <View key={x.k} style={[s.celda, i > 0 && { borderLeftWidth: 1, borderLeftColor: c.border, paddingLeft: rellenoCelda }]}>
           <View style={s.fila6}>
             <Icon name={x.icono} size={13} color={x.color} />
             <T size={11} color={c.textMuted}>
@@ -366,10 +405,47 @@ function EsqueletoPanel() {
 
 // Panel: el dispositivo en vivo arriba; abajo la franja de estado (conexión, lectura, batería),
 // humedad, aire y la temperatura de 24 h o 7 días. La campana abre el centro de avisos.
+// La app no tiene una pantalla aparte de Dispositivos: el detalle visible del equipo es el Panel.
+// El administrador puede renombrarlo desde el encabezado, con una hoja y la misma validación de la API.
+function HojaRenombrar({ visible, nombre, alCambiarNombre, error, guardando, onCerrar, onGuardar }) {
+  return (
+    <HojaInferior visible={visible} titulo="Renombrar dispositivo" onCerrar={onCerrar} etiquetaCerrar="Cancelar">
+      <Input
+        label="Nombre"
+        value={nombre}
+        maxLength={60}
+        autoCapitalize="sentences"
+        accessibilityLabel="Nombre del dispositivo"
+        placeholder="Nombre del dispositivo"
+        error={error}
+        onChangeText={(texto) => alCambiarNombre(texto)}
+      />
+      <View style={[s.fila12, { justifyContent: 'flex-end' }]}>
+        <Button variant="secondary" onPress={onCerrar} disabled={guardando}>
+          Cancelar
+        </Button>
+        <Button onPress={onGuardar} disabled={guardando || !nombre.trim()}>
+          {guardando ? 'Guardando…' : 'Guardar'}
+        </Button>
+      </View>
+    </HojaInferior>
+  )
+}
+
 export function PanelScreen({ navigation }) {
   const { usuario } = useSesion()
-  const { estado, datos: op, reintentar } = useOperador()
+  const { estado, datos: op, reintentar, refrescar } = useOperador()
   const d = op?.dispositivo
+  const [renombrando, setRenombrando] = useState(false)
+  const [nombreBorrador, setNombreBorrador] = useState('')
+  const [errorNombre, setErrorNombre] = useState('')
+  const [guardandoNombre, setGuardandoNombre] = useState(false)
+  const [avisoNombre, setAvisoNombre] = useState(false)
+  useEffect(() => {
+    if (!avisoNombre) return undefined
+    const t = setTimeout(() => setAvisoNombre(false), 4000)
+    return () => clearTimeout(t)
+  }, [avisoNombre])
   const series = useDatos(
     () => (d ? Promise.all(['TEMP', 'HUM', 'AIRE'].map((v) => lecturasApi.serieConDatos(d.num, v, { ultima: lecturaDe(op, v)?.fecha_hora }))) : new Promise(() => {})),
     [d?.num, d?.ultima_conexion],
@@ -381,43 +457,91 @@ export function PanelScreen({ navigation }) {
   const [sT, sH, sA] = series.datos ?? []
   const ver = (variable) => navigation.navigate('Variable', { variable })
 
+  const abrirRenombrar = () => {
+    setAvisoNombre(false)
+    setNombreBorrador(d?.nombre ?? '')
+    setErrorNombre('')
+    setGuardandoNombre(false)
+    setRenombrando(true)
+  }
+
+  const guardarNombre = async () => {
+    const limpio = nombreBorrador.trim()
+    if (!limpio) {
+      setErrorNombre('Escribe un nombre para el dispositivo.')
+      return
+    }
+    setGuardandoNombre(true)
+    setErrorNombre('')
+    try {
+      await dispositivosApi.cambiarNombre(d.num, limpio)
+      setRenombrando(false)
+      setGuardandoNombre(false)
+      setAvisoNombre(true)
+      refrescar()
+    } catch (e) {
+      setErrorNombre(e?.datos?.nombre?.[0] ?? 'No se pudo guardar el nombre.')
+      setGuardandoNombre(false)
+    }
+  }
+
   return (
-    <Pantalla
-      zona={<ZonaPanel usuario={usuario} op={op} estado={estado} sinConexion={sinConexion} onAvisos={() => navigation.navigate('Notificaciones')} />}
-      recargando={false}
-      onRecargar={reintentar}
-      compacta
-    >
-      {estado === 'error' ? (
-        <EstadoError onReintentar={reintentar} />
-      ) : !cargando && !d ? (
-        <EstadoVacio
-          titulo="Sin dispositivos"
-          mensaje={
-            usuario.organizacion
-              ? 'Tu cuenta aún no tiene dispositivos a la vista. Pide al administrador que te asigne uno o que registre los de tu área.'
-              : 'La cuenta de plataforma administra las organizaciones desde la web; no tiene dispositivos propios.'
-          }
-        />
-      ) : cargando ? (
-        <EsqueletoPanel />
-      ) : (
-        <>
-          <EstadoEquipo d={d} />
-          <View style={s.dos}>
-            <Mosaico variable="HUM" tipo="verde" lectura={lecturaDe(op, 'HUM')} serie={(sH?.puntos ?? []).slice(-6).map((p) => Number(p.promedio))} sinConexion={sinConexion} desde={d.ultima_conexion} cargando={seriesCargando} onPress={() => ver('HUM')} />
-            <Mosaico variable="AIRE" tipo="tinta" lectura={lecturaDe(op, 'AIRE')} serie={(sA?.puntos ?? []).slice(-6).map((p) => Number(p.promedio))} sinConexion={sinConexion} desde={d.ultima_conexion} cargando={seriesCargando} onPress={() => ver('AIRE')} />
-          </View>
-          <BarrasTemp serie={sT?.puntos ?? []} ultima={sT?.ultima} dispositivo={d.num} cargando={seriesCargando} onPress={() => ver('TEMP')} />
-        </>
-      )}
-    </Pantalla>
+    <>
+      <Pantalla
+        zona={<ZonaPanel usuario={usuario} op={op} estado={estado} sinConexion={sinConexion} onAvisos={() => navigation.navigate('Notificaciones')} puedeRenombrar={usuario.rol === 'ADMIN'} alRenombrar={abrirRenombrar} />}
+        recargando={false}
+        onRecargar={reintentar}
+        compacta
+      >
+        {estado === 'error' ? (
+          <EstadoError onReintentar={reintentar} />
+        ) : !cargando && !d ? (
+          <EstadoVacio
+            titulo="Sin dispositivos"
+            mensaje={
+              usuario.organizacion
+                ? 'Tu cuenta aún no tiene dispositivos a la vista. Pide al administrador que te asigne uno o que registre los de tu área.'
+                : 'La cuenta de plataforma administra las organizaciones desde la web; no tiene dispositivos propios.'
+            }
+          />
+        ) : cargando ? (
+          <EsqueletoPanel />
+        ) : (
+          <>
+            {avisoNombre && <Alerta tono="success" titulo="Nombre guardado." />}
+            <EstadoEquipo d={d} />
+            <View style={s.dos}>
+              <Mosaico variable="HUM" tipo="verde" lectura={lecturaDe(op, 'HUM')} serie={(sH?.puntos ?? []).slice(-6).map((p) => Number(p.promedio))} sinConexion={sinConexion} desde={d.ultima_conexion} cargando={seriesCargando} onPress={() => ver('HUM')} />
+              <Mosaico variable="AIRE" tipo="tinta" lectura={lecturaDe(op, 'AIRE')} serie={(sA?.puntos ?? []).slice(-6).map((p) => Number(p.promedio))} sinConexion={sinConexion} desde={d.ultima_conexion} cargando={seriesCargando} onPress={() => ver('AIRE')} />
+            </View>
+            <BarrasTemp serie={sT?.puntos ?? []} ultima={sT?.ultima} dispositivo={d.num} cargando={seriesCargando} onPress={() => ver('TEMP')} />
+          </>
+        )}
+      </Pantalla>
+      <HojaRenombrar
+        visible={renombrando && Boolean(d)}
+        nombre={nombreBorrador}
+        alCambiarNombre={(texto) => {
+          setErrorNombre('')
+          setNombreBorrador(texto)
+        }}
+        error={errorNombre}
+        guardando={guardandoNombre}
+        onCerrar={() => {
+          if (!guardandoNombre) setRenombrando(false)
+        }}
+        onGuardar={guardarNombre}
+      />
+    </>
   )
 }
 
 const s = StyleSheet.create({
   fila12: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   fila6: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  // Los títulos que abren otra pantalla conservan su renglón pero con 44 px de área táctil.
+  toque: { minHeight: 44, justifyContent: 'center', marginVertical: -14 },
+  toqueTitulo: { minHeight: 44, justifyContent: 'center' },
   entre: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 },
   gigante: { letterSpacing: -4.6, includeFontPadding: false },
   dos: { flexDirection: 'row', gap: 12 },

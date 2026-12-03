@@ -139,13 +139,14 @@ export function SesionProvider({ children }) {
       organizacion,
       login,
       logout,
+      cerrarLocal: olvidar,
       tema,
       temaAplicado,
       setTema,
       segundoFactorPendiente,
       marcarSegundoFactor,
     }),
-    [usuario, actualizarUsuario, organizacion, login, logout, tema, temaAplicado, setTema, segundoFactorPendiente, marcarSegundoFactor],
+    [usuario, actualizarUsuario, organizacion, login, logout, olvidar, tema, temaAplicado, setTema, segundoFactorPendiente, marcarSegundoFactor],
   )
   return <SesionContext.Provider value={valor}>{children}</SesionContext.Provider>
 }

@@ -33,15 +33,23 @@ const CAMPOS_ADMIN = [
 // Alta o edición de los datos de una organización.
 function EditarOrganizacion({ org, cerrar, guardada }) {
   const [f, setF] = useState(() => Object.fromEntries(CAMPOS.map(([k]) => [k, org?.[k] ?? ''])))
-  const [error, setError] = useState(null)
+  const [errores, setErrores] = useState({})
   const [enviando, setEnviando] = useState(false)
   const enviar = async () => {
     setEnviando(true)
-    setError(null)
+    setErrores({})
     try {
       guardada(await (org ? organizacionesApi.actualizar(org.num, f) : organizacionesApi.crear(f)))
-    } catch {
-      setError('No se pudo guardar. Revisa los datos e intenta de nuevo.')
+    } catch (err) {
+      // La API explica qué campo falla; se muestra debajo de ese campo, no bajo el nombre.
+      const datos = err?.datos ?? {}
+      const campos = {}
+      for (const [clave, valor] of Object.entries(datos)) {
+        const texto = (Array.isArray(valor) ? valor : [valor]).filter(Boolean).join(' ')
+        if (!texto) continue
+        campos[clave === 'detail' || clave === 'non_field_errors' ? 'general' : clave] = texto
+      }
+      setErrores(Object.keys(campos).length ? campos : { general: 'No se pudo guardar. Revisa los datos e intenta de nuevo.' })
       setEnviando(false)
     }
   }
@@ -57,10 +65,15 @@ function EditarOrganizacion({ org, cerrar, guardada }) {
         </Button>
       }
     >
-      <Input label="Nombre de la empresa" icon="building-2" value={f.nombre} onChange={(e) => setF({ ...f, nombre: e.target.value })} error={error ?? undefined} />
+      {errores.general && (
+        <span className="ui-aviso ui-aviso--danger" role="alert">
+          {errores.general}
+        </span>
+      )}
+      <Input label="Nombre de la empresa" icon="building-2" value={f.nombre} onChange={(e) => setF({ ...f, nombre: e.target.value })} error={errores.nombre} />
       <div className="ui-grid-2">
         {CAMPOS.slice(1).map(([k, label]) => (
-          <Input key={k} label={label} value={f[k]} onChange={(e) => setF({ ...f, [k]: e.target.value })} />
+          <Input key={k} label={label} value={f[k]} onChange={(e) => setF({ ...f, [k]: e.target.value })} error={errores[k]} />
         ))}
       </div>
     </Modal>

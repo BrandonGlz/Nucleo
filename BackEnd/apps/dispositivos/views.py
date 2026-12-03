@@ -2,11 +2,12 @@ from rest_framework import viewsets
 from rest_framework.decorators import action
 from rest_framework.response import Response
 
+from apps.dispositivos.models import Sensor
 from apps.dispositivos.serializers import DispositivoSerializer, SensorSerializer
 from apps.dispositivos.services import publicar_configuracion_al_confirmar
 from apps.integraciones.autenticacion import con_token_api
 from apps.mediciones import consultas
-from apps.mediciones.serializers import UltimaLecturaSerializer
+from apps.mediciones.serializers import UltimaLecturaAlcanceSerializer, UltimaLecturaSerializer
 from apps.tiempo_real import eventos
 from common import roles
 from common.permissions import PermisoPorRol
@@ -60,6 +61,37 @@ class DispositivoViewSet(viewsets.ModelViewSet):
         lecturas = consultas.ultimas_por_variable(sensores)
         contexto = {"sensores": sensores, "unidades": consultas.unidades()}
         return Response(UltimaLecturaSerializer(lecturas, many=True, context=contexto).data)
+
+    @action(detail=False, methods=["get"], url_path="ultimas-lecturas")
+    def ultimas_lecturas_alcance(self, request):
+        """Última lectura de cada variable de todos los equipos del alcance, en una consulta.
+
+        La web y la app la usan para el Panel y Dispositivos: antes se pedía un equipo a la vez.
+        ``?dispositivo=`` limita a uno; un equipo ajeno al alcance devuelve una lista vacía, como
+        los demás filtros de listado.
+        """
+        consulta = self.get_queryset()
+        dispositivo = request.query_params.get("dispositivo")
+        if dispositivo:
+            if not dispositivo.isdigit():
+                return Response([])
+            consulta = consulta.filter(pk=int(dispositivo))
+        filas = list(
+            Sensor.objects.filter(dispositivo__in=consulta).values_list(
+                "num", "modelo", "dispositivo_id"
+            )
+        )
+        sensores = {num: modelo for num, modelo, _ in filas}
+        dispositivos = {num: dispositivo for num, _, dispositivo in filas}
+        lecturas = consultas.ultimas_por_sensor(sensores)
+        contexto = {
+            "sensores": sensores,
+            "dispositivos": dispositivos,
+            "unidades": consultas.unidades(),
+        }
+        return Response(
+            UltimaLecturaAlcanceSerializer(lecturas, many=True, context=contexto).data
+        )
 
 
 class SensorViewSet(viewsets.ModelViewSet):

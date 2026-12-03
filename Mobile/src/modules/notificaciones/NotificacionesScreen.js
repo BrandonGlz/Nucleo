@@ -12,25 +12,22 @@ import { puedeUsarAgente, tituloAlerta, valorAlerta } from '../../utils/converti
 import { diaRelativo, haceCuanto } from '../../utils/formato'
 import { colors } from '../../theme'
 
-const DEL_TIPO = {
-  nueva: (a) => ({
-    icono: a.nivel === 'PELIGRO' ? 'octagon-alert' : 'triangle-alert',
-    tono: a.nivel === 'PELIGRO' ? 'danger' : 'warning',
-    titulo: tituloAlerta(a),
-    texto: `${a.dispositivo_nombre} marcó ${valorAlerta(a)}`,
-  }),
-  atendida: (a) => ({ icono: 'circle-check', tono: 'success', titulo: 'Alerta atendida', texto: `${tituloAlerta(a)} · ${a.dispositivo_nombre}` }),
-  descartada: (a) => ({ icono: 'circle-x', tono: 'offline', titulo: 'Alerta descartada', texto: `${tituloAlerta(a)} · ${a.dispositivo_nombre}` }),
-}
+const vistaAlerta = (a) => ({
+  icono: a.nivel === 'PELIGRO' ? 'octagon-alert' : 'triangle-alert',
+  tono: a.nivel === 'PELIGRO' ? 'danger' : 'warning',
+  titulo: tituloAlerta(a),
+  texto: `${a.dispositivo_nombre} marcó ${valorAlerta(a)}`,
+})
 // Avisos del sistema: ícono por tipo y color por nivel (como en la web).
 const ICONO_AVISO = { DISPOSITIVO: 'cpu', USUARIO: 'user', REPORTE: 'file-text', NICO: 'sparkles' }
 const TONO_NIVEL = { PELIGRO: 'danger', ADVERTENCIA: 'warning', INFO: 'success' }
 const vistaAviso = (v) => ({ icono: ICONO_AVISO[v.tipo] ?? 'info', tono: TONO_NIVEL[v.nivel] ?? 'neutral', titulo: v.titulo, texto: v.detalle })
-const vista = (x) => (x.aviso ? vistaAviso(x.aviso) : DEL_TIPO[x.tipo](x.alerta))
+const vista = (x) => (x.aviso ? vistaAviso(x.aviso) : vistaAlerta(x.alerta))
 const grupo = (iso) => diaRelativo(iso)
 
-// Centro de avisos (campana del Panel), como las notificaciones de la web: alertas nuevas y cambios
-// de estado de las alertas a la vista, más los avisos de dispositivos, usuarios, reportes y Nico AI.
+// Centro de avisos (campana del Panel), como las notificaciones de la web: una por cada alerta
+// notificada (el ADMIN ve todas las de su organización) y los avisos de dispositivos, usuarios,
+// reportes y Nico AI. El no leído se cuenta igual que en la web.
 // Tocar uno lo marca como leído y abre lo equivalente en la app: la alerta, el dispositivo en el
 // Panel, Nico AI, Reportes (con el reporte del aviso resaltado) o Mi perfil (avisos de usuario).
 export function NotificacionesScreen({ navigation }) {
@@ -84,7 +81,7 @@ export function NotificacionesScreen({ navigation }) {
           {sinLeer ? `${sinLeer} sin leer` : 'Todo leído'}
         </T>
         {sinLeer > 0 && (
-          <Pressable onPress={marcarTodo} hitSlop={8} accessibilityRole="button">
+          <Pressable onPress={marcarTodo} hitSlop={8} accessibilityRole="button" style={{ paddingVertical: 14, justifyContent: 'center' }}>
             <T peso={600} size={13} color={colors.dark.accent}>
               Marcar todas como leídas
             </T>

@@ -41,7 +41,7 @@ function Deco({ tipo }) {
 // `compacta` reduce los márgenes para que la pantalla quepa sin desplazarse.
 // Área segura: la zona empieza bajo la barra de estado, el notch o la Dynamic Island (inset.top) y
 // la hoja deja libre la barra de navegación o el indicador de inicio (inset.bottom).
-export function Pantalla({ zona, deco = 'anillos', pestanas = true, compacta, recargando, onRecargar, children }) {
+export function Pantalla({ zona, deco = 'anillos', pestanas = true, compacta, recargando, onRecargar, scrollRef, children }) {
   const { c } = useTema()
   const inset = useSafeAreaInsets()
   // Solo la primera vez que se abre una pestaña su contenido entra (corto, en el hilo nativo); al volver
@@ -74,6 +74,7 @@ export function Pantalla({ zona, deco = 'anillos', pestanas = true, compacta, re
     <View style={{ flex: 1, backgroundColor: marca.tinta }}>
       <StatusBar style="light" />
       <ScrollView
+        ref={scrollRef}
         style={{ flex: 1 }}
         contentContainerStyle={{ flexGrow: 1 }}
         showsVerticalScrollIndicator={false}

@@ -85,6 +85,8 @@ Datos simulados:
 - `EXPO_PUBLIC_MOCK_ESTADO` en `Mobile/.env` fuerza un estado para revisar el diseño:
   `cargando`, `vacio` (sin alertas), `error` o `sinConexion` (el dispositivo deja de
   reportar). Vacío, la app funciona normal.
+- `EXPO_PUBLIC_MOCK_CERRAR_SESION=error` en `Mobile/.env` hace fallar solo el cierre de una
+  sesión (la lista carga normal) para revisar el error dentro de la hoja de Sesiones.
 
 Los íconos salen únicamente de [Lucide](https://lucide.dev/icons/), con
 `<Icon name="bell" />` de `src/components/ui`. La tipografía es Plus Jakarta Sans.

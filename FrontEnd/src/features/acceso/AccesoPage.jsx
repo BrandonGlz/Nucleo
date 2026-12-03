@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { Avatar, Button, Icon, Input, Logo } from '../../design-system/componentes/index.js'
 import { NicoAsoma } from './NicoAsoma'
@@ -58,6 +58,21 @@ export function AccesoPage() {
   // Segundo paso: la cuenta tiene la verificación en dos pasos y falta el código.
   const [pideCodigo, setPideCodigo] = useState(false)
   const [codigo, setCodigo] = useState('')
+  const [aviso] = useState(() => {
+    try {
+      return sessionStorage.getItem('nucleo.aviso_acceso') || location.state?.aviso
+    } catch {
+      return location.state?.aviso
+    }
+  })
+  useEffect(() => {
+    if (!aviso) return
+    try {
+      sessionStorage.removeItem('nucleo.aviso_acceso')
+    } catch {
+      // Sin almacenamiento el aviso dura hasta cambiar de pantalla.
+    }
+  }, [aviso])
 
   const entrar = async (c, p, cod) => {
     setError(undefined)
@@ -72,12 +87,14 @@ export function AccesoPage() {
       } else if (err.status === 429) {
         setError('Demasiados intentos. Espera un minuto e intenta de nuevo.')
       } else {
+        // La API explica el caso (credenciales o cuenta no activa); no se recorta.
         setError(
-          err.status === 400 || err.status === 401
-            ? 'Correo o contraseña incorrectos. Revisa e intenta de nuevo.'
-            : err.status === 403
-              ? 'Tu cuenta está inactiva. Pide al administrador que la active.'
-              : 'No pudimos conectar con Núcleo. Intenta de nuevo en unos minutos.',
+          err.datos?.detail ||
+            (err.status === 400 || err.status === 401
+              ? 'Correo o contraseña incorrectos. Revisa e intenta de nuevo.'
+              : err.status === 403
+                ? 'Tu cuenta está inactiva. Pide al administrador que la active.'
+                : 'No pudimos conectar con Núcleo. Intenta de nuevo en unos minutos.'),
         )
       }
       setEnviando(false)
@@ -136,6 +153,11 @@ export function AccesoPage() {
                 : 'Entra con la cuenta que te dio el administrador de tu organización.'}
             </p>
           </div>
+          {aviso && (
+            <span className="ui-aviso ui-aviso--success" role="status">
+              {aviso}
+            </span>
+          )}
           {pideCodigo && (
             <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
               <Input

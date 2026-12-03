@@ -88,7 +88,9 @@ con la forma del contrato (listas paginadas, campos del modelo relacional, fecha
 ISO 8601, unidades `°C`, `%HR` y `ppm`). La sesión simulada es siempre la del operador
 (`OPER`) Luis Ortega, con Núcleo T-01 asignado; `error@nucleo.mx` devuelve el error de
 credenciales. `EXPO_PUBLIC_MOCK_ESTADO` fuerza `cargando`, `vacio`, `error` o
-`sinConexion`. Al poner la bandera en `false` las pantallas llaman a la API sin cambios.
+`sinConexion`; `EXPO_PUBLIC_MOCK_CERRAR_SESION=error` hace fallar solo el cierre de una
+sesión (la lista carga normal) para revisar el error dentro de la hoja de Sesiones. Al
+poner la bandera en `false` las pantallas llaman a la API sin cambios.
 
 ## Comunicación con el backend
 

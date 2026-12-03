@@ -9,11 +9,10 @@ import { useSesion } from '../../context/SesionContext'
 import { useDatos } from '../../hooks/useDatos'
 import { CONSULTA_MOVIL } from '../../hooks/useMenuMovil'
 import * as alertasApi from '../../services/alertas'
-import * as usuariosApi from '../../services/usuarios'
 import * as seguridad from '../../services/seguridad'
 import { ALERTAS_EXPORTAR } from '../../api'
 import {
-  ESTADO_ALERTA, limiteAlerta, NIVEL_ALERTA, nombreCorto, pagina, puedeEditar, tituloAlerta, valorAlerta, VARIABLE,
+  ESTADO_ALERTA, limiteAlerta, NIVEL_ALERTA, pagina, puedeEditar, tituloAlerta, valorAlerta, VARIABLE,
 } from '../../utils/convertir'
 import { esHoy, fechaCorta, hora, horaSeg } from '../../utils/formato'
 import { aviso } from '../../components/confirmacion'
@@ -25,17 +24,9 @@ const PESTANAS = [
   ['todas', 'Todas', 'list'],
 ]
 
-async function cargar(rol) {
+async function cargar() {
   const alertas = pagina(await alertasApi.lista())
-  let usuarios = []
-  if (puedeEditar(rol)) {
-    try {
-      usuarios = pagina(await usuariosApi.lista())
-    } catch {
-      usuarios = []
-    }
-  }
-  return { alertas: alertas.sort((a, b) => (a.fecha_hora < b.fecha_hora ? 1 : -1)), usuarios }
+  return { alertas: alertas.sort((a, b) => (a.fecha_hora < b.fecha_hora ? 1 : -1)) }
 }
 
 // Nota obligatoria al resolver (mismo mínimo y máximo que la API).
@@ -56,11 +47,8 @@ const RESOLVER = {
   },
 }
 
-// Nombre de quien la resolvió: de la lista de usuarios o, si no se puede listar, el de la API.
-const quienResolvio = (a, usuarios) => {
-  const u = usuarios.find((x) => x.num === a.atendida_por)
-  return u ? nombreCorto(u) : a.atendida_por_nombre || null
-}
+// La API ya manda el nombre de quien la resolvió; no hace falta pedir /usuarios/.
+const quienResolvio = (a) => a.atendida_por_nombre || null
 
 // Mensaje del backend al resolver (400 con {observaciones: [...]} o {detail}).
 function mensajeError(e) {
@@ -70,7 +58,7 @@ function mensajeError(e) {
   return primero(d?.observaciones) || primero(d?.detail) || 'No se pudo guardar. Intenta de nuevo.'
 }
 
-function Detalle({ a, usuarios, editable, alResolver }) {
+function Detalle({ a, editable, alResolver }) {
   const [accion, setAccion] = useState(null)
   const [nota, setNota] = useState('')
   const [tocada, setTocada] = useState(false)
@@ -78,7 +66,7 @@ function Detalle({ a, usuarios, editable, alResolver }) {
   const [error, setError] = useState(null)
   const n = NIVEL_ALERTA[a.nivel]
   const est = ESTADO_ALERTA[a.estado]
-  const quien = quienResolvio(a, usuarios)
+  const quien = quienResolvio(a)
   const descartada = a.estado === 'DESCARTADA'
   const linea = [
     { level: n.level, title: 'Creada', meta: `Lectura de ${valorAlerta(a)} a las ${horaSeg(a.lectura_fecha_hora)}`, time: hora(a.fecha_hora) },
@@ -300,7 +288,7 @@ function EsqueletoAlertas() {
 export function AlertasPage() {
   const { rol, organizacion } = useSesion()
   const avisos = useAvisos()
-  const { estado, datos, reintentar, actualizar } = useDatos(() => cargar(rol), [rol])
+  const { estado, datos, reintentar, actualizar } = useDatos(() => cargar(), [rol])
   const [pestana, setPestana] = useState('PENDIENTE')
   const [elegida, setElegida] = useState(null)
   const detalle = useRef(null)
@@ -412,7 +400,7 @@ export function AlertasPage() {
               {filas.map((a) => {
                 const n = NIVEL_ALERTA[a.nivel]
                 const est = ESTADO_ALERTA[a.estado]
-                const quien = quienResolvio(a, datos.usuarios)
+                const quien = quienResolvio(a)
                 return (
                   <button
                     key={a.num}
@@ -470,7 +458,7 @@ export function AlertasPage() {
           </Card>
           <Card className={`nc-grow ui-detalle-alerta${seleccion ? '' : ' is-vacio'}`} ref={detalle}>
             {seleccion ? (
-              <Detalle key={seleccion.num} a={seleccion} usuarios={datos.usuarios} editable={puedeEditar(rol)} alResolver={alResolver} />
+              <Detalle key={seleccion.num} a={seleccion} editable={puedeEditar(rol)} alResolver={alResolver} />
             ) : (
               <div className="ui-centro">
                 <ActivityFeed items={[]} />

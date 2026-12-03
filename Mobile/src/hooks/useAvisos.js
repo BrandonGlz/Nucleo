@@ -1,94 +1,111 @@
 import AsyncStorage from '@react-native-async-storage/async-storage'
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
+import { useSesion } from '../context/SesionContext'
+import * as alertasApi from '../services/alertas'
 import * as avisosApi from '../services/avisos'
-import { avisosActuales, cambiarAvisos, escucharAvisos, recargarAvisos } from '../services/avisosEnVivo'
+import {
+  avisosActuales,
+  cambiarAvisos,
+  cambiarConteo,
+  cargarNotifs,
+  conteoActual,
+  escucharAvisos,
+  estadoAvisos,
+  recargarAvisos,
+  recargarConteo,
+} from '../services/avisosEnVivo'
 import { useOperador } from './useOperador'
 
-// Centro de avisos de la app (campana del Panel), como la campana de la web:
-// - Alertas: cada alerta nueva y cada cambio de estado (atendida o descartada) de las alertas a la
-//   vista. Lo leído se guarda en el teléfono: la fecha de la última vez que se marcó todo (lo
-//   posterior cuenta como «sin leer») y las que se abrieron una por una.
-// - Avisos del sistema (GET /avisos/): dispositivos, usuarios, reportes y Nico AI. Traen `leido`
-//   de la API y viven en services/avisosEnVivo (los nuevos llegan por el canal en vivo).
-const CLAVE = 'nucleo.avisosVistos'
-const CLAVE_LEIDOS = 'nucleo.avisosLeidos'
-const MAX_LEIDOS = 300
-let vistos = null
-let leidos = new Set()
-const oyentes = new Set()
-const avisar = () => oyentes.forEach((f) => f({ vistos, leidos }))
-AsyncStorage.multiGet([CLAVE, CLAVE_LEIDOS])
-  .then(([[, v], [, l]]) => {
-    // La primera vez solo cuenta lo que llegue desde ahora (no todo el historial como «sin leer»).
-    vistos = v ?? new Date(Date.now() - 24 * 3600 * 1000).toISOString()
-    if (!v) AsyncStorage.setItem(CLAVE, vistos).catch(() => {})
-    try {
-      leidos = new Set(JSON.parse(l) || [])
-    } catch {
-      leidos = new Set()
-    }
-    avisar()
-  })
-  .catch(() => {})
-
-export function avisosDe(alertas = []) {
-  const lista = []
-  for (const a of alertas) {
-    lista.push({ id: `n-${a.num}`, tipo: 'nueva', fecha: a.fecha_hora, alerta: a })
-    if (a.estado !== 'PENDIENTE' && a.fecha_atencion) {
-      lista.push({ id: `e-${a.num}`, tipo: a.estado === 'ATENDIDA' ? 'atendida' : 'descartada', fecha: a.fecha_atencion, alerta: a })
-    }
-  }
-  return lista.sort((x, y) => (x.fecha < y.fecha ? 1 : -1)).slice(0, 60)
-}
-
-const guardarLeidos = () => {
-  if (leidos.size > MAX_LEIDOS) leidos = new Set([...leidos].slice(-MAX_LEIDOS))
-  AsyncStorage.setItem(CLAVE_LEIDOS, JSON.stringify([...leidos])).catch(() => {})
-}
+// Centro de avisos de la app (campana del Panel), con las mismas reglas que la web:
+// - Alertas: ADMIN ve todas las alertas de su organización; los demás, sus notificaciones de
+//   `/notificaciones/` (las que la API creó para su cuenta). Se cruzan con las alertas visibles.
+// - Avisos del sistema y su conteo viven en services/avisosEnVivo, compartidos por Panel y
+//   Notificaciones: marcar uno o todos se refleja en las dos pantallas al instante.
+// Lo leído de una alerta viene de la API (`leida`, por persona); ya no se guarda en el teléfono.
+// Se borran las claves de la versión anterior para no dejar datos viejos.
+const SIN_FILAS = []
+AsyncStorage.multiRemove(['nucleo.avisosVistos', 'nucleo.avisosLeidos']).catch(() => {})
 
 export function useAvisos() {
-  const { datos } = useOperador()
-  const [estado, setEstado] = useState({ vistos, leidos })
-  const [avisos, setAvisos] = useState(avisosActuales)
-  useEffect(() => {
-    oyentes.add(setEstado)
-    const dejar = escucharAvisos(setAvisos)
-    recargarAvisos()
-    return () => {
-      oyentes.delete(setEstado)
-      dejar()
-    }
-  }, [])
-  const deAlertas = avisosDe(datos?.alertas).map((x) => ({
-    ...x,
-    nuevo: !!estado.vistos && x.fecha > estado.vistos && !estado.leidos.has(x.id),
-  }))
-  const deSistema = avisos.map((v) => ({ id: `v-${v.num}`, tipo: 'aviso', fecha: v.fecha_hora, aviso: v, nuevo: !v.leido }))
-  const lista = [...deAlertas, ...deSistema].sort((x, y) => (x.fecha < y.fecha ? 1 : -1))
+  const { usuario } = useSesion()
+  const { datos, refrescar } = useOperador()
+  const [compartido, setCompartido] = useState(estadoAvisos)
+  const admin = usuario?.rol === 'ADMIN'
+  const alertas = datos?.alertas
+  const filasNotifs = compartido.notifs.usuario === usuario?.num ? compartido.notifs.filas : SIN_FILAS
+  const avisosSinLeer = compartido.conteo
+  // Solo cambia cuando aparece o desaparece una alerta; el sondeo de 30 s no repite la notificación.
+  const firmaAlertas = (alertas ?? []).map((a) => a.num).join(',')
 
-  // Se marca de inmediato en pantalla; si la API falla, la siguiente consulta lo corrige.
+  useEffect(() => {
+    const dejar = escucharAvisos(setCompartido)
+    recargarAvisos()
+    return dejar
+  }, [])
+
+  // El ADMIN no pide `/notificaciones/`; los demás la piden una vez por cuenta y conjunto de alertas.
+  useEffect(() => {
+    // Sin la lista de alertas todavía no se puede cruzar la notificación; se pide una sola vez
+    // cuando llega y se reutiliza mientras la firma no cambie.
+    if (!alertas) return
+    cargarNotifs(usuario?.num, Boolean(usuario?.organizacion), admin, firmaAlertas)
+  }, [alertas, usuario?.organizacion, usuario?.num, admin, firmaAlertas])
+
+  const deAlertas = useMemo(() => {
+    const visibles = alertas ?? []
+    const porNum = new Map(visibles.map((a) => [a.num, a]))
+    // La API ya dice si esa persona la leyó; el orden de la notificación solo pone la fecha.
+    const origen = admin
+      ? visibles.map((a) => ({ id: `a-${a.num}`, alerta: a.num, fecha: a.fecha_hora }))
+      : filasNotifs.map((n) => ({ id: `n-${n.num}`, alerta: n.alerta, fecha: n.fecha_envio }))
+    return origen
+      .map((n) => {
+        const a = porNum.get(n.alerta)
+        if (!a) return null
+        return {
+          id: n.id,
+          tipo: 'ALERTA',
+          fecha: n.fecha,
+          alerta: a,
+          nuevo: !a.leida,
+        }
+      })
+      .filter(Boolean)
+  }, [alertas, filasNotifs, admin])
+
+  const deSistema = compartido.avisos.map((v) => ({
+    id: `v-${v.num}`,
+    tipo: 'aviso',
+    fecha: v.fecha_hora,
+    aviso: v,
+    nuevo: !v.leido,
+  }))
+  const lista = [...deAlertas, ...deSistema].sort((x, y) => (x.fecha < y.fecha ? 1 : -1))
+  const sinLeer = deAlertas.filter((x) => x.nuevo).length + avisosSinLeer
+
+  // Los avisos se marcan de inmediato; las alertas se marcan en la API y se refresca el dato.
   const marcarLeido = (x) => {
     if (!x?.nuevo) return
     if (x.aviso) {
       cambiarAvisos(avisosActuales().map((v) => (v.num === x.aviso.num ? { ...v, leido: true } : v)))
-      avisosApi.marcarLeidos([x.aviso.num]).catch(() => {})
+      cambiarConteo(conteoActual() - 1)
+      avisosApi
+        .marcarLeidos([x.aviso.num])
+        .then(recargarConteo)
+        .catch(recargarConteo)
     } else {
-      leidos = new Set(leidos).add(x.id)
-      guardarLeidos()
-      avisar()
+      alertasApi.marcarLeidas([x.alerta.num]).then(refrescar).catch(() => {})
     }
   }
+
   const marcarTodo = () => {
-    vistos = new Date().toISOString()
-    AsyncStorage.setItem(CLAVE, vistos).catch(() => {})
-    leidos = new Set()
-    guardarLeidos()
     if (avisosActuales().some((v) => !v.leido)) {
       cambiarAvisos(avisosActuales().map((v) => ({ ...v, leido: true })))
-      avisosApi.marcarLeidos().catch(() => {})
+      avisosApi.marcarLeidos().catch(recargarConteo)
     }
-    avisar()
+    cambiarConteo(0)
+    alertasApi.marcarLeidas().then(refrescar).catch(() => {})
   }
-  return { avisos: lista, sinLeer: lista.filter((x) => x.nuevo).length, marcarLeido, marcarTodo }
+
+  return { avisos: lista, sinLeer, marcarLeido, marcarTodo }
 }

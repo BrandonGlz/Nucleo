@@ -16,6 +16,7 @@ from django.utils import timezone
 from apps.alertas.models import Alerta
 from apps.dispositivos.models import Dispositivo, Sensor
 from apps.mediciones.models import Lectura
+from apps.organizaciones.models import Area
 from apps.reportes import agente, aprendizaje, carga, formatos, herramientas, ia, puente, servicios
 from apps.reportes.models import (
     EnvioReporte,
@@ -352,6 +353,77 @@ class ReporteTests(PruebaBase):
 
     def test_el_operador_no_accede_a_reportes(self):
         self.assertEqual(cliente_de(self.e.operador).get("/api/v1/reportes/").status_code, 403)
+
+    def test_la_busqueda_encuentra_por_formato_area_y_folio(self):
+        cliente = cliente_de(self.e.admin)
+        general = cliente.post("/api/v1/reportes/", self.solicitud, format="json")
+        self.assertEqual(general.status_code, 201, general.content)
+        del_area = cliente.post(
+            "/api/v1/reportes/",
+            {**self.solicitud, "area": self.e.area.pk},
+            format="json",
+        )
+        self.assertEqual(del_area.status_code, 201, del_area.content)
+        varias = cliente.post(
+            "/api/v1/reportes/",
+            {**self.solicitud, "areas": [self.e.area.pk, self.e.otra_area.pk]},
+            format="json",
+        )
+        self.assertEqual(varias.status_code, 201, varias.content)
+        ajena = cliente.post(
+            "/api/v1/reportes/",
+            {**self.solicitud, "area": self.e.otra_area.pk},
+            format="json",
+        )
+        self.assertEqual(ajena.status_code, 201, ajena.content)
+        almacen = Area.objects.create(
+            organizacion=self.e.organizacion, nombre="Almacén"
+        )
+        del_almacen = cliente.post(
+            "/api/v1/reportes/",
+            {**self.solicitud, "area": almacen.pk},
+            format="json",
+        )
+        self.assertEqual(del_almacen.status_code, 201, del_almacen.content)
+        # `cifras.titulo` legado también se busca sin acentos: se extrae del JSON antes de
+        # aplicar `unaccent` (si no, Django lo leería como la clave «unaccent»).
+        reporte_area = Reporte.objects.get(num=del_area.json()["num"])
+        reporte_area.cifras = {**reporte_area.cifras, "titulo": "Resumen de gestión"}
+        reporte_area.save(update_fields=["cifras"])
+        datos = del_area.json()
+        formato = datos["formato_nombre"] or "Operativo detallado"
+        folio = datos["num"]
+
+        def buscar(texto, usuario=None):
+            respuesta = cliente_de(usuario or self.e.admin).get(
+                "/api/v1/reportes/", {"q": texto}
+            )
+            self.assertEqual(respuesta.status_code, 200, respuesta.content)
+            return {item["num"] for item in respuesta.json()["results"]}
+
+        self.assertIn(folio, buscar(formato))
+        self.assertIn(folio, buscar(self.e.area.nombre))
+        self.assertNotIn(general.json()["num"], buscar(self.e.area.nombre))
+        self.assertIn(folio, buscar(str(folio)))
+        self.assertIn(folio, buscar(f"R-{folio:04d}"))
+        self.assertIn(folio, buscar("area a"))
+        self.assertIn(folio, buscar("ÁREA A"))
+        self.assertIn(folio, buscar("gestion"))
+        self.assertIn(folio, buscar("GESTIÓN"))
+        self.assertIn(del_almacen.json()["num"], buscar("almacen"))
+        self.assertIn(del_almacen.json()["num"], buscar("Almacén"))
+        self.assertEqual(buscar("zzzz"), set())
+        # El rótulo «Toda la organización» (con o sin acento/mayúsculas) encuentra los
+        # reportes sin área; un SUPER no ve el área ajena ni sus reportes.
+        for texto in ("Toda la organización", "organizacion", "TODA LA ORGANIZACIÓN"):
+            self.assertIn(general.json()["num"], buscar(texto))
+            self.assertIn(varias.json()["num"], buscar(texto))
+        self.assertNotIn(ajena.json()["num"], buscar(self.e.otra_area.nombre, self.e.supervisor))
+        self.assertIn(ajena.json()["num"], buscar(self.e.otra_area.nombre, self.e.admin))
+        # El reporte de varias áreas (sin área única) también se rotula «Toda la organización»
+        # y el SUPER lo ve si una de sus áreas está incluida.
+        self.assertIn(varias.json()["num"], buscar("Toda la organización", self.e.supervisor))
+        self.assertNotIn(ajena.json()["num"], buscar("Toda la organización", self.e.supervisor))
 
     def test_periodo_invalido(self):
         invalido = {

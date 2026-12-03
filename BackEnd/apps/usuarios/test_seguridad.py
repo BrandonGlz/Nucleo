@@ -5,8 +5,9 @@ from django.db import connection
 from rest_framework.test import APIClient
 
 from apps.auditoria.models import RegistroAuditoria
-from apps.usuarios.models import SegundoFactor, Usuario
+from apps.usuarios.models import SegundoFactor, Sesion, TelefonoPush, Usuario
 from common import roles, totp
+from common.autenticacion import crear_sesion
 from common.testing import CLAVE, Escenario, PruebaBase, ajustar_politica, cliente_de
 
 
@@ -157,6 +158,27 @@ class RecuperarPasswordTests(PruebaBase):
         self.assertEqual(r.status_code, 400)
         self.assertIn("password_nueva", r.data)
 
+    def test_restablecer_cierra_sesiones_y_telefonos(self):
+        _, clave = crear_sesion(self.e.analista)
+        TelefonoPush.objects.create(
+            usuario=self.e.analista,
+            token_expo="ExponentPushToken[recuperar]",
+            plataforma="ANDROID",
+        )
+        self.pedir(self.e.analista.correo)
+        uid, token = self.enlace()
+        r = self.cliente.post(
+            "/api/v1/auth/restablecer/",
+            {"uid": uid, "token": token, "password_nueva": "Otra-Clave-Segura-77"},
+            format="json",
+        )
+        self.assertEqual(r.status_code, 204, r.content)
+        self.assertFalse(Sesion.objects.filter(usuario=self.e.analista).exists())
+        self.assertFalse(self.e.analista.telefonos_push.exists())
+        viejo = APIClient()
+        viejo.credentials(HTTP_AUTHORIZATION=f"Token {clave}")
+        self.assertEqual(viejo.get("/api/v1/auth/yo/").status_code, 401)
+
 
 class TelefonoCifradoTests(PruebaBase):
     def test_el_telefono_se_guarda_cifrado_y_se_lee_en_claro(self):
@@ -242,6 +264,34 @@ class SesionWebCookieTests(PruebaBase):
         self.assertEqual(r.cookies["nucleo_sesion"].value, "")
         self.cliente.cookies["nucleo_sesion"] = r.cookies["nucleo_sesion"].value
         self.assertEqual(self.cliente.get("/api/v1/auth/yo/").status_code, 401)
+
+    def test_desactivar_o_bloquear_invalida_la_cookie_web(self):
+        for estado in (roles.USUARIO_INACTIVO, roles.USUARIO_BLOQUEADO):
+            self.e.operador.estado_usuario_id = roles.USUARIO_ACTIVO
+            self.e.operador.save(update_fields=["estado_usuario"])
+            operador = APIClient()
+            r = operador.post(
+                "/api/v1/auth/login/",
+                {"correo": self.e.operador.correo, "password": CLAVE},
+                format="json",
+                **self.WEB,
+            )
+            self.assertEqual(r.status_code, 200, r.content)
+            admin = cliente_de(self.e.admin)
+            r = admin.patch(
+                f"/api/v1/usuarios/{self.e.operador.pk}/",
+                {"estado_usuario": estado},
+                format="json",
+            )
+            self.assertEqual(r.status_code, 200, r.content)
+            self.assertEqual(operador.get("/api/v1/auth/yo/").status_code, 401)
+            admin.patch(
+                f"/api/v1/usuarios/{self.e.operador.pk}/",
+                {"estado_usuario": roles.USUARIO_ACTIVO},
+                format="json",
+            )
+            # Reactivar no devuelve la vida a la cookie anterior: la sesión se borró.
+            self.assertEqual(operador.get("/api/v1/auth/yo/").status_code, 401)
 
 
 class MisSesionesTests(PruebaBase):

@@ -1,11 +1,13 @@
 import hmac
+import re
 import time
 from datetime import timedelta
 
 from django.conf import settings
 from django.core.exceptions import ValidationError as DjangoValidationError
 from django.db import transaction
-from django.db.models import Prefetch, Q
+from django.db.models import CharField, Prefetch, Q, Value
+from django.db.models.fields.json import KeyTextTransform
 from django.http import FileResponse, HttpResponse, StreamingHttpResponse
 from django.utils import timezone
 from django.utils.dateparse import parse_datetime
@@ -112,7 +114,28 @@ class ReporteViewSet(viewsets.ReadOnlyModelViewSet):
         parametros = self.request.query_params
         q = parametros.get("q", "").strip()
         if q:
-            consulta = consulta.filter(cifras__titulo__icontains=q)
+            # La lista no guarda un título en `cifras`: se busca por lo que la persona ve
+            # (formato, área y el rótulo «Toda la organización») y por el folio, con o sin
+            # el prefijo «R-». `cifras.titulo` se conserva por los reportes/pruebas que ya
+            # lo guardaban, aunque el título visible se calcula al vuelo.
+            consulta = consulta.annotate(
+                # `cifras__titulo__unaccent` se interpretaría como la clave «unaccent»
+                # dentro del JSON; se extrae el texto y se aplica el lookup a eso.
+                _titulo_cifras=KeyTextTransform("titulo", "cifras"),
+                _toda_organizacion=Value(
+                    "Toda la organización", output_field=CharField()
+                ),
+            )
+            filtro = (
+                Q(_titulo_cifras__unaccent__icontains=q)
+                | Q(formato_version__formato__nombre__unaccent__icontains=q)
+                | Q(area__nombre__unaccent__icontains=q)
+                | Q(area__isnull=True, _toda_organizacion__unaccent__icontains=q)
+            )
+            folio = re.fullmatch(r"(?i)\s*r?[- ]?0*(\d+)\s*", q)
+            if folio:
+                filtro |= Q(num=int(folio.group(1)))
+            consulta = consulta.filter(filtro)
         area = parametros.get("area", "").strip()
         if area:
             if not area.isdigit():

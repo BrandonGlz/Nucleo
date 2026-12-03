@@ -198,7 +198,7 @@ export function ConversacionesScreen({ visible, conversaciones, onCerrar, onNuev
 const s = StyleSheet.create({
   pantalla: { flex: 1 },
   cabeza: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, paddingBottom: 12, gap: 8 },
-  cerrar: { width: 38, height: 38, alignItems: 'center', justifyContent: 'center' },
+  cerrar: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   fila: { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 12, borderRadius: 16, borderWidth: 1 },
   entrada: { borderWidth: 1, borderRadius: 8, paddingHorizontal: 8, paddingVertical: 5, fontSize: 13 },
   fondo: { ...StyleSheet.absoluteFillObject, backgroundColor: 'rgba(0,0,0,0.5)' },

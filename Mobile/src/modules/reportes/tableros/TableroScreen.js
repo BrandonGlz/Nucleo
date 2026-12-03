@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { AppState, Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native'
+import { AppState, Modal, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native'
 import { useIsFocused } from '@react-navigation/native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { Cabecera } from '../../../components/Cabecera'
@@ -54,11 +54,14 @@ function useConsultaPagina({ tarjetas, filtros, cruzado }) {
 }
 
 function OrdenFilas({ tarjetas, datos, propiedades }) {
+  // En pantallas de 320–360 px dos KPIs lado a lado dejan el título en 60 px: van en una columna.
+  const { width } = useWindowDimensions()
+  const apilar = width < 390
   const ordenadas = [...tarjetas].sort((a, b) => a.y - b.y || a.x - b.x)
   const filas = []
   for (let i = 0; i < ordenadas.length; i += 1) {
     const actual = ordenadas[i]
-    if (actual.tipo === 'kpi' && actual.w <= 6) {
+    if (!apilar && actual.tipo === 'kpi' && actual.w <= 6) {
       const siguiente = ordenadas[i + 1]
       if (siguiente?.tipo === 'kpi' && siguiente.w <= 6) {
         filas.push([actual, siguiente])

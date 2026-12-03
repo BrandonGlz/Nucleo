@@ -5,6 +5,7 @@ import { StatusBar } from 'expo-status-bar'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import * as Clipboard from 'expo-clipboard'
 import { ReporteChat } from '../../components/ReporteChat'
+import { EstadoError } from '../../components/EstadoError'
 import { SelectorAlcance } from '../../components/SelectorAlcance'
 import { Aparece, Icon, T } from '../../components/ui'
 import { useAnimaciones, usePreferencias } from '../../context/PreferenciasContext'
@@ -49,7 +50,9 @@ const claveDeConversacion = (conv) =>
 export function AgenteScreen({ navigation }) {
   const { c } = useTema()
   const { usuario } = useSesion()
-  const { fontScale } = useWindowDimensions()
+  const { fontScale, width } = useWindowDimensions()
+  // En 320–360 px la cabecera no cabe con la etiqueta: «Conversaciones» queda en ícono + contador.
+  const angosto = width < 390
   const inset = useSafeAreaInsets()
   const hilo = useRef(null)
   const [elegido, setElegido] = useState(null)
@@ -98,7 +101,7 @@ export function AgenteScreen({ navigation }) {
   // Con el puente encendido, solo responde el agente cuyo ESP32 está conectado. El servidor
   // decide quién puede usarlo sin él (`disponibles`): el administrador, en modo de pruebas.
   const [puente, setPuente] = useState({ puente: false, activos: [], disponibles: [] })
-  const { datos: op, refrescar } = useOperador()
+  const { estado: estadoOp, datos: op, refrescar, reintentar } = useOperador()
   const dispositivos = op?.dispositivos ?? []
   const d = dispositivos.find((x) => x.num === elegido) ?? op?.dispositivo ?? dispositivos[0]
   const areaActual = areas.find((a) => a.num === areaElegida) ?? areas.find((a) => a.num === (usuario.area ?? d?.area)) ?? null
@@ -404,11 +407,11 @@ export function AgenteScreen({ navigation }) {
               <Image source={CARA_NICO} style={s.cara} accessibilityIgnoresInvertColors />
             </View>
             <View style={{ flex: 1, minWidth: (fontScale || 1) >= 1.3 ? 150 : 0 }}>
-              <T peso={700} size={22} lh={28} style={{ letterSpacing: -0.5 }}>
+              <T peso={700} size={22} lh={28} numberOfLines={1} style={{ letterSpacing: -0.5 }}>
                 Nico AI
               </T>
               <T size={12} color={marca.tenue} numberOfLines={2}>
-                {d ? `Responde con los datos de ${nombreAlcance}` : 'Cargando tu dispositivo…'}
+                {d ? `Responde con los datos de ${nombreAlcance}` : estadoOp === 'error' ? 'Sin datos del dispositivo' : 'Cargando tu dispositivo…'}
               </T>
             </View>
             <Pressable
@@ -419,7 +422,7 @@ export function AgenteScreen({ navigation }) {
               style={({ pressed }) => [s.convBoton, pressed && { opacity: 0.65 }]}
             >
               <Icon name="message-square" size={15} color={marca.verde} />
-              <T size={12} peso={700} color={marca.claro}>Conversaciones</T>
+              {!angosto && <T size={12} peso={700} color={marca.claro}>Conversaciones</T>}
               <View style={s.convContador}>
                 <T size={11} peso={800} color={marca.tinta}>{guardadas.length}</T>
               </View>
@@ -452,7 +455,11 @@ export function AgenteScreen({ navigation }) {
       </TemaFijo>
       <View style={[s.hoja, { backgroundColor: c.background }]}>
         <ScrollView ref={hilo} style={{ flex: 1 }} contentContainerStyle={{ padding: 16, gap: 12, flexGrow: 1 }} keyboardShouldPersistTaps="handled">
-          {lista.length === 0 && !pensando ? (
+          {estadoOp === 'error' && !d ? (
+            <View style={{ flex: 1, justifyContent: 'center' }}>
+              <EstadoError mensaje="No se pudo cargar tu dispositivo. Revisa tu conexión e inténtalo de nuevo." onReintentar={reintentar} />
+            </View>
+          ) : lista.length === 0 && !pensando ? (
             <View style={{ flex: 1, justifyContent: 'center', gap: 14 }}>
               <View style={{ alignItems: 'center', gap: 6 }}>
                 <View style={s.insignia}>
@@ -580,7 +587,7 @@ export function AgenteScreen({ navigation }) {
                         {m.fuente?.dispositivo && m.fuente?.desde && (
                           <>
                             <View style={[s.accionDivisor, { backgroundColor: c.border }]} />
-                            <Pressable accessibilityRole="button" onPress={() => verHistorico(m)} style={s.accionTexto}>
+                            <Pressable accessibilityRole="button" onPress={() => verHistorico(m)} hitSlop={{ top: 7, bottom: 7 }} style={s.accionTexto}>
                               <Icon name="history" size={13} color={c.textSecondary} />
                               <T size={11} peso={700} color={c.textSecondary}>Ver en Histórico</T>
                             </Pressable>
@@ -660,7 +667,7 @@ export function AgenteScreen({ navigation }) {
             value={texto}
             onChangeText={cambiarTexto}
             placeholder={
-              !activo ? 'Nico AI no disponible para este alcance' : dictado.escuchando ? 'Te escucho… habla ahora' : `Pregunta sobre ${nombreAlcance}…`
+              !activo ? 'Nico AI no disponible para este alcance' : dictado.escuchando ? 'Te escucho… habla ahora' : angosto ? 'Pregunta a Nico…' : `Pregunta sobre ${nombreAlcance}…`
             }
             placeholderTextColor={c.textMuted}
             style={[s.entrada, { color: c.textPrimary, fontFamily: font[500] }]}
@@ -702,6 +709,7 @@ export function AgenteScreen({ navigation }) {
             accessibilityLabel="Enviar pregunta"
             disabled={!texto.trim() || pensando || !d || !activo}
             onPress={() => preguntar(texto, porVoz.current)}
+            hitSlop={4}
             style={[s.enviar, { backgroundColor: texto.trim() && !pensando ? c.accent : c.surfaceMuted }]}
           >
             <Icon name="send" size={18} color={texto.trim() && !pensando ? c.accentContrast : c.textMuted} />
@@ -806,6 +814,7 @@ function BotonMicrofono({ escuchando, deshabilitado, alTocar }) {
       accessibilityState={{ selected: escuchando, disabled: deshabilitado }}
       disabled={deshabilitado}
       onPress={alTocar}
+      hitSlop={4}
       style={({ pressed }) => [
         s.enviar,
         escuchando ? { backgroundColor: c.accent } : { borderWidth: 1, borderColor: c.border },
@@ -894,10 +903,10 @@ const s = StyleSheet.create({
   fila12: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   cabezaChat: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 12 },
   convBoton: {
-    flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 34, paddingHorizontal: 10,
-    borderRadius: 17, backgroundColor: 'rgba(43,196,122,0.16)',
+    flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 44, paddingHorizontal: 12,
+    borderRadius: 22, backgroundColor: 'rgba(43,196,122,0.16)',
   },
-  nueva: { width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center', backgroundColor: marca.verde },
+  nueva: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: marca.verde },
   convContador: {
     minWidth: 20, minHeight: 20, paddingHorizontal: 5, borderRadius: 10,
     alignItems: 'center', justifyContent: 'center', backgroundColor: marca.verde,
@@ -915,7 +924,7 @@ const s = StyleSheet.create({
   suyo: { alignSelf: 'flex-start', maxWidth: '90%', gap: 6, paddingVertical: 12, paddingHorizontal: 14, borderRadius: 20, borderBottomLeftRadius: 6, borderWidth: 1 },
   compositor: { flexDirection: 'row', alignItems: 'flex-end', gap: 8, marginHorizontal: 16, padding: 6, paddingLeft: 16, borderRadius: 26, borderWidth: 1 },
   entrada: { flex: 1, minHeight: 40, maxHeight: 110, paddingTop: 10, paddingBottom: 10, fontSize: 15 },
-  acciones: { flexDirection: 'row', flexWrap: 'nowrap', alignItems: 'center', gap: 4, marginTop: 2 },
+  acciones: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 4, marginTop: 2 },
   accionTexto: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 6, height: 30 },
   accionDivisor: { width: 1, height: 18, marginHorizontal: 3 },
   viaFila: { flexDirection: 'row', flexWrap: 'wrap', gap: 4 },

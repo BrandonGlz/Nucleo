@@ -52,6 +52,8 @@ POST /auth/2fa/desactivar/     {"password", "codigo"}; 403 si el rol la tiene ob
 POST /auth/2fa/codigos/        {"codigo"} → códigos de recuperación nuevos
 POST /auth/logout/             {"token_expo"?}; cierra solo la sesión actual y elimina ese teléfono
 POST /auth/telefono/           {"token_expo", "plataforma"}; activa los push en ese teléfono sin
+                                cerrar sesión; queda ligado a la sesión que lo registró y se
+                                borra al cerrarla (logout, consola o caducidad)
                                volver a entrar (interruptor del perfil de la app)
 DELETE /auth/telefono/         {"token_expo"}; los desactiva
 GET  /auth/yo/                 Usuario autenticado
@@ -175,12 +177,13 @@ Organizaciones y usuarios
                                             password; acceso_agente permite el agente a un OPER
 
 Dispositivos
-├── /dispositivos/                          Alta y baja: ADMIN; PATCH del intervalo: ADMIN y SUPER;
+├── /dispositivos/                          Alta y baja: ADMIN; PATCH del nombre: solo ADMIN;
+│                                           PATCH del intervalo: ADMIN y SUPER;
 │                                           PATCH del área y del operador: ADMIN (el operador debe
 │                                           ser un OPER activo del área; al mover de área se quita);
 │                                           estados LINEA, CALENT, SINCONEX, BATBAJA, MANT, BAJA;
 │                                           solo lectura: puente_ia (lo marca la consola al
-│                                           flashear el ESP de Nico), operador_nombre,
+│                                           flashear el ESP de Nico), operador_nombre, operador_foto,
 │                                           version_firmware y version_reportada_en (las informa el
 │                                           ESP en /puente/firmware/) y version_firmware_publicada
 │                                           (null si no hay ninguna); voltaje_bateria e
@@ -188,6 +191,11 @@ Dispositivos
 │                                           1.1.5+) y configuracion_pendiente (el ESP mide con otro
 │                                           intervalo: su configuración se le reenvía sola)
 ├── GET /dispositivos/{num}/ultimas-lecturas/    Última lectura de cada variable
+├── GET /dispositivos/ultimas-lecturas/     Última lectura estabilizada de cada variable de todos
+│                                           los equipos del alcance, en una sola consulta (para el
+│                                           Panel y Dispositivos; solo los últimos 7 días); cada
+│                                           fila trae dispositivo; ?dispositivo=<num> limita a uno
+│                                           y un equipo ajeno devuelve una lista vacía
 └── /sensores/                              Escritura: ADMIN y SUPER; filtro ?dispositivo=;
                                             acondicionamiento del CCS811 con inicio_acondicionamiento y
                                             fecha_acondicionamiento (≥ 48 h, sin fechas futuras);
@@ -221,7 +229,11 @@ Alertas
 ├── GET /alertas/                           Filtros: estado, nivel, dispositivo, variable, desde, hasta;
 │                                           incluye la lectura que la disparó y los 4 límites;
 │                                           al resolverse, atendida_por(_nombre), fecha_atencion
-│                                           y observaciones (qué se hizo o por qué se descartó)
+│                                           y observaciones (qué se hizo o por qué se descartó);
+│                                           `leida` es por persona (web y app comparten la marca)
+├── POST /alertas/marcar-leidas/            {"alertas": [nums]} o sin cuerpo (todas las del alcance);
+│                                           respeta el alcance del rol; las ajenas se ignoran; idempotente;
+│                                           → {"marcadas": n}; avisa en vivo `alerta.leida` a esa persona
 ├── POST /alertas/{num}/atender/            {"observaciones"} obligatorio (qué se hizo, 5-500
 │                                           caracteres sin espacios sobrantes); ADMIN y SUPER;
 │                                           400 si falta o es corto, 409 si ya no está pendiente
@@ -424,7 +436,10 @@ Reportes (ADMIN, SUPER y ANALISTA)
 │                                           congelados al enviar, resultado OK|FALLO, error}].
 │                                           Filtros: q, area, formato, origen, estado,
 │                                           desde, hasta (ISO; por solapamiento con el periodo) y
-│                                           archivados=1; respetan el alcance del rol
+│                                           archivados=1; respetan el alcance del rol. ``q``
+│                                           busca por formato, área, «Toda la organización» y
+│                                           folio (91 o R-0091) sin distinguir acentos ni
+│                                           mayúsculas (extensión unaccent)
 ├── POST /reportes/                         {"area"?, "areas"?, "formato"?, "periodo_inicio",
 │                                           "periodo_fin"}; un área con "area", varias con
 │                                           "areas" [num de área] y toda la organización sin
@@ -694,12 +709,14 @@ alerta.descartada  los mismos campos
 dispositivo.estado dispositivo, nombre, estado, nivel_bateria, ultima_conexion
 aviso.nuevo        {"tipo": "aviso.nuevo", "aviso": {…}, "datos": {…}}: el aviso con el mismo
                    formato que GET /avisos/ ("datos" repite "aviso")
+alerta.leida       {"tipo": "alerta.leida", "datos": {"alertas": [nums]}}: solo a la persona
+                   que marcó sus alertas (grupo usuario.<num>); la otra pantalla recarga `leida`
 ```
 
 Cada conexión recibe solo los eventos de su organización que su rol puede ver: el operador,
 los de su dispositivo; el supervisor y el analista con área, los de su área; el
-administrador, todos. `aviso.nuevo` es personal: se publica al grupo `usuario.<num>` de su
-destinatario, al que solo se unen las conexiones de esa cuenta. Un aviso igual (usuario, tipo,
+administrador, todos. `aviso.nuevo` y `alerta.leida` son personales: se publican al grupo
+`usuario.<num>` de su destinatario, al que solo se unen las conexiones de esa cuenta. Un aviso igual (usuario, tipo,
 título y ruta) sin leer de los últimos 30 minutos no se repite. El canal no transmite lecturas: para ellas se consulta
 `/dispositivos/{num}/ultimas-lecturas/`. Si la conexión se cae, el cliente debe reconectar
 con espera creciente y volver a pedir por la API lo que haya cambiado.
