@@ -126,7 +126,7 @@ function FormUsuario({ usuario, areas, roles, cerrar, guardado }) {
 
 export function UsuariosPage() {
   const { usuario: yo, rol } = useSesion()
-  const { estado, datos, reintentar, actualizar } = useDatos(cargar, [])
+  const { estado, datos, reintentar, actualizar } = useDatos(cargar, [], { clave: 'usuarios' })
   // Filtros en la URL (?rol=&q=): al volver de una edición o recargar, la lista queda igual.
   const [params, setParams] = useSearchParams()
   const filtro = FILTROS.some(([id]) => id === params.get('rol')) ? params.get('rol') : 'todos'
@@ -220,27 +220,6 @@ export function UsuariosPage() {
       }
       cifras={cifras}
     >
-      <div className="ui-filtros ui-usuarios__filtros">
-        <Tabs
-          className="ui-usuarios__tabs"
-          value={filtro}
-          onChange={setFiltro}
-          items={FILTROS.map(([id, label]) => {
-            const total = id === 'todos' ? usuarios.length : cuenta(id)
-            return {
-              id,
-              icon: ICONO_FILTRO[id],
-              label: <span className="ui-usuarios__tab-texto">{label}</span>,
-              count: total,
-              ariaLabel: `${label}: ${total}`,
-              title: label,
-            }
-          })}
-        />
-        <div className="ui-usuarios__busqueda">
-          <Buscador valor={busqueda} cambiar={setBusqueda} placeholder="Buscar…" ancho="100%" />
-        </div>
-      </div>
       {estado === 'error' && <EstadoError reintentar={reintentar} />}
       {estado === 'cargando' && (
         <Card className="nc-grow">
@@ -255,6 +234,28 @@ export function UsuariosPage() {
       )}
       {estado === 'listo' && (
         <Card className="nc-grow">
+          <div className="ui-filtros ui-usuarios__filtros ui-barra-tabla">
+            <Tabs
+              size="sm"
+              className="ui-usuarios__tabs"
+              value={filtro}
+              onChange={setFiltro}
+              items={FILTROS.map(([id, label]) => {
+                const total = id === 'todos' ? usuarios.length : cuenta(id)
+                return {
+                  id,
+                  icon: ICONO_FILTRO[id],
+                  label: <span className="ui-usuarios__tab-texto">{label}</span>,
+                  count: total,
+                  ariaLabel: `${label}: ${total}`,
+                  title: label,
+                }
+              })}
+            />
+            <div className="ui-usuarios__busqueda">
+              <Buscador size="sm" valor={busqueda} cambiar={setBusqueda} placeholder="Buscar…" ancho="100%" />
+            </div>
+          </div>
           <div className="nc-table-wrap nc-scroll">
             <table className="nc-table ui-tabla-tarjetas ui-usuarios__tabla">
               <thead>

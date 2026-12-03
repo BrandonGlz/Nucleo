@@ -71,7 +71,11 @@ export function Encabezado({ eyebrow, titulo, acciones, volver }) {
         />
         {volver}
         <div className="nc-header__titles">
-          {eyebrow && <span className="nc-header__eyebrow">{eyebrow}</span>}
+          {eyebrow && (
+            <span className="nc-header__eyebrow" title={typeof eyebrow === 'string' ? eyebrow : undefined}>
+              {eyebrow}
+            </span>
+          )}
           <h1 className="nc-header__title">{titulo}</h1>
         </div>
         <div className="nc-header__actions">

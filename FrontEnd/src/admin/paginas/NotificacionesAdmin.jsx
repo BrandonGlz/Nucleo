@@ -1,7 +1,8 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { ActivityFeed, Button, Card, IconCircle, Skeleton, Tabs, Toggle } from '../../design-system/componentes/index.js'
+import { ActivityFeed, Button, Card, IconCircle, Skeleton, Toggle } from '../../design-system/componentes/index.js'
 import { Pantalla } from '../../components/Pantalla'
+import { PestanasAdaptables } from '../../components/PestanasAdaptables'
 import { useAvisos } from '../../context/AvisosContext'
 import { useDatos } from '../../hooks/useDatos'
 import * as adminApi from '../../services/admin'
@@ -20,7 +21,7 @@ const OPCIONES = [
 
 // Qué niveles avisan en la campana y por correo (se guardan en el servidor, por superusuario).
 function Preferencias({ recargarAvisos }) {
-  const { estado, datos, error, reintentar, actualizar } = useDatos(adminApi.preferenciasAvisos, [])
+  const { estado, datos, error, reintentar, actualizar } = useDatos(adminApi.preferenciasAvisos, [], { clave: 'admin-notificaciones' })
   const [aviso, avisar] = useAviso()
   const cambiar = async (campo, nivel, activo) => {
     const actual = datos[campo]
@@ -104,7 +105,7 @@ export default function NotificacionesAdmin() {
       <div className="ui-consola-dash ui-admin-dash">
         <Card className="nc-grow">
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 16, marginBottom: 8, flexWrap: 'wrap' }}>
-            <Tabs
+            <PestanasAdaptables
               items={[
                 { id: 'todas', label: 'Todas', count: notificaciones.length },
                 { id: 'sinLeer', label: 'Sin leer', count: noLeidas },

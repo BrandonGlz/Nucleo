@@ -15,6 +15,9 @@ export const nombreCorto = (u) => (u ? `${u.nombre} ${u.primer_apellido[0]}.` : 
 
 // Unidades del catálogo variable_ambiental.
 export const UNIDAD = { TEMP: '°C', HUM: '%HR', AIRE: 'ppm' }
+// Rango físico de cada variable: el mismo que valida la API (`VariableAmbiental.rango_min/max`).
+// Los deslizadores usan una escala práctica más corta, pero los campos aceptan todo este rango.
+export const RANGO_FISICO = { TEMP: [-40, 80], HUM: [0, 100], AIRE: [0, 10000] }
 
 // Variable ambiental → etiqueta, ícono y decimales.
 export const VARIABLE = {

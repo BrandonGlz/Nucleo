@@ -14,6 +14,7 @@ import * as alertasApi from '../../services/alertas'
 import * as lecturasApi from '../../services/lecturas'
 import { ESTADO_ALERTA, NIVEL_ALERTA, pagina, tituloAlerta, VARIABLE } from '../../utils/convertir'
 import { cuando, fechaCorta, hora, horaSeg, num } from '../../utils/formato'
+import { CLAVES_DATOS } from '../../utils/claveDatos.mjs'
 import { colors, marca } from '../../theme'
 
 async function cargarDetalle(num_) {
@@ -37,7 +38,11 @@ export function DetalleAlertaScreen({ navigation, route }) {
   const { usuario } = useSesion()
   const oper = usuario?.rol === 'OPER'
   const resolver = puedeResolver(usuario)
-  const { estado, datos, reintentar, refrescar } = useDatos(() => cargarDetalle(route.params.num), [route.params.num])
+  const { estado, datos, reintentar, refrescar } = useDatos(
+    () => cargarDetalle(route.params.num),
+    [route.params.num],
+    { clave: CLAVES_DATOS.detalleAlerta },
+  )
   const { abrir: abrirResolver, hoja } = useResolver(() => (refrescar(), refrescarOp()))
   const a = datos?.a
   const volver = <Cabecera titulo="Alerta" onVolver={() => navigation.goBack()} />
@@ -61,6 +66,11 @@ export function DetalleAlertaScreen({ navigation, route }) {
   const descartada = a.estado === 'DESCARTADA'
   // Quién la resolvió: la API ya manda el nombre; no se lista usuarios (OPER/ANALISTA reciben 403).
   const quien = a.atendida_por_nombre || (oper ? 'tu supervisor' : 'el supervisor')
+  // El área de la alerta: el dispositivo puede no ser el que está a la vista (ADMIN y SUPER ven
+  // alertas de varios); se busca en la lista de dispositivos y áreas que ya trae la app.
+  const areaPropia =
+    op?.areas?.find((ar) => ar.num === op?.dispositivos?.find((d) => d.num === a.dispositivo)?.area) ??
+    (a.dispositivo === op?.dispositivo?.num ? op?.area ?? null : null)
   const linea = [
     { level: peligro ? 'critical' : 'warning', title: 'Creada', meta: `Lectura de ${num(valor, dec)} ${a.unidad} a las ${horaSeg(a.lectura_fecha_hora)}`, time: hora(a.fecha_hora) },
     notif && {
@@ -91,8 +101,13 @@ export function DetalleAlertaScreen({ navigation, route }) {
           {tituloAlerta(a)}
         </T>
         <T size={13} color={colors.dark.textSecondary}>
-          {`${a.dispositivo_nombre}${a.dispositivo === op?.dispositivo?.num && op?.area ? ` · ${op.area.nombre}` : ''} · ${cuando(a.fecha_hora)}`}
+          {`${a.dispositivo_nombre}${areaPropia ? ` · ${areaPropia.nombre}` : ''}${areaPropia?.tipo_area_nombre ? ` · ${areaPropia.tipo_area_nombre}` : ''} · ${cuando(a.fecha_hora)}`}
         </T>
+        {areaPropia?.descripcion ? (
+          <T size={11} lh={15} color={colors.dark.textMuted}>
+            {areaPropia.descripcion}
+          </T>
+        ) : null}
       </View>
       <T peso={800} size={a.variable === 'AIRE' ? 88 : 104} lh={100} num style={{ letterSpacing: -5.5 }}>
         {num(valor, dec)}

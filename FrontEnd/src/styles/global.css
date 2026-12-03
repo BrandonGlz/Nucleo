@@ -30,12 +30,18 @@ button.ui-link {
 }
 
 /* Marco: menú lateral + columna de contenido que llena la ventana. Márgenes, separación y ancho del
-   menú son fluidos (styles/fluido.css), así que cabe sin scroll horizontal desde 901 px. */
+   menú son fluidos (styles/fluido.css), así que cabe sin scroll horizontal desde 901 px.
+   Instalada como PWA (viewport-fit=cover), la ventana llega hasta la muesca: cada margen respeta
+   la zona segura; en un navegador normal los inset valen 0 y no cambia nada. */
 .app {
   display: flex;
   gap: var(--pagina-separacion);
   height: 100vh;
-  padding: var(--pagina-margen);
+  padding:
+    max(var(--pagina-margen), env(safe-area-inset-top))
+    max(var(--pagina-margen), env(safe-area-inset-right))
+    max(var(--pagina-margen), env(safe-area-inset-bottom))
+    max(var(--pagina-margen), env(safe-area-inset-left));
   box-sizing: border-box;
 }
 .app > .nc-sidebar {
@@ -697,6 +703,13 @@ button.ui-menuitem:hover {
   background: #121413;
   color: #f3f5f2;
 }
+/* Instalada como PWA: la muesca no tapa el formulario. En el celular lo resuelve el panel. */
+@media (min-width: 901px) {
+  .acceso {
+    padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+    box-sizing: border-box;
+  }
+}
 /* Anillo con el ícono detrás del panel: mide el 64 % del alto (sin pasar de 760 px ni alcanzar el lema) y
    su centro queda a un 17 % de su lado antes del borde del panel, para que asome algo más de la mitad */
 .acceso__anillo {
@@ -837,7 +850,11 @@ button.ui-menuitem:hover {
   }
   .acceso__panel {
     width: 100%;
-    padding: var(--space-10) var(--space-6);
+    padding:
+      calc(var(--space-10) + env(safe-area-inset-top))
+      max(var(--space-6), env(safe-area-inset-right))
+      calc(var(--space-10) + env(safe-area-inset-bottom))
+      max(var(--space-6), env(safe-area-inset-left));
     border-radius: 0;
     box-shadow: none;
   }
@@ -931,7 +948,11 @@ button.ui-menuitem:hover {
 .home {
   max-width: 960px;
   margin: 0 auto;
-  padding: 48px 24px;
+  padding:
+    calc(48px + env(safe-area-inset-top))
+    max(24px, env(safe-area-inset-right))
+    calc(48px + env(safe-area-inset-bottom))
+    max(24px, env(safe-area-inset-left));
 }
 .home .eyebrow {
   margin: 0 0 4px;
@@ -1051,8 +1072,9 @@ button.ui-menuitem:hover {
   .nc-ink__cifra-sub {
     display: none;
   }
-  /* Umbrales: el slider ya edita el rango permitido; quedan solo las casillas de advertencia. */
-  .ui-umbral .nc-threshold__inputs {
+  /* Umbrales: el slider ya edita el rango permitido; quedan solo las casillas de advertencia.
+     El editor de tipos (modal con scroll propio) conserva los cuatro campos. */
+  .ui-rejilla-umbrales:not(.ui-tipos-editor) .ui-umbral .nc-threshold__inputs {
     display: none;
   }
 }
@@ -1187,25 +1209,6 @@ button.ui-menuitem:hover {
   align-items: flex-end;
   gap: 12px 24px;
 }
-.ui-umbrales-barra__disp {
-  flex: 1 1 220px;
-  max-width: 360px;
-}
-.ui-umbrales-barra__info {
-  flex: 1 1 170px;
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  padding-bottom: 2px;
-  min-width: 0;
-}
-.ui-umbrales-barra__info > :first-child {
-  font-size: 14px;
-  font-weight: 600;
-}
-.ui-umbrales-barra__info > :last-child {
-  font-size: 13px;
-}
 .ui-umbrales-barra__acciones {
   display: flex;
   gap: 8px;
@@ -1328,15 +1331,6 @@ button.ui-menuitem:hover {
    hace scroll y no aplica. */
 @media (min-width: 901px) {
   @container contenido (max-width: 1000px) {
-    /* La barra repite el dispositivo y el último cambio que ya están en la banda; se compacta
-       para dejar el alto que la vista previa necesita. */
-    .ui-umbrales-barra__info {
-      display: none;
-    }
-    /* La etiqueta «Dispositivo» se oculta; su selector conserva el nombre por `aria-labelledby`. */
-    .ui-umbrales-barra__disp .nc-field__label {
-      display: none;
-    }
     .nc-card:has(> .ui-filtros.ui-umbrales-barra) {
       padding: 8px;
     }
@@ -1420,15 +1414,6 @@ button.ui-menuitem:hover {
   .ui-umbral > .nc-threshold {
     gap: 10px;
     padding: 12px 12px 0;
-  }
-  .ui-umbrales-barra__por {
-    display: none;
-  }
-  .ui-umbrales-barra__cambio {
-    display: inline-block;
-  }
-  .ui-umbrales-barra__cambio::first-letter {
-    text-transform: uppercase;
   }
   /* La vista previa ya dice la variable en sus pestañas; solo se conserva el aviso útil. */
   .ui-umbrales-vista__sub:not(:has(.ui-aviso-ultima)):not(:has(.nc-badge)) {
@@ -5182,6 +5167,38 @@ button.ui-menuitem:not(:disabled):hover svg {
 /* Usuarios: filtro de rol con las pestañas deslizantes de Alertas. En celular se compacta a
    ícono + contador (el nombre completo queda en title y aria) para que las cinco opciones quepan
    en una sola fila. La tabla conserva visible la columna de acciones en todos los anchos. */
+/* Filtro por tipo adaptable (PestanasAdaptables): pestañas en un renglón o, si no caben, Desplegable.
+   Las pestañas miden su ancho natural (sin partirse) aunque estén ocultas. */
+.ui-pestanas {
+  position: relative;
+  flex: 0 1 auto;
+  min-width: 0;
+}
+.ui-pestanas__tabs {
+  width: max-content;
+  max-width: none;
+}
+.ui-pestanas .nc-tabs.nc-tabs--sm:not(.nc-tabs--underline) {
+  width: max-content;
+  flex-wrap: nowrap;
+  overflow: visible;
+}
+.ui-pestanas .nc-tabs.nc-tabs--sm:not(.nc-tabs--underline) .nc-tab {
+  flex: 0 0 auto;
+  white-space: nowrap;
+}
+.ui-pestanas.is-compacto {
+  flex: 1 1 200px;
+  max-width: 280px;
+}
+.ui-pestanas.is-compacto .ui-pestanas__tabs {
+  position: absolute;
+  top: 0;
+  left: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+
 .ui-usuarios__filtros {
   display: flex;
   align-items: center;
@@ -6939,15 +6956,6 @@ button.ui-link.ui-marca__quitar { color: var(--text-muted); }
   min-width: 0;
 }
 .ui-org-filtros__tabs { flex: none; }
-.ui-org-filtros__derecha {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  flex: 1;
-  min-width: 0;
-}
-.ui-org-filtros__derecha > .ui-desplegable { flex: 0 1 240px; min-width: 180px; }
-.ui-org-filtros__derecha > .ui-buscador { flex: 1; min-width: 0; }
 
 .ui-org-empresa { grid-template-columns: minmax(0, 1.25fr) minmax(300px, 1fr); }
 
@@ -7264,15 +7272,11 @@ button.ui-link.ui-marca__quitar { color: var(--text-muted); }
 
 @container contenido (max-width: 1050px) {
   .ui-org-empresa { grid-template-columns: minmax(0, 1fr) minmax(260px, 0.9fr); }
-  .ui-org-filtros__derecha > .ui-desplegable { flex-basis: 190px; min-width: 150px; }
 }
 @container contenido (max-width: 720px) {
   .ui-org-filtros { flex-wrap: wrap; }
   .ui-org-filtros__tabs { flex: 1 1 100%; }
   .ui-org-filtros__tabs .nc-tab { flex: 1; justify-content: center; }
-  .ui-org-filtros__derecha { flex: 1 1 100%; flex-wrap: wrap; }
-  .ui-org-filtros__derecha > .ui-desplegable,
-  .ui-org-filtros__derecha > .ui-buscador { flex: 1 1 100%; width: 100%; }
 }
 @media (max-width: 900px) {
   .ui-org-hoja { flex: none; height: 300px; }
@@ -7771,8 +7775,8 @@ button.ui-link.ui-marca__quitar { color: var(--text-muted); }
 /* 8.5 · Avisos con el Toast del sistema, apilados abajo a la derecha. */
 .ui-toasts {
   position: fixed;
-  right: 20px;
-  bottom: 20px;
+  right: max(20px, env(safe-area-inset-right));
+  bottom: max(20px, env(safe-area-inset-bottom));
   z-index: 40;
   display: flex;
   flex-direction: column;
@@ -7781,14 +7785,121 @@ button.ui-link.ui-marca__quitar { color: var(--text-muted); }
 }
 @media (max-width: 900px) {
   .ui-toasts {
-    right: 12px;
-    bottom: 12px;
-    left: 12px;
+    right: max(12px, env(safe-area-inset-right));
+    bottom: max(12px, env(safe-area-inset-bottom));
+    left: max(12px, env(safe-area-inset-left));
   }
   .ui-toasts .nc-toast {
     min-width: 0;
     max-width: none;
   }
+}
+
+/* Burbuja de Nico AI (solo web chica y PWA instalada, hasta 900 px): la cara de Nico siempre a
+   la mano con el contador de alertas pendientes. Queda arriba de la zona segura y de la barra
+   inferior; no tapa el final de las listas porque la página reserva su espacio. Se esconde con
+   un modal abierto sin tocar el DOM desde React. */
+.ui-nico-burbuja {
+  position: fixed;
+  z-index: 9;
+  right: calc(16px + env(safe-area-inset-right));
+  bottom: calc(12px + env(safe-area-inset-bottom));
+  display: none;
+  align-items: center;
+  justify-content: center;
+  width: 48px;
+  height: 48px;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface-elevated);
+  box-shadow: var(--shadow-lg);
+  cursor: pointer;
+  transition:
+    transform var(--duration-base) var(--ease-standard),
+    opacity var(--duration-base) var(--ease-standard),
+    visibility var(--duration-base) var(--ease-standard);
+}
+@media (max-width: 900px) {
+  .ui-nico-burbuja {
+    display: inline-flex;
+  }
+  /* El final de la página (y de sus listas) queda por encima de la burbuja. */
+  body:has(.ui-nico-burbuja) .app__main {
+    padding-bottom: calc(72px + env(safe-area-inset-bottom));
+  }
+}
+.ui-nico-burbuja img {
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+  object-fit: cover;
+}
+.ui-nico-burbuja:hover {
+  transform: scale(1.05);
+}
+.ui-nico-burbuja:active {
+  transform: scale(0.95);
+}
+.ui-nico-burbuja:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 3px;
+}
+.ui-nico-burbuja__contador {
+  position: absolute;
+  top: -4px;
+  right: -6px;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 5px;
+  border: 2px solid var(--surface-elevated);
+  border-radius: 999px;
+  background: var(--danger);
+  color: var(--danger-contrast);
+  box-sizing: border-box;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 16px;
+  text-align: center;
+}
+.ui-nico-burbuja__pulso {
+  position: absolute;
+  inset: -2px;
+  border: 2px solid var(--accent);
+  border-radius: 999px;
+  opacity: 0;
+  pointer-events: none;
+}
+.ui-nico-burbuja.is-pulso .ui-nico-burbuja__pulso {
+  animation: ui-nico-pulso 1.6s var(--ease-standard) 1;
+}
+@keyframes ui-nico-pulso {
+  0% {
+    transform: scale(1);
+    opacity: 0.55;
+  }
+  100% {
+    transform: scale(1.5);
+    opacity: 0;
+  }
+}
+/* Un modal o una hoja abierta tapa la burbuja: no debe quedar encima del diálogo. */
+body:has(.ui-modal) .ui-nico-burbuja {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transform: scale(0.9);
+}
+@media (prefers-reduced-motion: reduce) {
+  .ui-nico-burbuja {
+    transition: none;
+  }
+  .ui-nico-burbuja.is-pulso .ui-nico-burbuja__pulso {
+    animation: none;
+  }
+}
+.ui-ia-enlace {
+  margin-top: 10px;
 }
 
 /* 8.6 · Estándar de formularios en modal: tres anchos, cuerpo con scroll y cabecera/pie fijos. */
@@ -9162,6 +9273,13 @@ button.ui-link.ui-marca__quitar { color: var(--text-muted); }
 .nc-input.nc-input--sm {
   height: 36px;
 }
+.nc-search.nc-search--sm {
+  height: 36px;
+  padding: 0 var(--space-3);
+}
+.nc-search--sm input {
+  font-size: 13px;
+}
 
 /* En tarjetas angostas los dos campos de advertencia se apilan y son más bajos: el esqueleto los sigue. */
 @container umbral (max-width: 290px) {
@@ -9198,6 +9316,10 @@ button.ui-link.ui-marca__quitar { color: var(--text-muted); }
   flex-wrap: wrap;
   align-items: flex-end;
   gap: 12px 16px;
+}
+/* La barra de controles vive dentro de la tarjeta de su tabla (estándar 2026-12-02). */
+.ui-barra-tabla {
+  margin-bottom: 12px;
 }
 .ui-filtros--dispositivos .ui-filtros__area {
   flex: 0 1 280px;

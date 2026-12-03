@@ -45,8 +45,8 @@ function SerieAccesos({ serie }) {
 // Panel de la consola de administración: solo cifras y gráficas. Las alertas de seguridad
 // tienen su propio módulo («Alertas»).
 export default function PanelAdmin() {
-  const { estado, datos: d, error, reintentar } = useDatos(adminApi.resumen, [], { cadaMs: 60000 })
-  const equipos = useDatos(() => adminApi.dispositivos({}), [], { cadaMs: 60000 })
+  const { estado, datos: d, error, reintentar } = useDatos(adminApi.resumen, [], { clave: 'admin-panel-resumen', cadaMs: 60000 })
+  const equipos = useDatos(() => adminApi.dispositivos({}), [], { clave: 'admin-panel-equipos', cadaMs: 60000 })
   const navegar = useNavigate()
   const alertas = d?.alertas_seguridad
   const cifras = d

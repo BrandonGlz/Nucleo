@@ -23,7 +23,8 @@ contrato de `Context/api/contrato-api.md`.
 
 ```text
 FrontEnd/
-├── public/               # favicon.svg y robots.txt, se sirven tal cual
+├── public/               # favicon.svg, robots.txt, manifest.webmanifest, íconos de la PWA y la
+│                         # plantilla de sw.js (el build la completa), se sirven tal cual
 ├── src/
 │   ├── api/
 │   │   ├── <modulo>.js   # rutas del backend como constantes, un archivo por módulo
@@ -34,6 +35,8 @@ FrontEnd/
 │   │   ├── Pantalla.jsx       # encabezado + tarjeta de cifras + contenido
 │   │   ├── CifrasClave.jsx    # tarjeta oscura nc-ink de cada pantalla
 │   │   ├── EstadoError.jsx    # tarjeta de error con reintento
+│   │   ├── BurbujaNico.jsx    # botón flotante de Nico (≤ 900 px) con el contador de pendientes
+│   │   ├── PestanasAdaptables.jsx  # filtro de barra de tabla: pestañas o, si no caben, desplegable
 │   │   └── HealthStatusCard.jsx
 │   ├── admin/            # consola de administración (admin.<dominio>), se descarga aparte
 │   ├── consola/          # consola de Nico AI (nicoai.<dominio>), se descarga aparte
@@ -52,7 +55,8 @@ FrontEnd/
 │   │                     # (formatos, versiones y PDF del servidor), agente, umbrales,
 │   │                     # usuarios, areas, organizaciones, solicitudes, perfil y notificaciones
 │   ├── hooks/
-│   │   ├── useDatos.js        # { estado, datos, error, reintentar, recargar, actualizar }
+│   │   ├── useDatos.js        # (cargar, deps, { clave, … }) → { estado, datos, error, reintentar,
+│   │   │                      # recargar, actualizar }; caché por clave explícita (useDatos.test.mjs)
 │   │   ├── useMonitoreo.js    # dispositivos + últimas lecturas + umbrales + alertas
 │   │   ├── useSalida.js       # useSalida (menús y listas) y useCierre (modales): animación de salida
 │   │   ├── useMenuMovil.js    # CONSULTA_MOVIL (max-width: 900px): menú lateral como cajón
@@ -107,8 +111,8 @@ FrontEnd/
 
 El menú lateral se agrupa en Monitoreo (Panel, Dispositivos, Histórico, Alertas),
 Análisis (Reportes y Analítica para ADMIN, SUPER y ANALISTA; Nico AI), Configuración (Umbrales;
-Usuarios para ADMIN y SUPER) y Organización (`/organizacion`, pestañas Empresa | Áreas | Núcleos con
-la asignación de dispositivos, operador y ESP de Nico; `/areas` redirige con `navegacion/Redirigir.jsx`). El administrador de plataforma solo ve
+Usuarios para ADMIN y SUPER) y Organización (`/organizacion`, pestañas Empresa | Áreas | Núcleos | Tipos con
+la asignación de dispositivos, operador y ESP de Nico, y los tipos de área; `/areas` redirige con `navegacion/Redirigir.jsx`). El administrador de plataforma solo ve
 Plataforma › Organizaciones (`puedeVer` / `inicioDe`). Auditoría e Integraciones se mudaron a la
 consola de administración. Histórico y Alertas tienen **Exportar CSV** con los filtros de la
 pantalla. `/dispositivos/:num`, `/perfil`, `/notificaciones` y `/solicitudes/:num` (ADMIN y
@@ -134,7 +138,8 @@ es el `<main>` de la página (también `/estado`).
   seguido del rango de advertencia (`advertencia_min – advertencia_max`), no del de peligro.
   `CifrasClave` acepta los tonos `verde`, `advertencia`, `peligro`, `tenue`, `apagado` y `claro`. Se actualiza cada 30 s y con el canal en vivo (`useMonitoreo`). En escritorio franja y
   gráficas se reparten el alto sin scroll; en `baja` humedad y aire ceden el subtítulo y las
-  gráficas quedan compactas.
+  gráficas quedan compactas. Abre sin peticiones repetidas: las alertas vienen de `AvisosProvider`,
+  los umbrales de `useMonitoreo` y `AgenteContext` solo pide el estado de Nico dentro de `/agente`.
 - **Histórico** (`/mediciones`): sin gráfica. La franja de cifras da máximo, mínimo y promedio del
   periodo; la tabla ocupa todo el ancho con el histórico real del periodo por páginas («Cargar
   más») y el CSV exporta dispositivo, variable y periodo elegidos. Con el contenido ≤528 px la tabla
@@ -142,10 +147,24 @@ es el `<main>` de la página (también `/estado`).
 - **Alertas:** atender o descartar exige una **nota** (5 a 500 caracteres, igual que la API:
   «¿Qué se hizo para atenderla?» o por qué se descarta); la nota se ve después en las resueltas.
 
-- **Usuarios:** filtro por rol con `Tabs` deslizantes y contadores; rol y búsqueda viajan en la URL
-  enmascarada (`history.state.masked`).
+- **Usuarios:** filtro por rol con `PestanasAdaptables` (`Tabs` deslizantes con contadores que pasan
+  a un desplegable si no caben en la barra); rol y búsqueda viajan en la URL enmascarada
+  (`history.state.masked`).
+- **Barras de tabla:** el filtro, el buscador y los selects van dentro de la tarjeta de la tabla, en
+  una fila de 36 px (`size="sm"` en `Tabs`, `Buscador` y `Desplegable`).
 - **Umbrales:** vista previa por variable con las lecturas reales de 24 h (o «Ejemplo»), la banda
-  en vivo mientras se edita y los tramos fuera de rango marcados.
+  en vivo mientras se edita y los tramos fuera de rango marcados. Cada umbral dice «Del tipo «X»» o
+  «Personalizado» (`personalizado`, `tipo_area_nombre`) y «Volver al tipo» lo regresa a los rangos
+  del tipo de su área (`POST /umbrales/{num}/volver-al-tipo/`); un ajuste a mano lo marca
+  personalizado.
+- **Organización › Áreas y Tipos** (`features/areas/`): el formulario del área lleva tipo y
+  descripción. Al guardar un área con un tipo nuevo, un diálogo cuenta lo que pasa (llama a
+  `GET /areas/{num}/alcance-tipo/`): «N se actualizan · M personalizados se conservan», con la casilla
+  «Aplicar también a los M personalizados» (desmarcada; el PATCH manda `aplicar_personalizados` y
+  responde `herencia`). La pestaña Tipos (`TiposArea.jsx`) lista el catálogo global (solo lectura,
+  se duplica) y los propios, con áreas y núcleos que los usan, y su editor muestra los cuatro
+  límites por variable con validación contra el rango físico de la variable; un tipo se archiva
+  (y se restaura), no se borra. Solo el ADMIN asigna y edita; el SUPER solo cambia el ESP de Nico de su área.
 
 ## Analítica
 
@@ -163,6 +182,19 @@ su destinatario. Los avisos se piden de 50 en 50 (`page_size`); el contador sin 
 `/avisos/conteo/` (cuenta también los no cargados) y `/notificaciones` trae más con «Cargar más».
 La campana del encabezado muestra los últimos y `/notificaciones` los separa en pestañas, solo de
 los tipos que la cuenta recibió. El administrador ve como notificación cada alerta de su organización.
+
+## Web instalable (PWA)
+
+`public/manifest.webmanifest` (nombre «Núcleo», `display: standalone`, íconos 192, 512 y maskable,
+colores del tema claro y oscuro) y `index.html` (`viewport-fit=cover`, `theme-color`, ícono de
+Apple) hacen la web instalable; las zonas seguras (`env(safe-area-inset-*)`) cuidan el marco
+instalado. `public/sw.js` es una plantilla: el plugin `pwa()` de `vite.config.js` la completa al final
+del build con la versión, la marca de tiempo y la lista de `/assets/*`. El service worker guarda
+solo el armazón (index, assets, íconos) para abrir sin red y mostrar la tarjeta «Sin conexión»;
+**nunca** guarda `/api/`, `/ws/`, `/admin/` ni `/static/`, así que no hay datos viejos. El armazón se
+pide primero a la red, de modo que un despliegue nuevo entra sin bucles y sin dejar la web en blanco.
+Se registra solo en producción (`main.jsx`, 2 s después de cargar) y sirve igual en `admin.` y
+`nicoai.` (mismo build). Caddy manda `sw.js` y el manifest con `no-cache`.
 
 ## Foto de perfil
 
@@ -336,6 +368,12 @@ componentes con `utils/convertir.js`.
   de `DashboardReporte` sigue siendo la previsualización en pantalla.
 - `useDatos.recargar()` vuelve a pedir los datos sin mostrar el esqueleto; se usa después de
   acciones de formatos para no reemplazar la pantalla mientras llega la respuesta.
+- **Caché de `useDatos`:** al volver a una pantalla se pinta al instante lo último que respondió y se
+  refresca sin esqueleto. Cada llamada **debe** pasar una `clave` propia (`{ clave: 'panel-historial' }`;
+  minúsculas, dígitos y guiones): no se deriva del texto de la función, que cambia al minificar. Sin
+  clave válida no se guarda nada y en desarrollo avisa. La clave suma el usuario y los `deps`; una
+  misma consulta en camino se comparte; se borra al cerrar sesión y con 401 o 4401 (nunca se ve el
+  dato de otra cuenta). `npm test` revisa que cada llamada a `useDatos` traiga una clave válida y que no se repita ninguna.
 - `services/tiempoReal.js` abre `/ws/panel/?token=` al entrar y reenvía cada evento como
   `nucleo:evento` en `window`. Con un evento de alerta se recargan la campana y el
   contador; Panel, Dispositivos y Detalle (`useDatos` con `enVivo`) vuelven a pedir sus
@@ -378,9 +416,10 @@ npm run dev      # desarrollo en http://localhost:5173
 npm run build    # compilación en dist/
 npm run preview  # vista previa en http://localhost:4173
 npm run lint     # Oxlint
+npm test         # pruebas de la caché de useDatos (node --test)
 ```
 
-No hay framework de pruebas. La compilación y el lint (con el único aviso esperado de
+No hay framework de pruebas de pantallas. La compilación, `npm test` y el lint (con el único aviso esperado de
 `useWidth` en `design-system/componentes/core/nc-lib.js`) se verifican en cada cambio.
 
 ## Pendientes

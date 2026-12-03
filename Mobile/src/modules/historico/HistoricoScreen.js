@@ -11,6 +11,7 @@ import { umbralDe, useOperador } from '../../hooks/useOperador'
 import * as lecturasApi from '../../services/lecturas'
 import { UNIDAD, VARIABLE } from '../../utils/convertir'
 import { cuando, fechaCorta, hora, periodo } from '../../utils/formato'
+import { CLAVES_DATOS } from '../../utils/claveDatos.mjs'
 import { colors, marca } from '../../theme'
 
 const HORA = 3600 * 1000
@@ -57,6 +58,7 @@ export function HistoricoScreen({ navigation, route }) {
         ? lecturasApi.serie(d.num, variable, { intervalo: rango.intervalo, desde: fijo ? fijo.desde : new Date(Date.now() - rango.ms).toISOString(), hasta: fijo?.hasta })
         : new Promise(() => {}),
     [d?.num, variable, rangoId, fijo?.desde, fijo?.hasta],
+    { clave: CLAVES_DATOS.historicoSerie },
   )
   // Mientras cambia el periodo no se usa la serie anterior: la tarjeta muestra su esqueleto y
   // conserva el mismo alto que la gráfica.
@@ -109,12 +111,17 @@ export function HistoricoScreen({ navigation, route }) {
         )}
       </View>
       {varios ? (
-        <SelectorDispositivo dispositivos={op.dispositivos} valor={d?.num} onElegir={elegir} etiqueta="Dispositivo" />
+        <SelectorDispositivo dispositivos={op.dispositivos} areas={op.areas ?? []} valor={d?.num} onElegir={elegir} etiqueta="Dispositivo" />
       ) : (
         <T size={12} color={colors.dark.textMuted}>
-          {d ? `${d.nombre} · ${op.area?.nombre ?? ''}` : ' '}
+          {d ? `${d.nombre} · ${op.area?.nombre ?? ''}${op.area?.tipo_area_nombre ? ` · ${op.area.tipo_area_nombre}` : ''}` : ' '}
         </T>
       )}
+      {op.area?.descripcion ? (
+        <T size={11} lh={15} color={colors.dark.textMuted}>
+          {op.area.descripcion}
+        </T>
+      ) : null}
       <Tabs items={VARIABLES.map((v) => ({ id: v, label: VARIABLE[v].corta }))} value={variable} onChange={setVariable} lleno />
     </>
   )

@@ -212,14 +212,83 @@ function areaConResumen(area) {
   const usuarios = db.usuarios.filter((u) => u.area === Number(area.num))
   const supervisor = usuarios.find((u) => u.rol === 'SUPER')
   const puente = db.dispositivos.find((d) => d.num === Number(area.puente_nico))
+  const tipo = db.tiposArea.find((t) => t.num === Number(area.tipo))
   return {
     ...area,
+    tipo_area_nombre: tipo?.nombre ?? '',
+    tipo_area_global: Boolean(tipo?.global),
     puente_nico_nombre: puente?.nombre ?? '',
     puente_nico_estado: puente?.estado_dispositivo ?? null,
     supervisor_nombre: supervisor ? `${supervisor.nombre} ${supervisor.primer_apellido}` : '',
     dispositivos_count: dispositivos.length,
     usuarios_count: usuarios.length,
   }
+}
+
+function tipoConResumen(tipo) {
+  const areas = db.areas.filter((a) => a.tipo === Number(tipo.num))
+  return {
+    ...tipo,
+    areas_count: areas.length,
+    dispositivos_count: db.dispositivos.filter((d) => areas.some((a) => a.num === d.area)).length,
+  }
+}
+
+const LIMITES_RANGO = ['peligro_min', 'advertencia_min', 'advertencia_max', 'peligro_max']
+const limitesIguales = (umbral, rango) =>
+  LIMITES_RANGO.every((k) => Number(umbral[k]) === Number(rango[k]))
+
+// Lo que cambiaría el tipo en un área, sin escribir: misma idea que apps/umbrales/herencia.py.
+function planDeTipo(area, rangos, forzar = false) {
+  const dispositivos = db.dispositivos.filter((d) => d.area === Number(area.num))
+  const cambios = []
+  const personalizados = new Set()
+  const tocados = new Set()
+  for (const dispositivo of dispositivos) {
+    for (const rango of rangos) {
+      const umbral = db.umbrales.find(
+        (u) => u.dispositivo === dispositivo.num && u.variable === rango.variable,
+      )
+      if (umbral?.personalizado && !forzar) {
+        personalizados.add(umbral.num)
+        continue
+      }
+      if (umbral && !umbral.personalizado && limitesIguales(umbral, rango)) continue
+      cambios.push({ dispositivo, rango })
+      tocados.add(dispositivo.num)
+    }
+  }
+  return { cambios, dispositivos: [...tocados], personalizados: personalizados.size }
+}
+
+function aplicarTipo(area, rangos, forzar = false) {
+  const tipo = db.tiposArea.find((t) => t.num === Number(area.tipo))
+  const plan = planDeTipo(area, rangos ?? tipo?.rangos ?? [], forzar)
+  for (const { dispositivo, rango } of plan.cambios) {
+    let umbral = db.umbrales.find(
+      (u) => u.dispositivo === dispositivo.num && u.variable === rango.variable,
+    )
+    if (!umbral) {
+      umbral = {
+        num: Math.max(0, ...db.umbrales.map((u) => u.num)) + 1,
+        dispositivo: dispositivo.num,
+        variable: rango.variable,
+        configurado_por: 1,
+        activo: true,
+        personalizado: false,
+      }
+      db.umbrales.push(umbral)
+    }
+    Object.assign(umbral, {
+      peligro_min: rango.peligro_min,
+      advertencia_min: rango.advertencia_min,
+      advertencia_max: rango.advertencia_max,
+      peligro_max: rango.peligro_max,
+      personalizado: false,
+      fecha_actualizacion: new Date().toISOString(),
+    })
+  }
+  return plan
 }
 
 export async function areas() {
@@ -256,9 +325,168 @@ export async function actualizarArea(num, cambios) {
       })
     }
   }
-  Object.assign(a, cambios, nombre ? { nombre } : {})
-  return copia(areaConResumen(a))
+  const { aplicar_personalizados: forzar, ...campos } = cambios
+  Object.assign(a, campos, nombre ? { nombre } : {})
+  if (!('tipo' in campos)) return copia(areaConResumen(a))
+  // Como el PATCH real: `herencia` dice cuántos núcleos y umbrales cambió y cuántos personalizados conservó.
+  const plan = aplicarTipo(a, undefined, Boolean(forzar))
+  return copia({
+    ...areaConResumen(a),
+    herencia: { dispositivos: plan.dispositivos.length, umbrales: plan.cambios.length, personalizados: plan.personalizados },
+  })
 }
+// Tipos de área: catálogo global (solo lectura) y tipos propios.
+function revisarRangos(rangos) {
+  const vistas = new Set()
+  for (const rango of rangos) {
+    if (vistas.has(rango.variable)) {
+      throw new ApiError('La API respondió con el estado 400.', 400, {
+        rangos: ['Cada variable puede aparecer una sola vez.'],
+      })
+    }
+    vistas.add(rango.variable)
+    const variable = db.catalogos.variables.find((v) => v.codigo === rango.variable)
+    const [pmin, amin, amax, pmax] = LIMITES_RANGO.map((k) => Number(rango[k]))
+    if (!variable || [pmin, amin, amax, pmax].some((v) => Number.isNaN(v))) {
+      throw new ApiError('La API respondió con el estado 400.', 400)
+    }
+    if (!(pmin <= amin && amin < amax && amax <= pmax)) {
+      throw new ApiError('La API respondió con el estado 400.', 400, {
+        advertencia_min: ['Los límites deben cumplir: peligro mínimo ≤ advertencia mínima < advertencia máxima ≤ peligro máximo.'],
+      })
+    }
+    if (pmin < Number(variable.rango_min) || pmax > Number(variable.rango_max)) {
+      throw new ApiError('La API respondió con el estado 400.', 400, {
+        peligro_min: [`Los límites deben quedar dentro de ${variable.rango_min} a ${variable.rango_max} ${variable.unidad}.`],
+      })
+    }
+  }
+}
+
+const normalizarRangos = (rangos, base = 0) =>
+  rangos.map((rango, i) => ({
+    num: base * 100 + i + 1,
+    variable: rango.variable,
+    peligro_min: Number(rango.peligro_min).toFixed(2),
+    advertencia_min: Number(rango.advertencia_min).toFixed(2),
+    advertencia_max: Number(rango.advertencia_max).toFixed(2),
+    peligro_max: Number(rango.peligro_max).toFixed(2),
+  }))
+
+export async function tiposArea({ activos } = {}) {
+  await esperar()
+  let lista = db.tiposArea
+  if (String(activos) === '1') lista = lista.filter((t) => t.activo)
+  const orden = [...lista].sort(
+    (a, b) =>
+      Number(a.organizacion == null) - Number(b.organizacion == null) ||
+      a.nombre.localeCompare(b.nombre, 'es'),
+  )
+  return pagina(copia(orden.map(tipoConResumen)))
+}
+
+export async function crearTipoArea(datos) {
+  await esperar()
+  const nombre = datos.nombre?.trim()
+  if (!nombre) throw new ApiError('La API respondió con el estado 400.', 400, { nombre: ['Escribe el nombre del tipo.'] })
+  if (db.tiposArea.some((t) => t.organizacion === 1 && t.nombre.toLowerCase() === nombre.toLowerCase())) {
+    throw new ApiError('La API respondió con el estado 400.', 400, { nombre: ['Ya existe un tipo de área con ese nombre.'] })
+  }
+  revisarRangos(datos.rangos ?? [])
+  const num = Math.max(0, ...db.tiposArea.map((t) => t.num)) + 1
+  const tipo = {
+    num, organizacion: 1, organizacion_nombre: 'Grupo Altamira', global: false,
+    activo: datos.activo ?? true, nombre, descripcion: datos.descripcion ?? '',
+    rangos: normalizarRangos(datos.rangos ?? [], num),
+  }
+  db.tiposArea.push(tipo)
+  return copia(tipoConResumen(tipo))
+}
+
+export async function actualizarTipoArea(num, cambios) {
+  await esperar()
+  const tipo = db.tiposArea.find((t) => t.num === Number(num)) ?? noEncontrado()
+  if (tipo.global) throw new ApiError('La API respondió con el estado 403.', 403)
+  if (cambios.nombre != null) {
+    const nombre = cambios.nombre.trim()
+    if (!nombre) throw new ApiError('La API respondió con el estado 400.', 400, { nombre: ['Escribe el nombre del tipo.'] })
+    if (db.tiposArea.some((t) => t.num !== tipo.num && t.organizacion === 1 && t.nombre.toLowerCase() === nombre.toLowerCase())) {
+      throw new ApiError('La API respondió con el estado 400.', 400, { nombre: ['Ya existe un tipo de área con ese nombre.'] })
+    }
+    tipo.nombre = nombre
+  }
+  if ('descripcion' in cambios) tipo.descripcion = cambios.descripcion ?? ''
+  if ('activo' in cambios) tipo.activo = Boolean(cambios.activo)
+  if (cambios.rangos) {
+    revisarRangos(cambios.rangos)
+    tipo.rangos = normalizarRangos(cambios.rangos, tipo.num)
+    for (const area of db.areas.filter((a) => a.tipo === tipo.num)) aplicarTipo(area, tipo.rangos)
+  }
+  return copia(tipoConResumen(tipo))
+}
+
+export async function archivarTipoArea(num) {
+  await esperar()
+  const tipo = db.tiposArea.find((t) => t.num === Number(num)) ?? noEncontrado()
+  if (tipo.global) throw new ApiError('La API respondió con el estado 403.', 403)
+  tipo.activo = false
+  return null
+}
+
+export async function duplicarTipoArea(num, datos = {}) {
+  await esperar()
+  const origen = db.tiposArea.find((t) => t.num === Number(num)) ?? noEncontrado()
+  const nombre = (datos.nombre || origen.nombre).trim()
+  if (db.tiposArea.some((t) => t.organizacion === 1 && t.nombre.toLowerCase() === nombre.toLowerCase())) {
+    throw new ApiError('La API respondió con el estado 400.', 400, { nombre: ['Ya existe un tipo de área con ese nombre.'] })
+  }
+  const nuevo = Math.max(0, ...db.tiposArea.map((t) => t.num)) + 1
+  const copiaTipo = {
+    num: nuevo, organizacion: 1, organizacion_nombre: 'Grupo Altamira', global: false,
+    activo: true, nombre, descripcion: origen.descripcion,
+    rangos: normalizarRangos(origen.rangos, nuevo),
+  }
+  db.tiposArea.push(copiaTipo)
+  return copia(tipoConResumen(copiaTipo))
+}
+
+export async function alcanceTipoArea(num, rangos) {
+  await esperar()
+  const tipo = db.tiposArea.find((t) => t.num === Number(num)) ?? noEncontrado()
+  const elegidos = rangos ?? tipo.rangos
+  let areas = 0
+  let dispositivos = 0
+  let umbrales = 0
+  let personalizados = 0
+  const vistos = new Set()
+  for (const area of db.areas.filter((a) => a.tipo === tipo.num)) {
+    const plan = planDeTipo(area, elegidos)
+    if (plan.cambios.length) areas += 1
+    umbrales += plan.cambios.length
+    personalizados += plan.personalizados
+    for (const pk of plan.dispositivos) {
+      if (vistos.has(pk)) continue
+      vistos.add(pk)
+      dispositivos += 1
+    }
+  }
+  return { tipo: tipo.num, tipo_area_nombre: tipo.nombre, areas, dispositivos, umbrales, personalizados }
+}
+
+export async function alcanceAreaTipo(num, tipoNum) {
+  await esperar()
+  const area = db.areas.find((a) => a.num === Number(num)) ?? noEncontrado()
+  const tipo = db.tiposArea.find((t) => t.num === Number(tipoNum)) ?? noEncontrado()
+  const plan = planDeTipo(area, tipo.rangos)
+  return {
+    tipo: tipo.num, tipo_area_nombre: tipo.nombre,
+    areas: plan.cambios.length ? 1 : 0,
+    dispositivos: plan.dispositivos.length,
+    umbrales: plan.cambios.length,
+    personalizados: plan.personalizados,
+  }
+}
+
 // Un área con dispositivos o usuarios no se puede borrar (409), como en la API.
 export async function eliminarArea(num) {
   await esperar()
@@ -328,6 +556,7 @@ export async function actualizarDispositivo(num, cambios) {
     // El operador asignado debe ser del área: al mover el dispositivo se le quita.
     const op = db.usuarios.find((u) => u.num === d.operador)
     if (op && op.area !== d.area) d.operador = null
+    aplicarTipo(db.areas.find((a) => a.num === d.area))
   }
   if ('operador' in cambios) {
     const operador = cambios.operador == null ? null : db.usuarios.find((u) => u.num === Number(cambios.operador))
@@ -370,19 +599,59 @@ export async function ultimasLecturasAlcance({ dispositivo } = {}) {
 }
 
 // Umbrales
+function conOrigen(u) {
+  const dispositivo = db.dispositivos.find((d) => d.num === u.dispositivo)
+  const area = db.areas.find((a) => a.num === dispositivo?.area)
+  const tipo = db.tiposArea.find((t) => t.num === area?.tipo)
+  return {
+    ...u,
+    tipo_area: tipo?.num ?? null,
+    tipo_area_nombre: tipo?.nombre ?? '',
+    puede_volver: Boolean(tipo?.rangos.some((r) => r.variable === u.variable)),
+  }
+}
 export async function umbrales({ dispositivo } = {}) {
   await esperar()
-  return pagina(copia(db.umbrales.filter((u) => !dispositivo || u.dispositivo === Number(dispositivo))))
+  return pagina(
+    copia(
+      db.umbrales
+        .filter((u) => !dispositivo || u.dispositivo === Number(dispositivo))
+        .map(conOrigen),
+    ),
+  )
 }
 export async function guardarUmbral(num, cambios) {
   await esperar()
   const u = db.umbrales.find((x) => x.num === num) ?? noEncontrado()
-  const [a, b, c, d] = ['peligro_min', 'advertencia_min', 'advertencia_max', 'peligro_max'].map((k) =>
-    Number(cambios[k] ?? u[k]),
-  )
+  const [a, b, c, d] = LIMITES_RANGO.map((k) => Number(cambios[k] ?? u[k]))
   if (!(a <= b && b < c && c <= d)) throw new ApiError('La API respondió con el estado 400.', 400)
-  Object.assign(u, cambios, { configurado_por: 2, fecha_actualizacion: new Date().toISOString() })
-  return copia(u)
+  Object.assign(u, cambios, {
+    configurado_por: 2,
+    personalizado: true,
+    fecha_actualizacion: new Date().toISOString(),
+  })
+  return copia(conOrigen(u))
+}
+// «Volver a los del tipo»: toma los rangos del tipo del área del dispositivo.
+export async function volverUmbralAlTipo(num) {
+  await esperar()
+  const u = db.umbrales.find((x) => x.num === Number(num)) ?? noEncontrado()
+  const dispositivo = db.dispositivos.find((d) => d.num === u.dispositivo)
+  const area = db.areas.find((a) => a.num === dispositivo?.area)
+  const tipo = db.tiposArea.find((t) => t.num === area?.tipo)
+  const rango = tipo?.rangos.find((r) => r.variable === u.variable)
+  if (!rango) throw new ApiError('La API respondió con el estado 400.', 400)
+  // Solo los cuatro límites: el rango trae su propio `num` y no debe cambiar el del umbral.
+  Object.assign(u, {
+    peligro_min: rango.peligro_min,
+    advertencia_min: rango.advertencia_min,
+    advertencia_max: rango.advertencia_max,
+    peligro_max: rango.peligro_max,
+    configurado_por: 2,
+    personalizado: false,
+    fecha_actualizacion: new Date().toISOString(),
+  })
+  return copia(conOrigen(u))
 }
 
 // Mediciones

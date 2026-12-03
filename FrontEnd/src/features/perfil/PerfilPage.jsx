@@ -54,7 +54,7 @@ export function PerfilPage() {
   const { usuario, logout, cerrarLocal, tema, setTema } = useSesion()
   const { alertas } = useAvisos()
   const navegar = useNavigate()
-  const { datos } = useDatos(() => cargar(usuario), [usuario?.num])
+  const { datos } = useDatos(() => cargar(usuario), [usuario?.num], { clave: 'perfil' })
   const [prefs, setPrefs] = useState(leerPrefs)
   const [pass, setPass] = useState({ actual: '', nueva: '' })
   const [avisoPass, setAvisoPass] = useState(null)

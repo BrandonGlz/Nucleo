@@ -15,7 +15,7 @@ const grupo = (iso) => (esHoy(iso) ? 'Hoy' : esAyer(iso) ? 'Ayer' : fechaCorta(i
 // Qué avisos llegan a la campana y cuáles por correo, por tipo de evento. Columna lateral compacta:
 // lo importante de la página es la bandeja.
 function Preferencias() {
-  const { estado, datos, reintentar, actualizar } = useDatos(nicoApi.preferenciasAvisos, [])
+  const { estado, datos, reintentar, actualizar } = useDatos(nicoApi.preferenciasAvisos, [], { clave: 'consola-notificaciones' })
   const [aviso, avisar] = useAviso()
   const cambiar = async (tipo, canal, valor) => {
     actualizar((d) => ({ ...d, tipos: d.tipos.map((t) => (t.tipo === tipo ? { ...t, [canal]: valor } : t)) }))
@@ -103,6 +103,7 @@ export default function NotificacionesConsola() {
       <Card className="nc-grow ui-consola-notif__lista">
         <div className="ui-consola-barra">
           <Tabs
+            size="sm"
             className="ui-consola-notif__tabs"
             items={[
               {

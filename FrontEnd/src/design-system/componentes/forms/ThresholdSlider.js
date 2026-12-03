@@ -6,15 +6,19 @@ const h = React.createElement;
 function ThresholdSlider(p) {
   var min = p.min == null ? 0 : p.min,
     max = p.max == null ? 100 : p.max,
-    step = p.step || 0.5;
+    step = p.step || 0.5,
+    // Los campos aceptan valores fuera de la escala de la pista (hasta limitMin/limitMax); la
+    // pista los dibuja en su borde.
+    limMin = p.limitMin == null ? min : Math.min(p.limitMin, min),
+    limMax = p.limitMax == null ? max : Math.max(p.limitMax, max);
   var st = useControlled(p.value, p.defaultValue || [min + (max - min) * 0.25, min + (max - min) * 0.75], p.onChange);
   var lo = st[0][0],
     hi = st[0][1];
   var pct = function (v) {
-    return (v - min) / (max - min) * 100;
+    return Math.max(0, Math.min(100, (v - min) / (max - min) * 100));
   };
   function set(i, v) {
-    v = Math.max(min, Math.min(max, +v));
+    v = Math.max(limMin, Math.min(limMax, +v));
     if (isNaN(v)) return;
     var n = st[0].slice();
     n[i] = v;
@@ -58,7 +62,7 @@ function ThresholdSlider(p) {
     min: min,
     max: max,
     step: step,
-    value: lo,
+    value: Math.max(min, Math.min(max, lo)),
     disabled: p.disabled,
     'aria-label': 'Mínimo',
     onChange: function (e) {
@@ -69,7 +73,7 @@ function ThresholdSlider(p) {
     min: min,
     max: max,
     step: step,
-    value: hi,
+    value: Math.max(min, Math.min(max, hi)),
     disabled: p.disabled,
     'aria-label': 'Máximo',
     onChange: function (e) {

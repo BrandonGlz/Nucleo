@@ -1,3 +1,5 @@
+import threading
+import time
 from unittest import mock
 
 import numpy as np
@@ -71,6 +73,89 @@ class NormalizarTextoTests(SimpleTestCase):
         texto = "¡Hola! Soy Nico, tu asistente. ¿En qué te ayudo?"
         self.assertEqual(normalizar(texto), texto)
 
+    def test_singulares_de_unidades(self):
+        # La app no debe convertir las unidades antes de enviarlas (1 °C → «un grados»).
+        self.assertEqual(normalizar("1 °C"), "un grado")
+        self.assertEqual(normalizar("-1 °C"), "menos un grado")
+        self.assertEqual(normalizar("1.0 °C"), "un grado")
+        self.assertEqual(normalizar("1 ppm"), "una parte por millón")
+        self.assertEqual(normalizar("-1 ppm"), "menos una parte por millón")
+        self.assertEqual(normalizar("1 µg/m³"), "un microgramo por metro cúbico")
+        self.assertEqual(normalizar("1 hPa"), "un hectopascal")
+        self.assertEqual(normalizar("1 GB"), "un gigabyte")
+        self.assertEqual(normalizar("0.1 °C"), "cero punto uno grados")
+
+    def test_comas_decimales_y_rangos_con_unidad(self):
+        self.assertEqual(normalizar("21,5 °C"), "veintiuno punto cinco grados")
+        self.assertEqual(normalizar("0,05 ppm"), "cero punto cero cinco partes por millón")
+        self.assertEqual(normalizar("1,5 ppm"), "una punto cinco partes por millón")
+        self.assertEqual(normalizar("1,250 ppm"), "mil doscientas cincuenta partes por millón")
+        self.assertEqual(normalizar("entre 20 °C-25 °C"), "entre veinte a veinticinco grados")
+        self.assertEqual(normalizar("20°C-25°C"), "veinte a veinticinco grados")
+
+    def test_rangos_de_hora_y_fracciones(self):
+        self.assertEqual(normalizar("de 14:00-15:30"), "de catorce horas a quince treinta")
+        self.assertEqual(normalizar("a las 24:00"), "a las veinticuatro horas")
+        self.assertEqual(normalizar("1/2 litro"), "un medio litro")
+        self.assertEqual(normalizar("3/4 de tanque"), "tres cuartos de tanque")
+        # Con año sigue siendo una fecha.
+        self.assertEqual(
+            normalizar("el 1/2/2026"), "el primero de febrero de dos mil veintiséis"
+        )
+
+    def test_numeros_codigos_y_abreviaturas(self):
+        self.assertEqual(normalizar("N° 5"), "número cinco")
+        self.assertEqual(normalizar("N.º 12"), "número doce")
+        self.assertEqual(normalizar("No. 7"), "número siete")
+        self.assertEqual(normalizar("nc-0501"), "ene ce cero cinco cero uno")
+        self.assertEqual(normalizar("NC_0501"), "ene ce cero cinco cero uno")
+        self.assertEqual(normalizar("Sensor-01"), "Sensor cero uno")
+        self.assertEqual(normalizar("a las 8:05 p. m."), "a las ocho cero cinco de la noche")
+        self.assertEqual(normalizar("p. ej. esto"), "por ejemplo esto")
+        self.assertEqual(normalizar("etc."), "etcétera.")
+
+    def test_ip_sin_repetir_la_sigla(self):
+        cifras = "ciento noventa y dos punto ciento sesenta y ocho punto uno punto diez"
+        # Con «IP» o «dirección» antes no se repite la sigla (E29-4).
+        self.assertEqual(normalizar("IP 192.168.1.10"), f"i pe {cifras}")
+        self.assertEqual(
+            normalizar("la IP: 192.168.1.10 del equipo"), f"la i pe: {cifras} del equipo"
+        )
+        self.assertEqual(normalizar("dirección IP 192.168.1.10"), f"dirección i pe {cifras}")
+        self.assertEqual(normalizar("dirección 192.168.1.10"), f"dirección i pe {cifras}")
+        # Sola, sí se anuncia; una «IP» suelta se lee letra por letra.
+        self.assertEqual(normalizar("192.168.1.10"), f"dirección i pe {cifras}")
+        self.assertEqual(normalizar("cambia la IP del equipo"), "cambia la i pe del equipo")
+
+    def test_siglas_con_cifra_se_deletrean(self):
+        self.assertEqual(normalizar("DHT22"), "de hache te veintidós")
+        self.assertEqual(normalizar("el CCS811"), "el ce ce ese ochocientos once")
+        self.assertEqual(normalizar("MQ135"), "eme cu ciento treinta y cinco")
+        # Las ya conocidas y las palabras con cifra no cambian de regla.
+        self.assertEqual(normalizar("CO2 y ESP32"), "ce o dos y e ese pe treinta y dos")
+        self.assertEqual(normalizar("Sensor-01"), "Sensor cero uno")
+
+    def test_periodo_de_la_tarde_o_la_noche(self):
+        self.assertEqual(normalizar("5:30 p. m."), "cinco treinta de la tarde")
+        self.assertEqual(normalizar("7:59 pm"), "siete cincuenta y nueve de la tarde")
+        self.assertEqual(normalizar("8:00 p. m."), "ocho horas de la noche")
+        self.assertEqual(normalizar("11:15 PM"), "once quince de la noche")
+        self.assertEqual(normalizar("20:05 p. m."), "veinte cero cinco de la noche")
+        self.assertEqual(normalizar("12:30 p. m."), "doce treinta de la tarde")
+        self.assertEqual(normalizar("9:10 a. m."), "nueve diez de la mañana")
+        # Sin hora, la marca suelta sigue diciéndose igual.
+        self.assertEqual(normalizar("a. m. y p. m."), "de la mañana y de la tarde")
+
+    def test_medianoche(self):
+        # Elegido: «doce … de la noche» (no «cero treinta»).
+        self.assertEqual(normalizar("00:30"), "doce treinta de la noche")
+        self.assertEqual(normalizar("a las 00:05"), "a las doce cero cinco de la noche")
+        self.assertEqual(normalizar("00:00"), "doce de la noche")
+        self.assertEqual(normalizar("12:10 a. m."), "doce diez de la noche")
+        self.assertEqual(normalizar("0:45"), "doce cuarenta y cinco de la noche")
+        # El resto de las horas de 24 h no cambia.
+        self.assertEqual(normalizar("20:05"), "veinte cero cinco")
+
 
 class PulirAudioTests(SimpleTestCase):
     def test_recorta_silencios_e_iguala_volumen(self):
@@ -79,7 +164,9 @@ class PulirAudioTests(SimpleTestCase):
         audio = np.concatenate([np.zeros(tasa), tono, np.zeros(tasa)]).astype(np.float32)
         pulido = voz.pulir(audio, tasa)
         margen = voz.MARGEN_INICIO_S + voz.MARGEN_FINAL_S
-        self.assertLess(len(pulido) / tasa, 1 + margen + 0.01)
+        self.assertAlmostEqual(len(pulido) / tasa, 1 + margen, delta=0.01)
+        self.assertTrue(np.all(pulido[: int(voz.MARGEN_INICIO_S * tasa)] == 0))
+        self.assertTrue(np.all(pulido[-int(voz.MARGEN_FINAL_S * tasa) :] == 0))
         self.assertGreater(float(np.max(np.abs(pulido))), 0.1)
         self.assertLessEqual(float(np.max(np.abs(pulido))), 0.95 + 1e-6)
 
@@ -91,6 +178,23 @@ class PulirAudioTests(SimpleTestCase):
         mp3 = voz.a_mp3(tono, 22050)
         self.assertGreater(len(mp3), 1000)
         self.assertTrue(mp3[:3] == b"ID3" or mp3[0] == 0xFF)
+
+
+class PreparacionTests(SimpleTestCase):
+    def test_primera_lectura_espera_el_precalentamiento(self):
+        # Si el modelo se está cargando y calentando, la lectura real espera esos milisegundos
+        # en vez de competir con la inferencia de prueba (el primer audio sale antes).
+        falsa = mock.Mock(tasa=16000)
+        falsa.sintetizar.return_value = 0.3 * np.ones(1600, dtype=np.float32)
+        voz._listo.clear()
+        with mock.patch("apps.nico.voz.voz", return_value=falsa):
+            with voz._calentando:
+                hilo = threading.Thread(target=voz.sintetizar_mp3, args=("Hola",))
+                hilo.start()
+                time.sleep(0.05)
+                self.assertTrue(hilo.is_alive())
+            hilo.join(timeout=2)
+        self.assertFalse(hilo.is_alive())
 
 
 class VozTests(PruebaBase):

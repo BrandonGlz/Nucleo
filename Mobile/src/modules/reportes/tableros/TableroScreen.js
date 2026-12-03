@@ -15,6 +15,7 @@ import * as dispositivosApi from '../../../services/dispositivos'
 import * as organizacionesApi from '../../../services/organizaciones'
 import { escucharPanel } from '../../../services/tiempoReal'
 import { pagina } from '../../../utils/convertir'
+import { CLAVES_DATOS } from '../../../utils/claveDatos.mjs'
 import { haceCuanto, periodo as periodoTexto } from '../../../utils/formato'
 import { TarjetaTablero } from './Tarjetas'
 import { NOMBRE_VARIABLE, PERIODOS_BARRA } from './datos'
@@ -196,6 +197,7 @@ export function TableroScreen({ navigation, route }) {
   const catalogos = useDatos(
     () => Promise.all([organizacionesApi.areas().then(pagina), dispositivosApi.lista().then(pagina)]).then(([areas, dispositivos]) => ({ areas, dispositivos })),
     [],
+    { clave: CLAVES_DATOS.tableroCatalogos },
   )
   const areas = useMemo(() => catalogos.datos?.areas || [], [catalogos.datos])
   const dispositivos = useMemo(() => catalogos.datos?.dispositivos || [], [catalogos.datos])

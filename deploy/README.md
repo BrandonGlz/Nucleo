@@ -600,6 +600,13 @@ El APK se descarga en `https://app.bynucleo.com`. Caddy entrega la carpeta
 nombre; el enlace anterior `/nucleo.apk` lleva a la raíz. El login de la web tiene un botón a este enlace.
 `bash deploy/compilar_apk.sh --indice` solo regenera esa página con el APK ya compilado de la versión de `Mobile/app.json` (o el más reciente, si esa aún no se compila).
 
+Junto al índice se publica `version.json` (`version`, `versionCode`, `versionCodeMinimo`, `apk`, `tamano`,
+`sha256`, `fecha`), que la app lee para avisar de una APK nueva. Se escribe en un archivo temporal y se
+cambia de nombre, así nadie recibe un JSON a medias, y `--indice` también lo regenera. El `versionCode`
+sale de `.codigo-<versión>` (se guarda al compilar). `versionCodeMinimo` sale de `expo.extra.versionCodeMinimo`
+de `Mobile/app.json`: la app con un código menor queda obligada a actualizar (también en el acceso); sin ese
+campo vale 0 (ninguna es obligatoria) y nunca se publica uno mayor que el código del APK.
+
 Para publicar una versión nueva: subir `version` en `Mobile/app.json`, unir a `main` y correr
 `compilar-apk-nucleo` en el equipo de compilación (mejor en tmux; por dentro corre
 `bash deploy/compilar_apk.sh` y copia `deploy/descargas/` al servidor). Compila con la API del perfil `piloto` de

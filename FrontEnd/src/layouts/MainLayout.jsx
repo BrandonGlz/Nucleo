@@ -4,6 +4,7 @@ import { Avatar, Icon, IconButton, Logo, LogoMark } from '../design-system/compo
 import { AgenteProvider } from '../context/AgenteContext'
 import { AvisosProvider, useAvisos } from '../context/AvisosContext'
 import { useSesion } from '../context/SesionContext'
+import { BurbujaNico } from '../components/BurbujaNico'
 import { useLatido } from '../hooks/useLatido'
 import { MenuMovilContext, useEsMovil, useMenuMovil } from '../hooks/useMenuMovil'
 import { modulos, puedeVer } from '../features'
@@ -202,6 +203,7 @@ export function MainLayout() {
             <main ref={principal} className="app__main">
               <Outlet />
             </main>
+            <BurbujaNico />
           </div>
         </MenuMovilContext.Provider>
       </AgenteProvider>

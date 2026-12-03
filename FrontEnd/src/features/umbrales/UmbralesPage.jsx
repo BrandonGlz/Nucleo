@@ -13,8 +13,9 @@ import * as dispositivosApi from '../../services/dispositivos'
 import * as lecturasApi from '../../services/lecturas'
 import * as umbralesApi from '../../services/umbrales'
 import * as usuariosApi from '../../services/usuarios'
-import { nivelLectura, nombreCorto, pagina, puedeEditar, rangoUmbral, UNIDAD, VARIABLE } from '../../utils/convertir'
+import { nivelLectura, nombreCorto, pagina, puedeEditar, RANGO_FISICO, rangoUmbral, UNIDAD, VARIABLE } from '../../utils/convertir'
 import { avisoUltima, haceCuanto, hora, num, puntoSerie } from '../../utils/formato'
+import './umbrales.css'
 
 const VARIABLES = ['TEMP', 'HUM', 'AIRE']
 const LIMITES = ['peligro_min', 'advertencia_min', 'advertencia_max', 'peligro_max']
@@ -145,14 +146,16 @@ export function UmbralesPage() {
   const { rol, organizacion } = useSesion()
   const editable = puedeEditar(rol)
   const [params, setParams] = useSearchParams()
-  const lista = useDatos(() => dispositivosApi.lista(), [])
+  const lista = useDatos(() => dispositivosApi.lista(), [], { clave: 'umbrales-lista' })
   // Sin ?dispositivo= se muestra el primero del alcance del usuario (sigue cargando mientras llega la lista).
   const disp = params.get('dispositivo') || String(pagina(lista.datos)[0]?.num ?? '')
   const { estado, datos, reintentar, actualizar } = useDatos(
     () => (disp ? cargar(disp, rol) : new Promise(() => {})),
     [disp, rol],
+    { clave: 'umbrales-equipo' },
   )
   const [borrador, setBorrador] = useState({})
+  const [volviendo, setVolviendo] = useState(null)
   // La vista previa sigue a la última tarjeta tocada; las pestañas permiten cambiarla a mano.
   const [vista, setVista] = useState('TEMP')
   // Cuando llegan umbrales nuevos (otro dispositivo o después de guardar) el borrador se reinicia.
@@ -208,6 +211,50 @@ export function UmbralesPage() {
     }
   }
 
+  // «Volver a los del tipo»: el backend devuelve el umbral con sus cuatro límites del tipo.
+  const volverAlTipo = async (variable) => {
+    const umbral = datos?.umbrales.find((u) => u.variable === variable)
+    if (!umbral?.puede_volver || volviendo) return
+    setVolviendo(variable)
+    try {
+      const nuevo = await umbralesApi.volverAlTipo(umbral.num)
+      actualizar((d) => ({
+        ...d,
+        umbrales: d.umbrales.map((u) => (u.num === nuevo.num ? nuevo : u)),
+      }))
+      setBorrador((b) => ({ ...b, [variable]: { ...nuevo } }))
+      avisar('Umbral devuelto a los del tipo.')
+    } catch {
+      avisar('No se pudo volver a los del tipo. Intenta de nuevo.', { tipo: 'error' })
+    } finally {
+      setVolviendo(null)
+    }
+  }
+
+  // Un umbral personalizado (o que se va a guardar como tal) frente a uno que sigue al tipo.
+  const origenDe = (u) => {
+    if (!u) return ''
+    if (u.personalizado) return 'Personalizado'
+    if (!u.tipo_area_nombre || !u.puede_volver) return 'Personalizado'
+    if (cambiados.some((c) => c.variable === u.variable)) return 'Personalizado al guardar'
+    return `Del tipo «${u.tipo_area_nombre}»`
+  }
+  const tituloOrigen = (u) => {
+    if (!u) return ''
+    if (u.personalizado) {
+      return u.tipo_area_nombre
+        ? 'Ajustado a mano: no cambia al editar el tipo del área.'
+        : 'Ajustado a mano: el área de este equipo no tiene tipo.'
+    }
+    if (!u.tipo_area_nombre) {
+      return 'El área de este equipo no tiene tipo; este umbral es propio del equipo.'
+    }
+    if (!u.puede_volver) {
+      return 'El tipo del área ya no define rangos para esta variable; este umbral es propio del equipo.'
+    }
+    return `Los rangos vienen del tipo de área «${u.tipo_area_nombre}»; se actualizan cuando cambia el tipo.`
+  }
+
   const hum = lectura('HUM')
   const uHum = borrador.HUM
   const nivelHum = hum && uHum ? nivelLectura(hum.valor, uHum) : 'normal'
@@ -243,12 +290,29 @@ export function UmbralesPage() {
 
   return (
     <Pantalla eyebrow={`${organizacion} · rango permitido por dispositivo`} titulo="Umbrales" cifras={cifras}>
-      <Card>
-        <div className="ui-filtros ui-umbrales-barra">
-          <div className="ui-umbrales-barra__disp">
+      <Card className="nc-grow ui-umbrales-panel">
+        {/* Barra del equipo en el encabezado de la tarjeta (estándar 2026-12-02): título y
+            subtítulo a la izquierda, selector y acciones a la derecha. */}
+        <div className="nc-card__head ui-filtros ui-umbrales-barra ui-umbrales-cabeza">
+          <div className="ui-umbrales-cabeza__titulo">
+            <h3 className="nc-card__title">Rangos del equipo</h3>
+            <p className="nc-card__sub">
+              Aplica a {actual?.nombre ?? '…'}
+              {ultimo ? (
+                <>
+                  {' · '}último cambio {autor ? `por ${nombreCorto(autor)} ` : ''}· {haceCuanto(ultimo.fecha_actualizacion)}
+                </>
+              ) : (
+                ' · personalizado o del tipo del área'
+              )}
+            </p>
+          </div>
+          <div className="ui-umbrales-cabeza__controles">
             <Select
-              label="Dispositivo"
+              size="sm"
               icon="cpu"
+              ariaLabel="Dispositivo"
+              title="Elegir dispositivo"
               value={disp}
               disabled={!dispositivos.length}
               onChange={(e) => setParams({ dispositivo: e.target.value })}
@@ -258,33 +322,20 @@ export function UmbralesPage() {
                   : [{ value: '', label: 'Cargando dispositivo…' }]
               }
             />
-          </div>
-          <div className="ui-umbrales-barra__info">
-            <span>Aplica a {actual?.nombre ?? '…'}</span>
-            {/* En escritorio bajo queda solo el último cambio («por dispositivo» ya lo dice «Aplica a»). */}
-            <span className="ui-muted">
-              {ultimo ? (
-                <>
-                  <span className="ui-umbrales-barra__por">El umbral es por dispositivo · </span>
-                  <span className="ui-umbrales-barra__cambio">
-                    último cambio {autor ? `por ${nombreCorto(autor)} ` : ''}· {haceCuanto(ultimo.fecha_actualizacion)}
-                  </span>
-                </>
-              ) : (
-                'El umbral es por dispositivo'
-              )}
-            </span>
-          </div>
-          <div className="ui-umbrales-barra__acciones">
             {editable ? (
-              <>
-                <Button variant="ghost" disabled={!cambiados.length} onClick={() => setBorrador(Object.fromEntries(datos.umbrales.map((u) => [u.variable, { ...u }])))}>
+              <div className="ui-umbrales-barra__acciones">
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  disabled={!cambiados.length}
+                  onClick={() => setBorrador(Object.fromEntries((datos?.umbrales ?? []).map((u) => [u.variable, { ...u }])))}
+                >
                   Cancelar
                 </Button>
-                <Button disabled={!cambiados.length || invalidos.length > 0} onClick={guardar}>
+                <Button size="sm" disabled={!cambiados.length || invalidos.length > 0} onClick={guardar}>
                   Guardar umbral
                 </Button>
-              </>
+              </div>
             ) : (
               <span className="ui-umbrales-barra__solo" title="Solo lectura: solo administradores y supervisores pueden editar los umbrales">
                 <span aria-hidden="true">
@@ -297,120 +348,141 @@ export function UmbralesPage() {
             )}
           </div>
         </div>
-      </Card>
-      {estado === 'error' && <EstadoError reintentar={reintentar} />}
-      {estado === 'cargando' && <EsqueletoUmbrales />}
-      {estado === 'listo' && (
-        <div className="ui-umbrales-cuerpo">
-          <div className="ui-rejilla-umbrales">
-            {VARIABLES.map((v) => {
-              const u = borrador[v]
-              if (!u) return null
-              const [min, max, step] = ESCALA[v]
-              const malo = !ordenValido(u)
-              return (
-                <div
-                  key={v}
-                  className="ui-umbral"
-                  onPointerDownCapture={() => setVista(v)}
-                  onFocusCapture={() => setVista(v)}
-                >
-                  <ThresholdSlider
-                    label={VARIABLE[v].etiqueta}
-                    icon={VARIABLE[v].icono}
-                    unit={UNIDAD[v]}
-                    min={min}
-                    max={max}
-                    step={step}
-                    value={[Number(u.peligro_min), Number(u.peligro_max)]}
-                    onChange={([a, b]) => cambiar(v, { peligro_min: a, peligro_max: b })}
-                    current={Number(lectura(v)?.valor)}
-                    disabled={!editable}
-                  />
-                  {!editable && (
-                    <div className="ui-umbral__adv ui-umbral__adv--texto">
-                      <span className="ui-muted">Advertencia</span>
-                      <strong className="ui-num">
-                        {Number(u.advertencia_min)} – {Number(u.advertencia_max)} {UNIDAD[v]}
-                      </strong>
-                    </div>
-                  )}
-                  {editable && (
-                    <>
-                      <div className="ui-umbral__adv">
-                        {['advertencia_min', 'advertencia_max'].map((k) => (
-                          <Input
-                            key={k}
-                            label={ETIQUETA[k]}
-                            type="number"
-                            value={u[k] === '' ? '' : String(Number(u[k]))}
-                            suffix={UNIDAD[v]}
-                            disabled={!editable}
-                            onChange={(e) => cambiar(v, { [k]: e.target.value })}
-                            state={malo ? 'error' : undefined}
-                            aria-invalid={malo || undefined}
-                            aria-describedby={malo ? `error-${v}` : undefined}
-                          />
-                        ))}
+        {estado === 'error' && <EstadoError reintentar={reintentar} />}
+        {estado === 'cargando' && <EsqueletoUmbrales />}
+        {estado === 'listo' && (
+          <div className="ui-umbrales-cuerpo">
+            <div className="ui-rejilla-umbrales">
+              {VARIABLES.map((v) => {
+                const u = borrador[v]
+                if (!u) return null
+                const [min, max, step] = ESCALA[v]
+                const malo = !ordenValido(u)
+                return (
+                  <div
+                    key={v}
+                    className="ui-umbral"
+                    onPointerDownCapture={() => setVista(v)}
+                    onFocusCapture={() => setVista(v)}
+                  >
+                    <ThresholdSlider
+                      label={VARIABLE[v].etiqueta}
+                      icon={VARIABLE[v].icono}
+                      unit={UNIDAD[v]}
+                      min={min}
+                      max={max}
+                      limitMin={RANGO_FISICO[v][0]}
+                      limitMax={RANGO_FISICO[v][1]}
+                      step={step}
+                      value={[Number(u.peligro_min), Number(u.peligro_max)]}
+                      onChange={([a, b]) => cambiar(v, { peligro_min: a, peligro_max: b })}
+                      current={Number(lectura(v)?.valor)}
+                      disabled={!editable}
+                    />
+                    {!editable && (
+                      <div className="ui-umbral__adv ui-umbral__adv--texto">
+                        <span className="ui-muted">Advertencia</span>
+                        <strong className="ui-num">
+                          {Number(u.advertencia_min)} – {Number(u.advertencia_max)} {UNIDAD[v]}
+                        </strong>
                       </div>
-                      {/* El aviso vive en el relleno inferior de la tarjeta: no cambia su alto. */}
-                      <span
-                        id={`error-${v}`}
-                        className="ui-umbral__error"
-                        role="alert"
-                        title="El mínimo debe ser menor o igual que la advertencia mínima, y la advertencia máxima menor o igual que el máximo."
-                      >
-                        {malo ? 'Límites fuera de orden.' : ''}
-                      </span>
-                    </>
-                  )}
+                    )}
+                    {editable && (
+                      <>
+                        <div className="ui-umbral__adv">
+                          {['advertencia_min', 'advertencia_max'].map((k) => (
+                            <Input
+                              key={k}
+                              label={ETIQUETA[k]}
+                              type="number"
+                              value={u[k] === '' ? '' : String(Number(u[k]))}
+                              suffix={UNIDAD[v]}
+                              disabled={!editable}
+                              onChange={(e) => cambiar(v, { [k]: e.target.value })}
+                              state={malo ? 'error' : undefined}
+                              aria-invalid={malo || undefined}
+                              aria-describedby={malo ? `error-${v}` : undefined}
+                            />
+                          ))}
+                        </div>
+                        {/* El aviso vive en el relleno inferior de la tarjeta: no cambia su alto. */}
+                        <span
+                          id={`error-${v}`}
+                          className="ui-umbral__error"
+                          role="alert"
+                          title="El mínimo debe ser menor o igual que la advertencia mínima, y la advertencia máxima menor o igual que el máximo."
+                        >
+                          {malo ? 'Límites fuera de orden.' : ''}
+                        </span>
+                      </>
+                    )}
+                    {/* Origen del umbral: del tipo del área o personalizado, con «Volver a los del tipo». */}
+                    {!malo && (
+                      <div className="ui-umbral__origen">
+                        <span className="ui-umbral__origen-texto" title={tituloOrigen(u)}>
+                          {origenDe(u)}
+                        </span>
+                        {editable && u.personalizado && u.puede_volver && (
+                          <button
+                            type="button"
+                            className="ui-link"
+                            disabled={Boolean(volviendo)}
+                            title={`Volver a los rangos del tipo «${u.tipo_area_nombre}»; se descartan los cambios sin guardar de esta variable.`}
+                            onClick={() => volverAlTipo(v)}
+                          >
+                            {volviendo === v ? 'Volviendo…' : 'Volver a los del tipo'}
+                          </button>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                )
+              })}
+            </div>
+            <Card className="nc-grow ui-umbrales-vista">
+              <div className="nc-card__head ui-umbrales-vista__cabeza">
+                <div className="ui-umbrales-vista__titulo">
+                  <h3 className="nc-card__title">Vista previa</h3>
+                  <p className="nc-card__sub ui-umbrales-vista__sub">
+                    <span>
+                      {VARIABLE[vista].etiqueta} · últimas 24 h · Advertencia {rangoAdvertencia}
+                    </span>
+                    {esEjemplo ? (
+                      <Badge tone="warning">Ejemplo</Badge>
+                    ) : (
+                      serieVista?.ultima && <span className="ui-aviso-ultima">{avisoUltima(serieVista.ultima)}</span>
+                    )}
+                  </p>
                 </div>
-              )
-            })}
-          </div>
-          <Card className="nc-grow ui-umbrales-vista">
-            <div className="nc-card__head ui-umbrales-vista__cabeza">
-              <div className="ui-umbrales-vista__titulo">
-                <h3 className="nc-card__title">Vista previa</h3>
-                <p className="nc-card__sub ui-umbrales-vista__sub">
-                  <span>
-                    {VARIABLE[vista].etiqueta} · últimas 24 h · Advertencia {rangoAdvertencia}
-                  </span>
-                  {esEjemplo ? (
-                    <Badge tone="warning">Ejemplo</Badge>
-                  ) : (
-                    serieVista?.ultima && <span className="ui-aviso-ultima">{avisoUltima(serieVista.ultima)}</span>
-                  )}
-                </p>
+                <Tabs
+                  className="ui-umbrales-vista__tabs"
+                  value={vista}
+                  onChange={setVista}
+                  items={VARIABLES.map((v) => ({ id: v, label: VARIABLE[v].corta }))}
+                />
               </div>
-              <Tabs
-                className="ui-umbrales-vista__tabs"
-                value={vista}
-                onChange={setVista}
-                items={VARIABLES.map((v) => ({ id: v, label: VARIABLE[v].corta }))}
+              <GraficaAjustable
+                data={puntosVista.map((p) => puntoSerie(p))}
+                vacio="Este dispositivo aún no tiene lecturas guardadas"
+                unit={UNIDAD[vista]}
+                decimals={VARIABLE[vista].decimales}
+                threshold={umbralPeligro}
+                bandas={bandaAdvertencia}
+                fueraDeRango={fueraDeRango}
+                tooltip={false}
+                minimo={100}
+                label={`Vista previa de ${VARIABLE[vista].etiqueta}`}
               />
-            </div>
-            <GraficaAjustable
-              data={puntosVista.map((p) => puntoSerie(p))}
-              vacio="Este dispositivo aún no tiene lecturas guardadas"
-              unit={UNIDAD[vista]}
-              decimals={VARIABLE[vista].decimales}
-              threshold={umbralPeligro}
-              bandas={bandaAdvertencia}
-              fueraDeRango={fueraDeRango}
-              tooltip={false}
-              minimo={100}
-              label={`Vista previa de ${VARIABLE[vista].etiqueta}`}
-            />
-            <div className="ui-umbrales-vista__pie">
-              <span className={`ui-umbrales-vista__resumen is-${resumen.tono}`} role="status">
-                <Icon name={resumen.icono} size={16} />
-                {resumen.texto}
-              </span>
-            </div>
-          </Card>
-        </div>
-      )}
+              <div className="ui-umbrales-vista__pie">
+                <span className={`ui-umbrales-vista__resumen is-${resumen.tono}`} role="status">
+                  <Icon name={resumen.icono} size={16} />
+                  {resumen.texto}
+                </span>
+              </div>
+            </Card>
+          </div>
+        )}
+      </Card>
     </Pantalla>
   )
 }

@@ -24,14 +24,16 @@ Mobile/
 │   │   │                           # Skeleton, ActivityFeed
 │   │   ├── Graficas.js             # Sparkline y TrendChart (react-native-svg)
 │   │   └── TabBar.js               # barra inferior flotante
-│   ├── components/Pantalla.js      # zona oscura + hoja clara, con scroll y recarga
+│   ├── components/Pantalla.js      # zona oscura + hoja clara, con scroll y recarga; con la prop
+│   │                               # `lista` el scroll es un FlatList (listas largas)
 │   ├── components/                 # Medidor, BarraRango, Cabecera, Alerta, EstadoError,
 │   │                               # HealthStatusCard, ModuloBase, Movimiento,
 │   │                               # ReporteChat, SelectorDispositivo
 │   ├── context/SesionContext.js    # sesión: restaura la guardada y la valida con /auth/yo/
 │   ├── context/TemaContext.js      # tema del sistema o elegido; TemaFijo para zonas fijas
 │   ├── context/PreferenciasContext.js  # preferencias del perfil; useAnimaciones()
-│   ├── hooks/useDatos.js           # { estado, datos, error, reintentar }
+│   ├── hooks/useDatos.js           # (cargar, deps, { clave }) → { estado, datos, error, reintentar };
+│   │                               # caché por clave explícita (utils/claveDatos.mjs)
 │   ├── hooks/useOperador.js        # OperadorProvider: dispositivo, lecturas, umbrales, alertas
 │   ├── hooks/useAvisos.js          # campana: alertas (lo visto, en el teléfono) + avisos de la API
 │   ├── hooks/useHealthCheck.js
@@ -43,17 +45,21 @@ Mobile/
 │   │                               # contraseña), reportes, estado;
 │   │                               # dispositivos fuera de la navegación
 │   ├── modules/reportes/tableros/  # pestaña «Tableros» de Reportes (lista, vista y tarjetas)
+│   ├── modules/actualizacion/      # AvisoActualizacion: hoja «Hay una nueva versión»
+│   ├── modules/agente/BurbujaNico.js  # burbuja flotante de Nico y useBurbujaVisible()
 │   ├── navigation/AppNavigator.js
 │   ├── services/api/client.js
 │   ├── services/api/health.js
 │   ├── services/config.js          # USAR_MOCKS, token y pedir() con Authorization
 │   ├── services/sesionGuardada.js  # token, usuario e inicio en expo-secure-store
 │   ├── services/avisosEnVivo.js    # avisos de la campana en memoria, compartidos
+│   ├── services/actualizacion.js   # lee version.json, descarga la APK y abre el instalador
 │   ├── services/mock/              # datos.js, handlers.js y analitica.js
 │   ├── services/<dominio>.js       # auth, dispositivos, lecturas, alertas, umbrales, usuarios,
 │   │                               # organizaciones, agente, reportes, analitica, solicitudes,
 │   │                               # notificaciones (push) y tiempoReal (canal en vivo)
-│   ├── utils/                      # convertir.js, formato.js (diaRelativo), formatDate.js
+│   ├── utils/                      # convertir.js, formato.js (diaRelativo), formatDate.js,
+│   │                               # claveDatos.mjs (+ prueba)
 │   └── theme.js                    # colors.light/dark, marca, space, radius, font
 ├── App.js
 ├── index.js
@@ -191,6 +197,44 @@ perfil de la web. «¿Olvidaste tu contraseña?» pide el enlace por correo
 - Cada respuesta: fila «Basado en» (`fuente`), copiar (`expo-clipboard`), regenerar, 👍/👎 y «Ver en
   Histórico», que abre Histórico con el dispositivo y el «Rango de Nico» (`route.params` desde/hasta).
 - Las alertas pendientes que trae una respuesta se atienden o descartan ahí con `HojaResolver`.
+- La voz de Nico tiene Pausar/Reanudar y Detener (`modules/agente/voz.js`); texto a voz y lectura en
+  [`Context/agente/nico-ai.md`](../agente/nico-ai.md#voz-de-nico-app).
+- **Burbuja de Nico** (`BurbujaNico.js`): botón flotante de 48 px sobre la barra inferior (12 px sobre
+  la zona segura en los detalles) con el contador de pendientes (99+). Abre Nico con «Resume mis
+  alertas pendientes» si hay alertas. La ve quien tiene organización y acceso a Nico
+  (`useBurbujaVisible`) y se oculta en el chat y con el teclado abierto; `Pantalla` deja el espacio
+  al final del contenido solo cuando se ve.
+- **Tipos de área** (solo lectura): el selector de alcance muestra el tipo y la descripción de cada
+  área, y el detalle de umbrales dice «Del tipo «X»» o «Personalizado». Se edita en la web (ADMIN).
+
+## Caché de datos y listas largas
+
+`useDatos` guarda lo último que respondió cada consulta para pintarlo al instante y refrescarlo sin
+esqueleto. Cada llamada pasa una `clave` del catálogo `CLAVES_DATOS` (`utils/claveDatos.mjs`): no se
+usa el texto de la función porque Hermes lo deja igual en el APK. La clave suma el token y los
+parámetros, y la caché se borra al cerrar sesión, con 401 y con 4401. `npm test` revisa que cada
+llamada declare una clave válida y única. Notificaciones, Alertas y Reportes usan
+`<Pantalla lista={{ data, renderItem, keyExtractor, … }}>`: un `FlatList` que solo dibuja las filas
+cercanas (Notificaciones llegaba a ~4 600 nodos).
+
+## Aviso de actualización
+
+`services/actualizacion.js` y `modules/actualizacion/AvisoActualizacion.jsx` leen
+`https://app.bynucleo.com/version.json` (lo publica `deploy/compilar_apk.sh`: `version`,
+`versionCode`, `versionCodeMinimo`, `apk`, `tamano`, `sha256`, `fecha`) y lo comparan con el
+`versionCode` instalado. Revisan al abrir y al volver al frente, como mucho cada 6 h; si la consulta
+falla, reintentan en la siguiente apertura.
+
+- **Opcional** (hay una más nueva): hoja «Hay una nueva versión de Núcleo» con «Actualizar» y «Más
+  tarde» (pospone hasta el día siguiente). Solo con sesión.
+- **Obligatoria** (instalada < `versionCodeMinimo`, que sale de `expo.extra.versionCodeMinimo` de
+  `app.json`): sin «Más tarde» y también en la pantalla de acceso, porque una versión vieja puede
+  no lograr entrar.
+- **Actualizar** descarga la APK con progreso, comprueba el `sha256`, revisa antes el espacio libre
+  («Libera N MB…») y abre el instalador de Android (`expo-intent-launcher`; permiso
+  `REQUEST_INSTALL_PACKAGES`; si falta «instalar apps desconocidas», lleva a Ajustes). Al arrancar
+  borra las APK descargadas de versiones iguales o menores. En Expo web abre la página de descarga.
+  Para probar sin una build, `EXPO_PUBLIC_VERSION_URL` apunta a un `version.json` local.
 - El chat no lista conversaciones: la cabecera tiene «Conversaciones» con su contador y, cuando hay
   mensajes, el botón rápido «Nueva conversación».
 - `ConversacionesScreen.js`: las 50 últimas conversaciones de la cuenta (AsyncStorage, un hilo por
@@ -207,6 +251,7 @@ cd Mobile && npm run web
 cd Mobile && npm run android
 cd Mobile && npm run ios
 cd Mobile && npm run lint
+cd Mobile && npm test
 cd Mobile && npm run export:android
 cd Mobile && npm run export:web
 ```

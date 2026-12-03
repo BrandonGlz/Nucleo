@@ -13,7 +13,7 @@ export function useOrganizaciones() {
       throw e
     })
     return organizacionesPedidas
-  }, [])
+  }, [], { clave: 'admin-organizaciones' })
   return datos ?? []
 }
 

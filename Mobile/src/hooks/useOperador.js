@@ -9,11 +9,12 @@ import { avisarAlerta, marcarCanal, preparar } from '../services/notificaciones'
 import { escucharPanel } from '../services/tiempoReal'
 import * as umbralesApi from '../services/umbrales'
 import { pagina } from '../utils/convertir'
+import { CLAVES_DATOS } from '../utils/claveDatos.mjs'
 import { useDatos } from './useDatos'
 
-const SIN_DATOS = { dispositivo: null, dispositivos: [], area: null, lecturas: [], umbrales: [], alertas: [] }
+const SIN_DATOS = { dispositivo: null, dispositivos: [], areas: [], area: null, lecturas: [], umbrales: [], alertas: [] }
 
-// Datos de la app: el dispositivo a la vista con área, últimas lecturas y umbrales, y las alertas.
+// Datos de la app: el dispositivo a la vista con su área, las últimas lecturas y umbrales, y las alertas.
 // El operador ve su dispositivo asignado y sus alertas. Las demás cuentas eligen entre los dispositivos
 // que les tocan (por defecto, el primero de su área) y ven todas las alertas a su alcance, como en la web.
 export async function cargarOperador(usuario, elegido) {
@@ -29,15 +30,18 @@ export async function cargarOperador(usuario, elegido) {
     dispositivos[0] ??
     null
   if (!dispositivo) return SIN_DATOS
-  const [area, lecturas, umbrales, alertas] = await Promise.all([
-    organizacionesApi.area(dispositivo.area).catch(() => null),
+  // Todas las áreas (no solo la del equipo): el selector muestra el tipo y la descripción de cada
+  // una, y los umbrales dicen si vienen del tipo del área o si se personalizaron.
+  const [areas, lecturas, umbrales, alertas] = await Promise.all([
+    organizacionesApi.areas().then((r) => r?.results ?? r ?? []).catch(() => []),
     dispositivosApi.ultimasLecturasAlcance({ dispositivo: dispositivo.num }),
     umbralesApi.lista(dispositivo.num).then(pagina),
     oper
       ? alertasApi.lista({ dispositivo: dispositivo.num }).then((r) => pagina(r).filter((a) => a.dispositivo === dispositivo.num))
       : alertasApi.lista({ page_size: 1000 }).then(pagina),
   ])
-  return { dispositivo, dispositivos, area, lecturas, umbrales, alertas }
+  const area = areas.find((a) => a.num === dispositivo.area) ?? null
+  return { dispositivo, dispositivos, areas, area, lecturas, umbrales, alertas }
 }
 
 // Con la app al frente: canal en vivo (alertas y estados al momento) y consulta de respaldo cada
@@ -52,6 +56,7 @@ export function OperadorProvider({ usuario, children }) {
   const [alFrente, setAlFrente] = useState(AppState.currentState !== 'background')
   const { prefs } = usePreferencias()
   const valor = useDatos(() => cargarOperador(usuario, elegido), [usuario?.num, elegido], {
+    clave: CLAVES_DATOS.operador,
     cadaMs: CADA_MS,
     activo: alFrente,
   })

@@ -3,7 +3,7 @@
     "name": "Núcleo",
     "slug": "-nucleo-mobile",
     "owner": "nucleo-expo",
-    "version": "0.2.23",
+    "version": "0.2.24",
     "orientation": "portrait",
     "scheme": "nucleo",
     "userInterfaceStyle": "automatic",
@@ -14,7 +14,10 @@
     },
     "android": {
       "package": "com.nucleo.mobile",
-      "versionCode": 35,
+      "versionCode": 36,
+      "permissions": [
+        "android.permission.REQUEST_INSTALL_PACKAGES"
+      ],
       "adaptiveIcon": {
         "foregroundImage": "./assets/icono-adaptativo.png",
         "monochromeImage": "./assets/icono-monocromo.png",
@@ -60,6 +63,7 @@
       ]
     ],
     "extra": {
+      "versionCodeMinimo": 35,
       "eas": {
         "projectId": "9dfd5c1a-95a1-490b-86c3-6079efd52269"
       }

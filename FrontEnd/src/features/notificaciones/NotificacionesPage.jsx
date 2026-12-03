@@ -1,7 +1,8 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { Button, Card, EmptyState, IconCircle, Tabs, Toggle } from '../../design-system/componentes/index.js'
+import { Button, Card, EmptyState, IconCircle, Toggle } from '../../design-system/componentes/index.js'
 import { Pantalla } from '../../components/Pantalla'
+import { PestanasAdaptables } from '../../components/PestanasAdaptables'
 import { useAvisos } from '../../context/AvisosContext'
 import { TIPOS_NOTIFICACION } from '../../utils/convertir'
 import { esAyer, esHoy, fechaCorta, hora } from '../../utils/formato'
@@ -70,7 +71,7 @@ export function NotificacionesPage() {
     >
       <Card className="nc-grow">
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 16, marginBottom: 8, flexWrap: 'wrap' }}>
-          <Tabs items={pestanas} value={tipo} onChange={setTipo} />
+          <PestanasAdaptables items={pestanas} value={tipo} onChange={setTipo} />
           <div style={{ display: 'flex', alignItems: 'center', gap: 16, flexWrap: 'wrap' }}>
             <Toggle label="Solo sin leer" checked={soloSinLeer} onChange={setSoloSinLeer} />
             <Button

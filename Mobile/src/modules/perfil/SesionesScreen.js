@@ -10,6 +10,7 @@ import { useTema } from '../../context/TemaContext'
 import { useDatos } from '../../hooks/useDatos'
 import * as auth from '../../services/auth'
 import { haceCuanto } from '../../utils/formato'
+import { CLAVES_DATOS } from '../../utils/claveDatos.mjs'
 import { colors } from '../../theme'
 
 // Sesiones abiertas de la cuenta (como «Sesiones» en la web): dónde está conectada y desde
@@ -17,7 +18,7 @@ import { colors } from '../../theme'
 // La confirmación es una hoja propia: en la web Alert.alert no muestra nada.
 export function SesionesScreen({ navigation }) {
   const { c } = useTema()
-  const { estado, datos, reintentar, refrescar } = useDatos(() => auth.sesiones(), [])
+  const { estado, datos, reintentar, refrescar } = useDatos(() => auth.sesiones(), [], { clave: CLAVES_DATOS.sesiones })
   const [cerrando, setCerrando] = useState(null)
   const [confirmar, setConfirmar] = useState(null)
   // La última sesión elegida se conserva mientras la hoja sale (280 ms), para que el texto no

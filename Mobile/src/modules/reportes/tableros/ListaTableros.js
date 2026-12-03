@@ -4,6 +4,7 @@ import { Aparece, Card, Icon, IconCircle, Skeleton, T } from '../../../component
 import { useTema } from '../../../context/TemaContext'
 import { useDatos } from '../../../hooks/useDatos'
 import * as analiticaApi from '../../../services/analitica'
+import { CLAVES_DATOS } from '../../../utils/claveDatos.mjs'
 
 // Un tablero en una tarjeta, con el mismo estilo que las tarjetas de reporte. El predeterminado
 // lleva la estrella y va primero dentro de los de la organización.
@@ -77,7 +78,7 @@ function EsqueletoTablero() {
 // la web (7.3); aquí se muestra el mismo estado vacío cuando no hay ninguno.
 export function ListaTableros({ busqueda = '', onAbrir }) {
   const { c } = useTema()
-  const { estado, datos, reintentar } = useDatos(() => analiticaApi.tableros(), [])
+  const { estado, datos, reintentar } = useDatos(() => analiticaApi.tableros(), [], { clave: CLAVES_DATOS.tablerosLista })
   const texto = busqueda.trim().toLowerCase()
   const coincide = (t) => !texto || `${t.nombre ?? ''} ${t.descripcion ?? ''}`.toLowerCase().includes(texto)
   const organizacion = (datos ?? [])

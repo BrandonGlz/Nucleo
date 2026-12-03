@@ -1,5 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage'
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { useFocusEffect, useIsFocused } from '@react-navigation/native'
 import { ActivityIndicator, Animated, Easing, Image, Keyboard, KeyboardAvoidingView, Linking, Pressable, ScrollView, StyleSheet, TextInput, useWindowDimensions, View } from 'react-native'
 import { StatusBar } from 'expo-status-bar'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
@@ -11,9 +12,8 @@ import { Aparece, Icon, T } from '../../components/ui'
 import { useAnimaciones, usePreferencias } from '../../context/PreferenciasContext'
 import { useSesion } from '../../context/SesionContext'
 import { TemaFijo, useTema } from '../../context/TemaContext'
-import { useOperador } from '../../hooks/useOperador'
+import { pendientesDe, useOperador } from '../../hooks/useOperador'
 import * as agenteApi from '../../services/agente'
-import * as organizacionesApi from '../../services/organizaciones'
 import { useResolver } from '../alertas/HojaResolver'
 import { puedeResolver } from '../alertas/AlertasScreen'
 import { planDe, respuestaRapida, siguientes } from './proceso'
@@ -47,23 +47,28 @@ const claveDeConversacion = (conv) =>
 // Nico AI en la app: hay un agente por dispositivo. El operador habla con el de su dispositivo;
 // las demás cuentas lo eligen en un select. Solo aparece para las cuentas autorizadas.
 // Con el teclado abierto el campo sube sobre él y la conversación se recorre al final.
-export function AgenteScreen({ navigation }) {
+// Un código como «T-04» o «NC-0501» no se parte al final de la línea: se pegan sus partes con un
+// unidor de palabras invisible (U+2060).
+const sinPartir = (texto) => String(texto ?? '').replace(/\b([A-Z]{1,4})-(\d+)\b/g, '$1\u2060-\u2060$2')
+
+export function AgenteScreen({ navigation, route }) {
   const { c } = useTema()
   const { usuario } = useSesion()
   const { fontScale, width } = useWindowDimensions()
   // En 320–360 px la cabecera no cabe con la etiqueta: «Conversaciones» queda en ícono + contador.
   const angosto = width < 390
   const inset = useSafeAreaInsets()
+  const enfocada = useIsFocused()
   const hilo = useRef(null)
   const [elegido, setElegido] = useState(null)
   const [alcance, setAlcance] = useState('DISPOSITIVO')
   const [areaElegida, setAreaElegida] = useState(null)
-  const [areas, setAreas] = useState([])
   const [texto, setTexto] = useState('')
   // Dictado por voz: `porVoz` indica que el texto del campo salió (al menos en parte) del
   // micrófono; si se envía así, Nico lee su respuesta en voz alta. Al terminar de hablar, el
   // mensaje se envía solo (`enviarDictado`).
   const voz = useVozNico()
+  const { callar: callarVoz, preparar: prepararVoz } = voz
   const porVoz = useRef(false)
   const enviarDictado = useRef(null)
   const dictado = useDictado({
@@ -81,8 +86,26 @@ export function AgenteScreen({ navigation }) {
   useEffect(() => {
     leerRef.current = leerSiempre
   }, [leerSiempre])
+  // Al salir de Nico se corta la lectura; al volver, si lee las respuestas, la voz se va cargando.
+  useFocusEffect(
+    useCallback(() => {
+      if (leerRef.current) prepararVoz()
+      return () => callarVoz()
+    }, [callarVoz, prepararVoz]),
+  )
+  // Con «Leer respuestas» activo y Nico a la vista, la voz se mantiene cargada (el servidor la
+  // libera a los 10 min sin uso): la siguiente respuesta no espera la carga del modelo.
+  useEffect(() => {
+    if (!enfocada || !leerSiempre) return undefined
+    prepararVoz()
+    const t = setInterval(prepararVoz, 180000)
+    return () => clearInterval(t)
+  }, [enfocada, leerSiempre, prepararVoz])
   const cambiarTexto = (t) => {
     if (!t.trim()) porVoz.current = false
+    // Mientras escribe, el modelo de voz se va cargando (como mucho una vez cada 4 min): si
+    // estuvo inactivo 10 min, la primera respuesta ya no espera la carga.
+    if (t.trim() && leerRef.current) voz.preparar()
     setTexto(t)
   }
   const [mensajes, setMensajes] = useState({})
@@ -98,11 +121,17 @@ export function AgenteScreen({ navigation }) {
   // Pasos que se muestran mientras responde (como en la web) y el que va.
   const [plan, setPlan] = useState(null)
   const [paso, setPaso] = useState(0)
+  // La burbuja de Nico deja su pregunta en los parámetros; se atiende cuando el estado del puente
+  // ya llegó y la pantalla no está ocupada.
+  const [pedidoBurbuja, setPedidoBurbuja] = useState(null)
+  const [puenteListo, setPuenteListo] = useState(false)
   // Con el puente encendido, solo responde el agente cuyo ESP32 está conectado. El servidor
   // decide quién puede usarlo sin él (`disponibles`): el administrador, en modo de pruebas.
   const [puente, setPuente] = useState({ puente: false, activos: [], disponibles: [] })
   const { estado: estadoOp, datos: op, refrescar, reintentar } = useOperador()
   const dispositivos = op?.dispositivos ?? []
+  // Las áreas vienen con los datos del operador (una sola consulta): traen tipo y descripción.
+  const areas = op?.areas ?? []
   const d = dispositivos.find((x) => x.num === elegido) ?? op?.dispositivo ?? dispositivos[0]
   const areaActual = areas.find((a) => a.num === areaElegida) ?? areas.find((a) => a.num === (usuario.area ?? d?.area)) ?? null
   const claveHilo = alcance === 'AREA' ? `a:${areaActual?.num ?? ''}` : alcance === 'ORGANIZACION' ? 'org' : `d:${d?.num ?? ''}`
@@ -135,21 +164,16 @@ export function AgenteScreen({ navigation }) {
     : [...SUGERENCIAS, ROLES_REPORTE.includes(usuario.rol) ? SUGERENCIA_REPORTE : SUGERENCIA_ALERTAS]
 
   useEffect(() => {
-    if (usuario.rol === 'OPER') return undefined
-    let vivo = true
-    organizacionesApi.areas().then((r) => vivo && setAreas(r?.results ?? r ?? [])).catch(() => {})
-    return () => {
-      vivo = false
-    }
-  }, [usuario.rol])
-
-  useEffect(() => {
     let vivo = true
     const leer = () =>
       agenteApi
         .estado({ alcance, area: areaActual?.num ?? null })
-        .then((r) => vivo && setPuente(r))
-        .catch(() => {})
+        .then((r) => {
+          if (!vivo) return
+          setPuente(r)
+          setPuenteListo(true)
+        })
+        .catch(() => vivo && setPuenteListo(true))
     leer()
     const t = setInterval(leer, 15000)
     return () => {
@@ -277,6 +301,9 @@ export function AgenteScreen({ navigation }) {
     const pausa = new Promise((listo) => setTimeout(listo, nuevo.ms))
     try {
       const r = await agenteApi.preguntar(p, num, anteriores.at(-1)?.texto ?? '', { alcance, area: areaActual?.num ?? null })
+      // La voz empieza en cuanto llega la respuesta, sin esperar la pausa del plan (1–3 s): el
+      // primer fragmento se sintetiza mientras se sigue viendo «pensando».
+      if ((conVoz || leerRef.current) && r.texto) voz.hablar(r.texto)
       await pausa
       agregar({
         de: 'agente',
@@ -297,7 +324,6 @@ export function AgenteScreen({ navigation }) {
         alertas: r.alertas ?? null,
         hora: hora(new Date().toISOString()),
       })
-      if ((conVoz || leerRef.current) && r.texto) voz.hablar(r.texto)
     } catch (e) {
       await pausa
       if (e.datos?.inactivo)
@@ -319,6 +345,67 @@ export function AgenteScreen({ navigation }) {
       setPlan(null)
     }
   }
+  // --- Burbuja de Nico -------------------------------------------------------------------------
+  // Si el puente no permite la IA, el resumen se arma con las alertas que ya tiene la app (mismo
+  // texto que la web: cuántas, cuántas críticas y el motivo).
+  const agregarResumen = (pregunta) => {
+    const pendientes = pendientesDe(op)
+    const total = pendientes.length
+    const criticas = pendientes.filter((a) => a.nivel === 'PELIGRO').length
+    const orden = { PELIGRO: 0, ADVERTENCIA: 1 }
+    const muestra = [...pendientes]
+      .sort((a, b) => (orden[a.nivel] ?? 2) - (orden[b.nivel] ?? 2) || (a.fecha_hora < b.fecha_hora ? 1 : -1))
+      .slice(0, 3)
+      .map((a) => ({
+        ...a,
+        dispositivo: a.dispositivo_nombre,
+        variable_nombre: VARIABLE[a.variable]?.etiqueta ?? a.variable,
+        unidad: a.unidad ?? UNIDAD[a.variable],
+        valor: a.lectura_valor ?? a.valor,
+        fecha: a.fecha_hora,
+      }))
+    // Tras los dos puntos va en minúscula (salvo siglas o códigos) y el código del equipo no se parte.
+    const motivoBase = (motivo || 'el equipo puente no está conectado').replace(/\.\s*$/, '')
+    const razon = sinPartir(/^[A-ZÁÉÍÓÚÑ]{2,}|^\S*\d/.test(motivoBase) ? motivoBase : motivoBase.charAt(0).toLowerCase() + motivoBase.slice(1))
+    const texto = total
+      ? `Tienes ${total} ${total === 1 ? 'alerta pendiente' : 'alertas pendientes'}${criticas ? ` (${criticas} ${criticas === 1 ? 'crítica' : 'críticas'})` : ''}. Nico AI no está disponible: ${razon}. Aquí tienes el resumen con los datos del monitoreo; las alertas siguen activas.`
+      : `No tienes alertas pendientes. Nico AI no está disponible: ${razon}.`
+    setMensajes((x) => {
+      const previos = x[claveHilo] ?? []
+      const pide = pregunta ? [...previos, { de: 'yo', texto: pregunta }] : previos
+      return {
+        ...x,
+        [claveHilo]: [...pide, { de: 'resumen', texto, alertas: muestra, verAlertas: true, hora: hora(new Date().toISOString()) }],
+      }
+    })
+  }
+  // Lo último de cada render, para que los efectos de la burbuja no se reenganchen con cada cambio.
+  const vivo = useRef({})
+  vivo.current = { preguntar, activo, motivo, agregarResumen }
+  const hayEquipo = Boolean(d)
+  const tsBurbuja = route.params?.ts
+  // El navegador deja la pregunta en los parámetros; se copia y se limpian para que no se repita.
+  useEffect(() => {
+    if (!tsBurbuja) return
+    setPedidoBurbuja({
+      pregunta: route.params?.pregunta,
+      resumen: route.params?.resumen,
+      ts: tsBurbuja,
+    })
+    navigation.setParams({ pregunta: undefined, resumen: undefined, ts: undefined })
+  }, [tsBurbuja, route.params?.pregunta, route.params?.resumen, navigation])
+  // Se atiende cuando ya se sabe si la IA está disponible y no hay otra respuesta en curso.
+  useEffect(() => {
+    if (!pedidoBurbuja || !hayEquipo || !puenteListo || pensando) return
+    const s = vivo.current
+    setPedidoBurbuja(null)
+    if (!s.activo) {
+      if (pedidoBurbuja.resumen) s.agregarResumen(pedidoBurbuja.pregunta)
+      return
+    }
+    if (pedidoBurbuja.pregunta) s.preguntar(pedidoBurbuja.pregunta, false)
+  }, [pedidoBurbuja, hayEquipo, puenteListo, pensando])
+
   // Lo dictado se envía con la versión actual de `preguntar` (dispositivo y conversación vigentes).
   useEffect(() => {
     enviarDictado.current = (t) => preguntar(t, true)
@@ -527,8 +614,8 @@ export function AgenteScreen({ navigation }) {
                       {m.alertas.map((a) => (
                         <View key={a.num} style={[s.alerta, { borderColor: c.border, backgroundColor: c.surfaceMuted }]}>
                           <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
-                            <T peso={700} size={12} numberOfLines={2}>{`${a.variable_nombre ?? a.variable} · ${a.dispositivo ?? a.dispositivo_nombre}`}</T>
-                            <T size={11} color={c.textMuted} numberOfLines={1}>
+                            <T peso={700} size={12} numberOfLines={2}>{sinPartir(`${a.variable_nombre ?? a.variable} · ${a.dispositivo ?? a.dispositivo_nombre}`)}</T>
+                            <T size={11} color={c.textMuted} numberOfLines={2}>
                               {[
                                 a.nivel === 'PELIGRO' ? 'Peligro' : 'Advertencia',
                                 a.valor != null ? `${Number(a.valor).toFixed(1)} ${a.unidad ?? ''}`.trim() : null,
@@ -550,6 +637,17 @@ export function AgenteScreen({ navigation }) {
                         </View>
                       ))}
                     </View>
+                  )}
+                  {m.verAlertas && (
+                    <Pressable
+                      accessibilityRole="button"
+                      accessibilityLabel="Ver alertas"
+                      onPress={() => navigation.navigate('Alertas')}
+                      style={[s.verAlertas, { borderColor: c.border }]}
+                    >
+                      <Icon name="bell" size={13} color={c.textSecondary} />
+                      <T size={11} peso={700} color={c.textSecondary}>Ver alertas</T>
+                    </Pressable>
                   )}
                   {m.de === 'agente' && (
                     <>
@@ -666,6 +764,9 @@ export function AgenteScreen({ navigation }) {
           <TextInput
             value={texto}
             onChangeText={cambiarTexto}
+            onFocus={() => {
+              if (leerRef.current) voz.preparar()
+            }}
             placeholder={
               !activo ? 'Nico AI no disponible para este alcance' : dictado.escuchando ? 'Te escucho… habla ahora' : angosto ? 'Pregunta a Nico…' : `Pregunta sobre ${nombreAlcance}…`
             }
@@ -678,17 +779,36 @@ export function AgenteScreen({ navigation }) {
           {voz.hablando && (
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel="Callar a Nico"
+              accessibilityLabel="Detener a Nico"
+              accessibilityHint="Corta la lectura; no se puede reanudar."
               onPress={voz.callar}
+              hitSlop={4}
+              style={({ pressed }) => [s.enviar, { backgroundColor: c.surfaceMuted }, pressed && { opacity: 0.7 }]}
+            >
+              <Icon name="x" size={18} color={c.textSecondary} />
+            </Pressable>
+          )}
+          {voz.hablando && (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={voz.pausado ? 'Reanudar a Nico' : 'Pausar a Nico'}
+              accessibilityHint={voz.pausado ? 'Sigue la lectura donde se quedó.' : 'Detiene la lectura donde va; toca de nuevo para seguir.'}
+              accessibilityState={{ selected: voz.pausado }}
+              onPress={voz.alternarPausa}
+              hitSlop={4}
               style={({ pressed }) => [s.enviar, { backgroundColor: c.accentSoft }, pressed && { opacity: 0.7 }]}
             >
-              <Icon name="volume-x" size={18} color={c.accent} />
+              <Icon name={voz.pausado ? 'volume-2' : 'volume-x'} size={18} color={c.accent} />
             </Pressable>
           )}
           {!voz.hablando && (
             <BotonLeer
               activo={leerSiempre}
-              alTocar={() => cambiarPrefs({ leerRespuestas: !leerSiempre })}
+              alTocar={() => {
+                const activar = !leerSiempre
+                cambiarPrefs({ leerRespuestas: activar })
+                if (activar) voz.preparar()
+              }}
             />
           )}
           {dictado.soportado && (
@@ -931,6 +1051,7 @@ const s = StyleSheet.create({
   fuenteFila: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 4, marginTop: 2 },
   fuenteChip: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 7, paddingVertical: 3, borderRadius: 10, maxWidth: '100%' },
   alerta: { flexDirection: 'row', alignItems: 'center', gap: 8, padding: 8, borderRadius: 12, borderWidth: 1 },
+  verAlertas: { flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', gap: 5, minHeight: 30, paddingHorizontal: 10, borderRadius: 10, borderWidth: 1 },
   alertaBotones: { flexDirection: 'row', gap: 4 },
   alertaBoton: { paddingHorizontal: 7, paddingVertical: 5, borderRadius: 8, borderWidth: 1 },
   resumen: { gap: 7, padding: 12, borderRadius: 16, borderWidth: 1 },

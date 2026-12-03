@@ -38,6 +38,9 @@ http://:8081 {
 		header @apk Content-Type application/vnd.android.package-archive
 		header @apk Content-Disposition attachment
 		header Cache-Control no-cache
+		# version.json lo lee la app desde otro origen (el teléfono) para avisar de una APK nueva.
+		header /version.json Access-Control-Allow-Origin "*"
+		header /version.json Access-Control-Allow-Methods "GET, HEAD"
 		file_server
 	}
 
@@ -79,6 +82,10 @@ http://:8081 {
 	# API, canal en vivo (WebSocket) y admin de Django (daphne)
 	@django path /api/* /ws/* /admin/*
 	handle @django {
+		# Los datos de la app siempre vienen del servidor: el navegador no guarda respuestas de la API.
+		# «?» solo la pone si Django no mandó la suya: fotos y logos traen su propia caché inmutable.
+		@api path /api/*
+		header @api ?Cache-Control no-store
 		reverse_proxy 127.0.0.1:8001 {
 			header_up X-Forwarded-Proto https
 		}
@@ -106,6 +113,11 @@ http://:8081 {
 		@pagina not path /assets/*
 		header @pagina Cache-Control no-cache
 		header /assets/* Cache-Control "public, max-age=31536000, immutable"
+		# PWA: el service worker y el manifest se revisan en cada visita (si no, la versión nueva
+		# tarda en tomarse). El service worker tiene alcance en la raíz, también en admin. y nicoai.
+		header /sw.js Cache-Control no-cache
+		header /sw.js Service-Worker-Allowed "/"
+		header /manifest.webmanifest Cache-Control no-cache
 		root * __RAIZ__/FrontEnd/dist
 		# Las rutas de la SPA (/panel, /dispositivos/nucleo-a-01…) no llevan extensión: los nombres legibles
 		# solo usan a-z, 0-9 y guiones. Esas van a index.html; lo que parece archivo (/llms.txt,

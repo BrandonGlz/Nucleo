@@ -51,6 +51,52 @@ class Organizacion(models.Model):
         return self.estado == self.Estado.ACTIVA
 
 
+class TipoArea(models.Model):
+    """Tipo de área con los rangos que heredan sus dispositivos.
+
+    El catálogo global de Núcleo tiene ``organizacion`` nula y solo lo lee el resto de los
+    roles; cada organización crea los suyos (ADMIN) o duplica un global para ajustarlo.
+    """
+
+    num = models.AutoField(primary_key=True)
+    organizacion = models.ForeignKey(
+        Organizacion,
+        on_delete=models.PROTECT,
+        db_column="organizacion_num",
+        related_name="tipos_area",
+        null=True,
+        blank=True,
+    )
+    nombre = models.CharField(max_length=60)
+    descripcion = models.CharField(max_length=200, null=True, blank=True)
+    activo = models.BooleanField(db_default=True)
+
+    class Meta:
+        db_table = "tipo_area"
+        ordering = ["organizacion", "nombre"]
+        verbose_name = "tipo de área"
+        verbose_name_plural = "tipos de área"
+        constraints = [
+            models.UniqueConstraint(
+                fields=["nombre"],
+                condition=Q(organizacion__isnull=True),
+                name="uq_tipo_area_global_nombre",
+            ),
+            models.UniqueConstraint(
+                fields=["organizacion", "nombre"],
+                condition=Q(organizacion__isnull=False),
+                name="uq_tipo_area_organizacion_nombre",
+            ),
+        ]
+
+    def __str__(self):
+        return f"{self.nombre} ({self.organizacion or 'Núcleo'})"
+
+    @property
+    def es_global(self):
+        return self.organizacion_id is None
+
+
 class Area(models.Model):
     """Área o punto crítico de una organización donde se instalan dispositivos."""
 
@@ -63,6 +109,15 @@ class Area(models.Model):
     )
     nombre = models.CharField(max_length=80)
     descripcion = models.CharField(max_length=200, null=True, blank=True)
+    # Tipo de área: sus rangos completan los umbrales no personalizados de los dispositivos.
+    tipo = models.ForeignKey(
+        "organizaciones.TipoArea",
+        on_delete=models.SET_NULL,
+        db_column="tipo_area_num",
+        related_name="areas",
+        null=True,
+        blank=True,
+    )
     # Formato predeterminado para los reportes de esta área.
     formato_reporte = models.ForeignKey(
         "reportes.FormatoReporte",

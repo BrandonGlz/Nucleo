@@ -7,9 +7,10 @@ import { haceCuanto } from '../utils/formato'
 import { HojaInferior } from './HojaInferior'
 import { Icon, IconCircle, T } from './ui'
 
-// Hoja que sube desde abajo con los dispositivos: nombre, si está en línea y su última conexión.
-// Usa la misma animación de HojaInferior; aquí solo cambian el alto máximo y los rellenos.
-export function HojaDispositivos({ visible, dispositivos, valor, titulo = 'Elige un dispositivo', onElegir, onCerrar }) {
+// Hoja que sube desde abajo con los dispositivos: nombre, si está en línea, su última conexión y el
+// área con su tipo y descripción. Usa la misma animación de HojaInferior; aquí solo cambian el alto
+// máximo y los rellenos.
+export function HojaDispositivos({ visible, dispositivos, areas = [], valor, titulo = 'Elige un dispositivo', onElegir, onCerrar }) {
   const { c } = useTema()
   return (
     <HojaInferior
@@ -23,9 +24,10 @@ export function HojaDispositivos({ visible, dispositivos, valor, titulo = 'Elige
       tituloStyle={{ paddingHorizontal: 20, paddingBottom: 8 }}
     >
       <ScrollView contentContainerStyle={{ paddingHorizontal: 16, gap: 8 }}>
-        {dispositivos.map((d) => {
+        {dispositivos.filter(Boolean).map((d) => {
           const activo = d.num === valor
           const vivo = enLinea(d)
+          const area = areas.find((a) => a?.num === d.area) ?? null
           return (
             <Pressable
               key={d.num}
@@ -56,6 +58,16 @@ export function HojaDispositivos({ visible, dispositivos, valor, titulo = 'Elige
                     {vivo ? 'En línea' : `Sin conexión · ${haceCuanto(d.ultima_conexion).toLowerCase()}`}
                   </T>
                 </View>
+                {area ? (
+                  <T size={12} color={c.textMuted}>
+                    {`${area.nombre} · Tipo: ${area.tipo_area_nombre || 'sin tipo'}${area.tipo_area_global ? ' (global)' : ''}`}
+                  </T>
+                ) : null}
+                {area?.descripcion ? (
+                  <T size={11} lh={15} color={c.textMuted}>
+                    {area.descripcion}
+                  </T>
+                ) : null}
               </View>
               {activo && <Icon name="circle-check" size={20} color={c.accent} />}
             </Pressable>
@@ -68,9 +80,9 @@ export function HojaDispositivos({ visible, dispositivos, valor, titulo = 'Elige
 
 // Campo tipo «select»: muestra el dispositivo elegido y abre la hoja al tocarlo.
 // `children(abrir)` permite usar otro disparador (por ejemplo, la pastilla del Inicio).
-export function SelectorDispositivo({ dispositivos, valor, onElegir, etiqueta = 'Dispositivo', children }) {
+export function SelectorDispositivo({ dispositivos, areas = [], valor, onElegir, etiqueta = 'Dispositivo', children }) {
   const [abierto, setAbierto] = useState(false)
-  const actual = dispositivos.find((d) => d.num === valor)
+  const actual = dispositivos.find((d) => d?.num === valor)
   const abrir = () => setAbierto(true)
   return (
     <>
@@ -93,7 +105,7 @@ export function SelectorDispositivo({ dispositivos, valor, onElegir, etiqueta = 
           <Icon name="chevron-down" size={20} color="rgba(243,245,242,0.7)" />
         </Pressable>
       )}
-      <HojaDispositivos visible={abierto} dispositivos={dispositivos} valor={valor} onElegir={onElegir} onCerrar={() => setAbierto(false)} />
+      <HojaDispositivos visible={abierto} dispositivos={dispositivos} areas={areas} valor={valor} onElegir={onElegir} onCerrar={() => setAbierto(false)} />
     </>
   )
 }

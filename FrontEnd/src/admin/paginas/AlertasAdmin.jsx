@@ -231,7 +231,7 @@ export default function AlertasAdmin() {
   const [elegida, setElegida] = useState(null)
   const detalle = useRef(null)
   const q = useDiferido(busqueda.trim())
-  const lista = useDatos(() => adminApi.alertas({ estado: pestana === 'todas' ? '' : pestana, nivel, tipo, q }), [pestana, nivel, tipo, q])
+  const lista = useDatos(() => adminApi.alertas({ estado: pestana === 'todas' ? '' : pestana, nivel, tipo, q }), [pestana, nivel, tipo, q], { clave: 'admin-alertas' })
   // Contadores de las pestañas con los mismos filtros (solo el total de cada estado).
   const conteos = useDatos(
     () =>
@@ -239,8 +239,9 @@ export default function AlertasAdmin() {
         PESTANAS.map(([id]) => adminApi.alertas({ estado: id === 'todas' ? '' : id, nivel, tipo, q, page_size: 1 })),
       ).then((r) => Object.fromEntries(PESTANAS.map(([id], i) => [id, r[i]?.count ?? pagina(r[i]).length]))),
     [nivel, tipo, q],
+    { clave: 'admin-alertas-conteos' },
   )
-  const resumen = useDatos(adminApi.resumenAlertas, [], { cadaMs: 60000 })
+  const resumen = useDatos(adminApi.resumenAlertas, [], { clave: 'admin-alertas-resumen', cadaMs: 60000 })
   const [todas, setTodas] = useState(false)
   const [aviso, avisar] = useAviso()
   const alertas = pagina(lista.datos)
@@ -286,6 +287,16 @@ export default function AlertasAdmin() {
       }
     : { principal: { etiqueta: 'Alertas nuevas', valor: '—', tonoValor: 'apagado' } }
 
+  const barraFiltros = (
+    <div className="ui-admin-filtros ui-barra-tabla">
+      <Select size="sm" ariaLabel="Nivel" value={nivel} options={NIVELES} onChange={(e) => setNivel(e.target.value)} />
+      <Select size="sm" ariaLabel="Tipo" value={tipo} options={TIPOS} onChange={(e) => setTipo(e.target.value)} />
+      <div style={{ flex: 1 }} />
+      {aviso}
+      <Buscador size="sm" valor={busqueda} cambiar={setBusqueda} placeholder="Buscar por cuenta o IP…" />
+    </div>
+  )
+
   return (
     <Pantalla
       eyebrow="Seguridad de todas las organizaciones"
@@ -321,20 +332,15 @@ export default function AlertasAdmin() {
           </div>
         </Card>
       )}
-      <div className="ui-filtros ui-admin-filtros">
-        <Select label="Nivel" value={nivel} options={NIVELES} onChange={(e) => setNivel(e.target.value)} />
-        <Select label="Tipo" value={tipo} options={TIPOS} onChange={(e) => setTipo(e.target.value)} />
-        <div style={{ flex: 1 }} />
-        {aviso}
-        <Buscador valor={busqueda} cambiar={setBusqueda} placeholder="Buscar por cuenta o IP…" />
-      </div>
       {lista.estado === 'error' ? (
         <ErrorCarga error={lista.error} reintentar={lista.reintentar} />
       ) : (
         <div className="ui-fila" style={{ gridTemplateColumns: 'minmax(0,1fr) clamp(300px, 34%, 400px)' }}>
           <Card className="nc-grow">
+            {barraFiltros}
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8, marginBottom: 8 }}>
               <Tabs
+                size="sm"
                 className="ui-admin-alertas__tabs"
                 items={PESTANAS.map(([id, label, icon]) => {
                   const cuenta = conteos.datos?.[id]

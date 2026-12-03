@@ -687,6 +687,12 @@
 @container contenido (max-width: 528px) {
   .ui-admin-filtros .ui-desplegable {
     min-width: 0;
+    /* En la tarjeta angosta cada filtro ocupa su renglón: el valor se lee completo. */
+    flex: 1 1 100%;
+  }
+  .ui-admin-filtros .ui-buscador {
+    flex: 1 1 100%;
+    width: 100%;
   }
   .ui-admin-serie__barras {
     gap: 3px;

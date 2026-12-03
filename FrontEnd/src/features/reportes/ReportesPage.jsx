@@ -229,6 +229,7 @@ export function ReportesPage() {
   const { estado, datos, reintentar, recargar, actualizar } = useDatos(
     () => cargar(filtrosCarga),
     [claveFiltros],
+    { clave: 'reportes' },
   )
   const [params, setParams] = useSearchParams()
   const [elegido, setElegido] = useState(() => Number(params.get('reporte')) || null)
@@ -587,7 +588,7 @@ export function ReportesPage() {
           </>
         ) : actual ? (
           <>
-            <strong>{tituloDe(actual)}</strong>
+            <strong title={tituloDe(actual)}>{tituloDe(actual)}</strong>
             {accionEstado && <div className="ui-reportes__barra-estado">{accionEstado}</div>}
           </>
         ) : null}
@@ -833,7 +834,7 @@ export function ReportesPage() {
                             onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && abrirReporte(r)}
                           >
                             <div className="ui-reportes__item-texto">
-                              <strong className="ui-reciente__formato">{formatoLugar}</strong>
+                              <strong className="ui-reciente__formato" title={formatoLugar}>{formatoLugar}</strong>
                               <div className="ui-reciente__meta">
                                 <span className="ui-reciente__periodo">
                                   {periodo(r.periodo_inicio, r.periodo_fin)}

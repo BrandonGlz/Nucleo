@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { memo, useCallback, useEffect, useRef, useState } from 'react'
 import { Alert, Modal, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native'
 import { Alerta } from '../../components/Alerta'
 import { Cabecera } from '../../components/Cabecera'
@@ -9,6 +9,7 @@ import { useTema } from '../../context/TemaContext'
 import { useAnimaciones } from '../../context/PreferenciasContext'
 import { useDatos } from '../../hooks/useDatos'
 import * as reportesApi from '../../services/reportes'
+import { CLAVES_DATOS } from '../../utils/claveDatos.mjs'
 import { cuando, fechaLarga, hora, miles, periodo } from '../../utils/formato'
 import { colors } from '../../theme'
 import { ListaTableros } from './tableros/ListaTableros'
@@ -85,7 +86,7 @@ function EsqueletoReporte() {
   )
 }
 
-function TarjetaReporte({ r, resaltar, abriendo, onPdf, onEnvios }) {
+const TarjetaReporte = memo(function TarjetaReporte({ r, resaltar, abriendo, onPdf, onEnvios }) {
   const { c } = useTema()
   const origen = ORIGEN[r.origen] ?? ORIGEN.MANUAL
   const alertas = r.cifras?.alertas?.total ?? 0
@@ -130,17 +131,17 @@ function TarjetaReporte({ r, resaltar, abriendo, onPdf, onEnvios }) {
           size="sm"
           icon="download"
           disabled={abriendo || r.estado === 'GENERANDO' || r.estado === 'FALLO'}
-          onPress={onPdf}
+          onPress={() => onPdf(r.num)}
         >
           {abriendo ? 'Descargando…' : r.estado === 'GENERANDO' ? 'Generando…' : 'Abrir PDF'}
         </Button>
-        <Button variant="ghost" size="sm" icon="send" onPress={onEnvios}>
+        <Button variant="ghost" size="sm" icon="send" onPress={() => onEnvios(r)}>
           Envíos
         </Button>
       </View>
     </View>
   )
-}
+})
 
 // Reportes (ADMIN, SUPER y ANALISTA, como en la web): los que la cuenta puede ver, con su estado y
 // fecha, y el PDF de cada uno. Se generan y programan en la web o con Nico AI; aquí solo se consultan.
@@ -173,30 +174,23 @@ export function ReportesScreen({ navigation, route }) {
   const { estado, datos, reintentar } = useDatos(
     () => reportesApi.lista({ ...rangoDe(periodo), q: busquedaApi || undefined, origen: origen || undefined }),
     [busquedaApi, origen, periodo],
-    { esVacio: (d) => !d.length && !filtrosActivos },
+    { clave: CLAVES_DATOS.reportesLista, esVacio: (d) => !d.length && !filtrosActivos },
   )
   const [abriendo, setAbriendo] = useState(null)
   const [avisoPdf, setAvisoPdf] = useState(null)
   const [envios, setEnvios] = useState(null)
   const scrollRef = useRef(null)
-  const refsTarjetas = useRef({})
   const desplazada = useRef(false)
   const animar = useAnimaciones()
+  // La lista es un FlatList: se lleva el reporte resaltado a la vista por su posición (las filas lejanas
+  // aún no existen, por eso `onScrollToIndexFailed` salta cerca y reintenta).
   const desplazarAResaltado = (num) => {
     if (num !== resaltado || desplazada.current) return
-    const nodo = refsTarjetas.current[num]
+    const indice = (datos ?? []).findIndex((r) => r.num === num)
     const scroll = scrollRef.current
-    if (!nodo?.measureLayout || !scroll) return
-    const relativo = scroll.getInnerViewNode?.() ?? scroll.getScrollableNode?.() ?? scroll
-    nodo.measureLayout(
-      relativo,
-      (x, y) => {
-        if (desplazada.current) return
-        desplazada.current = true
-        scroll.scrollTo({ y: Math.max(0, y - 12), animated: animar })
-      },
-      () => {},
-    )
+    if (indice < 0 || !scroll?.scrollToIndex) return
+    desplazada.current = true
+    scroll.scrollToIndex({ index: indice, viewOffset: 12, animated: animar })
   }
   useEffect(() => {
     desplazada.current = false
@@ -211,7 +205,7 @@ export function ReportesScreen({ navigation, route }) {
     if (id !== 'reportes') setEnvios(null)
   }
 
-  const abrir = (num) => {
+  const abrir = useCallback((num) => {
     const reporte = (datos ?? []).find((r) => r.num === num)
     setAvisoPdf(null)
     // En web el aviso va arriba de la lista; en nativo Alert.alert sí muestra el diálogo.
@@ -232,7 +226,7 @@ export function ReportesScreen({ navigation, route }) {
       .abrirPdf(num)
       .catch((e) => avisar('danger', 'No se pudo abrir el PDF', e?.message || 'Revisa tu conexión e inténtalo de nuevo.'))
       .finally(() => setAbriendo(null))
-  }
+  }, [datos])
 
   const zona = (
     <>
@@ -295,7 +289,41 @@ export function ReportesScreen({ navigation, route }) {
   )
 
   return (
-    <Pantalla zona={zona} pestanas={false} compacta scrollRef={scrollRef} onRecargar={pestana === 'reportes' ? reintentar : undefined}>
+    <Pantalla
+      zona={zona}
+      pestanas={false}
+      compacta
+      scrollRef={scrollRef}
+      onRecargar={pestana === 'reportes' ? reintentar : undefined}
+      lista={{
+        data: pestana === 'reportes' && estado !== 'error' && estado !== 'vacio' && datos ? datos : [],
+        renderItem: ({ item: r, index }) => (
+          <Aparece indice={index}>
+            <TarjetaReporte r={r} resaltar={r.num === resaltado} abriendo={abriendo === r.num} onPdf={abrir} onEnvios={setEnvios} />
+          </Aparece>
+        ),
+        keyExtractor: (r) => String(r.num),
+        espacio: 12,
+        extraData: resaltado,
+        // Las tarjetas son pocas y pesadas de medir: se dibuja de una vez un buen tramo (sin lotes sucesivos ni
+        // filas que luego se retiran) y la ventana solo recorta las listas realmente largas.
+        initialNumToRender: 14,
+        maxToRenderPerBatch: 10,
+        windowSize: 11,
+        onScrollToIndexFailed: ({ index, averageItemLength }) => {
+          scrollRef.current?.scrollToOffset({ offset: Math.max(0, index * averageItemLength - 12), animated: false })
+          setTimeout(() => scrollRef.current?.scrollToIndex({ index, viewOffset: 12, animated: false }), 120)
+        },
+        pie:
+          pestana === 'reportes' && datos && datos.length === 0 && estado !== 'error' && estado !== 'vacio' ? (
+            <T size={13} color={c.textMuted} style={{ paddingVertical: 16 }}>No hay reportes con esos filtros.</T>
+          ) : pestana === 'reportes' && resaltado && datos && !datos.some((r) => r.num === resaltado) ? (
+            <T size={12} color={c.textMuted} style={{ textAlign: 'center' }}>
+              {`El reporte ${resaltado} ya no está a tu alcance.`}
+            </T>
+          ) : null,
+      }}
+    >
       {pestana === 'tableros' ? (
         <ListaTableros
           busqueda={busquedaTableros}
@@ -310,30 +338,6 @@ export function ReportesScreen({ navigation, route }) {
             <EstadoVacio icono="file-text" titulo="Sin reportes" mensaje="Aún no hay reportes a tu alcance. Pídelos desde la web o a Nico AI." />
           ) : !datos ? (
             [0, 1, 2].map((i) => <EsqueletoReporte key={i} />)
-          ) : (
-            datos.length === 0 ? (
-              <T size={13} color={c.textMuted}>No hay reportes con esos filtros.</T>
-            ) : datos.map((r, i) => (
-              <View
-                key={r.num}
-                ref={(el) => {
-                  if (el) refsTarjetas.current[r.num] = el
-                  else delete refsTarjetas.current[r.num]
-                }}
-                onLayout={() => {
-                  if (r.num === resaltado) desplazarAResaltado(r.num)
-                }}
-              >
-                <Aparece indice={i}>
-                  <TarjetaReporte r={r} resaltar={r.num === resaltado} abriendo={abriendo === r.num} onPdf={() => abrir(r.num)} onEnvios={() => setEnvios(r)} />
-                </Aparece>
-              </View>
-            ))
-          )}
-          {resaltado && datos && !datos.some((r) => r.num === resaltado) ? (
-            <T size={12} color={c.textMuted} style={{ textAlign: 'center' }}>
-              {`El reporte ${resaltado} ya no está a tu alcance.`}
-            </T>
           ) : null}
           <HojaEnvios reporte={envios} onCerrar={() => setEnvios(null)} />
         </>

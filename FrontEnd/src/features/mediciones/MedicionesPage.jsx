@@ -93,7 +93,7 @@ function estadoFila(fila, umbrales) {
 
 export function MedicionesPage() {
   const { organizacion } = useSesion()
-  const cat = useDatos(cargarCatalogo, [])
+  const cat = useDatos(cargarCatalogo, [], { clave: 'mediciones-catalogo' })
   const [params] = useSearchParams()
   // «Ver en Histórico» de Nico llega con el dispositivo y el rango exactos de la respuesta.
   const rangoFijo = useMemo(() => {
@@ -114,6 +114,7 @@ export function MedicionesPage() {
   const lect = useDatos(
     () => (disp ? cargarLecturas(disp, variable, periodo, rangoFijo) : new Promise(() => {})),
     [disp, variable, periodo, rangoFijo],
+    { clave: 'mediciones-lecturas' },
   )
 
   // CSV del dispositivo, la variable y el periodo elegidos (GET /lecturas/exportar/).
@@ -271,7 +272,7 @@ export function MedicionesPage() {
               </p>
             </div>
             <div className="ui-lecturas-filtros">
-              <Buscador valor={busqueda} cambiar={setBusqueda} placeholder="Buscar hora o fecha…" ancho={220} />
+              <Buscador size="sm" valor={busqueda} cambiar={setBusqueda} placeholder="Buscar hora o fecha…" ancho={220} />
               <Select size="sm" value={estadoTabla} onChange={(e) => setEstadoTabla(e.target.value)} options={ESTADOS} />
               <Button
                 variant="secondary"

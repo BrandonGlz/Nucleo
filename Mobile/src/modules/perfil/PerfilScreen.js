@@ -12,6 +12,7 @@ import * as organizacionesApi from '../../services/organizaciones'
 import { puedeVerReportes } from '../../services/reportes'
 import * as usuariosApi from '../../services/usuarios'
 import { nombreCompleto, pagina, ROL } from '../../utils/convertir'
+import { CLAVES_DATOS } from '../../utils/claveDatos.mjs'
 import { marca } from '../../theme'
 import app from '../../../app.json'
 import { FotoPerfil } from './FotoPerfil'
@@ -116,6 +117,7 @@ export function PerfilScreen({ navigation }) {
               .catch(() => []),
       ]),
     [usuario.num],
+    { clave: CLAVES_DATOS.perfilExtra },
   )
   const [org, areaPropia, gente = []] = extra.datos ?? []
   const delArea = (rol) => gente.filter((x) => x.rol === rol && x.area === usuario.area && x.num !== usuario.num && (x.estado_usuario ?? 'ACT') === 'ACT')

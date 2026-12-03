@@ -24,7 +24,7 @@ Cada componente conserva su propio número porque se publica por separado.
 | Componente | Versión actual |
 | --- | --- |
 | Proyecto | 0.9.0 |
-| App Android | 0.2.23 (código 35) |
+| App Android | 0.2.24 (código 36) |
 | Firmware del ESP32 | 1.1.6 |
 | Web | 0.1.0 |
 | API | 0.1.0 |
@@ -87,12 +87,51 @@ Los 13 criterios del SRS que faltan (74 de 87 cumplidos, 85 %); detalle y criter
 - Renombrar un dispositivo desde su detalle (solo ADMIN, web y app); la búsqueda de Reportes ignora
   acentos y encuentra área, formato y folio; `GET /dispositivos/ultimas-lecturas/` da en una sola
   consulta las últimas lecturas de todo el alcance; `/estado` es una tarjeta de salud del servicio.
+- **Tipos de área con rangos heredados** (Etapa 29): cada área puede tener un tipo (Almacén,
+  Laboratorio, Aula o guardería, Oficina, Producción, Consultorio y Cuarto frío vienen en un
+  catálogo global de solo lectura; cada organización crea o duplica los suyos y los archiva en
+  lugar de borrarlos) con rangos de advertencia y peligro por variable, dentro de los rangos físicos
+  de la variable. Los umbrales de los dispositivos del área toman los del tipo, salvo los que se
+  ajustaron a mano (`umbral.personalizado`; «Volver al tipo» los regresa). Al asignar un tipo, la web
+  avisa «N se actualizan · M se conservan» y deja aplicar también a los personalizados. Tablas
+  `tipo_area` y `rango_tipo_area`, `area.tipo_area_num`; rutas `/tipos-area/`,
+  `GET /areas/{num}/alcance-tipo/` y `POST /umbrales/{num}/volver-al-tipo/`. Los umbrales
+  existentes quedan personalizados: nada cambia hasta que un ADMIN asigne un tipo. La web suma la
+  pestaña «Tipos» en Organización y marca cada umbral «Del tipo» o «Personalizado»; la app los
+  muestra en solo lectura.
+- **Nico AI, resumen de pendientes y voz**: «Resume mis alertas pendientes» responde con las
+  alertas pendientes de todo el alcance de la persona (aunque llegue con un dispositivo
+  seleccionado), con el mismo número que la campana, y se puede repetir sin «Repetiste la misma
+  petición». El texto a voz lee mejor las direcciones IP, las siglas con cifra (DHT22), las horas
+  de la noche (desde las 20 h; la medianoche es «doce de la noche») y más unidades y abreviaturas;
+  la voz de la app tiene Pausar/Reanudar y Detener.
+- **Burbuja de Nico** (app y web hasta 900 px): botón flotante con la cara de Nico y el contador de
+  alertas pendientes (99+); abre Nico con el resumen de pendientes. Solo la ve quien puede usar
+  Nico y no aparece en el chat ni con el teclado abierto.
+- **Web instalable (PWA)**: manifest, íconos, service worker que guarda solo el armazón (nunca
+  `/api/` ni `/ws/`) y abre la tarjeta «Sin conexión» sin red; pantalla completa y zonas seguras.
+- **Aviso de actualización de la app**: la app compara su `versionCode` con `version.json`
+  (publicado en app.bynucleo.com) al abrir y al volver al frente (cada 6 h como mucho). La
+  opcional sale con sesión y se pospone un día; la obligatoria (`versionCodeMinimo`) sale también
+  en el acceso. Descarga la APK con progreso, revisa su sha256 y el espacio libre, abre el
+  instalador y borra las APK viejas; si falla, reintenta en la siguiente apertura.
+- App Android 0.2.24 (código 36): tipos de área, voz y burbuja de Nico, aviso de actualización,
+  caché con clave explícita y listas largas con `FlatList` (Notificaciones, Alertas y Reportes).
 
 ### Cambiado
 
 - Cerrar una sesión (salir, cambiar la contraseña, desactivar o bloquear la cuenta, o desde la
   consola) corta al momento su conexión en vivo y saca a la web y a la app; cerrar la sesión de un
   teléfono le quita los avisos push y ya no se envían a sesiones caducadas.
+- Barras de tabla a 36 px dentro de su tarjeta (`size="sm"` en `Tabs`, `Buscador` y `Desplegable`);
+  los filtros por rol o tipo usan `PestanasAdaptables`, que pasa a un desplegable cuando las
+  pestañas no caben.
+- El Panel de la web ya no repite peticiones al abrir (alertas de `AvisosContext`, umbrales de
+  `useMonitoreo`, y el estado de Nico solo se pide en `/agente`).
+- La caché de datos de la web y de la app usa una clave explícita por consulta (`useDatos(cargar,
+  deps, { clave })`; en la app `utils/claveDatos.mjs`) en lugar del texto de la función, que en el
+  APK minificado era igual para todas; sin clave no se guarda. Se borra al cerrar sesión y nunca
+  se comparte entre cuentas. `npm test` en `FrontEnd/` y `Mobile/`.
 
 ### Agregado (despliegue)
 
@@ -100,6 +139,12 @@ Los 13 criterios del SRS que faltan (74 de 87 cumplidos, 85 %); detalle y criter
   push; si pasan en `dev`, adelanta `main`, y el equipo de compilación lo despliega solo (y compila
   el APK si subió `android.versionCode`), con correo del resultado. Procedimiento para volver a una
   versión anterior en `deploy/README.md`.
+- `deploy/compilar_apk.sh` publica `version.json` junto al índice de app.bynucleo.com, de forma
+  atómica (archivo temporal y `mv`): `version`, `versionCode`, `versionCodeMinimo`
+  (`Mobile/app.json` › `expo.extra`; 0 si falta y nunca mayor que el publicado), `apk`, tamaño,
+  sha256 y fecha. Caddy lo deja leer con GET y HEAD desde la app, pide la revisión de `sw.js` y del
+  manifest en cada visita y manda `Cache-Control: no-store` en `/api/` si Django no puso el suyo
+  (las fotos y los logos conservan su caché).
 
 ### Corregido
 

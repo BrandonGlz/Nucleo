@@ -10,6 +10,7 @@ import { lecturaDe, umbralDe, useOperador } from '../../hooks/useOperador'
 import * as lecturasApi from '../../services/lecturas'
 import { enLinea, escala, nivelLectura, posicion, UNIDAD, VARIABLE } from '../../utils/convertir'
 import { cuando, fechaCorta, hora, num } from '../../utils/formato'
+import { CLAVES_DATOS } from '../../utils/claveDatos.mjs'
 import { colors, marca } from '../../theme'
 
 const TONO = { normal: marca.verde, warning: colors.dark.warning, critical: colors.dark.danger }
@@ -26,7 +27,11 @@ export function MedicionesScreen({ navigation, route }) {
   const d = op?.dispositivo
   const l = lecturaDe(op, variable)
   const u = umbralDe(op, variable)
-  const serie = useDatos(() => (d ? lecturasApi.serieConDatos(d.num, variable) : new Promise(() => {})), [d?.num, variable])
+  const serie = useDatos(
+    () => (d ? lecturasApi.serieConDatos(d.num, variable) : new Promise(() => {})),
+    [d?.num, variable],
+    { clave: CLAVES_DATOS.medicionesSerie },
+  )
   const puntos = serie.datos?.puntos
   const ultima = serie.datos?.ultima
   const [min, max] = u ? escala(u, variable) : [0, 1]
@@ -64,8 +69,13 @@ export function MedicionesScreen({ navigation, route }) {
               <T size={12} color={colors.dark.textMuted}>{`${max}${variable === 'TEMP' ? '°' : ''}`}</T>
             </View>
             <T size={13} color={colors.dark.textSecondary} style={{ marginTop: 8, textAlign: 'center' }}>
-              {d ? `${d.nombre} · ${op.area?.nombre ?? ''} · umbral ${Number(u?.advertencia_min)} – ${Number(u?.advertencia_max)} ${unidad}` : ' '}
+              {d ? `${d.nombre} · ${op.area?.nombre ?? ''}${op.area?.tipo_area_nombre ? ` · ${op.area.tipo_area_nombre}` : ''} · umbral ${Number(u?.advertencia_min)} – ${Number(u?.advertencia_max)} ${unidad}` : ' '}
             </T>
+            {op.area?.descripcion ? (
+              <T size={11} lh={15} color={colors.dark.textMuted} style={{ textAlign: 'center' }}>
+                {op.area.descripcion}
+              </T>
+            ) : null}
           </View>
         </>
       }
@@ -140,7 +150,11 @@ export function MedicionesScreen({ navigation, route }) {
           <View style={[s.fila6, { justifyContent: 'center' }]}>
             <Icon name="sliders-horizontal" size={14} color={c.textMuted} />
             <T size={12} color={c.textMuted}>
-              Umbral del dispositivo · solo lectura
+              {u
+                ? u.tipo_area_nombre && !u.personalizado
+                  ? `Del tipo «${u.tipo_area_nombre}» · solo lectura`
+                  : 'Personalizado · solo lectura'
+                : 'Umbral del dispositivo · solo lectura'}
             </T>
           </View>
         </>

@@ -78,7 +78,7 @@ function Incluidas({ lista, q, personalizar }) {
 
 // Banco de preguntas y respuestas: lo que Nico ya sabe y lo que se le enseña desde aquí.
 export default function BancoConsola() {
-  const { estado, datos, reintentar, actualizar } = useDatos(cargar, [])
+  const { estado, datos, reintentar, actualizar } = useDatos(cargar, [], { clave: 'consola-banco' })
   const [vista, setVista] = useState('incluidas')
   const [q, setQ] = useState('')
   const [empresa, setEmpresa] = useState('todas')
@@ -147,6 +147,7 @@ export default function BancoConsola() {
         <Card className="nc-grow ui-consola-lista">
           <div className="ui-consola-barra">
             <Tabs
+              size="sm"
               items={[
                 { id: 'incluidas', label: `Incluidas en Nico (${incluidas.length})` },
                 { id: 'propias', label: `Personalizadas (${total.length})` },
@@ -155,11 +156,12 @@ export default function BancoConsola() {
               onChange={setVista}
             />
             <span className="ui-consola-respuesta__espacio" />
-            <Buscador valor={q} cambiar={setQ} placeholder="Buscar pregunta o respuesta…" />
+            <Buscador size="sm" valor={q} cambiar={setQ} placeholder="Buscar pregunta o respuesta…" />
             {vista === 'propias' && (
               <>
-                <Desplegable icon="building-2" value={empresa} onChange={setEmpresa} options={[{ value: 'todas', label: 'Todas las empresas' }, ...empresas.map((e) => ({ value: e.num, label: e.nombre }))]} />
+                <Desplegable size="sm" icon="building-2" value={empresa} onChange={setEmpresa} options={[{ value: 'todas', label: 'Todas las empresas' }, ...empresas.map((e) => ({ value: e.num, label: e.nombre }))]} />
                 <Desplegable
+                  size="sm"
                   icon="list"
                   value={tipo}
                   onChange={setTipo}

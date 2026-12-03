@@ -28,6 +28,8 @@ from apps.reportes.models import (
     VersionFormato,
 )
 from apps.reportes.titulos import titulo_reporte
+from apps.umbrales.models import Umbral
+from common import roles
 from common.testing import Escenario, PruebaBase, PruebaTransaccional, cliente_de
 
 
@@ -1922,6 +1924,156 @@ class HerramientasAgenteTests(PruebaBase):
         self.e.supervisor.save(update_fields=["area"])
         texto = herramientas.pendientes(self.e.supervisor)["texto"]
         self.assertIn("No hay alertas pendientes", texto)
+
+    def _otro_dispositivo(self, valor=40):
+        """Un segundo dispositivo de la misma área, sin operador, con una alerta pendiente."""
+        otro = Dispositivo.objects.create(
+            area=self.e.area,
+            nombre="Nodo hermano",
+            codigo_mqtt="NUC-HERMANO",
+            registrado_por=self.e.admin,
+        )
+        sensor = Sensor.objects.create(dispositivo=otro, modelo="DHT22")
+        umbral = Umbral.objects.create(
+            dispositivo=otro,
+            variable_id=roles.VARIABLE_TEMPERATURA,
+            configurado_por=self.e.admin,
+            peligro_min=15,
+            advertencia_min=18,
+            advertencia_max=25,
+            peligro_max=28,
+        )
+        lectura = Lectura.objects.create(
+            sensor_num=sensor.pk, variable_codigo="TEMP", valor=valor, fecha_hora=self.ahora
+        )
+        return Alerta.objects.create(
+            umbral=umbral,
+            lectura_num=lectura.num,
+            lectura_fecha_hora=lectura.fecha_hora,
+            lectura_valor=valor,
+            nivel=Alerta.Nivel.ADVERTENCIA,
+            tipo=Alerta.Tipo.POR_ENCIMA,
+        )
+
+    def test_resumen_de_pendientes_con_todo_el_alcance(self):
+        """«Resume mis alertas pendientes» llega con un dispositivo seleccionado, pero cuenta
+        las de todo el alcance de la persona (las de otro dispositivo de la misma área también)."""
+        self._alerta()
+        self._otro_dispositivo()
+        total = cliente_de(self.e.admin).get("/api/v1/alertas/?estado=PENDIENTE").json()
+        total = total["count"] if isinstance(total, dict) else len(total)
+        self.assertEqual(total, 2)
+        r = self._pedir(self.e.admin, "Resume mis alertas pendientes")
+        self.assertEqual(r["via"], "PREDEFINIDA")
+        self.assertTrue(
+            r["texto"].startswith("Tienes 2 alertas pendientes (1 crítica)"), r["texto"]
+        )
+        self.assertIn("Nodo hermano", r["texto"])
+        self.assertNotIn("En los últimos 7 días", r["texto"])
+        # Con el mismo alcance responde el supervisor del área.
+        r = self._pedir(self.e.supervisor, "Resume mis alertas pendientes")
+        self.assertTrue(r["texto"].startswith("Tienes 2 alertas pendientes"), r["texto"])
+
+    def test_resumen_de_pendientes_dos_veces_seguidas(self):
+        self._alerta()
+        primera = self._pedir(self.e.admin, "Resume mis alertas pendientes")
+        self.assertTrue(primera["texto"].startswith("Tienes 1 alerta pendiente"), primera["texto"])
+        self._otro_dispositivo()
+        segunda = self._pedir(self.e.admin, "Resume mis alertas pendientes")
+        self.assertNotEqual(segunda["via"], "REPETIDA")
+        self.assertNotIn("Repetiste", segunda["texto"])
+        self.assertTrue(
+            segunda["texto"].startswith("Tienes 2 alertas pendientes"), segunda["texto"]
+        )
+        tercera = self._pedir(self.e.admin, "Resume mis alertas pendientes")
+        self.assertNotEqual(tercera["via"], "REPETIDA")
+
+    def test_resumen_de_pendientes_con_alcance_de_area_y_organizacion(self):
+        """Con alcance AREA u ORGANIZACION también gana «Tienes N…» (mismo N que /alertas/) y
+        nunca el resumen de 7 días ni «Repetiste», aunque se pida varias veces."""
+        self._alerta()
+        self._otro_dispositivo()
+        total = cliente_de(self.e.admin).get("/api/v1/alertas/?estado=PENDIENTE").json()
+        total = total["count"] if isinstance(total, dict) else len(total)
+        self.assertEqual(total, 2)
+        for extra in ({"alcance": "AREA", "area": self.e.area.pk}, {"alcance": "ORGANIZACION"}):
+            for _ in range(2):
+                r = cliente_de(self.e.admin).post(
+                    "/api/v1/agente/",
+                    {"pregunta": "Resume mis alertas pendientes", **extra},
+                    format="json",
+                )
+                self.assertEqual(r.status_code, 200, r.content)
+                cuerpo = r.json()
+                self.assertEqual(cuerpo["via"], "PREDEFINIDA")
+                self.assertTrue(
+                    cuerpo["texto"].startswith("Tienes 2 alertas pendientes (1 crítica)"),
+                    (extra, cuerpo["texto"]),
+                )
+                self.assertNotIn("En los últimos 7 días", cuerpo["texto"])
+                self.assertNotIn("Repetiste", cuerpo["texto"])
+
+    def test_resumen_de_pendientes_con_alcance_sigue_el_puente_del_supervisor(self):
+        """Igual que con un dispositivo: un SUPER sin ESP de Nico asignado recibe 503 antes."""
+        self._alerta()
+        self.e.area.puente_nico = None
+        self.e.area.save(update_fields=["puente_nico"])
+        r = cliente_de(self.e.supervisor).post(
+            "/api/v1/agente/",
+            {
+                "pregunta": "Resume mis alertas pendientes",
+                "alcance": "AREA",
+                "area": self.e.area.pk,
+            },
+            format="json",
+        )
+        self.assertEqual(r.status_code, 503, r.content)
+
+    def test_resumen_de_pendientes_variantes_y_sin_alertas(self):
+        for frase in (
+            "resumen de mis alertas pendientes",
+            "Resume las alertas pendientes",
+            "dame un resumen de mis alertas pendientes",
+            "resumen de alertas pendientes.",
+        ):
+            r = self._pedir(self.e.admin, frase)
+            self.assertTrue(r["texto"].startswith("No tienes alertas pendientes"), (frase, r))
+            self.assertEqual(r["via"], "PREDEFINIDA")
+        self._alerta()
+        r = self._pedir(self.e.admin, "resumen de mis alertas pendientes")
+        self.assertTrue(r["texto"].startswith("Tienes 1 alerta pendiente (1 crítica)"), r["texto"])
+        # «Resume» sin las alertas pendientes sigue su camino de siempre.
+        self.assertFalse(herramientas.pide_resumen_pendientes("resume el reporte de hoy"))
+        self.assertFalse(herramientas.pide_resumen_pendientes("resume mis alertas de ayer"))
+
+    def test_resumen_de_pendientes_del_operador_solo_su_equipo(self):
+        self._alerta()
+        self._otro_dispositivo()
+        self.e.operador.acceso_agente = True
+        self.e.operador.save(update_fields=["acceso_agente"])
+        r = self._pedir(self.e.operador, "Resume mis alertas pendientes")
+        self.assertTrue(r["texto"].startswith("Tienes 1 alerta pendiente (1 crítica)"), r["texto"])
+        self.assertNotIn("Nodo hermano", r["texto"])
+        lista = cliente_de(self.e.operador).get("/api/v1/alertas/?estado=PENDIENTE").json()
+        self.assertEqual(lista["count"] if isinstance(lista, dict) else len(lista), 1)
+
+    def test_repetida_de_una_repetida_no_duplica_el_aviso(self):
+        """Si el registro previo ya es una «Repetiste…» (la original quedó fuera de los 15 min),
+        el texto no antepone otro «Repetiste»."""
+        pregunta = "¿cómo está la temperatura?"
+        original = self._pedir(self.e.admin, pregunta)
+        self.assertNotEqual(original["via"], "REPETIDA")
+        repetida = self._pedir(self.e.admin, pregunta)
+        self.assertEqual(repetida["via"], "REPETIDA")
+        self.assertEqual(repetida["texto"].count("Repetiste"), 1)
+        # La original sale de la ventana; solo queda la repetida como previa.
+        PreguntaAgente.objects.exclude(via="REPETIDA").update(
+            fecha=timezone.now() - timedelta(minutes=40)
+        )
+        otra = self._pedir(self.e.admin, pregunta)
+        self.assertEqual(otra["via"], "REPETIDA")
+        self.assertEqual(otra["texto"].count("Repetiste"), 1, otra["texto"])
+        self.assertIn(original["texto"], otra["texto"])
 
     def test_detalle_de_la_alerta(self):
         alerta = self._alerta(

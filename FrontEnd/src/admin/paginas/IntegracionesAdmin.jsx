@@ -140,7 +140,7 @@ function NuevoWebhook({ organizacion, cerrar, creado }) {
 export default function IntegracionesAdmin() {
   const organizaciones = useOrganizaciones()
   const [organizacion, setOrganizacion] = useState('')
-  const { estado, datos, error: errorCarga, reintentar, actualizar } = useDatos(() => cargar(organizacion), [organizacion])
+  const { estado, datos, error: errorCarga, reintentar, actualizar } = useDatos(() => cargar(organizacion), [organizacion], { clave: 'admin-integraciones' })
   const [modal, setModal] = useState(null)
   const [secreto, setSecreto] = useState(null)
   const [aviso, setAviso] = useState(null)
@@ -209,7 +209,7 @@ export default function IntegracionesAdmin() {
         ],
       }}
     >
-      <div className="ui-filtros" style={{ display: 'flex', alignItems: 'flex-end', gap: 12, flexWrap: 'wrap' }}>
+      <div className="ui-admin-filtros" style={{ display: 'flex', alignItems: 'flex-end', gap: 12, flexWrap: 'wrap' }}>
         <FiltroOrganizacion
           organizaciones={organizaciones}
           value={organizacion}

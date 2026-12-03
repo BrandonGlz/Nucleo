@@ -43,8 +43,9 @@ export default function DispositivosAdmin() {
   const { estado, datos, error, reintentar, actualizar } = useDatos(
     () => adminApi.dispositivos({ organizacion, estado: estadoEquipo, q }),
     [organizacion, estadoEquipo, q],
+    { clave: 'admin-dispositivos' },
   )
-  const fw = useDatos(adminApi.firmware, [])
+  const fw = useDatos(adminApi.firmware, [], { clave: 'admin-dispositivos-firmware' })
   const [confirmacion, setConfirmacion] = useState(null)
   const [aviso, avisar] = useAviso()
   const equipos = pagina(datos)
@@ -138,19 +139,22 @@ export default function DispositivosAdmin() {
       }
     : { principal: { etiqueta: 'Equipos ESP32', valor: '—', tonoValor: 'apagado' } }
 
+  const barraFiltros = (
+    <div className="ui-admin-filtros ui-barra-tabla">
+      <FiltroOrganizacion organizaciones={organizaciones} value={organizacion} onChange={setOrganizacion} />
+      <Select size="sm" ariaLabel="Estado" value={estadoEquipo} options={ESTADOS} onChange={(e) => setEstadoEquipo(e.target.value)} />
+      <div style={{ flex: 1 }} />
+      {aviso}
+      <Buscador size="sm" valor={busqueda} cambiar={setBusqueda} placeholder="Buscar por nombre o código MQTT…" />
+    </div>
+  )
   return (
     <Pantalla eyebrow="Dispositivos de todas las organizaciones" titulo="Dispositivos" acciones={<Firmware firmware={fw.datos} />} cifras={cifras}>
-      <div className="ui-filtros ui-admin-filtros">
-        <FiltroOrganizacion organizaciones={organizaciones} value={organizacion} onChange={setOrganizacion} />
-        <Select label="Estado" value={estadoEquipo} options={ESTADOS} onChange={(e) => setEstadoEquipo(e.target.value)} />
-        <div style={{ flex: 1 }} />
-        {aviso}
-        <Buscador valor={busqueda} cambiar={setBusqueda} placeholder="Buscar por nombre o código MQTT…" />
-      </div>
       {estado === 'error' && <ErrorCarga error={error} reintentar={reintentar} />}
       {estado === 'cargando' && <Skeleton variant="card" />}
       {estado === 'listo' && !equipos.length && (
         <Card className="nc-grow">
+          {barraFiltros}
           <div className="ui-centro">
             <EmptyState
               icon="cpu"
@@ -162,6 +166,7 @@ export default function DispositivosAdmin() {
       )}
       {estado === 'listo' && equipos.length > 0 && (
         <Card className="nc-grow">
+          {barraFiltros}
           <div className="nc-table-wrap nc-scroll">
             <table className="nc-table ui-tabla-tarjetas ui-admin-tabla ui-admin-tabla--dispositivos">
               <thead>

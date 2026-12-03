@@ -1,4 +1,4 @@
-import { UMBRAL, UMBRALES } from '../api'
+import { UMBRAL, UMBRAL_VOLVER_AL_TIPO, UMBRALES } from '../api'
 import { pedir } from './config'
 import * as mock from './mock/handlers'
 
@@ -13,4 +13,8 @@ export async function lista(dispositivo) {
 export async function guardar(num, limites) {
   if (USAR_MOCKS) return mock.guardarUmbral(num, limites)
   return pedir(UMBRAL(num), { metodo: 'PATCH', cuerpo: limites })
+}
+export async function volverAlTipo(num) {
+  if (USAR_MOCKS) return mock.volverUmbralAlTipo(num)
+  return pedir(UMBRAL_VOLVER_AL_TIPO(num), { metodo: 'POST' })
 }

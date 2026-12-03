@@ -19,11 +19,13 @@ from common.cifrado import CampoCifrado
 # Modelo -> camino hasta el número de su organización.
 MODELOS = {
     "organizaciones.Organizacion": "pk",
+    "organizaciones.TipoArea": "organizacion_id",
     "organizaciones.Area": "organizacion_id",
     "usuarios.Usuario": "organizacion_id",
     "dispositivos.Dispositivo": "area.organizacion_id",
     "dispositivos.Sensor": "dispositivo.area.organizacion_id",
     "umbrales.Umbral": "dispositivo.area.organizacion_id",
+    "umbrales.RangoTipoArea": "tipo_area.organizacion_id",
     "alertas.Alerta": "umbral.dispositivo.area.organizacion_id",
     "reportes.ProgramacionReporte": "organizacion_id",
     "reportes.RespuestaAprendida": None,

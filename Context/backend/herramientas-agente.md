@@ -21,7 +21,7 @@ desde las 00:00, «esta semana» desde el lunes y «este mes» desde el día 1.
 | `resumen` | Las tres variables del periodo | ídem | No | `agente.responder` |
 | `alertas` | Alertas del dispositivo en el periodo, por nivel y variable | ídem | No | `Alerta` |
 | `detalle_alerta` | Lectura que la disparó, límite, estado, quién la atendió y cuándo, tiempo de la primera notificación | ídem | No | `Alerta`, `Notificacion` |
-| `pendientes` | Alertas pendientes por nivel y dispositivos sin conexión o calentando, en todo su alcance | ídem | No | `dispositivos_visibles` |
+| `pendientes` | Alertas pendientes por nivel y dispositivos sin conexión o calentando, en todo su alcance. «Resume mis alertas pendientes» la usa siempre, con cualquier alcance de la petición, y abre con «Tienes N alertas pendientes (X críticas)» | ídem | No | `dispositivos_visibles` |
 | `conexion` | Estado, última conexión, batería, muestreo, calentamiento del CCS811 | ídem | No | `agente._conexion` |
 | `sensores` | Sensores, estado y calibración | ídem | No | `Sensor` |
 | `umbrales` | Límites de advertencia y peligro por variable | ídem | No | `Umbral` |

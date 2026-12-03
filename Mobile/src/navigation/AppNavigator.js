@@ -9,6 +9,8 @@ import { useAnimaciones } from '../context/PreferenciasContext'
 import { useSesion } from '../context/SesionContext'
 import { useTema } from '../context/TemaContext'
 import { OperadorProvider, pendientesDe, useOperador } from '../hooks/useOperador'
+import { AvisoActualizacion } from '../modules/actualizacion/AvisoActualizacion'
+import { BurbujaNico } from '../modules/agente/BurbujaNico'
 import { alTocar } from '../services/notificaciones'
 import { acceso, modulos, publicas } from '../modules'
 
@@ -72,15 +74,33 @@ const navegacion = createNavigationContainerRef()
 // Sin sesión: Acceso y la solicitud de cuenta. Con sesión: las pestañas y, encima, las pantallas de detalle.
 export function AppNavigator() {
   const { usuario } = useSesion()
+  const [rutaActual, setRutaActual] = useState(null)
   // Tocar una notificación de alerta (push o del canal en vivo) abre su detalle.
   useEffect(() => {
     if (!usuario) return undefined
     return alTocar((num) => navegacion.isReady() && navegacion.navigate('DetalleAlerta', { num }))
   }, [usuario])
+  // La burbuja de Nico se oculta en su propia pantalla: se sigue la ruta activa del navegador.
+  useEffect(() => {
+    if (!usuario) return undefined
+    const actualizar = () => {
+      if (navegacion.isReady()) setRutaActual(navegacion.getCurrentRoute()?.name ?? null)
+    }
+    actualizar()
+    return navegacion.addListener('state', actualizar)
+  }, [usuario])
   const { c, oscuro } = useTema()
   const base = oscuro ? DarkTheme : DefaultTheme
   const tema = { ...base, colors: { ...base.colors, background: c.background, card: c.surface, text: c.textPrimary, border: c.border, primary: c.accent } }
   const animar = useAnimaciones()
+  // Abre el chat de Nico (pestaña dentro de Principal) con la pregunta de alertas o sin pregunta.
+  const abrirNico = (pregunta) => {
+    if (!navegacion.isReady()) return
+    navegacion.navigate('Principal', {
+      screen: 'Agente',
+      params: pregunta ? { pregunta, resumen: true, ts: Date.now() } : undefined,
+    })
+  }
   // Los detalles entran desde la derecha y salen hacia ella (también con el gesto o el botón atrás).
   const pilas = (
     <Stack.Navigator
@@ -109,8 +129,24 @@ export function AppNavigator() {
     </Stack.Navigator>
   )
   return (
-    <NavigationContainer ref={navegacion} theme={tema}>
-      {usuario ? <OperadorProvider usuario={usuario}>{pilas}</OperadorProvider> : pilas}
-    </NavigationContainer>
+    <>
+      {usuario ? (
+        <OperadorProvider usuario={usuario}>
+          <NavigationContainer ref={navegacion} theme={tema}>
+            {pilas}
+          </NavigationContainer>
+          {/* Fuera del navegador para verse en todas las pantallas; dentro del proveedor para
+              compartir el contador de alertas con la barra y la campana. */}
+          <BurbujaNico ruta={rutaActual} onAbrir={abrirNico} />
+        </OperadorProvider>
+      ) : (
+        <NavigationContainer ref={navegacion} theme={tema}>
+          {pilas}
+        </NavigationContainer>
+      )}
+      {/* Aviso de APK nueva: vive fuera del navegador para verse en cualquier pantalla. Sin sesión
+          (acceso) solo sale la obligatoria: una versión vieja puede no lograr ni entrar. */}
+      <AvisoActualizacion soloObligatoria={!usuario} />
+    </>
   )
 }

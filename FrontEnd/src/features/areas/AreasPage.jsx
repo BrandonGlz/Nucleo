@@ -4,7 +4,7 @@ import {
   Avatar, Badge, Button, Card, Icon, IconButton, IconCircle, Input, Skeleton, StatusBadge, Tabs,
 } from '../../design-system/componentes/index.js'
 import { Buscador } from '../../components/Buscador'
-import { aviso } from '../../components/confirmacion'
+import { aviso, confirmar } from '../../components/confirmacion'
 import { Desplegable } from '../../components/Desplegable'
 import { EsqueletoTabla } from '../../components/Esqueleto'
 import { EstadoError } from '../../components/EstadoError'
@@ -18,21 +18,32 @@ import * as organizacionesApi from '../../services/organizaciones'
 import * as usuariosApi from '../../services/usuarios'
 import { ESTADO_DISPOSITIVO, enLinea, nombreCompleto, pagina } from '../../utils/convertir'
 import { fotoDe, logoDe } from '../../utils/foto'
+import { DuplicarTipo, EditorTipo, TiposTab } from './TiposArea'
+import { primerErrorDe } from './tiposArea'
+import './areas.css'
 
 async function cargar(conUsuarios = true) {
-  const [o, a, d, u] = await Promise.all([
+  const [o, a, d, u, t] = await Promise.all([
     organizacionesApi.propia(),
     organizacionesApi.areas(),
     dispositivosApi.lista(),
     conUsuarios ? usuariosApi.lista() : Promise.resolve({ results: [] }),
+    organizacionesApi.tiposArea(),
   ])
-  return { organizacion: pagina(o)[0] ?? null, areas: pagina(a), dispositivos: pagina(d), usuarios: pagina(u) }
+  return {
+    organizacion: pagina(o)[0] ?? null,
+    areas: pagina(a),
+    dispositivos: pagina(d),
+    usuarios: pagina(u),
+    tipos: pagina(t),
+  }
 }
 
 const PESTANAS = [
   { id: 'empresa', label: 'Empresa' },
   { id: 'areas', label: 'Áreas' },
   { id: 'nucleos', label: 'Núcleos' },
+  { id: 'tipos', label: 'Tipos', title: 'Tipos de área' },
 ]
 const CLAVES_PESTANA = new Set(PESTANAS.map((pestana) => pestana.id))
 const sinAcentos = (texto) =>
@@ -102,42 +113,167 @@ function EditarEmpresa({ org, cerrar, guardado, actualizarOrg, avisar }) {
   )
 }
 
-function EditarArea({ area, cerrar, guardada }) {
-  const [f, setF] = useState({ nombre: area?.nombre ?? '', descripcion: area?.descripcion ?? '' })
-  const [error, setError] = useState(null)
-  const [enviando, setEnviando] = useState(false)
-  const enviar = async () => {
-    setEnviando(true)
-    setError(null)
-    try {
-      guardada(await (area ? organizacionesApi.actualizarArea(area.num, f) : organizacionesApi.crearArea(f)))
-    } catch {
-      setError('No se pudo guardar. Revisa que no exista otra área con ese nombre.')
-      setEnviando(false)
-    }
-  }
+const plural = (n, uno, varios) => `${n} ${n === 1 ? uno : varios}`
+const textoHerencia = ({ dispositivos, umbrales, personalizados }) => {
+  const partes = []
+  if (umbrales > 0) partes.push(`${plural(umbrales, 'umbral actualizado', 'umbrales actualizados')} en ${plural(dispositivos, 'núcleo', 'núcleos')}`)
+  if (personalizados > 0) partes.push(plural(personalizados, 'personalizado conservado', 'personalizados conservados'))
+  return partes.length ? `${partes.join(' · ')}.` : 'Sin cambios en los umbrales.'
+}
+
+// Diálogo previo a guardar un área con tipo nuevo: cuántos núcleos cambian y qué pasa con los
+// umbrales personalizados (se conservan, salvo que se marque la casilla).
+function AplicarTipoArea({ alcance, cerrar, aplicar, enviando }) {
+  const [incluir, setIncluir] = useState(false)
+  const { dispositivos, umbrales, personalizados } = alcance
   return (
     <Modal
-      titulo={area ? `Editar ${area.nombre}` : 'Agregar área'}
-      sub="Cada dispositivo pertenece a un área; sus supervisores reciben las alertas por correo."
+      titulo="Aplicar el tipo al área"
+      sub={`Tipo «${alcance.tipo_area_nombre}»`}
       cerrar={cerrar}
-      tamano="mediano"
+      tamano="chico"
       acciones={
-        <Button icon={area ? 'circle-check' : 'plus'} disabled={!f.nombre.trim() || enviando} onClick={enviar}>
-          {area ? 'Guardar' : 'Agregar área'}
+        <Button icon="circle-check" disabled={enviando} onClick={() => aplicar(incluir)}>
+          Aplicar tipo
         </Button>
       }
     >
-      <div className="ui-grid-2">
-        <Input label="Nombre" icon="map-pin" value={f.nombre} onChange={(e) => setF({ ...f, nombre: e.target.value })} error={error ?? undefined} />
+      <div className="ui-aplicar-tipo">
+        <p className="ui-aplicar-tipo__cifras">
+          <strong>{umbrales === 0 ? 'Ningún umbral se actualiza' : plural(umbrales, 'umbral se actualiza', 'umbrales se actualizan')}</strong>
+          {dispositivos > 0 && <> en {plural(dispositivos, 'núcleo', 'núcleos')}</>}
+          {' · '}
+          <strong>{personalizados === 0 ? 'ningún personalizado' : plural(personalizados, 'personalizado se conserva', 'personalizados se conservan')}</strong>
+        </p>
+        {personalizados > 0 && (
+          <label className="ui-aplicar-tipo__casilla">
+            <input type="checkbox" checked={incluir} onChange={(e) => setIncluir(e.target.checked)} />
+            <span>
+              Aplicar también a los {personalizados} personalizados
+              <small>Volverán a heredar del tipo y perderán sus valores propios.</small>
+            </span>
+          </label>
+        )}
+      </div>
+    </Modal>
+  )
+}
+
+function EditarArea({ area, tipos, cerrar, guardada }) {
+  const [f, setF] = useState({
+    nombre: area?.nombre ?? '',
+    descripcion: area?.descripcion ?? '',
+    tipo: area?.tipo ?? '',
+  })
+  const [error, setError] = useState(null)
+  const [enviando, setEnviando] = useState(false)
+  const [alcance, setAlcance] = useState(null)
+  const actuales = tipos.filter((t) => t.activo)
+  const opcionesTipo = [
+    { value: '', label: 'Sin tipo' },
+    ...actuales
+      .filter((t) => !t.global)
+      .map((t) => ({ value: t.num, label: t.nombre })),
+    ...actuales
+      .filter((t) => t.global)
+      .map((t) => ({ value: t.num, label: `${t.nombre} · Núcleo` })),
+  ]
+  // Un área puede conservar un tipo archivado: se muestra para no cambiarlo sin querer.
+  const asignado = tipos.find((t) => t.num === area?.tipo)
+  if (asignado && !asignado.activo) {
+    opcionesTipo.push({ value: asignado.num, label: `${asignado.nombre} (archivado)` })
+  }
+  const guardar = async (aplicarPersonalizados = false) => {
+    setEnviando(true)
+    setError(null)
+    const tipo = f.tipo === '' ? null : Number(f.tipo)
+    const datos = { nombre: f.nombre.trim(), descripcion: f.descripcion.trim() || null, tipo }
+    try {
+      guardada(
+        await (area
+          ? organizacionesApi.actualizarArea(area.num, {
+              ...datos,
+              ...(aplicarPersonalizados ? { aplicar_personalizados: true } : {}),
+            })
+          : organizacionesApi.crearArea(datos)),
+      )
+    } catch (e) {
+      setAlcance(null)
+      setError(
+        primerErrorDe(e.datos) ||
+          'No se pudo guardar. Revisa que no exista otra área con ese nombre.',
+      )
+      setEnviando(false)
+    }
+  }
+  const enviar = async () => {
+    setEnviando(true)
+    setError(null)
+    const tipo = f.tipo === '' ? null : Number(f.tipo)
+    const cambioTipo = area && tipo !== null && Number(tipo) !== Number(area.tipo ?? 0)
+    if (cambioTipo) {
+      try {
+        const calculado = await organizacionesApi.alcanceAreaTipo(area.num, tipo)
+        // Hay algo que decidir mientras el área tenga núcleos con umbrales del tipo o personalizados.
+        if (calculado.dispositivos > 0 || calculado.personalizados > 0) {
+          setAlcance(calculado)
+          setEnviando(false)
+          return
+        }
+      } catch {
+        setError('No se pudo revisar cuántos núcleos cambian. Intenta de nuevo.')
+        setEnviando(false)
+        return
+      }
+    }
+    await guardar()
+  }
+  return (
+    <>
+      <Modal
+        titulo={area ? `Editar ${area.nombre}` : 'Agregar área'}
+        sub="Cada dispositivo pertenece a un área; el tipo define los rangos que heredan sus umbrales."
+        cerrar={cerrar}
+        tamano="mediano"
+        acciones={
+          <Button icon={area ? 'circle-check' : 'plus'} disabled={!f.nombre.trim() || enviando} onClick={enviar}>
+            {area ? 'Guardar' : 'Agregar área'}
+          </Button>
+        }
+      >
+        <div className="ui-grid-2">
+          <Input
+            label="Nombre"
+            icon="map-pin"
+            value={f.nombre}
+            onChange={(e) => setF({ ...f, nombre: e.target.value })}
+            error={error ?? undefined}
+          />
+          <Desplegable
+            label="Tipo de área"
+            icon="layout-grid"
+            value={f.tipo}
+            onChange={(valor) => setF({ ...f, tipo: valor })}
+            options={opcionesTipo}
+          />
+        </div>
         <Input
           label="Descripción"
           placeholder="Zonas que cubre, separadas por ·"
           value={f.descripcion}
+          maxLength={200}
           onChange={(e) => setF({ ...f, descripcion: e.target.value })}
         />
-      </div>
-    </Modal>
+      </Modal>
+      {alcance && (
+        <AplicarTipoArea
+          alcance={alcance}
+          enviando={enviando}
+          cerrar={() => setAlcance(null)}
+          aplicar={guardar}
+        />
+      )}
+    </>
   )
 }
 
@@ -508,6 +644,21 @@ function TarjetasAreas({ datos, editable, editar, eliminar, rol }) {
                     <IconCircle name="map-pin" size="sm" tone="neutral" />
                     <div className="ui-area-card__titulo">
                       <strong>{area.nombre}</strong>
+                      <span
+                        className="ui-area-card__tipo"
+                        title={
+                          area.tipo_area_nombre
+                            ? `Tipo de área: ${area.tipo_area_nombre}${area.tipo_area_global ? ' (Núcleo)' : ''}`
+                            : 'Sin tipo de área'
+                        }
+                      >
+                        <Icon name="layout-grid" size={14} />
+                        <span>
+                          {area.tipo_area_nombre
+                            ? `${area.tipo_area_nombre}${area.tipo_area_global ? ' · Núcleo' : ''}`
+                            : 'Sin tipo'}
+                        </span>
+                      </span>
                       <span className="ui-areas__descripcion">{area.descripcion || 'Sin descripción'}</span>
                     </div>
                     {editable && (
@@ -572,7 +723,10 @@ function TarjetasAreas({ datos, editable, editar, eliminar, rol }) {
 
 // Pestaña Núcleos: dispositivos con su área, operador y ESP de Nico. Los filtros viven en la barra
 // de arriba, junto a las pestañas, como en Dispositivos.
-function NucleosTab({ datos, filtrados, areaFiltro, editable, puedePuente, mover, cambiarOperador, marcarEsp, guardando, guardandoEsp }) {
+function NucleosTab({
+  datos, filtrados, areaFiltro, setAreaFiltro, busqueda, setBusqueda,
+  editable, puedePuente, mover, cambiarOperador, marcarEsp, guardando, guardandoEsp,
+}) {
   const areasPorNum = new Map(datos.areas.map((area) => [area.num, area]))
   const operadoresDe = (area) =>
     datos.usuarios.filter(
@@ -581,12 +735,28 @@ function NucleosTab({ datos, filtrados, areaFiltro, editable, puedePuente, mover
   const nombreArea = areaFiltro ? areasPorNum.get(Number(areaFiltro))?.nombre : 'Todas las áreas'
   return (
     <Card className="nc-grow">
-      <div className="nc-card__head">
+      <div className="nc-card__head ui-org-tabla__cabeza">
         <div>
           <h3 className="nc-card__title">Núcleos</h3>
           <p className="nc-card__sub">
             {filtrados.length} de {datos.dispositivos.length} · {nombreArea}
           </p>
+        </div>
+        {/* Los filtros de la tabla viven en su tarjeta (estándar 2026-12-02). */}
+        <div className="ui-org-tabla__controles">
+          <Desplegable
+            size="sm"
+            icon="map-pin"
+            ariaLabel="Área"
+            title="Filtrar por área"
+            value={areaFiltro}
+            onChange={setAreaFiltro}
+            options={[
+              { value: '', label: 'Todas las áreas' },
+              ...datos.areas.map((area) => ({ value: area.num, label: area.nombre })),
+            ]}
+          />
+          <Buscador valor={busqueda} cambiar={setBusqueda} placeholder="Buscar núcleo…" ancho="100%" size="sm" />
         </div>
       </div>
       {filtrados.length ? (
@@ -624,8 +794,8 @@ function NucleosTab({ datos, filtrados, areaFiltro, editable, puedePuente, mover
                       <div className="nc-table__device">
                         <IconCircle name="cpu" size="sm" />
                         <div>
-                          <strong>{dispositivo.nombre}</strong>
-                          <span>{dispositivo.codigo_mqtt}</span>
+                          <strong title={dispositivo.nombre}>{dispositivo.nombre}</strong>
+                          <span title={dispositivo.codigo_mqtt}>{dispositivo.codigo_mqtt}</span>
                         </div>
                       </div>
                     </td>
@@ -772,6 +942,32 @@ function EsqueletoOrganizacion({ pestana }) {
       </Card>
     )
   }
+  if (pestana === 'tipos') {
+    return (
+      <Card className="nc-grow" aria-busy="true" aria-label="Cargando tipos de área">
+        <div className="nc-card__head">
+          <span className="ui-esqueleto-lineas">
+            <Skeleton width={150} height={18} />
+            <Skeleton width={290} height={12} />
+          </span>
+        </div>
+        <div className="ui-tipos__rejilla">
+          {[0, 1, 2].map((n) => (
+            <div key={n} className="ui-tipo-card">
+              <div className="ui-tipo-card__cabeza">
+                <Skeleton variant="circle" width={32} />
+                <span className="ui-esqueleto-lineas">
+                  <Skeleton width="55%" height={14} />
+                  <Skeleton width="70%" height={11} />
+                </span>
+              </div>
+              <Skeleton width="100%" height={76} />
+            </div>
+          ))}
+        </div>
+      </Card>
+    )
+  }
   return (
     <div className="ui-fila ui-org-empresa" aria-busy="true" aria-label="Cargando organización">
       <Card className="nc-grow">
@@ -805,7 +1001,7 @@ function EsqueletoOrganizacion({ pestana }) {
   )
 }
 
-const ICONO_PESTANA = { empresa: 'building-2', areas: 'map-pin', nucleos: 'cpu' }
+const ICONO_PESTANA = { empresa: 'building-2', areas: 'map-pin', nucleos: 'cpu', tipos: 'layout-grid' }
 
 export function AreasPage() {
   const { rol, usuario } = useSesion()
@@ -815,7 +1011,7 @@ export function AreasPage() {
   const esSupervisor = rol === 'SUPER'
   const conUsuarios = ['ADMIN', 'SUPER'].includes(rol)
   const puedePuente = (area) => editable || (esSupervisor && usuario?.area === area.num)
-  const { estado, datos, reintentar, actualizar } = useDatos(() => cargar(conUsuarios), [conUsuarios])
+  const { estado, datos, reintentar, actualizar } = useDatos(() => cargar(conUsuarios), [conUsuarios], { clave: 'org-areas' })
   const [modal, setModal] = useState(null)
   const [guardando, setGuardando] = useState(null)
   const [guardandoEsp, setGuardandoEsp] = useState(null)
@@ -920,10 +1116,109 @@ export function AreasPage() {
     }
   }
 
+  // Guarda un tipo propio; antes avisa cuántos umbrales cambiarían si se editan sus rangos.
+  const guardarTipo = async (datosNuevos) => {
+    const actual = modal?.tipoArea
+    if (actual) {
+      try {
+        const alcance = await organizacionesApi.alcanceTipoArea(actual.num, datosNuevos.rangos)
+        if (alcance.dispositivos > 0) {
+          const ok = await confirmar({
+            titulo: 'Aplicar los nuevos rangos',
+            mensaje:
+              `Se actualizarán ${alcance.umbrales} ` +
+              `${alcance.umbrales === 1 ? 'umbral' : 'umbrales'} en ${alcance.dispositivos} ` +
+              `${alcance.dispositivos === 1 ? 'núcleo' : 'núcleos'} de ${alcance.areas} ` +
+              `${alcance.areas === 1 ? 'área' : 'áreas'}; ${alcance.personalizados} ` +
+              `${alcance.personalizados === 1 ? 'personalizado se conserva' : 'personalizados se conservan'}.`,
+            confirmar: 'Aplicar rangos',
+          })
+          if (!ok) return { guardado: false, cancelado: true }
+        }
+      } catch {
+        return {
+          guardado: false,
+          error: 'No se pudo revisar cuántos umbrales cambian. Intenta de nuevo.',
+        }
+      }
+    }
+    try {
+      const guardado = actual
+        ? await organizacionesApi.actualizarTipoArea(actual.num, datosNuevos)
+        : await organizacionesApi.crearTipoArea(datosNuevos)
+      actualizar((x) => ({
+        ...x,
+        tipos: actual
+          ? x.tipos.map((t) => (t.num === guardado.num ? guardado : t))
+          : [...x.tipos, guardado],
+      }))
+      setModal(null)
+      avisar(actual ? `${guardado.nombre} guardado.` : `${guardado.nombre} agregado.`, 'success')
+      return { guardado: true }
+    } catch (e) {
+      return {
+        guardado: false,
+        error: primerErrorDe(e.datos) || 'No se pudo guardar el tipo. Revisa los datos e intenta de nuevo.',
+      }
+    }
+  }
+
+  const duplicarTipo = async ({ nombre }) => {
+    try {
+      const copia = await organizacionesApi.duplicarTipoArea(modal.tipoArea.num, { nombre })
+      actualizar((x) => ({ ...x, tipos: [...x.tipos, copia] }))
+      setModal(null)
+      avisar(`${copia.nombre} agregado como tipo propio.`, 'success')
+      return { guardado: true }
+    } catch (e) {
+      return {
+        guardado: false,
+        error: primerErrorDe(e.datos) || 'No se pudo duplicar el tipo. Intenta de nuevo.',
+      }
+    }
+  }
+
+  const archivarTipo = async (tipo) => {
+    const ok = await confirmar({
+      titulo: 'Archivar tipo de área',
+      mensaje:
+        `¿Archivar «${tipo.nombre}»? Las áreas que ya lo usan lo conservan y sus umbrales no cambian; ` +
+        'dejará de aparecer al elegir un tipo.',
+      confirmar: 'Archivar',
+      peligro: true,
+    })
+    if (!ok) return
+    try {
+      await organizacionesApi.archivarTipoArea(tipo.num)
+      actualizar((x) => ({
+        ...x,
+        tipos: x.tipos.map((t) => (t.num === tipo.num ? { ...t, activo: false } : t)),
+      }))
+      avisar(`${tipo.nombre} archivado.`)
+    } catch {
+      avisar('No se pudo archivar el tipo. Intenta de nuevo.', 'danger')
+    }
+  }
+
+  const restaurarTipo = async (tipo) => {
+    try {
+      const restaurado = await organizacionesApi.actualizarTipoArea(tipo.num, { activo: true })
+      actualizar((x) => ({
+        ...x,
+        tipos: x.tipos.map((t) => (t.num === restaurado.num ? restaurado : t)),
+      }))
+      avisar(`${restaurado.nombre} restaurado.`)
+    } catch {
+      avisar('No se pudo restaurar el tipo. Intenta de nuevo.', 'danger')
+    }
+  }
+
   const listo = estado === 'listo' && datos
   const areas = datos?.areas ?? []
   const dispositivos = datos?.dispositivos ?? []
   const usuarios = datos?.usuarios ?? []
+  const tipos = datos?.tipos ?? []
+  const tiposActivos = tipos.filter((t) => t.activo)
   const enLineaTotal = dispositivos.filter(enLinea).length
   const conNico = areas.filter((a) => a.puente_nico).length
   const sinOperador = dispositivos.filter((d) => !d.operador).length
@@ -968,12 +1263,14 @@ export function AreasPage() {
   const accion = listo
     ? pestana === 'areas' && editable
       ? <Button icon="plus" onClick={() => setModal({ tipo: 'area' })}>Agregar área</Button>
-      : pestana === 'empresa' && editable
-        ? <Button variant="secondary" icon="pencil" onClick={() => setModal({ tipo: 'empresa' })}>Editar datos</Button>
-        : undefined
+      : pestana === 'tipos' && editable
+        ? <Button icon="plus" onClick={() => setModal({ tipo: 'tipo-area', tipoArea: null })}>Agregar tipo</Button>
+        : pestana === 'empresa' && editable
+          ? <Button variant="secondary" icon="pencil" onClick={() => setModal({ tipo: 'empresa' })}>Editar datos</Button>
+          : undefined
     : undefined
 
-  const cuenta = { areas: areas.length, nucleos: dispositivos.length }
+  const cuenta = { areas: areas.length, nucleos: dispositivos.length, tipos: tiposActivos.length }
 
   return (
     <Pantalla
@@ -993,20 +1290,6 @@ export function AreasPage() {
             count: listo && p.id !== 'empresa' ? cuenta[p.id] : undefined,
           }))}
         />
-        {pestana === 'nucleos' && (
-          <div className="ui-org-filtros__derecha">
-            <Desplegable
-              icon="map-pin"
-              value={areaFiltro}
-              onChange={setAreaFiltro}
-              options={[
-                { value: '', label: 'Todas las áreas' },
-                ...areas.map((area) => ({ value: area.num, label: area.nombre })),
-              ]}
-            />
-            <Buscador valor={busqueda} cambiar={setBusqueda} placeholder="Buscar núcleo…" ancho="100%" />
-          </div>
-        )}
       </div>
       {estado === 'error' && <EstadoError reintentar={reintentar} />}
       {estado === 'cargando' && <EsqueletoOrganizacion pestana={pestana} />}
@@ -1033,6 +1316,9 @@ export function AreasPage() {
           datos={datos}
           filtrados={filtrados}
           areaFiltro={areaFiltro}
+          setAreaFiltro={setAreaFiltro}
+          busqueda={busqueda}
+          setBusqueda={setBusqueda}
           editable={editable}
           puedePuente={puedePuente}
           mover={mover}
@@ -1041,6 +1327,28 @@ export function AreasPage() {
           guardando={guardando}
           guardandoEsp={guardandoEsp}
         />
+      )}
+      {listo && pestana === 'tipos' && (
+        <Card className="nc-grow">
+          <div className="nc-card__head">
+            <div>
+              <h3 className="nc-card__title">Tipos de área</h3>
+              <p className="nc-card__sub">
+                {tiposActivos.length} {tiposActivos.length === 1 ? 'tipo' : 'tipos'} · los núcleos de un área heredan sus rangos
+              </p>
+            </div>
+          </div>
+          <div className="nc-scroll ui-tipos-scroll">
+            <TiposTab
+              tipos={tipos}
+              editable={editable}
+              onEditar={(tipo) => setModal({ tipo: 'tipo-area', tipoArea: tipo })}
+              onDuplicar={(tipo) => setModal({ tipo: 'duplicar-tipo', tipoArea: tipo })}
+              onArchivar={archivarTipo}
+              onRestaurar={restaurarTipo}
+            />
+          </div>
+        </Card>
       )}
       {modal?.tipo === 'empresa' && (
         <EditarEmpresa
@@ -1058,15 +1366,25 @@ export function AreasPage() {
       {modal?.tipo === 'area' && (
         <EditarArea
           area={modal.area}
+          tipos={tipos}
           cerrar={() => setModal(null)}
-          guardada={(a) => {
+          guardada={({ herencia, ...a }) => {
             actualizar((x) => ({
               ...x,
               areas: x.areas.some((y) => y.num === a.num) ? x.areas.map((y) => (y.num === a.num ? a : y)) : [...x.areas, a],
             }))
             setModal(null)
             cambiarPestana('areas')
-            avisar(modal.area ? `${a.nombre} guardada.` : `${a.nombre} agregada.`)
+            const base = modal.area ? `${a.nombre} guardada.` : `${a.nombre} agregada.`
+            const cambioTipo = (a.tipo ?? null) !== (modal.area?.tipo ?? null)
+            avisar(herencia && cambioTipo ? `${base} ${textoHerencia(herencia)}` : base)
+            // Los contadores de «Tipos» (áreas y núcleos) cambian al asignar el tipo.
+            if (cambioTipo) {
+              organizacionesApi
+                .tiposArea()
+                .then((t) => actualizar((x) => ({ ...x, tipos: pagina(t) })))
+                .catch(() => {})
+            }
           }}
         />
       )}
@@ -1079,6 +1397,21 @@ export function AreasPage() {
             setModal(null)
             avisar(`${modal.area.nombre} eliminada.`)
           }}
+        />
+      )}
+      {modal?.tipo === 'tipo-area' && (
+        <EditorTipo
+          tipo={modal.tipoArea}
+          plantilla={tipos.find((t) => t.global && t.nombre === 'Oficina')}
+          cerrar={() => setModal(null)}
+          guardar={guardarTipo}
+        />
+      )}
+      {modal?.tipo === 'duplicar-tipo' && (
+        <DuplicarTipo
+          tipo={modal.tipoArea}
+          cerrar={() => setModal(null)}
+          duplicar={duplicarTipo}
         />
       )}
     </Pantalla>

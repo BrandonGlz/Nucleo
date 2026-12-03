@@ -174,7 +174,7 @@ function CambiarEstado({ org, estado, cerrar, cambiado }) {
 
 // Administrador de plataforma: organizaciones clientes, su estado y su primer administrador.
 export function OrganizacionesPage() {
-  const { estado, datos, reintentar, actualizar } = useDatos(cargar, [])
+  const { estado, datos, reintentar, actualizar } = useDatos(cargar, [], { clave: 'organizaciones' })
   const [modal, setModal] = useState(null)
   const [aviso, setAviso] = useState(null)
   const orgs = datos ?? []

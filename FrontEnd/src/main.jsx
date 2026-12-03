@@ -45,6 +45,19 @@ window.addEventListener('vite:preloadError', () => {
     })
 })
 
+// PWA: el service worker guarda el armazón (index y assets) para abrir la web sin red. Solo en
+// producción: en desarrollo Vite sirve módulos sin hash y el service worker estorbaría.
+// Se registra dos segundos después de cargar para que la instalación (que descarga el armazón)
+// no compita con las primeras consultas del Panel. `updateViaCache: 'none'` pide el script nuevo
+// en cada visita (Caddy además lo manda no-cache).
+if (import.meta.env.PROD && 'serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    setTimeout(() => {
+      navigator.serviceWorker.register('/sw.js', { scope: '/', updateViaCache: 'none' }).catch(() => {})
+    }, 2000)
+  })
+}
+
 // nicoai.bynucleo.com (o nicoai.localhost en desarrollo) abre la consola de Nico AI y
 // admin.bynucleo.com (admin.localhost) la consola de administración: la misma web con otro marco,
 // solo para el superusuario. Cada una se descarga aparte, así que no pesa en la web normal.
@@ -55,6 +68,10 @@ const CONSOLAS = {
 }
 const consola = Object.entries(CONSOLAS).find(([prefijo]) => HOST.startsWith(prefijo))?.[1]
 if (consola) document.title = consola.titulo
+
+// Al abrir directo el Panel, su trozo se pide ya (antes esperaba a que el marco terminara de pintar:
+// ~270 ms con CPU lenta). Si falla, la ruta lo vuelve a intentar con su propio manejo de errores.
+if (!consola && window.location.pathname === '/panel') import('./features/panel/PanelPage').catch(() => {})
 
 // La barra de direcciones muestra solo el módulo; la ruta completa vive en el historial.
 const historial = crearHistorial()

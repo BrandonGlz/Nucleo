@@ -68,7 +68,7 @@ function EditarHerramienta({ h, propositos, cerrar, guardada }) {
 
 // Herramientas: qué puede consultar Nico, agrupadas por propósito. Apagar una la quita de todos los chats.
 export default function HerramientasConsola() {
-  const { estado, datos, reintentar, actualizar } = useDatos(nicoApi.herramientas, [])
+  const { estado, datos, reintentar, actualizar } = useDatos(nicoApi.herramientas, [], { clave: 'consola-herramientas' })
   const [proposito, setProposito] = useState('todos')
   const [q, setQ] = useState('')
   const [modal, setModal] = useState(null)
@@ -110,6 +110,7 @@ export default function HerramientasConsola() {
         <Card className="nc-grow ui-consola-lista">
           <div className="ui-consola-barra">
             <Desplegable
+              size="sm"
               icon={ICONOS[proposito] ?? 'wrench'}
               value={proposito}
               onChange={setProposito}
@@ -118,7 +119,7 @@ export default function HerramientasConsola() {
                 ...propositos.map((p) => ({ value: p.clave, label: `${p.nombre} (${lista.filter((h) => h.proposito === p.clave).length})` })),
               ]}
             />
-            <Buscador valor={q} cambiar={setQ} placeholder="Buscar herramienta…" />
+            <Buscador size="sm" valor={q} cambiar={setQ} placeholder="Buscar herramienta…" />
             <span style={{ flex: 1 }} />
             {aviso}
           </div>

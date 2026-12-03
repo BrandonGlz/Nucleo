@@ -288,7 +288,7 @@ function EsqueletoAlertas() {
 export function AlertasPage() {
   const { rol, organizacion } = useSesion()
   const avisos = useAvisos()
-  const { estado, datos, reintentar, actualizar } = useDatos(() => cargar(), [rol])
+  const { estado, datos, reintentar, actualizar } = useDatos(() => cargar(), [rol], { clave: 'alertas' })
   const [pestana, setPestana] = useState('PENDIENTE')
   const [elegida, setElegida] = useState(null)
   const detalle = useRef(null)
@@ -359,6 +359,7 @@ export function AlertasPage() {
           <Card className="nc-grow">
             <div className="ui-alertas__filtros">
               <Tabs
+                size="sm"
                 className="ui-alertas__tabs"
                 items={PESTANAS.map(([id, label, icon]) => {
                   const count = id === 'todas' ? alertas.length : cuenta(id)

@@ -246,6 +246,8 @@ export function AvisosProvider({ children }) {
   const valor = useMemo(
     () => ({
       alertas,
+      // Falso hasta que llegó la primera respuesta de /alertas/.
+      cargado,
       pendientes: alertas.filter((a) => a.estado === 'PENDIENTE'),
       notificaciones,
       // Las de alertas se cuentan aquí; las de avisos, con el conteo de la API.
@@ -258,7 +260,7 @@ export function AvisosProvider({ children }) {
       marcarLeidas,
       recargar,
     }),
-    [alertas, notificaciones, avisos.length, avisosSinLeer, paginaAvisos, cargarMas, marcarLeidas, recargar],
+    [alertas, cargado, notificaciones, avisos.length, avisosSinLeer, paginaAvisos, cargarMas, marcarLeidas, recargar],
   )
   return <AvisosContext.Provider value={valor}>{children}</AvisosContext.Provider>
 }

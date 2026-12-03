@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useLocation, useNavigate } from 'react-router-dom'
 import {
   ArrowUp,
   Check,
@@ -14,10 +14,12 @@ import {
 } from 'lucide-react'
 import { Button, Card, Icon, IconButton, Skeleton, TrendChart } from '../../design-system/componentes/index.js'
 import { Desplegable } from '../../components/Desplegable'
+import { PREGUNTA_ALERTAS } from '../../components/BurbujaNico'
 import { useCierre, useSalida } from '../../hooks/useSalida'
 import { CONSULTA_MOVIL, useEsMovil } from '../../hooks/useMenuMovil'
 import { Pantalla } from '../../components/Pantalla'
 import { useAgente } from '../../context/AgenteContext'
+import { useAvisos } from '../../context/AvisosContext'
 import { useSesion } from '../../context/SesionContext'
 import { DashboardReporte } from '../reportes/DashboardReporte'
 import { HojaEsqueleto } from '../reportes/EsperaReporte'
@@ -403,7 +405,7 @@ function Respuesta({ m, autor, ultima, animar, regenerar, calificar, visualizar,
               <div key={alerta.num} className="ui-ia-alerta">
                 <span className={`ui-ia-alerta__nivel is-${alerta.nivel.toLowerCase()}`}>{alerta.nivel === 'PELIGRO' ? 'Peligro' : 'Advertencia'}</span>
                 <span className="ui-ia-alerta__texto">
-                  <strong>{alerta.variable}</strong> · {alerta.dispositivo} · {alerta.area}
+                  <strong>{alerta.variable}</strong> · {alerta.dispositivo}{alerta.area ? ` · ${alerta.area}` : ''}
                   <small>
                     {fechaCorta(alerta.fecha)} {hora(alerta.fecha)} · {Number(alerta.valor).toFixed(1)} {alerta.unidad}
                   </small>
@@ -472,6 +474,13 @@ function Respuesta({ m, autor, ultima, animar, regenerar, calificar, visualizar,
                 </div>
               </div>
             )}
+          </div>
+        )}
+        {completa && m.enlace && (
+          <div className="ui-ia-aparece ui-ia-enlace">
+            <Button variant="secondary" size="sm" icon="bell" onClick={() => navegar(m.enlace)}>
+              Ver alertas
+            </Button>
           </div>
         )}
         {completa && m.reporte && (
@@ -779,6 +788,9 @@ function Compositor({ valor, cambiar, enviar, detener, pensando, deshabilitado, 
 export function AgentePage({ eyebrow = 'Pregunta sobre los sensores de tu organización', acciones, consola = false } = {}) {
   const { usuario } = useSesion()
   const navegarA = useNavigate()
+  const ubicacion = useLocation()
+  const avisos = useAvisos()
+  const pendientes = avisos?.pendientes ?? []
   const ag = useAgente()
   const { conversaciones, actual, conv, pensando, animada, dispositivos, dispositivoAgente } = ag
   const [texto, setTexto] = useState('')
@@ -925,6 +937,34 @@ export function AgentePage({ eyebrow = 'Pregunta sobre los sensores de tu organi
   const local = async (pregunta) => {
     // Con un reporte preparado, «ok» o «cancela» los responde el servidor (confirma o descarta).
     if (mensajes.at(-1)?.accion) return null
+    // La burbuja pide el resumen de alertas. Si el puente del ESP está apagado, se arma con los
+    // datos del monitoreo (sin IA), con el motivo y el enlace a Alertas.
+    if (normalizar(pregunta) === normalizar(PREGUNTA_ALERTAS) && !ag.agenteDisponible) {
+      const total = pendientes.length
+      const criticas = pendientes.filter((a) => a.nivel === 'PELIGRO').length
+      const orden = { PELIGRO: 0, ADVERTENCIA: 1 }
+      const muestra = [...pendientes]
+        .sort((a, b) => (orden[a.nivel] ?? 2) - (orden[b.nivel] ?? 2) || (a.fecha_hora < b.fecha_hora ? 1 : -1))
+        .slice(0, 3)
+        .map((a) => ({
+          num: a.num,
+          nivel: a.nivel,
+          variable: VARIABLE[a.variable]?.corta ?? a.variable,
+          dispositivo: a.dispositivo_nombre,
+          area: '',
+          fecha: a.fecha_hora,
+          valor: a.lectura_valor,
+          unidad: a.unidad,
+        }))
+      const motivo = (ag.motivo || 'el equipo puente no está conectado').replace(/[.。]+$/, '')
+      return {
+        texto: total
+          ? `Tienes ${total} ${total === 1 ? 'alerta pendiente' : 'alertas pendientes'}${criticas ? ` (${criticas} ${criticas === 1 ? 'crítica' : 'críticas'})` : ''}. Nico AI no está disponible: ${motivo}. Aquí tienes el resumen con los datos del monitoreo; las alertas siguen activas.`
+          : `No tienes alertas pendientes. Nico AI no está disponible: ${motivo}.`,
+        alertas: muestra,
+        enlace: '/alertas',
+      }
+    }
     const rapida = respuestaRapida(pregunta, { nombre: usuario?.nombre?.split(' ')[0], dispositivo: nombreAgente })
     if (rapida) return rapida
     const reporte = visor ?? reportes[0]
@@ -964,6 +1004,17 @@ export function AgentePage({ eyebrow = 'Pregunta sobre los sensores de tu organi
     setPlan(nuevo)
     ag.preguntar(pregunta, mensajes, nuevo.ms, { mostrar: `Con la plantilla «${opcion.nombre}»`, extra: { formato: opcion.id } })
   }
+  // La burbuja flotante abre Nico con su pregunta ya enviada. Se consume una sola vez y se limpia
+  // el estado de navegación para que al recargar o volver atrás no se repita.
+  const preguntaBurbuja = ubicacion.state?.pregunta
+  const preguntaBurbujaEnviada = useRef(false)
+  useEffect(() => {
+    if (!preguntaBurbuja || preguntaBurbujaEnviada.current || !dispositivoAgente) return
+    preguntaBurbujaEnviada.current = true
+    navegarA('.', { replace: true, state: null })
+    preguntar(preguntaBurbuja)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [preguntaBurbuja, dispositivoAgente])
   // El reporte generado con una plantilla elegida queda asignado a ella.
   const delHilo = conv?.mensajes
   useEffect(() => {
@@ -1210,7 +1261,7 @@ export function AgentePage({ eyebrow = 'Pregunta sobre los sensores de tu organi
             <Archivos reportes={reportes} visualizar={setVisor} descargar={descargarReporte} />
             <span className="ui-ia-divisor" aria-hidden />
             <div className="ui-ia-agente">
-              <span className={`ui-ia-estado${ag.agenteActivo ? ' is-activo' : ''}`}>
+              <span className={`ui-ia-estado${ag.agenteActivo ? ' is-activo' : ''}`} title={`Estado: ${estadoTexto}`}>
                 <span className="ui-ia-estado__punto" aria-hidden />
                 <span className="ui-ia-estado__texto" aria-hidden>{estadoTexto}</span>
                 <span className="ui-sr-only">Estado: {estadoTexto}</span>
@@ -1220,6 +1271,14 @@ export function AgentePage({ eyebrow = 'Pregunta sobre los sensores de tu organi
                 size="sm"
                 icon={ag.alcance === 'DISPOSITIVO' ? 'cpu' : 'map-pin'}
                 value={ag.alcance === 'DISPOSITIVO' ? `d:${ag.agente ?? ''}` : ag.alcance === 'AREA' ? `a:${ag.areaAlcance ?? ''}` : 'org'}
+                ariaLabel="Alcance de la conversación"
+                title={
+                  ag.alcance === 'DISPOSITIVO'
+                    ? `Dispositivo: ${nombreAgente}`
+                    : ag.alcance === 'AREA'
+                      ? `Área: ${nombreArea}`
+                      : 'Toda la organización'
+                }
                 onChange={(valor) => {
                   const [tipo, num] = String(valor).split(':')
                   if (tipo === 'd') {

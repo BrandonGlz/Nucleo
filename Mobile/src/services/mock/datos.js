@@ -20,9 +20,9 @@ export const organizaciones = [
 ]
 
 export const areas = [
-  { num: 1, organizacion: 1, nombre: 'Moldeo', descripcion: 'Línea 1 · Línea 2 · Línea 3 · Almacén', puente_nico: 1 },
-  { num: 2, organizacion: 1, nombre: 'Laboratorio', descripcion: 'Sala limpia · Esclusa · Bodega fría · Control de calidad', puente_nico: 5 },
-  { num: 3, organizacion: 1, nombre: 'Guardería', descripcion: 'Aula 1 · Aula 3 · Comedor · Patio techado', puente_nico: null },
+  { num: 1, organizacion: 1, nombre: 'Moldeo', descripcion: 'Línea 1 · Línea 2 · Línea 3 · Almacén', puente_nico: 1, tipo: 1, tipo_area_nombre: 'Producción', tipo_area_global: false },
+  { num: 2, organizacion: 1, nombre: 'Laboratorio', descripcion: 'Sala limpia · Esclusa · Bodega fría · Control de calidad', puente_nico: 5, tipo: 2, tipo_area_nombre: 'Laboratorio', tipo_area_global: false },
+  { num: 3, organizacion: 1, nombre: 'Guardería', descripcion: 'Aula 1 · Aula 3 · Comedor · Patio techado', puente_nico: null, tipo: 3, tipo_area_nombre: 'Aula o guardería', tipo_area_global: true },
 ]
 
 const U = (num, area, rol, nombre, primer, segundo, estado = 'ACT') => ({
@@ -95,11 +95,17 @@ const LIMITES = {
 export const umbrales = dispositivos.flatMap((d) =>
   ['TEMP', 'HUM', 'AIRE'].map((variable, i) => {
     const [pmin, amin, amax, pmax] = LIMITES[d.num][variable]
+    const area = areas.find((a) => a.num === d.area)
+    // En el demo, la temperatura de Moldeo y el aire del Laboratorio siguen al tipo de área; el
+    // resto se personalizó a mano (así se ven los dos estados en Mediciones).
+    const personalizado = !((d.num === 1 && variable === 'TEMP') || (d.num === 5 && variable === 'AIRE'))
     return {
       num: d.num * 10 + i, dispositivo: d.num, variable, configurado_por: 3,
       peligro_min: pmin.toFixed(2), advertencia_min: amin.toFixed(2),
       advertencia_max: amax.toFixed(2), peligro_max: pmax.toFixed(2),
       activo: true, fecha_actualizacion: hace(9 * DIA),
+      personalizado, tipo_area: area?.tipo ?? null,
+      tipo_area_nombre: area?.tipo_area_nombre ?? '', puede_volver: true,
     }
   }),
 )

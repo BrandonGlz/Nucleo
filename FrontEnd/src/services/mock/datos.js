@@ -57,12 +57,45 @@ export const organizaciones = [
   },
 ]
 
+// Tipos de área: el catálogo global de Núcleo (solo lectura) y un tipo propio de la organización.
+// Los rangos son los mismos del catálogo real (Context/api/contrato-api.md).
+const rangos = (num, valores) =>
+  ['TEMP', 'HUM', 'AIRE'].map((variable, i) => {
+    const [pmin, amin, amax, pmax] = valores[variable]
+    return {
+      num: num * 10 + i, variable,
+      peligro_min: pmin.toFixed(2), advertencia_min: amin.toFixed(2),
+      advertencia_max: amax.toFixed(2), peligro_max: pmax.toFixed(2),
+    }
+  })
+
+const TIPO_GLOBAL = (num, nombre, descripcion, temp, hum, aire) => ({
+  num, organizacion: null, organizacion_nombre: 'Núcleo', global: true, activo: true,
+  nombre, descripcion, rangos: rangos(num, { TEMP: temp, HUM: hum, AIRE: aire }),
+})
+
+export const tiposArea = [
+  TIPO_GLOBAL(1, 'Oficina', 'Espacios de trabajo administrativo con ocupación continua.', [18, 20, 26, 28], [30, 35, 60, 65], [0, 0, 900, 1000]),
+  TIPO_GLOBAL(2, 'Aula o guardería', 'Aulas, estancias infantiles y comedores con ocupación infantil.', [18, 20, 26, 28], [30, 35, 57, 60], [0, 0, 900, 1000]),
+  TIPO_GLOBAL(3, 'Laboratorio', 'Laboratorios y salas limpias con control de calidad.', [16, 18, 24, 26], [35, 38, 57, 60], [0, 0, 900, 1000]),
+  TIPO_GLOBAL(4, 'Consultorio', 'Consultorios y áreas de atención a pacientes.', [19, 21, 25, 27], [30, 40, 60, 70], [0, 0, 1000, 1500]),
+  TIPO_GLOBAL(5, 'Producción', 'Naves y líneas de producción con operación continua.', [18, 20, 26.5, 28], [30, 35, 60, 65], [0, 0, 900, 1000]),
+  TIPO_GLOBAL(6, 'Almacén', 'Bodegas y almacenes sin ocupación permanente.', [10, 15, 30, 35], [20, 30, 70, 80], [0, 0, 1000, 1500]),
+  TIPO_GLOBAL(7, 'Cuarto frío', 'Cámaras y cuartos refrigerados para insumos y alimentos.', [0, 2, 8, 10], [40, 50, 70, 80], [0, 0, 1000, 1500]),
+  {
+    num: 8, organizacion: 1, organizacion_nombre: 'Grupo Altamira', global: false, activo: true,
+    nombre: 'Oficina · Dirección', descripcion: 'Dirección, sala de juntas y recepción.',
+    rangos: rangos(8, { TEMP: [20, 22, 25, 27], HUM: [35, 40, 58, 62], AIRE: [0, 0, 800, 950] }),
+  },
+]
+
 export const areas = [
-  { num: 1, organizacion: 1, nombre: 'Moldeo', descripcion: 'Línea 1 · Línea 2 · Línea 3 · Almacén', puente_nico: 1 },
-  { num: 2, organizacion: 1, nombre: 'Laboratorio', descripcion: 'Sala limpia · Esclusa · Bodega fría · Control de calidad', puente_nico: 5 },
-  { num: 3, organizacion: 1, nombre: 'Guardería', descripcion: 'Aula 1 · Aula 3 · Comedor · Patio techado', puente_nico: null },
-  // Área del reporte de estrés R-0099; el resto de los datos no cambia.
-  { num: 4, organizacion: 1, nombre: 'Docencia 1', descripcion: 'Laboratorio norte · Docencia vespertina · Sala de cómputo', puente_nico: null },
+  // Producción, Laboratorio y Aula: sus umbrales ya coinciden con el tipo del área.
+  { num: 1, organizacion: 1, nombre: 'Moldeo', descripcion: 'Línea 1 · Línea 2 · Línea 3 · Almacén', puente_nico: 1, tipo: 5 },
+  { num: 2, organizacion: 1, nombre: 'Laboratorio', descripcion: 'Sala limpia · Esclusa · Bodega fría · Control de calidad', puente_nico: 5, tipo: 3 },
+  { num: 3, organizacion: 1, nombre: 'Guardería', descripcion: 'Aula 1 · Aula 3 · Comedor · Patio techado', puente_nico: null, tipo: 2 },
+  // Área del reporte de estrés R-0099; el resto de los datos no cambia. Queda sin tipo para ver el selector vacío.
+  { num: 4, organizacion: 1, nombre: 'Docencia 1', descripcion: 'Laboratorio norte · Docencia vespertina · Sala de cómputo', puente_nico: null, tipo: null },
 ]
 
 const U = (num, area, rol, nombre, primer, segundo, estado, accesoSeg) => ({
@@ -163,6 +196,9 @@ const LIMITES = {
   2: { TEMP: [16, 18, 24, 26], HUM: [35, 38, 57, 60], AIRE: [0, 0, 900, 1000] },
   3: { TEMP: [18, 20, 26, 28], HUM: [30, 35, 57, 60], AIRE: [0, 0, 900, 1000] },
 }
+// Algunos quedaron personalizados a mano: no cambian al editar el tipo del área.
+const TIPO_POR_AREA = Object.fromEntries(areas.filter((a) => a.tipo).map((a) => [a.num, a.tipo]))
+const PERSONALIZADOS = new Set(['1:AIRE', '2:AIRE', '5:HUM', '9:TEMP'])
 export const umbrales = dispositivos.flatMap((d) =>
   ['TEMP', 'HUM', 'AIRE'].map((variable, i) => {
     const [pmin, amin, amax, pmax] = LIMITES[d.area][variable]
@@ -171,6 +207,7 @@ export const umbrales = dispositivos.flatMap((d) =>
       peligro_min: pmin.toFixed(2), advertencia_min: amin.toFixed(2),
       advertencia_max: amax.toFixed(2), peligro_max: pmax.toFixed(2),
       activo: true, fecha_actualizacion: hace(d.area === 2 ? 5 * HORA : 9 * DIA),
+      personalizado: !TIPO_POR_AREA[d.area] || PERSONALIZADOS.has(`${d.num}:${variable}`),
     }
   }),
 )

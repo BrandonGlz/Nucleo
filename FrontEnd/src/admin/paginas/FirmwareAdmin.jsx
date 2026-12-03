@@ -88,8 +88,8 @@ function Avance({ avance }) {
 }
 
 export default function FirmwareAdmin() {
-  const inv = useDatos(flasheoApi.inventario, [])
-  const equipos = useDatos(() => adminApi.dispositivos({}), [])
+  const inv = useDatos(flasheoApi.inventario, [], { clave: 'admin-firmware-inventario' })
+  const equipos = useDatos(() => adminApi.dispositivos({}), [], { clave: 'admin-firmware-equipos' })
   const lista = equipos.datos?.results ?? []
 
   const [puerto, setPuerto] = useState(null)

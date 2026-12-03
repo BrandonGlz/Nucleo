@@ -66,12 +66,18 @@ export function NotificacionesScreen({ navigation }) {
     marcarLeido(x)
     destino(x)?.()
   }
-  const grupos = []
+  // Lista plana (encabezado de día + aviso) para que el FlatList de Pantalla dibuje solo las filas cercanas.
+  const filas = []
+  let anterior
   for (const x of visibles) {
     const g = grupo(x.fecha)
-    if (grupos.at(-1)?.g !== g) grupos.push({ g, items: [] })
-    grupos.at(-1).items.push(x)
+    if (g !== anterior) filas.push({ id: `g-${g}`, encabezado: g, primero: filas.length === 0 })
+    filas.push({ id: x.id, x, i: g === anterior ? filas.at(-1).i + 1 : 0 })
+    anterior = g
   }
+  filas.forEach((f, k) => {
+    f.ultimo = !filas[k + 1] || !!filas[k + 1].encabezado
+  })
 
   const zona = (
     <>
@@ -91,8 +97,56 @@ export function NotificacionesScreen({ navigation }) {
     </>
   )
 
+  const renderFila = ({ item: f }) => {
+    if (f.encabezado) {
+      return (
+        <T mayus color={c.textMuted} style={f.primero ? undefined : { paddingTop: 4 }}>
+          {f.encabezado}
+        </T>
+      )
+    }
+    const { x, i } = f
+    const v = vista(x)
+    const ir = !!destino(x)
+    return (
+      <Aparece indice={i}>
+        <Pressable
+          onPress={() => tocar(x)}
+          accessibilityRole="button"
+          accessibilityHint={ir ? undefined : 'Marca el aviso como leído'}
+          style={({ pressed }) => [s.aviso, { backgroundColor: c.surface }, !x.nuevo && { opacity: 0.78 }, pressed && { opacity: 0.6 }]}
+        >
+          <IconCircle name={v.icono} size="sm" tone={v.tono} />
+          <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
+            <T peso={700} size={14} lh={19}>
+              {v.titulo}
+            </T>
+            <T size={12} lh={17} color={c.textSecondary}>
+              {v.texto}
+            </T>
+            <T size={11} color={c.textMuted}>
+              {haceCuanto(x.fecha).replace(/^hace/, 'Hace')}
+            </T>
+          </View>
+          {x.nuevo && <View style={[s.punto, { backgroundColor: c.accent }]} accessibilityLabel="Sin leer" />}
+        </Pressable>
+      </Aparece>
+    )
+  }
+
   return (
-    <Pantalla zona={zona} pestanas={false} compacta>
+    <Pantalla
+      zona={zona}
+      pestanas={false}
+      compacta
+      lista={{
+        data: filas,
+        renderItem: renderFila,
+        keyExtractor: (f) => String(f.id),
+        espacio: (f) => (f.encabezado || !f.ultimo ? 8 : 14),
+        extraData: c,
+      }}
+    >
       <View style={s.chips}>
         {[
           ['todas', 'Todas'],
@@ -105,49 +159,13 @@ export function NotificacionesScreen({ navigation }) {
           </Chip>
         ))}
       </View>
-      {grupos.length === 0 ? (
+      {filas.length === 0 && (
         <View style={[s.vacio, { backgroundColor: c.surface }]}>
           <IconCircle name="bell" size="sm" />
           <T size={14} lh={20} color={c.textSecondary} style={{ flex: 1 }}>
             {filtro === 'sinleer' ? 'No tienes avisos sin leer.' : 'Aún no hay avisos. Aquí verás cada alerta, quién la atendió y los avisos de tus dispositivos, reportes y Nico AI.'}
           </T>
         </View>
-      ) : (
-        grupos.map(({ g, items }) => (
-          <View key={g} style={{ gap: 8 }}>
-            <T mayus color={c.textMuted}>
-              {g}
-            </T>
-            {items.map((x, i) => {
-              const v = vista(x)
-              const ir = !!destino(x)
-              return (
-                <Aparece key={x.id} indice={i}>
-                  <Pressable
-                    onPress={() => tocar(x)}
-                    accessibilityRole="button"
-                    accessibilityHint={ir ? undefined : 'Marca el aviso como leído'}
-                    style={({ pressed }) => [s.aviso, { backgroundColor: c.surface }, !x.nuevo && { opacity: 0.78 }, pressed && { opacity: 0.6 }]}
-                  >
-                    <IconCircle name={v.icono} size="sm" tone={v.tono} />
-                    <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
-                      <T peso={700} size={14} lh={19}>
-                        {v.titulo}
-                      </T>
-                      <T size={12} lh={17} color={c.textSecondary}>
-                        {v.texto}
-                      </T>
-                      <T size={11} color={c.textMuted}>
-                        {haceCuanto(x.fecha).replace(/^hace/, 'Hace')}
-                      </T>
-                    </View>
-                    {x.nuevo && <View style={[s.punto, { backgroundColor: c.accent }]} accessibilityLabel="Sin leer" />}
-                  </Pressable>
-                </Aparece>
-              )
-            })}
-          </View>
-        ))
       )}
     </Pantalla>
   )

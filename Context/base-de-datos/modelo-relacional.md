@@ -28,10 +28,13 @@ organizacion ─┬─ area ─┬─ usuario ─┬─ rol, estado_usuario
               │             │          ├─ umbral ─── variable_ambiental
               │             │          └─ (operador y registrado_por → usuario)
               │             └─ estado_dispositivo
+              ├─ tipo_area ─── rango_tipo_area ─── variable_ambiental (global o propio;
+              │                  los umbrales no personalizados heredan sus rangos)
               ├─ programacion_reporte
               ├─ reporte ─── envio_reporte (intentos de correo)
               └─ respuesta_aprendida (banco de Nico AI)
 area ── puente_nico_num → dispositivo (ESP de Nico del área)
+area ── tipo_area_num → tipo_area (opcional; rangos que heredan sus dispositivos)
 usuario, dispositivo ── pregunta_agente (registro de Nico AI)
 usuario ── notificacion_nico, preferencia_avisos_nico (consola de Nico AI)
 formato_reporte ─┬─ version_formato ─── reporte
@@ -66,6 +69,12 @@ variable_ambiental   TEMP (°C, −40 a 80), HUM (%HR, 0 a 100), AIRE (ppm, 0 a 
                      [codigo, nombre, unidad, rango_min, rango_max; CHECK rango_min < rango_max]
 ```
 
+Los tipos de área globales (Almacén, Laboratorio, Aula o guardería, Oficina, Producción,
+Consultorio y Cuarto frío, con un rango por variable) los carga la migración
+`umbrales/0003_catalogo_tipos_area.py`; los valores y su criterio están en el
+[contrato de la API](../api/contrato-api.md#tipos-de-área-y-herencia-de-umbrales). La migración
+`umbrales/0002_umbral_personalizado_rangotipoarea.py` deja todos los umbrales existentes con `personalizado = TRUE` y las áreas sin tipo.
+
 ## Tablas de nucleo_db
 
 ```text
@@ -73,10 +82,20 @@ organizacion   num, nombre, dir_calle, dir_numero, dir_colonia, ciudad, telefono
                estado (def. ACTIVA), fecha_registro (def. now())
                CHECK estado en ACTIVA, SUSPENDIDA, BAJA
 area           num, organizacion_num, nombre, descripcion,
-               formato_reporte_num (opcional, SET NULL: predeterminado del área),
-               puente_nico_num (opcional, SET NULL: dispositivo con puente_ia que habilita
-               a Nico AI en esa área para SUPER, ANALISTA y OPER)
+               tipo_area_num (opcional, SET NULL: tipo del área, cuyos rangos heredan
+               sus dispositivos), formato_reporte_num (opcional, SET NULL: predeterminado
+               del área), puente_nico_num (opcional, SET NULL: dispositivo con puente_ia
+               que habilita a Nico AI en esa área para SUPER, ANALISTA y OPER)
                UNIQUE (organizacion_num, nombre)
+tipo_area      num, organizacion_num (opcional, PROTECT; NULL = global de Núcleo),
+               nombre, descripcion, activo (def. TRUE)
+               UNIQUE PARCIAL (organizacion_num, nombre) WHERE organizacion_num IS NOT NULL
+               UNIQUE PARCIAL (nombre) WHERE organizacion_num IS NULL
+rango_tipo_area num, tipo_area_num (CASCADE), variable_codigo, peligro_min,
+               advertencia_min, advertencia_max, peligro_max
+               UNIQUE (tipo_area_num, variable_codigo)
+               CHECK peligro_min <= advertencia_min < advertencia_max <= peligro_max
+               (la API exige además que queden dentro de variable_ambiental.rango_min/max)
 usuario        num, organizacion_num (opcional), area_num (opcional), rol_codigo,
                estado_usuario_codigo, nombre, primer_apellido, segundo_apellido,
                correo (único), telefono (TEXT cifrado con Fernet), password (hash),
@@ -108,7 +127,9 @@ aviso_vida_sensor
                (marca el aviso ya enviado: uno a los 30 días y otro al llegar, por cada
                puesta en servicio; al registrar un cambio se vuelven a enviar)
 umbral         num, dispositivo_num, variable_codigo, configurado_por, peligro_min,
-               advertencia_min, advertencia_max, peligro_max, activo, fecha_actualizacion
+               advertencia_min, advertencia_max, peligro_max, activo,
+               personalizado (def. TRUE; FALSE = lo completa el tipo del área),
+               fecha_actualizacion
                UNIQUE (dispositivo_num, variable_codigo)
                CHECK peligro_min <= advertencia_min < advertencia_max <= peligro_max
 alerta         num (bigint), umbral_num, atendida_por (opcional), lectura_num,
@@ -287,6 +308,9 @@ calentamiento del CCS811: no generan alertas ni entran en los reportes.
   administrador de plataforma no tiene organización.
 - Cada umbral tiene sus cuatro límites en orden; hay un solo umbral por variable y
   dispositivo.
+- Un tipo de área pertenece a una organización o es global de Núcleo (sin organización) y
+  tiene a lo sumo un rango por variable; los umbrales no personalizados de sus áreas toman
+  esos rangos y los personalizados nunca se sobrescriben.
 - Una alerta siempre tiene umbral, nivel y la copia de su lectura; no se repite una
   alerta pendiente del mismo umbral y nivel, pero una advertencia que escala a peligro
   genera otra.

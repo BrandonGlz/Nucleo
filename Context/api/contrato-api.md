@@ -171,7 +171,54 @@ Organizaciones y usuarios
 │                                           puente_ia, de la misma organización; null = sin
 │                                           asignar), puente_nico_nombre, puente_nico_estado,
 │                                           supervisor_nombre, dispositivos_count y usuarios_count
-│                                           (solo lectura)
+│                                           (solo lectura), tipo (num del tipo de área, null = sin
+│                                           tipo; lo asigna el ADMIN; un tipo archivado → 400) y,
+│                                           de solo lectura, tipo_area_nombre y tipo_area_global.
+│                                           PATCH acepta aplicar_personalizados (bool, solo ADMIN):
+│                                           también reemplaza los umbrales personalizados. La
+│                                           respuesta del PATCH trae herencia = {dispositivos,
+│                                           umbrales, personalizados} con lo que cambió y lo que se
+│                                           conservó. Un SUPER solo cambia puente_nico (lo demás 403)
+├── GET  /areas/{num}/alcance-tipo/?tipo={num}
+│                                           ADMIN: cuántos dispositivos y umbrales cambiarían si el
+│                                           área toma ese tipo, y cuántos umbrales personalizados
+│                                           se conservan → {tipo, tipo_area_nombre, areas,
+│                                           dispositivos, umbrales, personalizados}. Solo cuenta:
+│                                           no escribe nada
+├── /tipos-area/                            Tipos de área con sus rangos por variable. Lectura:
+│                                           ADMIN, SUPER, ANALISTA y OPER (los globales de Núcleo
+│                                           y los propios de su organización); alta: ADMIN; PATCH y
+│                                           DELETE (archiva): ADMIN y solo de su organización. Item:
+│                                           {num, organizacion (null = global), organizacion_nombre,
+│                                           global, nombre, descripcion, activo, rangos [{num,
+│                                           variable, peligro_min, advertencia_min, advertencia_max,
+│                                           peligro_max}], areas_count, dispositivos_count}. Por
+│                                           omisión incluye activos y archivados; ?activos=1 solo los
+│                                           activos. Un global es de solo lectura: PATCH y DELETE
+│                                           responden 403
+├── POST /tipos-area/                       ADMIN: {nombre, descripcion?, activo?, rangos?: [{variable,
+│                                           peligro_min, advertencia_min, advertencia_max,
+│                                           peligro_max}]} → tipo propio. El nombre es único dentro
+│                                           de la organización (se permite el mismo nombre que un
+│                                           global, para duplicarlo). Los límites cumplen
+│                                           peligro_min ≤ advertencia_min < advertencia_max ≤
+│                                           peligro_max y quedan dentro de rango_min/rango_max de la
+│                                           variable (400 por campo)
+├── GET  /tipos-area/{num}/                 Lectura: todos; el mismo item con sus rangos y conteos
+├── PATCH /tipos-area/{num}/                ADMIN: {nombre?, descripcion?, activo?, rangos?}. Si vienen
+│                                           rangos se reemplazan completos y el cambio se hereda en
+│                                           los umbrales no personalizados de las áreas con ese tipo
+├── DELETE /tipos-area/{num}/               ADMIN: archiva el tipo (activo=false); 204. Las áreas
+│                                           que lo tienen lo conservan; se restaura con PATCH
+│                                           {"activo": true}
+├── POST /tipos-area/{num}/duplicar/        ADMIN: {nombre?} copia un global (o un tipo propio) como
+│                                           tipo propio con sus mismos rangos. Sin nombre usa el
+│                                           mismo; 400 si ya existe uno propio con ese nombre
+├── GET  /tipos-area/{num}/alcance/         ADMIN y SUPER: cuántos dispositivos, umbrales y
+│                                           personalizados resultarían con los rangos actuales del tipo
+├── POST /tipos-area/{num}/alcance/         ADMIN y SUPER: {rangos?: [...]} la misma cuenta con
+│                                           rangos en borrador (sin guardar), para avisar antes de
+│                                           aplicar; no escribe nada
 └── /usuarios/                              ADMIN y SUPER; la baja marca la cuenta Inactiva;
                                             el rol ADMINPLAT no se asigna desde aquí; POST exige
                                             password; acceso_agente permite el agente a un OPER
@@ -204,8 +251,17 @@ Dispositivos
                                             lectura, horas_servicio y horas_vida_util
 
 Umbrales
-└── /umbrales/                              Escritura: ADMIN y SUPER; filtro ?dispositivo=;
-                                            peligro_min ≤ advertencia_min < advertencia_max ≤ peligro_max
+├── /umbrales/                              Escritura: ADMIN y SUPER; filtro ?dispositivo=;
+│                                           peligro_min ≤ advertencia_min < advertencia_max ≤ peligro_max.
+│                                           Trae personalizado (bool: true si se ajustó a mano y ya no
+│                                           sigue al tipo de área), tipo_area (num|null),
+│                                           tipo_area_nombre y puede_volver (bool) de solo lectura.
+│                                           Un PATCH de los límites marca el umbral como personalizado;
+│                                           el tipo de área solo completa los que no lo están
+└── POST /umbrales/{num}/volver-al-tipo/    ADMIN y SUPER: devuelve ese umbral a los rangos del tipo
+                                            del área de su dispositivo y lo marca no personalizado →
+                                            umbral actualizado; 400 si el área no tiene tipo o el
+                                            tipo no define rangos para esa variable
 
 Mediciones
 ├── GET /lecturas/                          Filtros: dispositivo, sensor, variable, desde, hasta,
@@ -371,6 +427,59 @@ Consultas en vivo de Analítica (ADMIN, SUPER y ANALISTA)
                                             generado}; usa la IA local (mismo modelo y num_ctx que Nico,
                                             sin ESP) y cae a reglas locales si falla o tarda >60 s.
                                             Caché 10 min; no se guarda en la base.
+
+### Tipos de área y herencia de umbrales
+
+Un **tipo de área** agrupa rangos razonables por variable (TEMP, HUM y AIRE) para las áreas
+de una organización. El catálogo global de Núcleo tiene `organizacion` nula y es de solo
+lectura; cada organización puede crear los suyos (ADMIN) o duplicar un global para ajustarlo.
+
+Modelos y campos nuevos (mismo estilo que el resto: `db_table`, `db_column`, `num` y
+restricciones con nombre):
+
+```text
+tipo_area       num, organizacion_num (opcional, PROTECT; NULL = global de Núcleo),
+                nombre (≤ 60), descripcion (≤ 200, opcional), activo (def. TRUE)
+                UNIQUE PARCIAL (organizacion_num, nombre) WHERE organizacion_num IS NOT NULL
+                UNIQUE PARCIAL (nombre) WHERE organizacion_num IS NULL
+rango_tipo_area num, tipo_area_num (CASCADE), variable_codigo, peligro_min, advertencia_min,
+                advertencia_max, peligro_max
+                UNIQUE (tipo_area_num, variable_codigo)
+                CHECK peligro_min ≤ advertencia_min < advertencia_max ≤ peligro_max
+                (la API además exige que queden dentro de variable_ambiental.rango_min/rango_max)
+area            + tipo_area_num (opcional, SET NULL)
+umbral          + personalizado (def. TRUE; FALSE = lo mantiene el tipo de área)
+```
+
+**Herencia, con una sola función** (`apps/umbrales/herencia.py`): los umbrales
+`personalizado = false` de los dispositivos de un área toman los rangos de su tipo; se crean
+los que falten. Se dispara al asignar o cambiar el tipo de un área, al editar los rangos de un
+tipo, al mover un dispositivo de área y al dar de alta un dispositivo. Un umbral con
+`personalizado = true` no se sobrescribe salvo que el ADMIN marque «Aplicar también a los M
+personalizados» al asignar el tipo (`aplicar_personalizados`); uno por uno,
+`POST /umbrales/{num}/volver-al-tipo/` lo vuelve a los del tipo. Cada cambio publica la configuración afectada por el mismo camino de siempre
+(`publicar_configuracion` → cola `puente:salida`) y queda en la auditoría; `GET /areas/{num}/alcance-tipo/` cuenta lo
+que cambiaría y el PATCH del área devuelve `herencia` con lo que cambió.
+
+La migración que agrega `personalizado` deja **todos los umbrales existentes** en
+`personalizado = true` y las áreas sin tipo: nada cambia en producción hasta que un ADMIN
+asigne un tipo. El catálogo global se carga en una migración de datos con estos valores
+(advertencia mín–máx / peligro mín–máx):
+
+| Tipo | Temperatura °C | Humedad %HR | Aire ppm | Criterio |
+|---|---|---|---|---|
+| Almacén | 15–30 / 10–35 | 30–70 / 20–80 | 0–1000 / 0–1500 | Operativo: almacenamiento sin ocupación permanente |
+| Laboratorio | 18–24 / 16–26 | 38–57 / 35–60 | 0–900 / 0–1000 | ASHRAE 55 (confort) y 62.1 (ventilación); coincide con los umbrales demo |
+| Aula o guardería | 20–26 / 18–28 | 35–57 / 30–60 | 0–900 / 0–1000 | ASHRAE 55 y 62.1; ocupación infantil |
+| Oficina | 20–26 / 18–28 | 35–60 / 30–65 | 0–900 / 0–1000 | ASHRAE 55 (confort de oficina) y 62.1 |
+| Producción | 20–26.5 / 18–28 | 35–60 / 30–65 | 0–900 / 0–1000 | Operativo de planta; coincide con los umbrales demo de Moldeo |
+| Consultorio | 21–25 / 19–27 | 40–60 / 30–70 | 0–1000 / 0–1500 | ASHRAE 55 y 62.1 para atención a personas |
+| Cuarto frío | 2–8 / 0–10 | 50–70 / 40–80 | 0–1000 / 0–1500 | NOM-251-SSA1-2009 (cadena fría: refrigerado 0–4 °C) |
+
+Los roles ADMIN, SUPER, ANALISTA y OPER leen los tipos; solo el ADMIN crea, edita, archiva,
+duplica y asigna tipos, y el alcance es siempre su organización (los globales se ven, no se
+editan). La app móvil solo lee: muestra el tipo y la descripción del área y, en cada umbral,
+«Del tipo «X»» o «Personalizado».
 
 ### Formato de las tarjetas calculadas
 
@@ -551,7 +660,14 @@ Agente IA (ADMIN, SUPER, ANALISTA y OPER con acceso_agente)
                                             lecturas) y las de alertas pendientes "alertas"
                                             [{num, nivel, variable (nombre), dispositivo, area,
                                             fecha, valor, unidad}], que se atienden con
-                                            /alertas/{num}/atender|descartar/. Un agente por dispositivo;
+                                            /alertas/{num}/atender|descartar/. «Resume mis alertas
+                                            pendientes» (la pregunta de la burbuja de Nico; también
+                                            «resumen de las alertas pendientes») se responde con
+                                            todo el alcance de la persona aunque llegue con un
+                                            dispositivo: «Tienes N alertas pendientes (X críticas)…»,
+                                            el mismo N que /alertas/?estado=PENDIENTE; el OPER solo
+                                            ve las de su equipo, y se puede repetir sin «Repetiste…».
+                                            Un agente por dispositivo;
                                             {"accion"?} confirma una acción preparada;
                                             responde {"texto", "via", "registro", "pasos"}
                                             y, según el caso, "codigo" (sin_permiso,
@@ -590,6 +706,13 @@ Agente IA (ADMIN, SUPER, ANALISTA y OPER con acceso_agente)
                                             lecturas en el periodo: "codigo": "sin_datos" y
                                             "texto" «No hay lecturas de <área> hoy. ¿Quieres
                                             otro periodo?», sin "accion"
+
+Voz de Nico (la app; quien puede usar Nico AI, 120 peticiones por minuto)
+├── POST /nico/voz/                         {"texto"} → audio/mpeg (Cache-Control: no-store) con el
+│                                           texto leído; antes pasa por `texto_voz.normalizar`
+│                                           (cifras, unidades, siglas, direcciones IP, fechas y
+│                                           horas dichas en español). 503 si no se pudo sintetizar
+└── GET  /nico/voz/                         Precalienta la voz y responde 204 al momento
 ```
 
 Las fechas se envían y se reciben en ISO 8601 con zona horaria, por ejemplo

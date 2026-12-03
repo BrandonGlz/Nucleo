@@ -52,7 +52,7 @@ function Chat({ empresas }) {
 // Chat de la consola: el mismo Nico AI de la web, eligiendo empresa y área; el selector del chat
 // muestra los dispositivos (ESP) del área. Se responde como administrador de esa empresa.
 export default function ChatConsola() {
-  const { estado, datos, reintentar } = useDatos(nicoApi.arbol, [])
+  const { estado, datos, reintentar } = useDatos(nicoApi.arbol, [], { clave: 'consola-chat-arbol' })
   if (estado !== 'listo' && estado !== 'vacio') {
     return (
       <Pantalla eyebrow="Consola de Nico AI" titulo="Nico AI">

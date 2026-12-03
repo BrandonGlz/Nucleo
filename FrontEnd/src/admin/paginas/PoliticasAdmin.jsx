@@ -127,7 +127,7 @@ function Formulario({ inicial, guardado, avisar }) {
 
 // Políticas de seguridad de toda la plataforma.
 export default function PoliticasAdmin() {
-  const { estado, datos, error, reintentar, actualizar } = useDatos(adminApi.politicas, [])
+  const { estado, datos, error, reintentar, actualizar } = useDatos(adminApi.politicas, [], { clave: 'admin-politicas' })
   const [aviso, avisar] = useAviso()
   return (
     <Pantalla

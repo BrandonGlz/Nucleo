@@ -3,6 +3,7 @@ import * as auth from '../services/auth'
 import * as organizacionesApi from '../services/organizaciones'
 import { pagina } from '../utils/convertir'
 import { EVENTO_SEGUNDO_FACTOR, EVENTO_SESION_CADUCADA } from '../services/api/client'
+import { limpiarCacheDatos } from '../hooks/useDatos'
 import { USAR_MOCKS } from '../services/config'
 
 const SesionContext = createContext(null)
@@ -83,6 +84,8 @@ export function SesionProvider({ children }) {
   const login = useCallback(
     async (correo, password, codigo) => {
       const { usuario: u, configurar_segundo_factor } = await auth.login(correo, password, codigo)
+      // Otra cuenta (o la misma después de mucho tiempo) no debe ver lo que quedó guardado.
+      limpiarCacheDatos()
       escribir(CLAVE_USUARIO, u)
       marcarSegundoFactor(Boolean(configurar_segundo_factor))
       setUsuario(u)
@@ -97,13 +100,16 @@ export function SesionProvider({ children }) {
     } catch {
       // Aunque la API falle, la sesión local se cierra.
     }
+    limpiarCacheDatos()
     escribir(CLAVE_USUARIO, null)
     marcarSegundoFactor(false)
     setUsuario(null)
   }, [marcarSegundoFactor])
 
-  // Sesión caducada o cerrada en otro lado (401 de la API): se olvida el usuario local.
+  // Sesión caducada o cerrada en otro lado (401 de la API o cierre 4401 del canal en vivo):
+  // se olvida el usuario local y lo que tenía cargado.
   const olvidar = useCallback(() => {
+    limpiarCacheDatos()
     escribir(CLAVE_USUARIO, null)
     marcarSegundoFactor(false)
     setUsuario(null)
@@ -118,6 +124,7 @@ export function SesionProvider({ children }) {
     auth
       .yo()
       .then((u) => {
+        if (u?.num !== leer(CLAVE_USUARIO)?.num) limpiarCacheDatos()
         escribir(CLAVE_USUARIO, u)
         setUsuario(u)
       })

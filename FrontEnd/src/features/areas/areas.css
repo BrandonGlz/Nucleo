@@ -1,0 +1,204 @@
+/* Tipos de área (Etapa 29). El resto de los estilos de Organización sigue en global.css. */
+
+/* Tipo del área dentro de su tarjeta, entre el nombre y la descripción. */
+.ui-area-card__tipo {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  color: var(--text-secondary);
+  font-size: 12px;
+  line-height: 16px;
+}
+.ui-area-card__tipo svg { flex: none; }
+.ui-area-card__tipo > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ui-tipos {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+.ui-tipos__vacio { margin: 0; }
+.ui-tipos__grupo { display: flex; flex-direction: column; gap: 10px; }
+.ui-tipos__grupo-cabeza {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+}
+.ui-tipos__grupo-cabeza h4 {
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.ui-tipos__grupo-cabeza p { margin: 0; font-size: 12px; }
+.ui-tipos__rejilla {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr));
+  gap: 12px;
+}
+
+.ui-tipo-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+  padding: 16px;
+  border-radius: 16px;
+  background: var(--surface-muted);
+}
+.ui-tipo-card__cabeza { display: flex; align-items: flex-start; gap: 10px; min-width: 0; }
+.ui-tipo-card__titulo { display: flex; flex: 1; flex-direction: column; min-width: 0; gap: 2px; }
+.ui-tipo-card__titulo strong {
+  overflow: hidden;
+  color: var(--text-primary);
+  font-size: 15px;
+  line-height: 20px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ui-tipo-card__cuenta {
+  color: var(--text-muted);
+  font-size: 12px;
+  line-height: 16px;
+  white-space: nowrap;
+}
+.ui-tipo-card__desc { margin: 0; color: var(--text-muted); font-size: 12px; line-height: 16px; }
+
+/* Rangos del tipo: variable, advertencia y peligro en tres columnas que no parten cifras. */
+.ui-tipo-rangos {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  line-height: 16px;
+  table-layout: auto;
+}
+.ui-tipo-rangos th,
+.ui-tipo-rangos td { padding: 5px 4px; text-align: right; white-space: nowrap; }
+.ui-tipo-rangos th:first-child { padding-left: 0; text-align: left; }
+.ui-tipo-rangos th:last-child,
+.ui-tipo-rangos td:last-child { padding-right: 0; }
+.ui-tipo-rangos thead th {
+  padding-top: 0;
+  color: var(--text-muted);
+  font-size: 11px;
+  font-weight: 600;
+}
+.ui-tipo-rangos tbody th {
+  color: var(--text-secondary);
+  font-weight: 600;
+}
+.ui-tipo-rangos tbody th svg { margin-right: 4px; vertical-align: -2px; }
+.ui-tipo-rangos tbody td { color: var(--text-primary); }
+.ui-tipo-rangos tbody tr + tr th,
+.ui-tipo-rangos tbody tr + tr td { border-top: 1px solid var(--border); }
+
+/* Editor de rangos: las tarjetas de Umbrales dentro del modal. */
+.ui-tipos-editor { gap: 12px; }
+/* En las tarjetas angostas del modal los dos límites de advertencia se quedan lado a lado con su
+   etiqueta arriba (el apilado de `@container umbral` los partía en dos renglones). */
+@container umbral (max-width: 290px) {
+  .ui-tipos-editor .ui-umbral__adv { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+  .ui-tipos-editor .ui-umbral__adv > .nc-field { display: flex; flex-direction: column; align-items: stretch; }
+  .ui-tipos-editor .ui-umbral__adv .nc-field__label { white-space: nowrap; }
+}
+
+@container contenido (max-width: 480px) {
+  /* Cuatro pestañas: se ocultan los íconos y se aprieta el relleno para que quepan en un renglón. */
+  .ui-org-filtros__tabs .nc-tab { padding-inline: 8px; font-size: 13px; }
+  .ui-org-filtros__tabs .nc-tab svg { display: none; }
+}
+
+/* Filtros de la tabla de Núcleos dentro de su tarjeta (estándar 2026-12-02). */
+.ui-org-tabla__cabeza { align-items: flex-start; }
+.ui-org-tabla__cabeza > div:first-child { min-width: 0; }
+.ui-org-tabla__controles {
+  display: flex;
+  flex: 1 1 340px;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+  min-width: 0;
+}
+.ui-org-tabla__controles > .ui-desplegable { flex: 0 1 220px; min-width: 160px; }
+.ui-org-tabla__controles > .ui-buscador { flex: 1 1 220px; min-width: 0; }
+@container contenido (max-width: 720px) {
+  .ui-org-tabla__cabeza { flex-wrap: wrap; }
+  .ui-org-tabla__cabeza > div:first-child { flex: 1 1 100%; }
+  .ui-org-tabla__controles { flex: 1 1 100%; justify-content: flex-start; }
+  .ui-org-tabla__controles > .ui-desplegable,
+  .ui-org-tabla__controles > .ui-buscador { flex: 1 1 160px; }
+}
+
+/* Chrome incluye el contenido de este scroll en el scrollHeight de .app__main si no tiene
+   containing block propio: con position: relative el recorte es real y la página no crece. */
+.ui-tipos-scroll { position: relative; }
+
+/* A56/390: el filtro de área y la búsqueda van cada uno a todo el ancho dentro de la tarjeta;
+   «Todas las áreas» se lee completo. */
+@container contenido (max-width: 480px) {
+  .ui-org-tabla__controles { flex-direction: column; align-items: stretch; }
+  .ui-org-tabla__controles > .ui-desplegable,
+  .ui-org-tabla__controles > .ui-buscador { flex: 1 1 auto; width: 100%; }
+}
+
+/* El nombre y el código del núcleo no invaden la columna del área (regla 6c): un renglón con
+   «…» y su title. Se aplica solo a esta tabla; Dispositivos tiene su propio bloque. */
+.ui-nucleos__tabla .nc-table__device,
+.ui-nucleos__tabla .nc-table__device > div { min-width: 0; }
+.ui-nucleos__tabla .nc-table__device strong,
+.ui-nucleos__tabla .nc-table__device span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Tabla de rangos de cada tipo: ícono y nombre en un renglón, y encabezado liso dentro de la
+   tarjeta gris (sin heredar el encabezado fijo con fondo de `.nc-scroll thead th`). */
+.ui-tipo-rangos thead th {
+  position: static;
+  background: transparent;
+}
+.ui-tipo-rangos tbody th svg {
+  display: inline-block;
+  vertical-align: -2px;
+}
+
+/* Diálogo «Aplicar el tipo al área». */
+.ui-aplicar-tipo { display: flex; flex-direction: column; gap: 14px; }
+.ui-aplicar-tipo__cifras { margin: 0; color: var(--text-secondary); font-size: 14px; line-height: 22px; }
+.ui-aplicar-tipo__cifras strong { color: var(--text-primary); font-weight: 600; }
+.ui-aplicar-tipo__casilla {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: var(--surface-muted);
+  color: var(--text-primary);
+  font-size: 14px;
+  line-height: 20px;
+  cursor: pointer;
+}
+.ui-aplicar-tipo__casilla input {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  margin: 1px 0 0;
+  accent-color: var(--accent-secondary);
+}
+.ui-aplicar-tipo__casilla small {
+  display: block;
+  margin-top: 2px;
+  color: var(--text-muted);
+  font-size: 12px;
+  line-height: 16px;
+}

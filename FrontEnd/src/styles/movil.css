@@ -17,12 +17,17 @@
 }
 
 @media (max-width: 900px) {
-  /* Marco: una sola columna que hace scroll con la página */
+  /* Marco: una sola columna que hace scroll con la página. En la PWA instalada
+     (viewport-fit=cover) los lados y el pie respetan la zona segura. */
   .app {
     display: block;
     height: auto;
     min-height: 100dvh;
-    padding: 0 var(--movil-margen) 24px;
+    padding:
+      0
+      max(var(--movil-margen), env(safe-area-inset-right))
+      max(24px, env(safe-area-inset-bottom))
+      max(var(--movil-margen), env(safe-area-inset-left));
   }
   .app__main {
     overflow: visible;
@@ -43,7 +48,11 @@
     left: 0;
     width: min(300px, 86vw);
     height: auto;
-    padding: 12px 16px 16px;
+    padding:
+      calc(12px + env(safe-area-inset-top))
+      max(16px, env(safe-area-inset-right))
+      calc(16px + env(safe-area-inset-bottom))
+      max(16px, env(safe-area-inset-left));
     border-radius: 0 var(--radius-xl) var(--radius-xl) 0;
     overflow-y: auto;
     overscroll-behavior: contain;
@@ -96,13 +105,19 @@
     pointer-events: auto;
   }
 
-  /* Encabezado compacto y fijo arriba: ☰, título y la campana con el avatar */
+  /* Encabezado compacto y fijo arriba: ☰, título y la campana con el avatar. El relleno de
+     arriba incluye la zona segura para que la barra de estado no lo tape. */
   .ui-encabezado {
     position: sticky;
     z-index: 8;
     top: 0;
-    margin: 0 calc(-1 * var(--movil-margen));
-    padding: clamp(6px, 3.33px + 0.741vw, 8px) var(--movil-margen);
+    margin-left: calc(-1 * max(var(--movil-margen), env(safe-area-inset-left)));
+    margin-right: calc(-1 * max(var(--movil-margen), env(safe-area-inset-right)));
+    padding:
+      calc(clamp(6px, 3.33px + 0.741vw, 8px) + env(safe-area-inset-top))
+      max(var(--movil-margen), env(safe-area-inset-right))
+      clamp(6px, 3.33px + 0.741vw, 8px)
+      max(var(--movil-margen), env(safe-area-inset-left));
     background: var(--background);
   }
   /* Con acciones propias de la pantalla ocupa dos renglones: mejor que se vaya con el scroll */
@@ -898,5 +913,28 @@
   }
   .ui-alertas__tab-texto {
     display: none;
+  }
+}
+
+/* Tabs size="sm" (barras de tabla dentro de una tarjeta): el segmento completo mide 36 px (2 + 32 + 2),
+   igual que Buscador y Select sm, también en el celular. Va al final para ganarle a los tamaños táctiles
+   y a las reglas por pantalla con la misma especificidad. */
+.nc-tabs.nc-tabs--sm:not(.nc-tabs--underline) {
+  padding: 2px;
+  gap: 2px;
+}
+.nc-tabs.nc-tabs--sm:not(.nc-tabs--underline) .nc-tab {
+  height: 32px;
+}
+
+/* Usuarios: las pastillas de rol (ícono y contador) caben en un renglón a 384-561 px; sin esto el
+   «flex-wrap» del celular dejaba una sola pastilla sola abajo. */
+@container contenido (max-width: 528px) {
+  .ui-usuarios__tabs.nc-tabs:not(.nc-tabs--underline) {
+    flex-wrap: nowrap;
+  }
+  .ui-usuarios__tabs.nc-tabs:not(.nc-tabs--underline) .nc-tab {
+    padding: 0 4px;
+    gap: 4px;
   }
 }

@@ -644,7 +644,12 @@ class AgenteView(APIView):
         if anchor is None:
             raise NotFound("No hay dispositivos para este alcance.")
         original = datos["pregunta"]
-        r = agente.responder_alcance(usuario, areas, texto_alcance, original)
+        if herramientas.pide_resumen_pendientes(original):
+            # Igual que con un dispositivo: las pendientes de todo el alcance de la persona
+            # (mismo conteo que GET /alertas/?estado=PENDIENTE), no el resumen de 7 días.
+            r = herramientas.pendientes(usuario, resumen=True)
+        else:
+            r = agente.responder_alcance(usuario, areas, texto_alcance, original)
         if r is None:
             return Response(
                 {
@@ -724,6 +729,8 @@ class AgenteView(APIView):
             agente.es_afirmacion(original)
             or agente.es_negacion(original)
             or agente.es_cortesia(original)
+            # Las pendientes cambian de un momento a otro: se pueden pedir seguidas.
+            or herramientas.pide_resumen_pendientes(original)
         )
         # «sí», «no» o «gracias» repetidos son conversación normal, no peticiones repetidas.
         repetida = (
@@ -1050,7 +1057,23 @@ class AgenteView(APIView):
         Via = PreguntaAgente.Via
         if len(iguales) == 1:
             previo = iguales[0]
-            r = {"texto": previo.respuesta}
+            if previo.via == Via.REPETIDA:
+                # Su respuesta ya trae «Repetiste…»: se usa la última real de esa petición.
+                previo = (
+                    PreguntaAgente.objects.filter(
+                        usuario=usuario,
+                        dispositivo=dispositivo,
+                        pregunta_normalizada=normalizada,
+                    )
+                    .exclude(via=Via.REPETIDA)
+                    .order_by("-fecha", "-num")
+                    .first()
+                    or previo
+                )
+            respuesta = previo.respuesta
+            if previo.via == Via.REPETIDA and respuesta.startswith("Repetiste"):
+                respuesta = respuesta.split("\n\n", 1)[-1]
+            r = {"texto": respuesta}
             # La gráfica o comparativa se vuelve a armar con las reglas (sin IA ni tokens).
             if graficas.pide_comparativa(pregunta):
                 r = graficas.comparativa(usuario, dispositivo, pregunta)
@@ -1058,7 +1081,7 @@ class AgenteView(APIView):
                 r = graficas.grafica(usuario, dispositivo, pregunta)
             r["texto"] = (
                 "Repetiste la misma petición; te envío lo mismo que te respondí hace un "
-                f"momento:\n\n{previo.respuesta}"
+                f"momento:\n\n{respuesta}"
             )
             return r, Via.REPETIDA, {"datos": {"repeticion": 2}}
         texto = (
@@ -1132,7 +1155,9 @@ class AgenteView(APIView):
         if intencion == "estado":
             return herramientas.estado_actual(dispositivo), Via.PREDEFINIDA, {}
         if intencion == "pendientes":
-            return herramientas.pendientes(usuario), Via.PREDEFINIDA, {}
+            # Con todo el alcance de la persona, aunque llegue con un dispositivo seleccionado.
+            resumen = herramientas.pide_resumen_pendientes(pregunta)
+            return herramientas.pendientes(usuario, resumen=resumen), Via.PREDEFINIDA, {}
         if intencion == "detalle_alerta":
             return herramientas.detalle_alerta(dispositivo, pregunta), Via.PREDEFINIDA, {}
         if intencion == "programaciones":

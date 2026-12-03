@@ -118,7 +118,10 @@ def interpretar(pregunta, anterior=""):
         dato=agente._dato_pedido(texto),
         contexto=contexto,
     )
-    if herramientas.pide_cancelar_programacion(pregunta):
+    if herramientas.pide_resumen_pendientes(pregunta):
+        # Antes que «reporte»: «resume» no pide un reporte aquí.
+        peticion.intencion = "pendientes"
+    elif herramientas.pide_cancelar_programacion(pregunta):
         peticion.intencion = "cancelar_programacion"
     elif herramientas.pide_programar(pregunta):
         peticion.intencion = "programar"

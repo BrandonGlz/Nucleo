@@ -17,7 +17,7 @@ const mayor = (serie) => serie.reduce((m, x, i) => (x.total > serie[m].total ? i
 
 // Panel de la consola: dashboard de uso de Nico (cifras y gráficas).
 export default function PanelConsola() {
-  const { estado, datos: d, reintentar } = useDatos(nicoApi.resumen, [])
+  const { estado, datos: d, reintentar } = useDatos(nicoApi.resumen, [], { clave: 'consola-panel' })
   const cifras = d
     ? {
         principal: { etiqueta: 'Preguntas a Nico', valor: d.preguntas.toLocaleString('es-MX'), unidad: 'registradas', sub: `${d.no_entendidas} no entendidas por enseñar · ${d.ensenadas ?? 0} enseñadas` },

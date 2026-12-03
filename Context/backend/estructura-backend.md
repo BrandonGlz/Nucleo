@@ -28,11 +28,12 @@ BackEnd/
 ├── apps/
 │   ├── core/                # salud de la API; avisar_servidor (correo de avisos del servidor)
 │   ├── catalogos/           # rol, estados y variable_ambiental con su rango (códigos iniciales)
-│   ├── organizaciones/      # organizacion y area (con puente_nico: ESP de Nico del área)
+│   ├── organizaciones/      # organizacion, area (con puente_nico y tipo) y tipo_area (global o propio)
 │   ├── usuarios/            # usuario (modelo de usuario de Django), telefono_push, login y gestión;
 │   │                        # seguridad.py: verificación en dos pasos y recuperación de contraseña
 │   ├── dispositivos/        # dispositivo y sensor; marcado de "Sin conexión"; firmware.py (OTA)
-│   ├── umbrales/            # umbral de cuatro límites por variable y dispositivo
+│   ├── umbrales/            # umbral de cuatro límites por variable y dispositivo; rango_tipo_area y
+│   │                        # herencia.py: los umbrales no personalizados toman los rangos del tipo de área
 │   ├── mediciones/          # lectura (TimescaleDB); ingesta MQTT y consultas de histórico
 │   ├── alertas/             # alerta y notificacion; correo y push con Expo
 │   ├── avisos/              # aviso: campana de dispositivos, usuarios, reportes y Nico AI
@@ -224,6 +225,13 @@ umbrales de un dispositivo el backend publica su configuración como mensaje ret
 `MQTT_TOPIC_CONFIG`. La API la deja en la cola de Redis y la publica `escuchar_mqtt`, que
 además la reenvía de todos los dispositivos cada vez que se conecta al broker y cuando un ESP
 informa un intervalo distinto (`configuracion_pendiente` en la API).
+
+Los umbrales también pueden venir del **tipo de área**: `apps/umbrales/herencia.py`
+(`aplicar_tipo_area`, `cambios_de_tipo`, `resumen_de_alcance`) es la única función que copia los
+rangos del tipo a los umbrales `personalizado = false` de los dispositivos del área (crea los que
+faltan, publica la configuración por la misma cola y audita). Se llama al asignar o cambiar el
+tipo, al editar sus rangos, al mover o dar de alta un dispositivo. Detalle, rutas y catálogo en
+[`Context/api/contrato-api.md`](../api/contrato-api.md#tipos-de-área-y-herencia-de-umbrales).
 
 ## Canal en vivo
 

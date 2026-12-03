@@ -232,10 +232,11 @@ export function AnaliticaPage() {
   const navigate = useNavigate()
   const location = useLocation()
 
-  const tablerosConsulta = useDatos(() => analiticaApi.tableros({ archivados: verArchivados }).then(pagina), [verArchivados])
+  const tablerosConsulta = useDatos(() => analiticaApi.tableros({ archivados: verArchivados }).then(pagina), [verArchivados], { clave: 'analitica-tableros' })
   const catalogos = useDatos(
     () => Promise.all([organizacionesApi.areas(), dispositivosApi.lista()]).then(([areas, dispositivos]) => ({ areas: pagina(areas), dispositivos: pagina(dispositivos) })),
     [],
+    { clave: 'analitica-catalogos' },
   )
   const tableros = useMemo(() => tablerosConsulta.datos || [], [tablerosConsulta.datos])
   // 7.3 · La lista y el selector solo muestran tableros de la organización. Las plantillas

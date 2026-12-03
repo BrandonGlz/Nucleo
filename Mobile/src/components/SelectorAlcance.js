@@ -58,7 +58,8 @@ export function SelectorAlcance({ dispositivos, areas, alcance, area, valor, onE
                 key={`a-${a.num}`}
                 icono="map-pin"
                 titulo={a.nombre}
-                detalle={a.puente_nico ? 'Con ESP de Nico' : 'Sin ESP de Nico asignado'}
+                detalle={`${a.tipo_area_nombre ? `Tipo: ${a.tipo_area_nombre}${a.tipo_area_global ? ' (global)' : ''}` : 'Sin tipo'} · ${a.puente_nico ? 'Con ESP de Nico' : 'Sin ESP de Nico asignado'}`}
+                descripcion={a.descripcion || undefined}
                 activo={alcance === 'AREA' && a.num === area?.num}
                 onPress={() => elegir({ alcance: 'AREA', area: a.num, dispositivo: a.puente_nico ?? valor })}
               />
@@ -82,7 +83,7 @@ export function SelectorAlcance({ dispositivos, areas, alcance, area, valor, onE
   )
 }
 
-function Opcion({ icono, titulo, detalle, activo, onPress }) {
+function Opcion({ icono, titulo, detalle, descripcion, activo, onPress }) {
   const { c } = useTema()
   return (
     <Pressable
@@ -94,7 +95,8 @@ function Opcion({ icono, titulo, detalle, activo, onPress }) {
       <IconCircle name={icono} size="sm" tone={activo ? 'accent' : 'neutral'} />
       <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
         <T peso={700} size={15} numberOfLines={2}>{titulo}</T>
-        <T size={12} color={c.textMuted} numberOfLines={1}>{detalle}</T>
+        <T size={12} color={c.textMuted}>{detalle}</T>
+        {descripcion ? <T size={11} lh={15} color={c.textMuted}>{descripcion}</T> : null}
       </View>
       {activo && <Icon name="circle-check" size={20} color={c.accent} />}
     </Pressable>

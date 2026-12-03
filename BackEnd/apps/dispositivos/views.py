@@ -9,6 +9,7 @@ from apps.integraciones.autenticacion import con_token_api
 from apps.mediciones import consultas
 from apps.mediciones.serializers import UltimaLecturaAlcanceSerializer, UltimaLecturaSerializer
 from apps.tiempo_real import eventos
+from apps.umbrales import herencia
 from common import roles
 from common.permissions import PermisoPorRol
 from common.scoping import dispositivos_visibles, sensores_visibles
@@ -33,7 +34,13 @@ class DispositivoViewSet(viewsets.ModelViewSet):
 
     def perform_create(self, serializer):
         dispositivo = serializer.save(registrado_por=self.request.user)
-        publicar_configuracion_al_confirmar(dispositivo)
+        aplicado = {"umbrales": 0}
+        if dispositivo.area.tipo_id:
+            aplicado = herencia.aplicar_tipo_area(
+                dispositivo.area, self.request.user, dispositivos=[dispositivo]
+            )
+        if not aplicado["umbrales"]:
+            publicar_configuracion_al_confirmar(dispositivo)
 
     def perform_update(self, serializer):
         estado_anterior = serializer.instance.estado_dispositivo_id
@@ -42,7 +49,13 @@ class DispositivoViewSet(viewsets.ModelViewSet):
         if dispositivo.operador_id and dispositivo.operador.area_id != dispositivo.area_id:
             dispositivo.operador = None
             dispositivo.save(update_fields=["operador"])
-        publicar_configuracion_al_confirmar(dispositivo)
+        aplicado = {"umbrales": 0}
+        if dispositivo.area.tipo_id:
+            aplicado = herencia.aplicar_tipo_area(
+                dispositivo.area, self.request.user, dispositivos=[dispositivo]
+            )
+        if not aplicado["umbrales"]:
+            publicar_configuracion_al_confirmar(dispositivo)
         if dispositivo.estado_dispositivo_id != estado_anterior:
             eventos.estado_dispositivo(dispositivo)
 

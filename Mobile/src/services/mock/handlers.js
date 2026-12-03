@@ -287,7 +287,7 @@ export async function sugerenciasAgente(dispositivo) {
   const area = db.areas.find((a) => a.num === d.area)
   const nombreArea = area?.nombre ?? 'tu área'
   const equipos = db.dispositivos.filter((x) => x.area === d.area)
-  const alertas = db.alertas.filter((a) => equipos.some((e) => e.num === a.dispositivo))
+  const alertas = ESTADO_FORZADO === 'vacio' ? [] : db.alertas.filter((a) => equipos.some((e) => e.num === a.dispositivo))
   const pendientes = alertas.filter((a) => a.estado === 'PENDIENTE').length
   const inicio = []
   inicio.push(pendientes

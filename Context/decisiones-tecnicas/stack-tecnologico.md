@@ -29,12 +29,15 @@
 - JavaScript + JSX — *Aceptada*. Era la opción pedida; no había razón para TypeScript.
 - npm + `package-lock.json` — *Aceptada*. Reproducibilidad.
 - Oxlint — *Aceptada*. Incluido por el scaffolding oficial.
+- PWA con service worker propio que guarda solo el armazón — *Aceptada*. La web se instala y abre sin red mostrando «Sin conexión»; `/api/` y `/ws/` nunca se guardan para no mostrar datos viejos.
+- Caché de datos en memoria con clave explícita por consulta (`useDatos`) — *Aceptada*. Pantallas al instante y refresco en segundo plano; la clave no sale del texto de la función (cambia al minificar) y se borra al cerrar sesión.
 
 **Mobile**
 
 - Expo SDK 58 + React Native 0.88 — *Aceptada*. App móvil con el mismo lenguaje de la web y sin configurar Android Studio/Xcode.
 - JavaScript + JSX — *Aceptada*. Coherencia con la web y menor complejidad inicial.
 - React Navigation (pila nativa) — *Aceptada*. Navegación entre módulos; las pantallas salen del registro `src/modules/index.js`.
+- Aviso de actualización con `version.json` y descarga directa de la APK — *Aceptada*. La app se distribuye fuera de las tiendas (`app.bynucleo.com`); compara su `versionCode` con el publicado, comprueba el sha256 y abre el instalador de Android. La actualización obligatoria se fija con `expo.extra.versionCodeMinimo`.
 
 **Base de datos**
 
@@ -46,6 +49,7 @@
 - PostgreSQL 17 para Django y TimescaleDB 2.31 para IoT, en servicios separados — *Aceptada*. Aislar la telemetría y usar hypertables sin mezclarla con datos transaccionales.
 - Dos bases con `DATABASE_ROUTERS` (`LecturaRouter`) y sin llaves foráneas entre ellas — *Aceptada*. La alerta copia número, fecha y valor de su lectura; el código junta ambos lados al consultar.
 - Cuatro límites por umbral (peligro y advertencia, mínimo y máximo) y alertas por nivel — *Aceptada*. Normal, Advertencia y Peligro; una alerta pendiente por umbral y nivel.
+- Tipos de área con rangos heredados a los umbrales no personalizados — *Aceptada* (2026-12-02). Los rangos salen del tipo del área y un ajuste a mano marca el umbral como personalizado para que ningún cambio de tipo lo sobrescriba; la migración deja todo lo existente personalizado, así que no cambia nada hasta que un ADMIN asigne un tipo. La copia vive en una sola función (`apps/umbrales/herencia.py`).
 - Administrador de plataforma sin organización — *Aceptada*. Da de alta, suspende y da de baja organizaciones sin ver sus datos.
 - Sin scripts de inicialización; las imágenes crean base y usuario desde `.env` — *Aceptada*. Mantener solo `docker-compose.yml`.
 

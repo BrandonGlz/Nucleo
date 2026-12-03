@@ -1,0 +1,59 @@
+/* Origen del umbral (Etapa 29): «Del tipo…» o «Personalizado», en flujo debajo de los límites.
+   La tarjeta reduce su relleno inferior para crecer solo lo que mide esta fila. */
+.ui-umbral:has(.ui-umbral__origen) { padding-bottom: 10px; }
+.ui-umbral__origen {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 16px;
+  margin: 0 20px;
+  color: var(--text-muted);
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 16px;
+}
+.ui-umbral__origen-texto {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ui-umbral__origen .ui-link {
+  flex: none;
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+/* Barra del equipo dentro de la tarjeta de Umbrales (estándar 2026-12-02). */
+.ui-umbrales-cabeza { align-items: center; flex-wrap: wrap; row-gap: 10px; }
+.ui-umbrales-cabeza__titulo { flex: 1 1 300px; min-width: 0; }
+.ui-umbrales-cabeza__controles {
+  display: flex;
+  flex: 0 1 auto;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+  min-width: 0;
+}
+.ui-umbrales-cabeza__controles > .ui-desplegable { flex: 0 1 340px; min-width: 220px; }
+.ui-umbrales-cabeza__controles .ui-umbrales-barra__acciones { margin-left: 0; }
+/* Escritorio angosto (y la banda de cifras ya dice el equipo y el último cambio): el título y
+   el subtítulo de la tarjeta se ocultan para que la barra quede en un solo renglón, como antes. */
+@container contenido (max-width: 1000px) {
+  .ui-umbrales-cabeza__titulo { display: none; }
+  .ui-umbrales-cabeza { justify-content: flex-end; }
+}
+@container contenido (max-width: 600px) {
+  .ui-umbrales-cabeza__controles { flex: 1 1 100%; flex-wrap: wrap; justify-content: flex-start; }
+  .ui-umbrales-cabeza__controles > .ui-desplegable { flex: 1 1 100%; }
+  .ui-umbrales-cabeza__controles .ui-umbrales-barra__acciones { margin-left: auto; }
+}
+
+/* El aviso vacío no debe interceptar el clic del enlace «Volver al tipo» que vive en la misma fila. */
+.ui-umbral__error { pointer-events: none; }
+
+/* Celular y tablet (≤900): la tarjeta exterior crece con su contenido. El cuerpo con
+   `flex: 1 1 0` aportaba 0 al alto automático y las tarjetas se dibujaban fuera del fondo. */
+@media (max-width: 900px) {
+  .ui-umbrales-panel .ui-umbrales-cuerpo { flex: none; }
+}

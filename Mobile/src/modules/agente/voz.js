@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { AppState, Platform } from 'react-native'
 import { createAudioPlayer, setAudioModeAsync } from 'expo-audio'
 import { File, Paths } from 'expo-file-system'
 import * as Speech from 'expo-speech'
@@ -8,12 +9,19 @@ import { API_BASE_URL } from '../../services/api/client'
 import { USAR_MOCKS, leerToken } from '../../services/config'
 
 // Nico lee su respuesta en voz alta con su propia voz: masculina, amigable y la misma que en la web,
-// generada en el servidor (Supertonic). El texto se divide en fragmentos y se reproduce uno mientras se
-// descarga el siguiente, así la lectura sale continua. Cada fragmento se guarda en un archivo
+// generada en el servidor (Supertonic). El texto se divide en fragmentos y se reproduce uno mientras
+// se descarga el siguiente, así la lectura sale continua. Cada fragmento se guarda en un archivo
 // temporal (la petición es POST con el token de la sesión) y se borra al terminar. Si el servidor no
 // responde, se usa la voz del teléfono (expo-speech), de preferencia masculina y en español.
+//
+// Para que no haya cortes entre fragmentos, cada uno se carga en su propio reproductor mientras suena
+// el anterior y el siguiente arranca 80 ms antes de que termine (los márgenes del servidor son de
+// 30 ms al inicio y 50 ms al final: el traslape cae justo en el silencio). El primero se pide solo,
+// en cuanto llega la respuesta, y los demás se van pidiendo dos por delante.
 
-// Quita markdown, enlaces y símbolos que no deben leerse, y deja pausas naturales.
+// Quita markdown, enlaces y símbolos que no deben leerse, y deja pausas naturales. Las unidades y
+// las cifras NO se convierten aquí: el servidor las normaliza con singular y plural («1 °C» → «un
+// grado»); hacerlo antes producía «un grados».
 export function limpiarParaVoz(texto = '') {
   return texto
     .replace(/```[\s\S]*?```/g, ' ')
@@ -30,10 +38,6 @@ export function limpiarParaVoz(texto = '') {
     .replace(/(\*\*|__|~~)(.*?)\1/g, '$2')
     .replace(/[*_~#>]/g, '')
     .replace(/[\p{Extended_Pictographic}️]/gu, '')
-    .replace(/°\s?C\b/g, ' grados')
-    .replace(/%\s?HR\b/g, ' por ciento de humedad')
-    .replace(/(\d)\s?%/g, '$1 por ciento')
-    .replace(/\bppm\b/g, 'partes por millón')
     .replace(/(\d)\s*[–—]\s*(\d)/g, '$1 a $2')
     .replace(/\s*[·—–]\s*/g, ', ')
     .replace(/\n{2,}/g, '. ')
@@ -46,8 +50,12 @@ export function limpiarParaVoz(texto = '') {
 }
 
 const PRIMERO_MIN = 20
-const PRIMERO_MAX = 160
+// El primer fragmento es corto para que Nico empiece a hablar pronto; si la primera frase pasa de
+// este largo se corta en una coma (frase completa no: entonación de final).
+const PRIMERO_MAX = 120
 const TOPE = 300
+const TRASLAPE_S = 0.08
+const ESPERA_CARGA_MS = 8000
 
 // Parte una frase demasiado larga en sus comas, en trozos de hasta `tope` caracteres.
 function partirEnComas(frase, tope) {
@@ -62,9 +70,9 @@ function partirEnComas(frase, tope) {
 
 // Fragmentos para leer, siempre de frases completas: cada fragmento se genera aparte y, si se
 // cortara a media frase, la voz lo leería como si terminara ahí (entonación de final). El primero
-// es la primera frase, para que Nico empiece a hablar pronto (solo si pasa de 160 caracteres se
-// corta en una coma). Los demás juntan frases enteras hasta ~3 veces el anterior y 300 caracteres:
-// se generan mientras suena el anterior, así no hay esperas entre ellos.
+// es la primera frase, para que Nico empiece a hablar pronto (solo si pasa de PRIMERO_MAX se corta
+// en una coma). Los demás juntan frases enteras hasta ~3 veces el anterior y 300 caracteres: se
+// generan mientras suena el anterior, así no hay esperas entre ellos.
 function fragmentos(texto) {
   const frases = texto
     .split(/(?<=[.!?;:])\s+/)
@@ -112,6 +120,11 @@ async function pedirAudio(texto, senal) {
   if (!r.ok) throw new Error(`voz ${r.status}`)
   const datos = await r.arrayBuffer()
   if (!datos.byteLength) throw new Error('voz vacía')
+  // En Expo web no hay sistema de archivos: un Blob sirve igual y se libera al borrarlo.
+  if (Platform.OS === 'web') {
+    const uri = URL.createObjectURL(new Blob([datos], { type: 'audio/mpeg' }))
+    return { uri, web: true, exists: true, delete: () => URL.revokeObjectURL(uri) }
+  }
   const archivo = new File(Paths.cache, `nico-voz-${Date.now()}-${++consecutivo}.mp3`)
   archivo.write(new Uint8Array(datos))
   return archivo
@@ -119,16 +132,57 @@ async function pedirAudio(texto, senal) {
 
 function borrar(archivo) {
   try {
-    if (archivo?.exists) archivo.delete()
+    if (archivo?.web) URL.revokeObjectURL(archivo.uri)
+    else if (archivo?.exists) archivo.delete()
   } catch {
     // Es temporal: si no se puede borrar, el sistema limpia la caché.
   }
+}
+
+// Carga el archivo en su reproductor sin reproducirlo; así el cambio de fragmento no espera la carga.
+function cargar(reproductor, archivo) {
+  return new Promise((resolver) => {
+    let listo = false
+    let revision = null
+    const terminar = (ok) => {
+      if (listo) return
+      listo = true
+      clearTimeout(espera)
+      clearInterval(revision)
+      sub.remove()
+      resolver(ok)
+    }
+    const sub = reproductor.addListener('playbackStatusUpdate', (st) => {
+      if (st.isLoaded) terminar(true)
+      else if (st.error) terminar(false)
+    })
+    const espera = setTimeout(() => terminar(false), ESPERA_CARGA_MS)
+    try {
+      reproductor.replace({ uri: archivo.uri })
+    } catch {
+      terminar(false)
+      return
+    }
+    // En algunos equipos el aviso de «cargado» tarda; se revisa también la propiedad.
+    revision = setInterval(() => {
+      if (reproductor.isLoaded) terminar(true)
+    }, 50)
+  })
 }
 
 // --- Respaldo: voz del teléfono ------------------------------------------------------------------
 const MASCULINAS = /jorge|juan|diego|carlos|pablo|raul|raúl|gerardo|alvaro|álvaro|tomas|tomás|enrique|andres|andrés|male|hombre|esd/i
 const FEMENINAS = /paulina|sabina|dalia|monica|mónica|paloma|marisol|helena|laura|elena|lucia|lucía|female|mujer|esc|esf/i
 const PREFERIDAS = ['es-mx', 'es-us', 'es-419']
+
+// La voz del teléfono no pasa por el normalizador del servidor: aquí sí se cambian las unidades.
+function paraTelefono(texto) {
+  return texto
+    .replace(/°\s?C\b/gi, ' grados')
+    .replace(/%\s?HR\b/gi, ' por ciento de humedad')
+    .replace(/(\d)\s?%/g, '$1 por ciento')
+    .replace(/\bppm\b/gi, 'partes por millón')
+}
 
 // La mejor voz en español instalada en el teléfono, de preferencia masculina.
 async function elegirVoz() {
@@ -155,36 +209,64 @@ async function elegirVoz() {
 
 export function useVozNico() {
   const [hablando, setHablando] = useState(false)
+  const [pausado, setPausado] = useState(false)
   const voz = useRef(undefined)
   // Cada lectura tiene su turno: los avisos de una lectura cancelada no tocan a la nueva.
   const turno = useRef(0)
-  const actual = useRef({ reproductor: null, control: null, archivos: [], fin: null })
+  const pausadoRef = useRef(false)
+  // Tres reproductores: el que suena, el que ya está cargado y el que se carga mientras suena el
+  // anterior. Así el siguiente nunca espera a que se libere el reproductor del actual.
+  const actual = useRef({
+    reproductores: [],
+    control: null,
+    archivos: [],
+    fin: null,
+    temporizador: null,
+    activo: null,
+    programar: null,
+  })
+
+  const reproductor = useCallback((i) => {
+    const a = actual.current
+    const k = i % 3
+    if (!a.reproductores[k]) a.reproductores[k] = createAudioPlayer(null, { updateInterval: 100 })
+    return a.reproductores[k]
+  }, [])
 
   const limpiar = useCallback(() => {
     const a = actual.current
+    clearTimeout(a.temporizador)
+    a.temporizador = null
+    a.programar = null
     a.control?.abort()
+    a.control = null
     a.fin?.(false)
-    if (a.reproductor) {
+    a.fin = null
+    a.reproductores.forEach((p) => {
       try {
-        a.reproductor.pause()
+        p.pause()
       } catch {
         // Ya estaba detenido.
       }
-    }
+    })
+    a.activo = null
     a.archivos.forEach(borrar)
-    actual.current = { ...a, control: null, archivos: [], fin: null }
+    a.archivos = []
+    pausadoRef.current = false
+    setPausado(false)
     Speech.stop().catch(() => {})
   }, [])
 
   useEffect(() => {
+    const a = actual.current
     elegirVoz().then((v) => (voz.current = v))
     // Que se escuche aunque el iPhone esté en silencio, y que baje el volumen de otras apps.
     setAudioModeAsync({ playsInSilentMode: true, shouldPlayInBackground: false, interruptionMode: 'duckOthers' }).catch(() => {})
     return () => {
       turno.current += 1
       limpiar()
-      actual.current.reproductor?.remove()
-      actual.current.reproductor = null
+      a.reproductores.forEach((p) => p.remove())
+      a.reproductores = []
     }
   }, [limpiar])
 
@@ -194,6 +276,50 @@ export function useVozNico() {
     setHablando(false)
   }, [limpiar])
 
+  // Al pasar a segundo plano se corta la lectura (la app no reproduce fuera de pantalla).
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', (estado) => {
+      if (estado !== 'active') callar()
+    })
+    return () => sub.remove()
+  }, [callar])
+
+  const alternarPausa = useCallback(() => {
+    if (!hablando) return
+    const a = actual.current
+    const nuevo = !pausadoRef.current
+    pausadoRef.current = nuevo
+    setPausado(nuevo)
+    if (nuevo) {
+      clearTimeout(a.temporizador)
+      a.temporizador = null
+      a.reproductores.forEach((p) => {
+        try {
+          p.pause()
+        } catch {
+          // Ya estaba detenido.
+        }
+      })
+      try {
+        Speech.pause()
+      } catch {
+        // La voz del teléfono no admite pausa en este equipo.
+      }
+    } else {
+      try {
+        a.activo?.play()
+      } catch {
+        // Si el reproductor ya terminó, el ciclo sigue solo.
+      }
+      a.programar?.()
+      try {
+        Speech.resume()
+      } catch {
+        // Sin pausa previa.
+      }
+    }
+  }, [hablando])
+
   // Respaldo: lee lo que falta con la voz del teléfono.
   const conTelefono = useCallback(async (partes, mio) => {
     if (voz.current === undefined) voz.current = await elegirVoz()
@@ -202,7 +328,7 @@ export function useVozNico() {
     const fin = () => mio === turno.current && setHablando(false)
     partes.forEach((f, i) => {
       const ultimo = i === partes.length - 1
-      Speech.speak(f, {
+      Speech.speak(paraTelefono(f), {
         language: v?.language ?? 'es-MX',
         voice: v?.identifier,
         // Sin voz masculina disponible, se baja un poco el tono para acercarse a la de Nico.
@@ -215,37 +341,66 @@ export function useVozNico() {
     })
   }, [])
 
-  // Reproduce un archivo y espera a que termine (true) o falle (false).
-  const reproducir = useCallback((archivo) => {
-    const a = actual.current
-    if (!a.reproductor) a.reproductor = createAudioPlayer(null)
-    const reproductor = a.reproductor
-    return new Promise((resolver) => {
-      let listo = false
-      let cargo = false
-      const terminar = (ok) => {
-        if (listo) return
-        listo = true
-        clearTimeout(espera)
-        sub.remove()
-        if (actual.current.fin === terminar) actual.current.fin = null
-        resolver(ok)
-      }
-      const sub = reproductor.addListener('playbackStatusUpdate', (st) => {
-        if (st.isLoaded) cargo = true
-        if (st.didJustFinish) terminar(true)
+  // Reproduce el fragmento que ya está cargado. Deja de esperar 80 ms antes de que termine para
+  // que el siguiente arranque sin silencio (el anterior acaba su propio margen en segundo plano).
+  const reproducir = useCallback(
+    (i, ultimo, mio) => {
+      const a = actual.current
+      const p = reproductor(i)
+      return new Promise((resolver) => {
+        let listo = false
+        let revision = null
+        const terminar = (ok) => {
+          if (listo) return
+          listo = true
+          clearTimeout(revision)
+          sub.remove()
+          if (a.programar === programar) {
+            clearTimeout(a.temporizador)
+            a.temporizador = null
+            a.programar = null
+          }
+          if (a.fin === terminar) a.fin = null
+          if (a.activo === p) a.activo = null
+          resolver(turno.current === mio && ok)
+        }
+        // Único temporizador de la lectura (`a.temporizador`): en pausa no se arma y al reanudar
+        // se vuelve a calcular desde el `currentTime` donde quedó el fragmento.
+        const programar = () => {
+          clearTimeout(a.temporizador)
+          a.temporizador = null
+          if (listo || pausadoRef.current || ultimo) return
+          if (p.duration > 0) {
+            const falta = Math.max(0, p.duration - p.currentTime - TRASLAPE_S)
+            a.temporizador = setTimeout(() => terminar(true), falta * 1000)
+          }
+        }
+        // La duración puede tardar un instante en aparecer; se reintenta hasta conocerla.
+        const revisarDuracion = () => {
+          if (listo) return
+          if (p.duration > 0) programar()
+          else revision = setTimeout(revisarDuracion, 50)
+        }
+        const sub = p.addListener('playbackStatusUpdate', (st) => {
+          if (st.didJustFinish) terminar(true)
+          else if (st.error) terminar(false)
+        })
+        a.fin = terminar
+        a.programar = programar
+        a.activo = p
+        // En pausa no se llama a play(): al reanudar, `alternarPausa` lo arranca desde el inicio.
+        if (pausadoRef.current) return
+        try {
+          p.play()
+        } catch {
+          terminar(false)
+          return
+        }
+        revisarDuracion()
       })
-      // Si el audio no carga en unos segundos, se da por fallido y sigue el respaldo.
-      const espera = setTimeout(() => !cargo && terminar(false), 8000)
-      a.fin = terminar
-      try {
-        reproductor.replace({ uri: archivo.uri })
-        reproductor.play()
-      } catch {
-        terminar(false)
-      }
-    })
-  }, [])
+    },
+    [reproductor],
+  )
 
   const hablar = useCallback(
     async (texto) => {
@@ -271,27 +426,49 @@ export function useVozNico() {
         }
         return pedidos[i]
       }
-      for (let i = 0; i < partes.length; i++) {
-        let archivo
-        try {
-          archivo = await pedir(i)
-        } catch {
-          if (turno.current !== mio) return
-          // El servidor no respondió: lo que falta lo lee el teléfono.
-          return conTelefono(partes.slice(i), mio)
+      const cargas = []
+      const cargarParte = (i) => {
+        if (i >= partes.length) return Promise.resolve(null)
+        if (!cargas[i]) {
+          cargas[i] = pedir(i)
+            .then((archivo) => cargar(reproductor(i), archivo).then((ok) => {
+              if (!ok) borrar(archivo)
+              return ok ? archivo : null
+            }))
+            .catch(() => null)
         }
-        if (turno.current !== mio) return
-        pedir(i + 1)
-        const termino = await reproducir(archivo)
-        if (turno.current !== mio) return
-        borrar(archivo)
-        actual.current.archivos = actual.current.archivos.filter((x) => x !== archivo)
-        if (!termino) return conTelefono(partes.slice(i), mio)
+        return cargas[i]
       }
-      if (turno.current === mio) setHablando(false)
+      // Los dos primeros salen en paralelo: si el primero es corto, el segundo ya está cargado
+      // cuando termina. Después se pide el que sigue dos lugares adelante.
+      cargarParte(0)
+      cargarParte(1)
+      const alTelefono = (i) => {
+        control.abort()
+        return conTelefono(partes.slice(i), mio)
+      }
+      for (let i = 0; i < partes.length; i++) {
+        const archivo = await cargarParte(i)
+        if (turno.current !== mio) return
+        if (!archivo) return alTelefono(i)
+        const ultimo = i === partes.length - 1
+        if (!ultimo) cargarParte(i + 2)
+        const termino = await reproducir(i, ultimo, mio)
+        if (turno.current !== mio) return
+        // El archivo se borra un poco después: el reproductor aún puede estar terminando su margen.
+        setTimeout(() => {
+          borrar(archivo)
+          actual.current.archivos = actual.current.archivos.filter((x) => x !== archivo)
+        }, 2000)
+        if (!termino) return alTelefono(i)
+      }
+      if (turno.current === mio) {
+        setHablando(false)
+        setPausado(false)
+      }
     },
-    [limpiar, conTelefono, reproducir],
+    [limpiar, conTelefono, reproducir, reproductor],
   )
 
-  return { hablando, hablar, callar, preparar: precalentarVoz }
+  return { hablando, pausado, hablar, callar, alternarPausa, preparar: precalentarVoz }
 }

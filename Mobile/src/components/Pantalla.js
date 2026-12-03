@@ -1,10 +1,11 @@
 import { Children, useEffect, useRef, useState } from 'react'
 import { useIsFocused } from '@react-navigation/native'
-import { Animated, Easing, RefreshControl, ScrollView, StyleSheet, View } from 'react-native'
+import { Animated, Easing, FlatList, RefreshControl, ScrollView, StyleSheet, View } from 'react-native'
 import { StatusBar } from 'expo-status-bar'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { useAnimaciones } from '../context/PreferenciasContext'
 import { TemaFijo, useTema } from '../context/TemaContext'
+import { espacioBurbuja, useBurbujaVisible } from '../modules/agente/BurbujaNico'
 import { marca } from '../theme'
 import { LogoMark } from './ui'
 
@@ -39,9 +40,14 @@ function Deco({ tipo }) {
 // Esquema de las pantallas móviles: zona oscura con el dato principal y hoja clara que
 // sube sobre ella con el resto. Todo hace scroll; `pestanas` deja lugar a la barra flotante y
 // `compacta` reduce los márgenes para que la pantalla quepa sin desplazarse.
+// Listas largas: con `lista` (`{ data, renderItem, keyExtractor, espacio, pie, ... }`) el scroll lo hace un FlatList,
+// que solo dibuja las filas cercanas a la pantalla. La zona y la cabecera de la hoja (los `children`) van en
+// `ListHeaderComponent`; cada fila lleva el fondo y el margen de la hoja, y el pie (`lista.pie` + el espacio de la
+// burbuja) crece para que la hoja llene la pantalla aunque haya pocas filas. `espacio` es la separación bajo cada
+// fila (número o `(fila, i) => número`). `scrollRef` es el del FlatList (`scrollToOffset`, `scrollToIndex`).
 // Área segura: la zona empieza bajo la barra de estado, el notch o la Dynamic Island (inset.top) y
 // la hoja deja libre la barra de navegación o el indicador de inicio (inset.bottom).
-export function Pantalla({ zona, deco = 'anillos', pestanas = true, compacta, recargando, onRecargar, scrollRef, children }) {
+export function Pantalla({ zona, deco = 'anillos', pestanas = true, compacta, recargando, onRecargar, scrollRef, lista, children }) {
   const { c } = useTema()
   const inset = useSafeAreaInsets()
   // Solo la primera vez que se abre una pestaña su contenido entra (corto, en el hilo nativo); al volver
@@ -49,6 +55,10 @@ export function Pantalla({ zona, deco = 'anillos', pestanas = true, compacta, re
   // animan su contenido: ya entran deslizándose desde la derecha.
   const animar = useAnimaciones() && pestanas
   const enfocada = useIsFocused()
+  const burbuja = useBurbujaVisible()
+  const base = (pestanas ? (compacta ? 100 : 120) : 32) + inset.bottom
+  // El espacio de la burbuja de Nico solo va al final del contenido y solo si la persona la ve.
+  const pie = burbuja ? Math.max(base, espacioBurbuja(pestanas, inset.bottom)) : base
   const [p] = useState(() => new Animated.Value(animar ? 0 : 1))
   const entro = useRef(false)
   useEffect(() => {
@@ -70,6 +80,72 @@ export function Pantalla({ zona, deco = 'anillos', pestanas = true, compacta, re
     const desde = Math.min(0.1 + i * 0.06, 0.4)
     return { opacity: tramo(desde, desde + 0.5, 0, 1), transform: [{ translateY: tramo(desde, desde + 0.5, 10, 0) }] }
   }
+  const refresco = onRecargar ? (
+    // `progressViewOffset` (Android) baja el indicador bajo la barra de estado; en iPhone el
+    // contenido ya empieza bajo el notch o la Dynamic Island por el paddingTop de la zona.
+    <RefreshControl refreshing={!!recargando} onRefresh={onRecargar} tintColor={marca.claro} progressViewOffset={inset.top} />
+  ) : undefined
+  const zonaEl = (
+    <TemaFijo tema="dark">
+      <View style={[s.zona, { paddingTop: inset.top + (compacta ? 8 : 16) }, compacta && { paddingBottom: 22 }]}>
+        <Deco tipo={deco} />
+        <Animated.View style={[{ gap: compacta ? 12 : 16 }, apareceZona]}>{zona}</Animated.View>
+      </View>
+    </TemaFijo>
+  )
+  const bloques = Children.toArray(children).map((hijo, i) => (
+    <Animated.View key={hijo.key ?? i} style={[{ gap: compacta ? 12 : 14 }, bloque(i)]}>
+      {hijo}
+    </Animated.View>
+  ))
+  if (lista) {
+    const { data, renderItem, keyExtractor, espacio = 8, pie: pieLista, ...resto } = lista
+    const huecoDe = (fila, i) => (typeof espacio === 'function' ? espacio(fila, i) : espacio)
+    const gap = compacta ? 12 : 14
+    return (
+      <View style={{ flex: 1, backgroundColor: marca.tinta }}>
+        <StatusBar style="light" />
+        <FlatList
+          ref={scrollRef}
+          style={{ flex: 1 }}
+          contentContainerStyle={{ flexGrow: 1 }}
+          showsVerticalScrollIndicator={false}
+          refreshControl={refresco}
+          data={data}
+          keyExtractor={keyExtractor}
+          renderItem={({ item, index }) => (
+            // Cada fila se extiende 1 px bajo la siguiente: con pantallas de escala fraccionaria quedaba una
+            // costura oscura (el fondo de la zona) entre filas.
+            <View style={{ backgroundColor: c.background, paddingHorizontal: 16, paddingBottom: huecoDe(item, index) + 1, marginBottom: -1, zIndex: 1 }}>
+              {renderItem({ item, index })}
+            </View>
+          )}
+          initialNumToRender={6}
+          maxToRenderPerBatch={6}
+          windowSize={5}
+          ListHeaderComponent={
+            <>
+              {zonaEl}
+              <Animated.View
+                style={[
+                  s.hoja,
+                  subeHoja,
+                  // marginBottom -1: la hoja se mete 1 px bajo la primera fila (que va encima) para que no quede costura con escalas fraccionarias.
+                  { backgroundColor: c.background, flexGrow: 0, marginBottom: -1, paddingBottom: (data.length ? gap : 0) + 1 },
+                  compacta && { paddingTop: 16, gap: 12 },
+                ]}
+              >
+                {bloques}
+              </Animated.View>
+            </>
+          }
+          ListFooterComponent={pieLista ?? <View />}
+          ListFooterComponentStyle={{ flexGrow: 1, zIndex: 1, backgroundColor: c.background, paddingHorizontal: 16, paddingBottom: pie }}
+          {...resto}
+        />
+      </View>
+    )
+  }
   return (
     <View style={{ flex: 1, backgroundColor: marca.tinta }}>
       <StatusBar style="light" />
@@ -78,33 +154,21 @@ export function Pantalla({ zona, deco = 'anillos', pestanas = true, compacta, re
         style={{ flex: 1 }}
         contentContainerStyle={{ flexGrow: 1 }}
         showsVerticalScrollIndicator={false}
-        refreshControl={
-          // `progressViewOffset` (Android) baja el indicador bajo la barra de estado; en iPhone el
-          // contenido ya empieza bajo el notch o la Dynamic Island por el paddingTop de la zona.
-          onRecargar ? (
-            <RefreshControl refreshing={!!recargando} onRefresh={onRecargar} tintColor={marca.claro} progressViewOffset={inset.top} />
-          ) : undefined
-        }
+        refreshControl={refresco}
       >
-        <TemaFijo tema="dark">
-          <View style={[s.zona, { paddingTop: inset.top + (compacta ? 8 : 16) }, compacta && { paddingBottom: 22 }]}>
-            <Deco tipo={deco} />
-            <Animated.View style={[{ gap: compacta ? 12 : 16 }, apareceZona]}>{zona}</Animated.View>
-          </View>
-        </TemaFijo>
+        {zonaEl}
         <Animated.View
           style={[
             s.hoja,
             subeHoja,
-            { backgroundColor: c.background, paddingBottom: (pestanas ? (compacta ? 100 : 120) : 32) + inset.bottom },
+            {
+              backgroundColor: c.background,
+              paddingBottom: pie,
+            },
             compacta && { paddingTop: 16, gap: 12 },
           ]}
         >
-          {Children.toArray(children).map((hijo, i) => (
-            <Animated.View key={hijo.key ?? i} style={[{ gap: compacta ? 12 : 14 }, bloque(i)]}>
-              {hijo}
-            </Animated.View>
-          ))}
+          {bloques}
         </Animated.View>
       </ScrollView>
     </View>

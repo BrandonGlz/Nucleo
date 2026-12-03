@@ -14,7 +14,8 @@ export function FiltroOrganizacion({ organizaciones, value, onChange, todas = tr
   ]
   return (
     <Select
-      label={label}
+      size="sm"
+      ariaLabel={label}
       icon="building-2"
       value={value}
       placeholder={placeholder}

@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { ActivityIndicator, View } from 'react-native'
 import { LogoMark } from '../components/ui/Logo'
+import { borrarCacheDatos } from '../hooks/useDatos'
 import * as auth from '../services/auth'
 import { alCaducarSesion, guardarToken, leerToken } from '../services/config'
 import { activarPush, olvidarToken, tokenDeSesion, tokenExpo } from '../services/notificaciones'
@@ -50,6 +51,7 @@ export function SesionProvider({ children }) {
 
   // Borra la sesión en el teléfono (sin llamar a la API).
   const olvidar = useCallback(() => {
+    borrarCacheDatos()
     olvidarToken()
     guardarToken(null)
     telefonoGuardado.current = null
@@ -141,6 +143,8 @@ export function SesionProvider({ children }) {
   // `codigo`: segundo paso de la verificación en dos pasos.
   const login = useCallback(
     async (correo, password, codigo) => {
+      // La caché de la cuenta anterior no se reutiliza mientras entra la nueva.
+      borrarCacheDatos()
       const telefono = prefs.push ? await tokenExpo() : null
       const { token, usuario: u, configurar_segundo_factor } = await auth.login(correo, password, telefono, codigo)
       guardarToken(token)

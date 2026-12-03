@@ -70,7 +70,7 @@ function Prueba({ candidatas, ajuste }) {
 
 // Sugerencias que aparecen mientras se escribe en el chat de Nico (web y consola).
 export default function SugerenciasConsola() {
-  const { estado, datos, reintentar, actualizar } = useDatos(cargar, [])
+  const { estado, datos, reintentar, actualizar } = useDatos(cargar, [], { clave: 'consola-sugerencias' })
   const [aviso, avisar] = useAviso()
   const [nueva, setNueva] = useState('')
   const [tipo, setTipo] = useState('todas')
@@ -147,6 +147,7 @@ export default function SugerenciasConsola() {
             </Card>
             <Card className="ui-consola-sugerencias__extra">
               <Tabs
+                size="sm"
                 items={[
                   { id: 'destacadas', label: 'Destacadas', count: ajuste.fijadas.length },
                   { id: 'prueba', label: 'Pruébalas' },
@@ -191,7 +192,7 @@ export default function SugerenciasConsola() {
           </div>
           <Card className="ui-consola-lista ui-consola-sugerencias__lista" title="Todas las sugerencias" subtitle="Con las de la empresa del ESP. Apaga las que no quieras que aparezcan; ocultarlas aplica a todas las empresas.">
             <div className="ui-consola-barra">
-              <Buscador valor={q} cambiar={setQ} placeholder="Buscar sugerencia…" />
+              <Buscador size="sm" valor={q} cambiar={setQ} placeholder="Buscar sugerencia…" />
             </div>
             <div className="ui-consola-chips">
               {TIPOS.map((x) => (

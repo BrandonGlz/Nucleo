@@ -28,6 +28,39 @@ descargas="$raiz/deploy/descargas"
 
 # La raíz de app.bynucleo.com (index.html, desde la plantilla deploy/descarga.html) lleva al APK de la
 # versión, que se descarga como nucleo-<versión>.apk
+# version.json (lo lee la app para avisar de una APK nueva): misma versión que el APK, con su
+# versionCode, el mínimo exigido, tamaño, sha256 y fecha. El código del APK se guarda al compilar en
+# .codigo-<versión> para que --indice no tenga que adivinarlo.
+publicar_version_json() {
+  local v="$1"
+  local archivo="$descargas/nucleo-$v.apk" codigo minimo tamano sha fecha
+  [[ -f "$archivo" ]] || { echo "No está el APK nucleo-$v.apk para version.json" >&2; exit 1; }
+  codigo="$(cat "$descargas/.codigo-$v" 2>/dev/null || node -p 'String(require(process.argv[1]).expo.android.versionCode)' "$raiz/Mobile/app.json")"
+  # Sin `expo.extra.versionCodeMinimo` no se exige nada (0): una build nueva solo es obligatoria si se pide.
+  minimo="$(node -p 'String(require(process.argv[1]).expo.extra?.versionCodeMinimo ?? 0)' "$raiz/Mobile/app.json")"
+  # Nunca se exige una versión mayor que la publicada (dejaría a la app sin salida hasta el siguiente APK).
+  if (( minimo > codigo )); then minimo="$codigo"; fi
+  tamano="$(stat -c %s "$archivo")"
+  sha="$(sha256sum "$archivo" | cut -d' ' -f1)"
+  fecha="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+  node -e '
+    const fs = require("fs")
+    const [v, codigo, minimo, tamano, sha, fecha, destino] = process.argv.slice(1)
+    const datos = {
+      version: v,
+      versionCode: Number(codigo),
+      versionCodeMinimo: Number(minimo),
+      apk: `https://app.bynucleo.com/nucleo-${v}.apk`,
+      tamano: Number(tamano),
+      sha256: sha,
+      fecha,
+    }
+    fs.writeFileSync(destino, JSON.stringify(datos, null, 2) + "\n")
+  ' "$v" "$codigo" "$minimo" "$tamano" "$sha" "$fecha" "$descargas/.version.json.tmp"
+  # Se escribe aparte y se cambia de nombre: quien lo pida a la mitad nunca recibe un JSON cortado.
+  mv -f "$descargas/.version.json.tmp" "$descargas/version.json"
+}
+
 publicar_indice() {
   local v="$1" tamano
   tamano="$(du -m "$descargas/nucleo-$v.apk" | cut -f1) MB"
@@ -35,6 +68,7 @@ publicar_indice() {
   cp "$raiz"/FrontEnd/src/design-system/fuentes/PlusJakartaSans-{400,600,700}.woff2 "$descargas/fuentes/"
   sed -e "s/__VERSION__/$v/g" -e "s/__TAMANO__/$tamano/g" "$raiz/deploy/descarga.html" > "$descargas/.index.html.tmp"
   mv -f "$descargas/.index.html.tmp" "$descargas/index.html"
+  publicar_version_json "$v"
 }
 
 if (( solo_indice )); then
@@ -187,6 +221,7 @@ pkill -u "$(id -u)" -f KotlinCompileDaemon || true  # que no quede memoria ocupa
 install -d "$descargas"
 cp app/build/outputs/apk/release/app-release.apk "$descargas/.nucleo-$version.apk.tmp"
 mv -f "$descargas/.nucleo-$version.apk.tmp" "$descargas/nucleo-$version.apk"
+printf '%s\n' "$codigo" > "$descargas/.codigo-$version"
 publicar_indice "$version"
 rm -f "$descargas/nucleo.apk"
 echo "$h_apk" > "$ultima"

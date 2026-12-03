@@ -266,7 +266,7 @@ function cifrasDetalle({ d, lecturas, umbrales }, sinConexion) {
 function Grafica({ d, umbrales, variable }) {
   const [periodo, setPeriodo] = useState('Hoy')
   const clave = { Hoy: 'hoy', '7 días': '7', '30 días': '30' }[periodo]
-  const { datos } = useDatos(() => lecturasApi.serieConDatos(d.num, variable, clave), [d.num, variable, clave])
+  const { datos } = useDatos(() => lecturasApi.serieConDatos(d.num, variable, clave), [d.num, variable, clave], { clave: 'dispositivo-serie' })
   const u = umbrales.find((x) => x.variable === variable)
   const info = VARIABLE[variable]
   const data = (datos?.puntos ?? []).map((p) => puntoSerie(p, clave))
@@ -407,7 +407,7 @@ export function DetalleDispositivo() {
   const { num: numDisp } = useParams()
   const navegar = useNavigate()
   const { rol } = useSesion()
-  const { estado, datos, reintentar, actualizar } = useDatos(() => cargar(numDisp), [numDisp], { cadaMs: 30000, enVivo: true })
+  const { estado, datos, reintentar, actualizar } = useDatos(() => cargar(numDisp), [numDisp], { clave: 'dispositivo-detalle', cadaMs: 30000, enVivo: true })
   const [intervalo, setIntervalo] = useState(null)
   const [aviso, setAviso] = useState(null)
   const [renombrando, setRenombrando] = useState(false)

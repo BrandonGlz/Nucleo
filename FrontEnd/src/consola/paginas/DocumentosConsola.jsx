@@ -25,7 +25,7 @@ const unir = (secciones) =>
 // sección una vez en respuestas del banco (se contestan sin IA); si se activa, el documento
 // también va en cada respuesta de la IA (más lento).
 export default function DocumentosConsola() {
-  const { estado, datos, reintentar, actualizar } = useDatos(nicoApi.documentos, [])
+  const { estado, datos, reintentar, actualizar } = useDatos(nicoApi.documentos, [], { clave: 'consola-documentos' })
   const [elegida, setElegida] = useState(0)
   const [borrador, setBorrador] = useState(null)
   const [generar, setGenerar] = useState(null)

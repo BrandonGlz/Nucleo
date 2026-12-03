@@ -97,7 +97,7 @@ function Confirmar({ titulo, sub, conPassword, boton, peligro, accion, cerrar })
 // Verificación en dos pasos (TOTP) en Mi perfil: configurar con QR, activar, códigos y desactivar.
 export function SegundoFactor() {
   const { marcarSegundoFactor, segundoFactorPendiente } = useSesion()
-  const { estado, datos, reintentar } = useDatos(() => auth.segundoFactor(), [])
+  const { estado, datos, reintentar } = useDatos(() => auth.segundoFactor(), [], { clave: 'perfil-segundo-factor' })
   const [config, setConfig] = useState(null)
   const [codigo, setCodigo] = useState('')
   const [error, setError] = useState()

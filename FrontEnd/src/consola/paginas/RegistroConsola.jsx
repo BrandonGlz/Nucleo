@@ -76,7 +76,7 @@ function Fila({ p, ensenar }) {
 
 // Registro de lo que preguntan los usuarios: desde aquí se enseña la respuesta correcta al banco.
 export default function RegistroConsola() {
-  const contexto = useDatos(cargarContexto, [])
+  const contexto = useDatos(cargarContexto, [], { clave: 'consola-registro-contexto' })
   const empresas = contexto.datos?.empresas ?? []
   const porVia = contexto.datos?.porVia ?? {}
   // Las notificaciones enlazan aquí con ?via= y ?q= (p. ej. una pregunta no entendida).
@@ -99,6 +99,7 @@ export default function RegistroConsola() {
       return { count: partes[0].count, results: partes.flatMap((p) => p.results) }
     },
     [filtros, paginas],
+    { clave: 'consola-registro' },
   )
   const filtrar = (cambio) => {
     setPaginas(1)
@@ -120,7 +121,7 @@ export default function RegistroConsola() {
           ))}
         </div>
         <div className="ui-consola-barra">
-          <Buscador valor={texto} cambiar={setTexto} placeholder="Buscar en preguntas y respuestas…" ancho={320} />
+          <Buscador size="sm" valor={texto} cambiar={setTexto} placeholder="Buscar en preguntas y respuestas…" ancho={320} />
           <Desplegable
             icon="building-2"
             value={filtros.organizacion}

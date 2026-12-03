@@ -217,6 +217,7 @@ export default function UsuariosAdmin() {
   const { estado, datos, error, reintentar, actualizar } = useDatos(
     () => adminApi.usuarios({ organizacion, rol, estado: estadoUsuario, q }),
     [organizacion, rol, estadoUsuario, q],
+    { clave: 'admin-usuarios' },
   )
   const [modal, setModal] = useState(null)
   const [aviso, avisar] = useAviso()
@@ -355,6 +356,23 @@ export default function UsuariosAdmin() {
       }
     : { principal: { etiqueta: 'Usuarios', valor: '—', tonoValor: 'apagado' } }
 
+  const barraFiltros = (
+    <div className="ui-admin-filtros ui-barra-tabla">
+      <FiltroOrganizacion organizaciones={organizaciones} value={organizacion} onChange={setOrganizacion} />
+      <Select
+        size="sm"
+        ariaLabel="Rol"
+        value={rol}
+        options={[{ value: '', label: 'Todos los roles' }, ...opcionesRol(ROLES)]}
+        onChange={(e) => setRol(e.target.value)}
+      />
+      <Select size="sm" ariaLabel="Estado" value={estadoUsuario} options={ESTADOS} onChange={(e) => setEstadoUsuario(e.target.value)} />
+      <div style={{ flex: 1 }} />
+      {aviso}
+      <Buscador size="sm" valor={busqueda} cambiar={setBusqueda} placeholder="Buscar por nombre o correo…" />
+    </div>
+  )
+
   return (
     <Pantalla
       eyebrow="Cuentas de todas las organizaciones"
@@ -366,23 +384,11 @@ export default function UsuariosAdmin() {
       }
       cifras={cifras}
     >
-      <div className="ui-filtros ui-admin-filtros">
-        <FiltroOrganizacion organizaciones={organizaciones} value={organizacion} onChange={setOrganizacion} />
-        <Select
-          label="Rol"
-          value={rol}
-          options={[{ value: '', label: 'Todos los roles' }, ...opcionesRol(ROLES)]}
-          onChange={(e) => setRol(e.target.value)}
-        />
-        <Select label="Estado" value={estadoUsuario} options={ESTADOS} onChange={(e) => setEstadoUsuario(e.target.value)} />
-        <div style={{ flex: 1 }} />
-        {aviso}
-        <Buscador valor={busqueda} cambiar={setBusqueda} placeholder="Buscar por nombre o correo…" />
-      </div>
       {estado === 'error' && <ErrorCarga error={error} reintentar={reintentar} />}
       {estado === 'cargando' && <Skeleton variant="card" />}
       {estado === 'listo' && !usuarios.length && (
         <Card className="nc-grow">
+          {barraFiltros}
           <div className="ui-centro">
             <EmptyState
               icon="users"
@@ -394,6 +400,7 @@ export default function UsuariosAdmin() {
       )}
       {estado === 'listo' && usuarios.length > 0 && (
         <Card className="nc-grow">
+          {barraFiltros}
           <div className="nc-table-wrap nc-scroll">
             <table className="nc-table ui-tabla-tarjetas ui-admin-tabla ui-admin-tabla--usuarios">
               <thead>
@@ -446,7 +453,7 @@ export default function UsuariosAdmin() {
                       <td className="ui-admin-col--rol" title={ROL[u.rol] ?? u.rol}>
                         <Badge tone={ROL_TONO[u.rol]}>{u.rol === 'ADMINPLAT' ? 'Admin. plataforma' : (ROL[u.rol] ?? u.rol)}</Badge>
                       </td>
-                      <td className="ui-admin-col--estado">
+                      <td className="ui-admin-col--estado" title={est.label}>
                         <Badge tone={est.tone} dot>
                           {est.label}
                         </Badge>

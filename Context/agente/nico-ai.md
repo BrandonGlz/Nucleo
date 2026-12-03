@@ -122,6 +122,40 @@ Para validar cambios: `manage.py evaluar_agente --dispositivo NC-0501` corre el 
 (`apps/reportes/casos_agente.py`) sin guardar nada. El detalle está en
 [`backend/estructura-backend.md`](../backend/estructura-backend.md#agente-ia).
 
+### Burbuja y resumen de pendientes
+
+La app y la web hasta 900 px muestran una burbuja flotante con la cara de Nico (abajo a la derecha,
+sobre la barra inferior; `Mobile/src/modules/agente/BurbujaNico.js` y
+`FrontEnd/src/components/BurbujaNico.jsx`). Solo la ve quien tiene organización y puede usar a Nico;
+no aparece en el propio chat, con el teclado abierto ni con el menú o un modal abiertos. Lleva el
+mismo contador de alertas pendientes que la campana (99+ desde cien) y un pulso al llegar una
+nueva. Con alertas, al tocarla abre Nico con «Resume mis alertas pendientes» enviada; sin alertas
+abre el chat normal. En la app, `Pantalla` deja espacio al final del contenido para la burbuja solo
+si se ve (`useBurbujaVisible`).
+
+Esa pregunta (y «resumen de las alertas pendientes») la reconoce `interprete` antes que el
+reporte y siempre usa la herramienta `pendientes` con **todo el alcance de la persona**, aunque
+llegue con un dispositivo seleccionado: «Tienes N alertas pendientes (X críticas)…», el mismo N de
+la campana. El OPER solo ve las de su equipo. Se puede repetir seguida: no cae en «Repetiste la misma
+petición» y esa leyenda ya no se duplica en las demás respuestas repetidas.
+
+### Voz de Nico (app)
+
+La app lee las respuestas con la voz del servidor (`POST /nico/voz/`, Supertonic en CPU, MP3 por
+fragmentos; si falla usa la voz del teléfono). Pide el siguiente fragmento mientras suena el actual
+y los encadena casi sin silencio (`apps/nico/voz.py`). Antes de sintetizar, `texto_voz.normalizar`
+convierte el texto a como se dice: cifras, unidades (`°C`, `%HR`, `ppm`, en singular con 1), rangos,
+fechas, versiones y códigos de equipo (`NC-0501`). Reglas que conviene recordar:
+
+- **Direcciones IP:** `192.168.1.10` se lee «dirección i pe ciento noventa y dos punto…» sin repetir
+  la sigla si el texto ya decía «IP».
+- **Siglas con cifra** (`DHT22`, `CCS811`): las letras se deletrean y el número se dice entero.
+- **Horas:** «8:05 p. m.» y `20:05` son «de la noche» desde las 20 h («de la tarde» antes); `00:30` es
+  «doce treinta de la noche» y `00:00`, «doce de la noche».
+
+En el chat, **Pausar/Reanudar** conserva el punto exacto del fragmento y **Detener** corta la lectura
+(también al salir de la pantalla o hacer otra pregunta). Respeta «Reducir animaciones».
+
 ## Hallazgos de Analítica
 
 La tarjeta «Hallazgos» de los tableros de [Analítica](../analitica/analitica.md) también usa la IA

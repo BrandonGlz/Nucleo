@@ -41,21 +41,27 @@ SUPERTONIC_MODELO = "supertonic-2"
 # Supertonic): la de una lectura tranquila, sin que se sienta cortada.
 PAUSA_ENTRE_ORACIONES_S = 0.28
 # Silencio que se deja al principio y al final de cada fragmento: lo justo para no cortar la primera
-# consonante. Sumado al cambio de fragmento en la app da la pausa natural entre oraciones.
-MARGEN_INICIO_S = 0.05
-MARGEN_FINAL_S = 0.08
+# consonante y para que la app pueda encadenar el siguiente un poco antes de que termine, sin que se
+# note el cambio (la app los reproduce con 80 ms de traslape).
+MARGEN_INICIO_S = 0.03
+MARGEN_FINAL_S = 0.05
 VOLUMEN_RMS = 0.1  # unos -20 dBFS: igual en todos los fragmentos
 TASA_MP3 = 22050
 
 _voz = None
 _candado = threading.Lock()
 _reloj = None
+# El precalentamiento hace una lectura corta antes de la primera real. La petición real espera a que
+# termine (200 ms) en vez de competir con ella por la CPU; así el primer audio sale antes.
+_calentando = threading.Lock()
+_listo = threading.Event()
 
 
 def _liberar():
     global _voz
     with _candado:
         _voz = None
+        _listo.clear()
 
 
 def _programar_liberacion():
@@ -212,10 +218,10 @@ def _recortar(audio, tasa, inicio_s, final_s):
 
 
 def pulir(audio, tasa):
-    """Recorta bordes, iguala el volumen y suaviza la entrada y la salida (sin chasquidos)."""
+    """Recorta bordes, iguala el volumen, suaviza la entrada y la salida y deja los márgenes."""
     import numpy as np
 
-    audio = _recortar(np.asarray(audio, dtype=np.float32), tasa, MARGEN_INICIO_S, MARGEN_FINAL_S)
+    audio = _recortar(np.asarray(audio, dtype=np.float32), tasa, 0.0, 0.0)
     if not audio.size:
         return audio
     pico = float(np.max(np.abs(audio)))
@@ -228,7 +234,11 @@ def pulir(audio, tasa):
         curva = np.linspace(0.0, 1.0, rampa, dtype=np.float32)
         audio[:rampa] *= curva
         audio[-rampa:] *= curva[::-1]
-    return np.clip(audio, -1.0, 1.0)
+    # _recortar solo quita silencio: los márgenes se agregan aquí para que la app pueda encadenar
+    # el siguiente fragmento un poco antes de que termine, sin cortar la última consonante.
+    inicio = np.zeros(int(MARGEN_INICIO_S * tasa), dtype=np.float32)
+    final = np.zeros(int(MARGEN_FINAL_S * tasa), dtype=np.float32)
+    return np.concatenate([inicio, np.clip(audio, -1.0, 1.0), final])
 
 
 def a_mp3(audio, tasa):
@@ -283,13 +293,17 @@ def voz():
 
 def precalentar():
     """Carga el modelo y hace una lectura corta, así la primera respuesta no espera la carga."""
-    try:
-        nuevo = _voz is None
-        v = voz()
-        if nuevo:
-            v.sintetizar("Hola.")  # la primera inferencia reserva memoria y tarda el doble
-    except Exception:
-        logger.exception("No se pudo precalentar la voz de Nico")
+    with _calentando:
+        if _listo.is_set():
+            return
+        try:
+            nuevo = _voz is None
+            v = voz()
+            if nuevo:
+                v.sintetizar("Hola.")  # la primera inferencia reserva memoria y tarda el doble
+            _listo.set()
+        except Exception:
+            logger.exception("No se pudo precalentar la voz de Nico")
 
 
 def sintetizar_mp3(texto):
@@ -297,6 +311,11 @@ def sintetizar_mp3(texto):
     texto = normalizar(texto)
     if not texto:
         return b""
+    # Si el precalentamiento está en curso, la primera lectura espera esos ~200 ms en vez de
+    # competir con la inferencia de prueba.
+    if not _listo.is_set() and _calentando.locked():
+        with _calentando:
+            pass
     v = voz()
     audio = pulir(v.sintetizar(texto), v.tasa)
     return a_mp3(audio, v.tasa) if audio.size else b""

@@ -16,9 +16,12 @@ export function rangoPeriodo(periodo = 'hoy') {
 
 // Rango del periodo que siempre cae donde hay datos: si el dispositivo dejó de enviar lecturas antes del
 // inicio del periodo, el mismo lapso se recorre hasta su última lectura guardada (ultima la indica).
-export async function rangoConDatos(dispositivo, variable, periodo = 'hoy') {
+// `ultimaConocida` (fecha de la última lectura que ya trae el monitoreo) ahorra un viaje: si ya cae dentro
+// del periodo no hace falta preguntarla (la última lectura solo avanza); si es anterior, se confirma.
+export async function rangoConDatos(dispositivo, variable, periodo = 'hoy', ultimaConocida = null) {
   const rango = rangoPeriodo(periodo)
   if (USAR_MOCKS) return rango
+  if (ultimaConocida && new Date(ultimaConocida) >= new Date(rango.desde)) return rango
   const [ultima] = pagina(await pedir(LECTURAS, { params: { dispositivo, variable, page_size: 1 } }))
   if (!ultima || new Date(ultima.fecha_hora) >= new Date(rango.desde)) return rango
   const fin = new Date(ultima.fecha_hora).getTime()
@@ -40,8 +43,8 @@ export async function serie(dispositivo, variable, periodo = 'hoy') {
 }
 
 // Serie con sus datos más recientes: { puntos, ultima } (ultima solo si se recorrió el rango).
-export async function serieConDatos(dispositivo, variable, periodo = 'hoy') {
-  const rango = await rangoConDatos(dispositivo, variable, periodo)
+export async function serieConDatos(dispositivo, variable, periodo = 'hoy', ultimaConocida = null) {
+  const rango = await rangoConDatos(dispositivo, variable, periodo, ultimaConocida)
   return { puntos: await serie(dispositivo, variable, rango), ultima: rango.ultima }
 }
 export async function lista(params) {

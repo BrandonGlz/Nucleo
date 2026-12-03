@@ -1,5 +1,5 @@
 import { WS_PANEL } from '../api'
-import { API_BASE_URL } from './api/client'
+import { API_BASE_URL, EVENTO_SESION_CADUCADA } from './api/client'
 import { USAR_MOCKS } from './config'
 
 export const EVENTO = 'nucleo:evento'
@@ -36,7 +36,13 @@ export function escucharPanel() {
     }
     socket.onclose = (e) => {
       clearInterval(ping)
-      if (cerrado || e.code === 4401) return // sin sesión: no tiene caso reintentar
+      if (cerrado) return
+      // 4401: la sesión ya no existe (logout, baja, bloqueo o cambio de contraseña). Se sale
+      // en ese instante por la misma puerta que un 401, sin esperar al siguiente sondeo.
+      if (e.code === 4401) {
+        window.dispatchEvent(new CustomEvent(EVENTO_SESION_CADUCADA))
+        return
+      }
       reintento = setTimeout(abrir, espera)
       espera = Math.min(espera * 2, 30000)
     }

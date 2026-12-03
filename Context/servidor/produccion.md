@@ -90,7 +90,10 @@ flowchart LR
 - **Web:** Vite la compila contra la API real (sin los datos simulados) y Caddy la sirve como
   archivos estáticos: las rutas sin extensión y `/restablecer/*` van a `index.html` (la SPA); un
   archivo que no existe o `/.well-known/*` da 404 en vez de la página con 200 (`deploy/nucleo.caddy`).
-  `robots.txt` solo deja indexar `/` y `/acceso`.
+  `robots.txt` solo deja indexar `/` y `/acceso`. `index.html`, `sw.js` y `manifest.webmanifest` van
+  con `no-cache` (la PWA toma la versión nueva en la siguiente visita), `/assets/*` es inmutable y
+  toda respuesta de `/api/*` lleva `Cache-Control: no-store`, salvo las que Django ya marca (fotos y
+  logos, con su caché propia).
 - **API y tiempo real:** Daphne atiende HTTP y WebSocket (`/ws/panel/`) como servicio
   `nucleo-daphne`; Redis reparte los eventos en vivo.
 - **Lecturas:** `nucleo-mqtt` recibe las lecturas del broker Mosquitto y las guarda en
@@ -102,7 +105,8 @@ flowchart LR
 - **Push:** `NUCLEO_PUSH_HABILITADO=true`; el backend envía a Expo, que entrega por Firebase
   (proyecto `nucleo-firebase`) a los teléfonos registrados al iniciar sesión en la app.
 - **App:** el equipo de compilación compila el APK (`deploy/compilar_apk.sh`) y lo copia al
-  servidor, que lo publica en `https://app.bynucleo.com`.
+  servidor, que lo publica en `https://app.bynucleo.com` junto con `version.json`, que la app lee
+  para avisar de una versión nueva (Caddy lo deja leer con GET y HEAD desde cualquier origen).
 - **Respaldos:** el equipo de compilación saca por SSH, todos los días a las 23:30 (RPO de 24 h),
   las dos bases y la configuración del servidor y los guarda 10 días. Cada lunes a las 00:30 arma
   un zip de la semana con una carpeta por día (`lunes/` … `domingo/`) y lo sube a Google Drive

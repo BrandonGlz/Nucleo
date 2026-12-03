@@ -1,0 +1,33 @@
+{
+  "id": "/",
+  "name": "Núcleo",
+  "short_name": "Núcleo",
+  "description": "Monitoreo ambiental de Núcleo: lecturas, alertas y reportes de tus espacios.",
+  "lang": "es-MX",
+  "dir": "ltr",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#EAECE6",
+  "theme_color": "#EAECE6",
+  "icons": [
+    {
+      "src": "/icono-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icono-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icono-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

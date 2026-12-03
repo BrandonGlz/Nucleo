@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { memo, useCallback, useEffect, useRef, useState } from 'react'
 import { Animated, PanResponder, Pressable, StyleSheet, View } from 'react-native'
 import { EstadoError } from '../../components/EstadoError'
 import { Pantalla } from '../../components/Pantalla'
@@ -52,7 +52,8 @@ function Deslizable({ activo, alResolver, children }) {
   const fondo = x.interpolate({ inputRange: [-1, 0, 1], outputRange: [1, 0, 0], extrapolate: 'clamp' })
   return (
     <View style={s.deslizable}>
-      <View style={[StyleSheet.absoluteFill, s.acciones]}>
+      {/* Capa decorativa bajo la tarjeta: los lectores de pantalla no la leen (atender/descartar tiene su hoja). */}
+      <View style={[StyleSheet.absoluteFill, s.acciones]} aria-hidden importantForAccessibility="no-hide-descendants">
         <View style={[s.accion, { backgroundColor: c.offlineSoft, justifyContent: 'flex-start', paddingLeft: 20 }]}>
           <Icon name="circle-x" size={18} color={c.offline} />
           <T peso={700} size={12} color={c.offline}>
@@ -78,7 +79,7 @@ const limiteCruzado = (a) =>
 
 // Tarjeta como las de Notificaciones: ícono del nivel (o de cómo quedó), título, dispositivo y valor,
 // y abajo nivel, estado y cuándo. Las pendientes llevan el punto verde; las resueltas van tenues.
-export function TarjetaAlerta({ a, onPress }) {
+export const TarjetaAlerta = memo(function TarjetaAlerta({ a, onPress }) {
   const { c } = useTema()
   const nivel = NIVEL_ALERTA[a.nivel]
   const est = ESTADO_ALERTA[a.estado]
@@ -87,7 +88,7 @@ export function TarjetaAlerta({ a, onPress }) {
   const tono = pendiente ? nivel.tone : a.estado === 'ATENDIDA' ? 'success' : 'offline'
   return (
     <Pressable
-      onPress={onPress}
+      onPress={() => onPress(a.num)}
       accessibilityRole="button"
       style={({ pressed }) => [s.tarjeta, { backgroundColor: c.surface }, !pendiente && { opacity: 0.78 }, pressed && { opacity: 0.6 }]}
     >
@@ -111,7 +112,7 @@ export function TarjetaAlerta({ a, onPress }) {
       {pendiente && <View style={[s.puntoNuevo, { backgroundColor: c.accent }]} accessibilityLabel="Pendiente" />}
     </Pressable>
   )
-}
+})
 
 // Misma tarjeta que la alerta real: ícono, título, detalle y punto de pendiente.
 function EsqueletoAlerta() {
@@ -140,6 +141,7 @@ export function AlertasScreen({ navigation }) {
   const [buscar, setBuscar] = useState('')
   const resolver = puedeResolver(usuario)
   const { abrir: abrirResolver, hoja } = useResolver(refrescar)
+  const abrirDetalle = useCallback((num) => navigation.navigate('DetalleAlerta', { num }), [navigation])
   const alertas = [...(op?.alertas ?? [])].sort((x, y) => (x.fecha_hora < y.fecha_hora ? 1 : -1))
   const criticas = alertas.filter((a) => a.estado === 'PENDIENTE' && a.nivel === 'PELIGRO').length
   const advertencias = alertas.filter((a) => a.estado === 'PENDIENTE' && a.nivel === 'ADVERTENCIA').length
@@ -151,12 +153,30 @@ export function AlertasScreen({ navigation }) {
   const visibles = alertas
     .filter(FILTROS.find(([k]) => k === filtro)[2])
     .filter((a) => !q || `${tituloAlerta(a)} ${a.dispositivo_nombre} ${VARIABLE[a.variable]?.etiqueta ?? ''}`.toLowerCase().includes(q))
-  const grupos = []
+  // Lista plana (encabezado de día + alerta) para que el FlatList de Pantalla dibuje solo las filas cercanas.
+  const filas = []
+  let anterior
   for (const a of visibles) {
     const g = grupoDe(a.fecha_hora)
-    if (grupos.at(-1)?.g !== g) grupos.push({ g, items: [] })
-    grupos.at(-1).items.push(a)
+    if (g !== anterior) filas.push({ id: `g-${g}`, encabezado: g })
+    filas.push({ id: a.num, a, i: g === anterior ? filas.at(-1).i + 1 : 0 })
+    anterior = g
   }
+  filas.forEach((f, k) => {
+    f.ultimo = !filas[k + 1] || !!filas[k + 1].encabezado
+  })
+  const renderFila = ({ item: f }) =>
+    f.encabezado ? (
+      <T mayus color={c.textMuted} style={{ paddingTop: 4 }}>
+        {f.encabezado}
+      </T>
+    ) : (
+      <Aparece key={`${filtro}-${f.a.num}`} indice={f.i}>
+        <Deslizable activo={resolver && f.a.estado === 'PENDIENTE'} alResolver={(accion) => abrirResolver(f.a, accion)}>
+          <TarjetaAlerta a={f.a} onPress={abrirDetalle} />
+        </Deslizable>
+      </Aparece>
+    )
 
   const zona = (
     <>
@@ -165,7 +185,7 @@ export function AlertasScreen({ navigation }) {
           Alertas
         </T>
         <T size={12} color={colors.dark.textMuted} style={{ paddingBottom: 8 }}>
-          {!oper ? 'Todos tus dispositivos' : op?.dispositivo ? `${op.dispositivo.nombre} · ${op.area?.nombre ?? ''}` : ' '}
+          {!oper ? 'Todos tus dispositivos' : op?.dispositivo ? `${op.dispositivo.nombre} · ${op.area?.nombre ?? ''}${op.area?.tipo_area_nombre ? ` · ${op.area.tipo_area_nombre}` : ''}` : ' '}
         </T>
       </View>
       {estado === 'cargando' ? (
@@ -230,7 +250,33 @@ export function AlertasScreen({ navigation }) {
   )
 
   return (
-    <Pantalla zona={zona} onRecargar={reintentar}>
+    <Pantalla
+      zona={zona}
+      onRecargar={reintentar}
+      lista={{
+        data: estado === 'listo' && !vacio ? filas : [],
+        renderItem: renderFila,
+        keyExtractor: (f) => `${filtro}-${f.id}`,
+        espacio: (f) => (f.encabezado || !f.ultimo ? 8 : 10),
+        pie:
+          estado === 'listo' && !vacio ? (
+            <View style={{ gap: 14 }}>
+              {!visibles.length && (
+                <T size={14} color={c.textMuted} style={{ textAlign: 'center', paddingVertical: 24 }}>
+                  {q ? 'Ninguna alerta coincide con la búsqueda.' : 'No hay alertas con este filtro.'}
+                </T>
+              )}
+              <T size={13} lh={20} color={c.textMuted} style={{ textAlign: 'center', paddingHorizontal: 16 }}>
+                {resolver
+                  ? 'Desliza una alerta pendiente a la izquierda para atenderla o a la derecha para descartarla.'
+                  : oper
+                    ? 'Tu supervisor atiende las alertas. Aquí puedes consultarlas.'
+                    : 'Los supervisores atienden las alertas. Aquí puedes consultarlas.'}
+              </T>
+            </View>
+          ) : null,
+      }}
+    >
       {estado === 'error' ? (
         <EstadoError onReintentar={reintentar} />
       ) : (
@@ -254,38 +300,7 @@ export function AlertasScreen({ navigation }) {
                 Recibirás una notificación en cuanto una lectura salga de rango.
               </T>
             </View>
-          ) : (
-            <>
-              <View style={{ gap: 10 }}>
-                {grupos.map(({ g, items }) => (
-                  <View key={g} style={{ gap: 8 }}>
-                    <T mayus color={c.textMuted} style={{ paddingTop: 4 }}>
-                      {g}
-                    </T>
-                    {items.map((a, i) => (
-                      <Aparece key={`${filtro}-${a.num}`} indice={i}>
-                        <Deslizable activo={resolver && a.estado === 'PENDIENTE'} alResolver={(accion) => abrirResolver(a, accion)}>
-                          <TarjetaAlerta a={a} onPress={() => navigation.navigate('DetalleAlerta', { num: a.num })} />
-                        </Deslizable>
-                      </Aparece>
-                    ))}
-                  </View>
-                ))}
-                {!visibles.length && (
-                  <T size={14} color={c.textMuted} style={{ textAlign: 'center', paddingVertical: 24 }}>
-                    {q ? 'Ninguna alerta coincide con la búsqueda.' : 'No hay alertas con este filtro.'}
-                  </T>
-                )}
-              </View>
-              <T size={13} lh={20} color={c.textMuted} style={{ textAlign: 'center', paddingHorizontal: 16 }}>
-                {resolver
-                  ? 'Desliza una alerta pendiente a la izquierda para atenderla o a la derecha para descartarla.'
-                  : oper
-                    ? 'Tu supervisor atiende las alertas. Aquí puedes consultarlas.'
-                    : 'Los supervisores atienden las alertas. Aquí puedes consultarlas.'}
-              </T>
-            </>
-          )}
+          ) : null}
         </>
       )}
       {hoja}

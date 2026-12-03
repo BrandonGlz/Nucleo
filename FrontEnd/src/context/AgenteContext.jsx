@@ -1,4 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
+import { useLocation } from 'react-router-dom'
 import { useSesion } from './SesionContext'
 import * as agenteApi from '../services/agente'
 import * as dispositivosApi from '../services/dispositivos'
@@ -94,6 +95,10 @@ export function AgenteProvider({ children, dispositivos: externos, agenteInicial
   const { usuario } = useSesion()
   const conOrganizacion = Boolean(usuario?.organizacion)
   const conExternos = Boolean(externos)
+  // Fuera de /agente no se piden áreas, dispositivos ni el estado del puente (ni el sondeo de 15 s):
+  // solo los usa esa pantalla. La consola (dispositivos externos) los usa siempre.
+  const enAgente = useLocation().pathname.startsWith('/agente')
+  const activo = conExternos || enAgente
   const [cargandoDispositivos, setCargandoDispositivos] = useState(conOrganizacion && !conExternos)
   const [areas, setAreas] = useState([])
   const [alcance, setAlcanceEstado] = useState('DISPOSITIVO')
@@ -101,7 +106,7 @@ export function AgenteProvider({ children, dispositivos: externos, agenteInicial
   const [puente, setPuente] = useState({ puente: false, activos: [], disponibles: [] })
 
   useEffect(() => {
-    if (!conOrganizacion || conExternos) return undefined
+    if (!conOrganizacion || conExternos || !enAgente) return undefined
     let vivo = true
     organizacionesApi
       .areas()
@@ -110,7 +115,7 @@ export function AgenteProvider({ children, dispositivos: externos, agenteInicial
     return () => {
       vivo = false
     }
-  }, [conOrganizacion, conExternos])
+  }, [conOrganizacion, conExternos, enAgente])
 
   // Si el área elegida no está en la lista, se usa la del usuario o la primera visible.
   useEffect(() => {
@@ -120,7 +125,7 @@ export function AgenteProvider({ children, dispositivos: externos, agenteInicial
   }, [areas, areaAlcance, usuario?.area])
 
   useEffect(() => {
-    if (!conOrganizacion || conExternos) return undefined
+    if (!conOrganizacion || conExternos || !enAgente) return undefined
     let vivo = true
     dispositivosApi
       .lista()
@@ -130,12 +135,12 @@ export function AgenteProvider({ children, dispositivos: externos, agenteInicial
     return () => {
       vivo = false
     }
-  }, [conOrganizacion, conExternos])
+  }, [conOrganizacion, conExternos, enAgente])
 
   // Si no hay agente elegido (o ya no existe), se usa el del primer dispositivo.
   // Estado del puente: con él, solo los dispositivos con su ESP32 conectado tienen agente.
   useEffect(() => {
-    if (!conOrganizacion && !conExternos) return undefined
+    if ((!conOrganizacion && !conExternos) || !activo) return undefined
     let vivo = true
     const leer = () =>
       agenteApi
@@ -148,7 +153,7 @@ export function AgenteProvider({ children, dispositivos: externos, agenteInicial
       vivo = false
       clearInterval(t)
     }
-  }, [conOrganizacion, conExternos, alcance, areaAlcance])
+  }, [conOrganizacion, conExternos, activo, alcance, areaAlcance])
   const agenteValido = dispositivos.some((d) => d.num === agente) ? agente : (dispositivos[0]?.num ?? null)
   const dispositivoAgente = dispositivos.find((d) => d.num === agenteValido) ?? null
   const porDispositivo = alcance === 'DISPOSITIVO'

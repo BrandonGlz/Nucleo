@@ -206,51 +206,6 @@ export function DispositivosPage() {
             }
       }
     >
-      <div className="ui-filtros ui-filtros--dispositivos">
-        <div className="ui-filtros__area">
-          <Select
-            label="Área"
-            size="sm"
-            icon="map-pin"
-            value={area}
-            onChange={(e) => setArea(e.target.value)}
-            options={[{ value: '', label: 'Todas las áreas' }, ...areas.map((a) => ({ value: String(a.num), label: a.nombre }))]}
-          />
-        </div>
-        {/* Filtro por estado: el mismo selector segmentado que Lista / Tarjetas (la pastilla se desliza) */}
-        <div className="ui-filtros__chips ui-filtros__estado" aria-label="Estado">
-          <Tabs
-            value={filtro}
-            onChange={setFiltro}
-            items={FILTROS.map(([id, label, icon]) => {
-              const total = id === 'all' ? delArea.length : delArea.filter((d) => d.status === id).length
-              return {
-                id,
-                icon,
-                label: <span className="ui-filtros__estado-texto">{label}</span>,
-                count: total,
-                ariaLabel: `${label}: ${total}`,
-                title: label,
-              }
-            })}
-          />
-        </div>
-        <div className="ui-filtros__derecha">
-          <Buscador valor={busqueda} cambiar={setBusqueda} placeholder="Buscar dispositivo o código…" ancho={280} />
-          <div className="ui-filtros__vista" role="group" aria-label="Vista de dispositivos">
-            <Tabs
-              className="ui-filtros__vista-tabs"
-              items={VISTAS.map((v) => ({
-                ...v,
-                label: <span className="ui-filtros__vista-texto">{v.label}</span>,
-                title: v.label,
-              }))}
-              value={vista}
-              onChange={setVista}
-            />
-          </div>
-        </div>
-      </div>
       <Card className="nc-grow">
         <div className="nc-card__head" style={{ marginBottom: 8 }}>
           <div style={{ flex: 1, minWidth: 0 }}>
@@ -258,6 +213,52 @@ export function DispositivosPage() {
             <p className="nc-card__sub">
               {lista.length} de {todos.length} · {area ? nombreArea(Number(area)) : 'Todas las áreas'}
             </p>
+          </div>
+        </div>
+        <div className="ui-filtros ui-filtros--dispositivos ui-barra-tabla">
+          <div className="ui-filtros__area">
+            <Select
+              ariaLabel="Área"
+              size="sm"
+              icon="map-pin"
+              value={area}
+              onChange={(e) => setArea(e.target.value)}
+              options={[{ value: '', label: 'Todas las áreas' }, ...areas.map((a) => ({ value: String(a.num), label: a.nombre }))]}
+            />
+          </div>
+          {/* Filtro por estado: el mismo selector segmentado que Lista / Tarjetas (la pastilla se desliza) */}
+          <div className="ui-filtros__chips ui-filtros__estado" aria-label="Estado">
+            <Tabs
+              size="sm"
+              value={filtro}
+              onChange={setFiltro}
+              items={FILTROS.map(([id, label, icon]) => {
+                const total = id === 'all' ? delArea.length : delArea.filter((d) => d.status === id).length
+                return {
+                  id,
+                  icon,
+                  label: <span className="ui-filtros__estado-texto">{label}</span>,
+                  count: total,
+                  ariaLabel: `${label}: ${total}`,
+                  title: label,
+                }
+              })}
+            />
+          </div>
+          <div className="ui-filtros__derecha">
+            <Buscador size="sm" valor={busqueda} cambiar={setBusqueda} placeholder="Nombre o código…" ancho={280} />
+            <div className="ui-filtros__vista" role="group" aria-label="Vista de dispositivos">
+              <Tabs
+                className="ui-filtros__vista-tabs"
+                items={VISTAS.map((v) => ({
+                  ...v,
+                  label: <span className="ui-filtros__vista-texto">{v.label}</span>,
+                  title: v.label,
+                }))}
+                value={vista}
+                onChange={setVista}
+              />
+            </div>
           </div>
         </div>
         {estado === 'cargando' ? (

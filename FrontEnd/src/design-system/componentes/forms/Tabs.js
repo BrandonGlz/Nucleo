@@ -6,6 +6,7 @@ const h = React.createElement;
 
 // Pestañas con un indicador que se desliza hasta la elegida (la pastilla oscura, o la raya en la variante
 // «underline»), medido con useIndicadorDeslizante: sigue al cambiar contadores o tamaño.
+// `size="sm"` (barras de tabla dentro de una tarjeta): el segmento completo mide 36 px, como Buscador y Select sm.
 function Tabs(p) {
   var items = p.items || [];
   var st = useControlled(p.value, p.defaultValue || items[0] && items[0].id, p.onChange);
@@ -16,7 +17,7 @@ function Tabs(p) {
 
   return h('div', {
     ref: ind.caja,
-    className: cx('nc-tabs', p.variant === 'underline' && 'nc-tabs--underline', m && 'con-indicador', p.className),
+    className: cx('nc-tabs', p.variant === 'underline' && 'nc-tabs--underline', p.size === 'sm' && 'nc-tabs--sm', m && 'con-indicador', p.className),
     role: 'tablist'
   }, m ? h('span', {
     className: cx('nc-tabs__indicador', ind.deslizar && 'is-deslizando'),

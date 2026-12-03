@@ -127,41 +127,68 @@ def _digitos(texto):
     return " ".join(_UNIDADES[int(d)] for d in texto)
 
 
-# Unidades después de una cifra. El orden importa: las más largas primero.
+# Unidades después de una cifra. El orden importa: las más largas primero. Las letras van sin
+# distinguir mayúsculas: los modelos escriben «°c», «%hr» o «PPM» tanto como la forma canónica.
 _UNIDADES_MEDIDA = [
-    (r"°\s?C\b|ºC\b|° centígrados", "grados", True),
-    (r"°\s?F\b", "grados Fahrenheit", True),
-    (r"°", "grados", True),
-    (r"%\s?HR\b|%\s?RH\b", "por ciento de humedad", False),
+    (r"[°º]\s?[Cc]\b|° centígrados", "grados", True),
+    (r"[°º]\s?[Ff]\b", "grados Fahrenheit", True),
+    (r"[°º]", "grados", True),
+    (r"%\s?[Hh][Rr]\b|%\s?[Rr][Hh]\b", "por ciento de humedad", False),
     (r"%", "por ciento", False),
-    (r"ppm\b", "partes por millón", False),
-    (r"ppb\b", "partes por billón", False),
+    (r"(?i:ppm)\b", "partes por millón", False),
+    (r"(?i:ppb)\b", "partes por billón", False),
     (r"(?:µg|ug|μg)/m(?:³|3)\b", "microgramos por metro cúbico", True),
     (r"mg/m(?:³|3)\b", "miligramos por metro cúbico", True),
-    (r"hPa\b", "hectopascales", True),
-    (r"km/h\b", "kilómetros por hora", True),
-    (r"kWh\b", "kilovatios hora", True),
-    (r"dBm?\b", "decibeles", True),
-    (r"ms\b", "milisegundos", True),
-    (r"min\b", "minutos", True),
-    (r"(?:h|hrs?)\b(?!\w)", "horas", True),
-    (r"s\b(?![\w'])", "segundos", True),
-    (r"V\b", "voltios", True),
-    (r"mAh\b", "miliamperios hora", True),
-    (r"MB\b", "megabytes", True),
-    (r"GB\b", "gigabytes", True),
+    (r"(?i:hpa)\b", "hectopascales", True),
+    (r"(?i:km/h)\b", "kilómetros por hora", True),
+    (r"(?i:kwh)\b", "kilovatios hora", True),
+    (r"(?i:kw)\b", "kilovatios", True),
+    (r"(?i:dbm?)\b", "decibeles", True),
+    (r"(?i:ms)\b", "milisegundos", True),
+    (r"(?i:min)\b", "minutos", True),
+    (r"(?i:(?:h|hrs?))\b(?!\w)", "horas", True),
+    (r"(?i:s)\b(?![\w'])", "segundos", True),
+    (r"(?i:v)\b", "voltios", True),
+    (r"(?i:mah)\b", "miliamperios hora", True),
+    (r"(?i:mb)\b", "megabytes", True),
+    (r"(?i:gb)\b", "gigabytes", True),
 ]
 
 # Siglas y términos que el motor lee mal tal cual. Se aplican antes de leer las cifras.
 _TERMINOS = [
+    # «N° 5» y «No. 7» se leen «número cinco» y «número siete».
+    (r"\bNo\.\s*(?=\d)", "número "),
+    (r"\bN\.?\s?[º°]\s*(?=\d)", "número "),
+    (r"\bN\.?\s?[º°](?=\s|$)", "número"),
+    (r"\bp\.\s?ej\.\s*", "por ejemplo "),
+    (r"\betc\.\s*", "etcétera. "),
+    (r"\bDr\.\s*", "doctor "),
+    (r"\bDra\.\s*", "doctora "),
+    (r"\bSr\.\s*", "señor "),
+    (r"\bSra\.\s*", "señora "),
+    (r"\bIng\.\s*", "ingeniero "),
+    (r"\bLic\.\s*", "licenciado "),
+    # Fracciones de uso común; las fechas con año se resuelven después y no se tocan.
+    (r"\b1/2\b(?!\s*/\s*\d)", "un medio"),
+    (r"\b1/3\b(?!\s*/\s*\d)", "un tercio"),
+    (r"\b2/3\b(?!\s*/\s*\d)", "dos tercios"),
+    (r"\b1/4\b(?!\s*/\s*\d)", "un cuarto"),
+    (r"\b3/4\b(?!\s*/\s*\d)", "tres cuartos"),
+    (r"\b1/5\b(?!\s*/\s*\d)", "un quinto"),
+    (r"\b4/5\b(?!\s*/\s*\d)", "cuatro quintos"),
+    (r"\b1/8\b(?!\s*/\s*\d)", "un octavo"),
+    (r"\b3/8\b(?!\s*/\s*\d)", "tres octavos"),
+    (r"\b1/10\b(?!\s*/\s*\d)", "un décimo"),
+    (r"\b3/10\b(?!\s*/\s*\d)", "tres décimos"),
     (r"\bCO(?:2|₂)\b", "ce o dos"),
     (r"\bNO(?:2|₂)\b", "ene o dos"),
     (r"\bO(?:3|₃)\b", "ozono"),
-    (r"\bPM\s?2[.,]5\b", "pe eme dos punto cinco"),
+    (r"\bPM\s?[2₂][.,][5₅]\b", "pe eme dos punto cinco"),
     (r"\bPM\s?10\b", "pe eme diez"),
     (r"\bCOVs?\b|\bTVOC\b", "compuestos orgánicos volátiles"),
     (r"\bESP32\b", "e ese pe treinta y dos"),
     (r"\bIoT\b", "internet de las cosas"),
+    (r"\bIP\b", "i pe"),
     (r"\bMQTT\b", "eme cu te te"),
     (r"\bWi-?Fi\b", "wifi"),
     (r"\bAPK\b", "a pe ka"),
@@ -183,6 +210,10 @@ _TERMINOS = [
     (r"\bmáx\.(?=\s)|\bmax\.(?=\s)", "máximo"),
     (r"\bmín\.(?=\s)", "mínimo"),
     (r"\bprom\.(?=\s)", "promedio"),
+    (r"(?i)\ba\.\s?m\.", "de la mañana"),
+    (r"(?i)\bp\.\s?m\.", "de la tarde"),
+    (r"\bAM\b", "de la mañana"),
+    (r"\bPM\b", "de la tarde"),
 ]
 
 
@@ -201,28 +232,97 @@ def _fecha(m):
     return dicho
 
 
+def _ip(m):
+    """«192.168.1.10» → «dirección i pe ciento noventa y dos punto …». Si el texto ya dice «IP»
+    o «dirección» antes, no se repite («IP 192…» → «i pe ciento noventa…»)."""
+    partes = m.group("ip").split(".")
+    if any(int(p) > 255 for p in partes):
+        return m.group(0)
+    dicho = " punto ".join(numero_a_palabras(int(p)) for p in partes)
+    previo = m.group("previo") or ""
+    if re.search(r"IP", previo):
+        return f"{re.sub(r'IP', 'i pe', previo)}{dicho}"
+    if previo:  # «dirección 192…»
+        return f"{previo}i pe {dicho}"
+    return f"dirección i pe {dicho}"
+
+
 def _hora(m):
     h, mi = int(m.group(1)), int(m.group(2))
+    if h == 24 and mi == 0:
+        return "veinticuatro horas"
     if h > 23 or mi > 59:
         return m.group(0)
+    if h == 0:
+        # Medianoche (decisión E29-4): «00:30» → «doce treinta de la noche»; «00:00» → «doce
+        # de la noche». «Cero treinta» no es como se dice en español.
+        return f"{_dicho_hora(12, mi, en_punto='doce')} de la noche"
+    return _dicho_hora(h, mi)
+
+
+def _dicho_hora(h, mi, en_punto=None):
     if mi == 0:
-        return f"{numero_a_palabras(h)} horas" if h != 1 else "una en punto"
+        return en_punto or (f"{numero_a_palabras(h)} horas" if h != 1 else "una en punto")
     minutos = numero_a_palabras(mi) if mi >= 10 else f"cero {numero_a_palabras(mi)}"
     return f"{'una' if h == 1 else numero_a_palabras(h)} {minutos}"
 
 
+# «8:05 p. m.», «8:05 pm», «11:30 a.m.»: la hora con su marca de mañana o tarde.
+_HORA_CON_PERIODO = r"\b(\d{1,2}):(\d{2})\s?(?:([ap])\.\s?m\.?|([ap])m\b\.?)"
+
+
+def _hora_con_periodo(m):
+    """Con «p. m.»: «de la tarde» hasta las 19 h y «de la noche» desde las 20 h (8:05 p. m. es
+    20:05). Con «a. m.»: «de la mañana», salvo las 12 (medianoche: «de la noche»)."""
+    h, mi = int(m.group(1)), int(m.group(2))
+    marca = (m.group(3) or m.group(4)).lower()
+    if not 1 <= h <= 23 or mi > 59 or (h > 12 and marca == "a"):
+        return m.group(0)
+    if marca == "a":
+        periodo = "de la noche" if h == 12 else "de la mañana"
+    else:
+        periodo = "de la noche" if (h + 12 if h < 12 else h) >= 20 else "de la tarde"
+    return f"{_dicho_hora(h, mi)} {periodo}"
+
+
+def _sigla_con_cifra(m):
+    # «DHT22» → «de hache te veintidós»: la voz lee «DHTveintidós» si no se separan.
+    return f"{deletrear(m.group(1))} {numero_a_palabras(int(m.group(2)))}"
+
+
 def _codigo(m):
-    # «NC-0501» → «ene ce cero cinco cero uno»; «A-01» → «A cero uno».
+    # «NC-0501» → «ene ce cero cinco cero uno»; «Sensor-01» → «Sensor cero uno».
     letras, cifras = m.group(1), m.group(2)
-    dicho_letras = letras if len(letras) == 1 else deletrear(letras)
+    # Una sola letra se deja tal cual (la voz ya la lee «a», «te»); las siglas cortas se
+    # deletrean y una palabra (Sensor, COVID) se lee tal cual.
+    if len(letras) == 1 or len(letras) > 4:
+        dicho_letras = letras
+    else:
+        dicho_letras = deletrear(letras)
     return f"{dicho_letras} {_digitos(cifras)}"
 
 
 _SINGULAR = {
     "grados": "un grado",
+    "grados Fahrenheit": "un grado Fahrenheit",
+    "por ciento de humedad": "uno por ciento de humedad",
+    "partes por millón": "una parte por millón",
+    "partes por billón": "una parte por billón",
+    "microgramos por metro cúbico": "un microgramo por metro cúbico",
+    "miligramos por metro cúbico": "un miligramo por metro cúbico",
+    "hectopascales": "un hectopascal",
+    "kilómetros por hora": "un kilómetro por hora",
+    "kilovatios hora": "un kilovatio hora",
+    "kilovatios": "un kilovatio",
+    "decibeles": "un decibel",
+    "milisegundos": "un milisegundo",
     "minutos": "un minuto",
     "segundos": "un segundo",
     "horas": "una hora",
+    "voltios": "un voltio",
+    "miliamperios hora": "un miliamperio hora",
+    "megabytes": "un megabyte",
+    "gigabytes": "un gigabyte",
 }
 
 _ORDINALES = ("primer segundo tercer cuarto quinto sexto séptimo octavo noveno décimo").split()
@@ -244,11 +344,20 @@ def _con_unidad(m):
     cifra, unidad = m.group(1), m.group(2)
     for patron, palabras, sustantivo in _UNIDADES_MEDIDA:
         if re.fullmatch(patron, unidad):
-            if cifra == "1" and palabras in _SINGULAR:
-                return _SINGULAR[palabras]
+            # «1 °C» y «-1 °C» van en singular («un grado», «menos un grado»); el resto, plural.
+            try:
+                valor = float(cifra.replace(",", ""))
+            except ValueError:
+                valor = None
+            if valor is not None and abs(valor) == 1 and palabras in _SINGULAR:
+                singular = _SINGULAR[palabras]
+                return f"menos {singular}" if valor < 0 else singular
             dicho = _cifra(cifra)
-            if palabras.startswith("partes") and "punto" not in dicho:
-                dicho = _femenino(dicho)
+            if palabras.startswith("partes"):
+                # El entero concuerda con «partes» aunque haya decimales: «doscientas una
+                # punto cinco partes por millón».
+                cabeza, separador, cola = dicho.partition(" punto ")
+                dicho = _femenino(cabeza) + (separador + cola if separador else "")
             elif sustantivo and "punto" not in dicho:
                 dicho = _apocopar(dicho)
             return f"{dicho} {palabras}"
@@ -262,8 +371,21 @@ def normalizar(texto):
     """Texto listo para el motor de voz: sin símbolos que no se leen bien."""
     t = texto.replace("\u00a0", " ").replace("\u202f", " ")  # espacios duros
     t = re.sub(r"\s*[›»→]\s*", ", ", t)  # rutas de menú (Histórico › Comparar)
+    # Coma decimal (21,5 °C) cuando no es separador de miles (1,250).
+    t = re.sub(r"(?<=\d),(?=\d{1,2}(?!\d))", ".", t)
+    # Direcciones IP antes de las versiones («192.168.1.10» no es «versión 192…»).
+    t = re.sub(
+        r"(?P<previo>\b(?:direcci[óo]n\s+)?(?:IP\s*:?\s*)?)"
+        r"\b(?P<ip>(?:\d{1,3}\.){3}\d{1,3})\b",
+        _ip,
+        t,
+    )
+    # «8:05 p. m.» antes de los términos: «de la tarde» o «de la noche» según la hora.
+    t = re.sub(_HORA_CON_PERIODO, _hora_con_periodo, t, flags=re.IGNORECASE)
     for patron, palabras in _TERMINOS:
         t = re.sub(patron, palabras, t)
+    # Siglas con cifra (DHT22, CCS811, MQ135): las letras se deletrean y el número se dice entero.
+    t = re.sub(r"\b([A-Z]{2,4})(\d{1,4})\b", _sigla_con_cifra, t)
     # Fechas: 2026-11-19 y 19/11/2026 (o 19/11).
     t = re.sub(
         r"\b(?:(?P<anio1>\d{4})-(?P<mes1>\d{1,2})-(?P<dia1>\d{1,2})"
@@ -271,9 +393,12 @@ def normalizar(texto):
         _fecha,
         t,
     )
+    # Rangos de hora «14:00-15:30» antes de leer cada hora.
+    t = re.sub(r"\b(\d{1,2}):(\d{2})\s?[-–—]\s?(\d{1,2}):(\d{2})\b", r"\1:\2 a \3:\4", t)
     t = re.sub(r"\b(\d{1,2}):(\d{2})\b(?:\s?(?:h|hrs|horas)\b)?", _hora, t)
-    # Códigos de equipos: letras, guion y cifras (NC-0501, A-01).
-    t = re.sub(r"\b([A-ZÑ]{1,4})-(\d{1,6})\b", _codigo, t)
+    # Códigos de equipos: letras, guion o guion bajo y cifras (NC-0501, A-01, Sensor-01).
+    # La letra de una unidad (°C-25) no es un código.
+    t = re.sub(r"(?<![°%])\b([A-Za-zÑñ]{1,8})[-_](\d{1,6})\b", _codigo, t)
     # Versiones (v1.2.3) y ordinales (1er, 3ro, 2do, 1ª).
     t = re.sub(
         r"\bv?(\d+(?:\.\d+){2,})\b",
@@ -283,6 +408,12 @@ def normalizar(texto):
         t,
     )
     t = re.sub(r"\b(\d{1,2})(er|ero|ro|do|to|vo|no|mo|º|ª)(?!\w)", _ordinal, t)
+    # «20 °C-25 °C»: la unidad se dice una vez, al final («veinte a veinticinco grados»).
+    t = re.sub(
+        rf"({_NUMERO})\s?({_PATRON_UNIDAD})\s?[-–—]\s?({_NUMERO})\s?({_PATRON_UNIDAD})",
+        r"\1-\3 \4",
+        t,
+    )
     # Rangos «20-25 °C» o «20–25»: «20 a 25».
     t = re.sub(rf"(?<![\w.,])({_NUMERO})\s?[-–—]\s?({_NUMERO})(?![\w])", r"\1 a \2", t)
     t = re.sub(rf"(?<![\w.,])({_NUMERO})\s?({_PATRON_UNIDAD})", _con_unidad, t)

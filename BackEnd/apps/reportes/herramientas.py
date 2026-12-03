@@ -407,9 +407,23 @@ def pide_pendientes(pregunta):
     return bool(PENDIENTES.search(agente._normalizar(pregunta)))
 
 
-def pendientes(usuario, limite=3):
+# «Resume mis alertas pendientes» (y «resumen de las alertas pendientes»): la pregunta de la
+# burbuja. Va con todo el alcance de la persona, no con el equipo seleccionado, y gana al resumen
+# de reporte.
+RESUMEN_PENDIENTES = re.compile(
+    r"^\W*(?:dame |hazme |muestrame |quiero )?(?:un )?resum\w*(?: de| sobre)?"
+    r"(?: (?:todas )?(?:mis|las))? alertas pendientes\W*$"
+)
+
+
+def pide_resumen_pendientes(pregunta):
+    return bool(RESUMEN_PENDIENTES.search(agente._normalizar(pregunta)))
+
+
+def pendientes(usuario, limite=3, resumen=False):
     """Alertas pendientes por nivel y dispositivos sin conexión o calentando, en el alcance del
-    usuario (organización, su área o su dispositivo)."""
+    usuario (organización, su área o su dispositivo). Con ``resumen`` abre con «Tienes N alertas
+    pendientes (X críticas)», el mismo N que ``GET /alertas/?estado=PENDIENTE``."""
     visibles = dispositivos_visibles(usuario)
     alertas = (
         Alerta.objects.filter(estado=Alerta.Estado.PENDIENTE, umbral__dispositivo__in=visibles)
@@ -440,12 +454,19 @@ def pendientes(usuario, limite=3):
             for a in listadas
         ]
         mas = f" y {total - limite} más" if total > limite else ""
-        partes.append(
-            f"Hay {agente._n(total, 'alerta pendiente', 'alertas pendientes')}: "
-            f"{' y '.join(niveles)}. Las más recientes: {'; '.join(detalle)}{mas}."
-        )
+        if resumen:
+            criticas = agente._n(peligro, "crítica", "críticas") if peligro else "ninguna crítica"
+            apertura = (
+                f"Tienes {agente._n(total, 'alerta pendiente', 'alertas pendientes')} ({criticas})"
+            )
+        else:
+            apertura = (
+                f"Hay {agente._n(total, 'alerta pendiente', 'alertas pendientes')}: "
+                f"{' y '.join(niveles)}"
+            )
+        partes.append(f"{apertura}. Las más recientes: {'; '.join(detalle)}{mas}.")
     else:
-        partes.append("No hay alertas pendientes.")
+        partes.append("No tienes alertas pendientes." if resumen else "No hay alertas pendientes.")
     if sin_conexion:
         nombres = ", ".join(
             f"{d.nombre} (desde {timezone.localtime(d.ultima_conexion):%d/%m %H:%M})"

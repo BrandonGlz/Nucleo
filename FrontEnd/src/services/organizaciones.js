@@ -1,4 +1,16 @@
-import { AREA, AREAS, ORGANIZACION, ORGANIZACION_LOGO, ORGANIZACION_PRIMER_ADMINISTRADOR, ORGANIZACIONES } from '../api'
+import {
+  AREA,
+  AREA_ALCANCE_TIPO,
+  AREAS,
+  ORGANIZACION,
+  ORGANIZACION_LOGO,
+  ORGANIZACION_PRIMER_ADMINISTRADOR,
+  ORGANIZACIONES,
+  TIPO_AREA,
+  TIPO_AREA_ALCANCE,
+  TIPO_AREA_DUPLICAR,
+  TIPOS_AREA,
+} from '../api'
 import { apiRequest } from './api/client'
 import { pedir } from './config'
 import * as mock from './mock/handlers'
@@ -55,4 +67,36 @@ export async function actualizarArea(num, cambios) {
 export async function eliminarArea(num) {
   if (USAR_MOCKS) return mock.eliminarArea(num)
   return pedir(AREA(num), { metodo: 'DELETE' })
+}
+// Cuántos núcleos y umbrales cambiarían si el área toma ese tipo (solo lectura).
+export async function alcanceAreaTipo(num, tipo) {
+  if (USAR_MOCKS) return mock.alcanceAreaTipo(num, tipo)
+  return pedir(AREA_ALCANCE_TIPO(num), { params: { tipo } })
+}
+// Tipos de área: el catálogo global de Núcleo y los propios de la organización.
+export async function tiposArea(params) {
+  if (USAR_MOCKS) return mock.tiposArea(params)
+  return pedir(TIPOS_AREA, { params })
+}
+export async function crearTipoArea(datos) {
+  if (USAR_MOCKS) return mock.crearTipoArea(datos)
+  return pedir(TIPOS_AREA, { metodo: 'POST', cuerpo: datos })
+}
+export async function actualizarTipoArea(num, cambios) {
+  if (USAR_MOCKS) return mock.actualizarTipoArea(num, cambios)
+  return pedir(TIPO_AREA(num), { metodo: 'PATCH', cuerpo: cambios })
+}
+export async function archivarTipoArea(num) {
+  if (USAR_MOCKS) return mock.archivarTipoArea(num)
+  return pedir(TIPO_AREA(num), { metodo: 'DELETE' })
+}
+export async function duplicarTipoArea(num, datos = {}) {
+  if (USAR_MOCKS) return mock.duplicarTipoArea(num, datos)
+  return pedir(TIPO_AREA_DUPLICAR(num), { metodo: 'POST', cuerpo: datos })
+}
+// Con `rangos` avisa con el borrador (POST); sin ellos, con los rangos guardados (GET).
+export async function alcanceTipoArea(num, rangos) {
+  if (USAR_MOCKS) return mock.alcanceTipoArea(num, rangos)
+  if (rangos) return pedir(TIPO_AREA_ALCANCE(num), { metodo: 'POST', cuerpo: { rangos } })
+  return pedir(TIPO_AREA_ALCANCE(num))
 }

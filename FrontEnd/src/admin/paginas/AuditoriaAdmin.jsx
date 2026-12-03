@@ -31,6 +31,8 @@ const RECURSO = {
   dispositivo: 'Dispositivo',
   sensor: 'Sensor',
   umbral: 'Umbral',
+  tipoarea: 'Tipo de área',
+  rangotipoarea: 'Rango de tipo de área',
   alerta: 'Alerta',
   programacionreporte: 'Reporte programado',
   tokenapi: 'Token de API',
@@ -38,6 +40,8 @@ const RECURSO = {
   lecturas: 'Lecturas',
   alertas: 'Alertas',
 }
+const sobreTexto = (r) => `${RECURSO[r.recurso] ?? r.recurso}${r.recurso_num ? ` #${r.recurso_num}` : ''}`
+
 const DIAS = [
   { value: '1', label: 'Últimas 24 horas' },
   { value: '7', label: 'Últimos 7 días' },
@@ -79,6 +83,7 @@ export default function AuditoriaAdmin() {
         desde: new Date(Date.now() - Number(dias) * 24 * 3600 * 1000).toISOString(),
       }),
     [organizacion, accion, dias],
+    { clave: 'admin-auditoria' },
   )
   const registros = pagina(datos ?? [])
   const texto = busqueda.trim().toLowerCase()
@@ -88,6 +93,16 @@ export default function AuditoriaAdmin() {
       )
     : registros
   const cuenta = (a) => registros.filter((r) => r.accion === a).length
+
+  const barraFiltros = (
+    <div className="ui-admin-filtros ui-barra-tabla" style={{ display: 'flex', alignItems: 'flex-end', gap: 12, flexWrap: 'wrap' }}>
+      <FiltroOrganizacion organizaciones={organizaciones} value={organizacion} onChange={setOrganizacion} />
+      <Select size="sm" ariaLabel="Acción" value={accion} options={ACCIONES} onChange={(e) => setAccion(e.target.value)} />
+      <Select size="sm" ariaLabel="Periodo" value={dias} options={DIAS} onChange={(e) => setDias(e.target.value)} />
+      <div style={{ flex: 1 }} />
+      <Buscador size="sm" valor={busqueda} cambiar={setBusqueda} placeholder="Buscar por persona, correo o IP…" />
+    </div>
+  )
 
   return (
     <Pantalla
@@ -108,17 +123,11 @@ export default function AuditoriaAdmin() {
         ],
       }}
     >
-      <div className="ui-filtros" style={{ display: 'flex', alignItems: 'flex-end', gap: 12, flexWrap: 'wrap' }}>
-        <FiltroOrganizacion organizaciones={organizaciones} value={organizacion} onChange={setOrganizacion} />
-        <Select label="Acción" value={accion} options={ACCIONES} onChange={(e) => setAccion(e.target.value)} />
-        <Select label="Periodo" value={dias} options={DIAS} onChange={(e) => setDias(e.target.value)} />
-        <div style={{ flex: 1 }} />
-        <Buscador valor={busqueda} cambiar={setBusqueda} placeholder="Buscar por persona, correo o IP…" />
-      </div>
       {estado === 'error' && <ErrorCarga error={error} reintentar={reintentar} />}
       {estado === 'cargando' && <Skeleton variant="card" />}
       {estado === 'listo' && (
         <Card className="nc-grow">
+          {barraFiltros}
           <div className="nc-table-wrap nc-scroll">
             <table className="nc-table ui-tabla-tarjetas ui-admin-tabla ui-admin-tabla--auditoria">
               <thead>
@@ -155,15 +164,17 @@ export default function AuditoriaAdmin() {
                         </div>
                       </div>
                     </td>
-                    <td className="ui-admin-col--org">{organizaciones.find((o) => o.num === r.organizacion)?.nombre ?? '—'}</td>
+                    <td className="ui-admin-col--org" title={organizaciones.find((o) => o.num === r.organizacion)?.nombre}>
+                      {organizaciones.find((o) => o.num === r.organizacion)?.nombre ?? '—'}
+                    </td>
                     <td className="ui-admin-col--evento" title={r.accion_nombre}>
                       <Badge tone={TONO[r.accion] ?? 'neutral'}>{r.accion_nombre}</Badge>
                     </td>
-                    <td className="ui-admin-col--sobre">{r.recurso ? `${RECURSO[r.recurso] ?? r.recurso}${r.recurso_num ? ` #${r.recurso_num}` : ''}` : '—'}</td>
+                    <td className="ui-admin-col--sobre" title={r.recurso ? sobreTexto(r) : undefined}>{r.recurso ? sobreTexto(r) : '—'}</td>
                     <td className="ui-admin-detalle ui-admin-col--detalle">
                       {/* En la columna angosta «Sobre» se muestra aquí, sobre el detalle. */}
                       <span className="ui-admin-tabla__sobre">
-                        Sobre: {r.recurso ? `${RECURSO[r.recurso] ?? r.recurso}${r.recurso_num ? ` #${r.recurso_num}` : ''}` : '—'}
+                        Sobre: {r.recurso ? sobreTexto(r) : '—'}
                       </span>
                       {r.descripcion && <div style={{ fontSize: 13 }}>{r.descripcion}</div>}
                       <Cambios cambios={r.cambios} />

@@ -20,6 +20,7 @@ import * as dispositivosApi from '../../services/dispositivos'
 import * as lecturasApi from '../../services/lecturas'
 import { enLinea, ESTADO_DISPOSITIVO, escala, nivelLectura, posicion, UNIDAD, VARIABLE } from '../../utils/convertir'
 import { cuando, diaRelativo, esAyer, esHoy, fechaCorta, haceCuanto, hoyTexto, num } from '../../utils/formato'
+import { CLAVES_DATOS } from '../../utils/claveDatos.mjs'
 import { colors, marca } from '../../theme'
 
 const TONO_ZONA = { normal: marca.verde, warning: colors.dark.warning, critical: colors.dark.danger }
@@ -49,9 +50,27 @@ function Equipo({ punto, icono, children }) {
   )
   if (!varios) return contenido(null)
   return (
-    <SelectorDispositivo dispositivos={op.dispositivos} valor={op.dispositivo?.num} onElegir={elegir}>
+    <SelectorDispositivo dispositivos={op.dispositivos} areas={op?.areas ?? []} valor={op.dispositivo?.num} onElegir={elegir}>
       {contenido}
     </SelectorDispositivo>
+  )
+}
+
+// Área del equipo con su tipo y descripción. La descripción va completa (sin numberOfLines): el
+// panel crece y se desplaza, pero nada se recorta.
+function AreaEquipo({ area }) {
+  if (!area) return null
+  return (
+    <View style={{ gap: 1 }}>
+      <T size={12} color="rgba(243,245,242,0.7)">
+        {`${area.nombre}${area.tipo_area_nombre ? ` · ${area.tipo_area_nombre}` : ''}`}
+      </T>
+      {area.descripcion ? (
+        <T size={11} lh={15} color="rgba(243,245,242,0.55)">
+          {area.descripcion}
+        </T>
+      ) : null}
+    </View>
   )
 }
 
@@ -116,6 +135,7 @@ function ZonaPanel({ usuario, op, estado, sinConexion, onAvisos, puedeRenombrar,
               <IconButton icon="square-pen" label="Renombrar dispositivo" inverse onPress={alRenombrar} />
             )}
           </View>
+          <AreaEquipo area={op.area} />
           <T peso={800} size={88} lh={90} num style={[s.gigante, { color: 'rgba(243,245,242,0.42)' }]}>
             {num(l?.valor)}
             <T peso={800} size={32} color="rgba(243,245,242,0.42)">{` ${UNIDAD.TEMP}`}</T>
@@ -144,6 +164,7 @@ function ZonaPanel({ usuario, op, estado, sinConexion, onAvisos, puedeRenombrar,
             <IconButton icon="square-pen" label="Renombrar dispositivo" inverse onPress={alRenombrar} />
           )}
         </View>
+        <AreaEquipo area={op.area} />
         <T peso={800} size={88} lh={90} num style={s.gigante}>
           {temp}
           <T peso={800} size={32} color={color} style={{ letterSpacing: -0.6 }}>{` ${UNIDAD.TEMP}`}</T>
@@ -233,10 +254,12 @@ function Mosaico({ variable, lectura, serie, tipo, sinConexion, desde, cargando,
 // las 24 h que terminan en la última lectura guardada (ultima), como en la web.
 function BarrasTemp({ serie, ultima, dispositivo, cargando = false, onPress }) {
   const { c } = useTema()
+  const { width } = useWindowDimensions()
   const [rango, setRango] = useState('24h')
   const semana = useDatos(
     () => (rango === '7d' ? lecturasApi.serie(dispositivo, 'TEMP', { intervalo: 'dia', desde: new Date(Date.now() - 7 * 864e5).toISOString() }) : Promise.resolve(null)),
     [rango, dispositivo],
+    { clave: CLAVES_DATOS.panelSemana },
   )
   // La serie de 24 h la trae el Panel; la de 7 días se pide al cambiar de pestaña.
   const cargandoVista = rango === '24h' ? cargando : !semana.datos && semana.estado !== 'error'
@@ -257,10 +280,10 @@ function BarrasTemp({ serie, ultima, dispositivo, cargando = false, onPress }) {
     <View style={[s.tarjeta, { backgroundColor: c.surface, gap: 10 }]}>
       <View style={s.entre}>
         <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={`${titulo}: ver detalle`} style={[s.fila6, s.toqueTitulo, { flexShrink: 1 }]}>
-          <T peso={700} size={15} numberOfLines={1} style={{ flexShrink: 1 }}>
-            {titulo}
+          <T peso={700} size={width < 360 ? 13 : 15} numberOfLines={1} style={{ flexShrink: 1 }}>
+            {width < 360 ? 'Temperatura' : titulo}
           </T>
-          <Icon name="chevron-right" size={16} color={c.textSecondary} />
+          {width >= 360 && <Icon name="chevron-right" size={16} color={c.textSecondary} />}
         </Pressable>
         <Tabs
           items={[
@@ -449,6 +472,7 @@ export function PanelScreen({ navigation }) {
   const series = useDatos(
     () => (d ? Promise.all(['TEMP', 'HUM', 'AIRE'].map((v) => lecturasApi.serieConDatos(d.num, v, { ultima: lecturaDe(op, v)?.fecha_hora }))) : new Promise(() => {})),
     [d?.num, d?.ultima_conexion],
+    { clave: CLAVES_DATOS.panelSerie },
   )
   const sinConexion = (USAR_MOCKS && ESTADO_FORZADO === 'sinConexion') || (d && !enLinea(d))
   // La hoja no espera a las series: cada gráfica muestra su esqueleto y se llena cuando llega.

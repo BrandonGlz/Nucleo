@@ -30,6 +30,7 @@ export default function SesionesAdmin() {
   const { estado, datos, error, reintentar, actualizar } = useDatos(
     () => adminApi.sesiones({ organizacion, cliente, q }),
     [organizacion, cliente, q],
+    { clave: 'admin-sesiones' },
   )
   const [cerrando, setCerrando] = useState(null)
   const [aviso, avisar] = useAviso()
@@ -48,19 +49,23 @@ export default function SesionesAdmin() {
       }
     : { principal: { etiqueta: 'Sesiones abiertas', valor: '—', tonoValor: 'apagado' } }
 
+  const barraFiltros = (
+    <div className="ui-admin-filtros ui-barra-tabla">
+      <FiltroOrganizacion organizaciones={organizaciones} value={organizacion} onChange={setOrganizacion} />
+      <Select size="sm" ariaLabel="Desde" value={cliente} options={CLIENTES} onChange={(e) => setCliente(e.target.value)} />
+      <div style={{ flex: 1 }} />
+      {aviso}
+      <Buscador size="sm" valor={busqueda} cambiar={setBusqueda} placeholder="Buscar por persona, correo o IP…" />
+    </div>
+  )
+
   return (
     <Pantalla eyebrow="Navegadores y celulares con la sesión iniciada" titulo="Sesiones abiertas" cifras={cifras}>
-      <div className="ui-filtros ui-admin-filtros">
-        <FiltroOrganizacion organizaciones={organizaciones} value={organizacion} onChange={setOrganizacion} />
-        <Select label="Desde" value={cliente} options={CLIENTES} onChange={(e) => setCliente(e.target.value)} />
-        <div style={{ flex: 1 }} />
-        {aviso}
-        <Buscador valor={busqueda} cambiar={setBusqueda} placeholder="Buscar por persona, correo o IP…" />
-      </div>
       {estado === 'error' && <ErrorCarga error={error} reintentar={reintentar} />}
       {estado === 'cargando' && <Skeleton variant="card" />}
       {estado === 'listo' && !sesiones.length && (
         <Card className="nc-grow">
+          {barraFiltros}
           <div className="ui-centro">
             <EmptyState
               icon="monitor-smartphone"
@@ -72,6 +77,7 @@ export default function SesionesAdmin() {
       )}
       {estado === 'listo' && sesiones.length > 0 && (
         <Card className="nc-grow">
+          {barraFiltros}
           <div className="nc-table-wrap nc-scroll">
             <table className="nc-table ui-tabla-tarjetas ui-admin-tabla ui-admin-tabla--sesiones">
               <thead>
@@ -107,14 +113,14 @@ export default function SesionesAdmin() {
                     </td>
                     <td className="ui-admin-col--org">
                       <div className="ui-titulo-fila">
-                        <strong className="ui-admin-celda">{s.usuario.organizacion?.nombre ?? 'Plataforma'}</strong>
-                        <span>{ROL[s.usuario.rol] ?? s.usuario.rol}</span>
+                        <strong className="ui-admin-celda" title={s.usuario.organizacion?.nombre ?? 'Plataforma'}>{s.usuario.organizacion?.nombre ?? 'Plataforma'}</strong>
+                        <span title={ROL[s.usuario.rol] ?? s.usuario.rol}>{ROL[s.usuario.rol] ?? s.usuario.rol}</span>
                       </div>
                     </td>
                     <td className="ui-admin-col--equipo">
                       <span className="ui-admin-equipo">
                         <Icon name={CLIENTE[s.cliente]?.icon ?? 'layout-grid'} size={16} />
-                        <span className="ui-admin-equipo__texto">
+                        <span className="ui-admin-equipo__texto" title={s.dispositivo || CLIENTE[s.cliente]?.label || s.cliente}>
                           {s.dispositivo || CLIENTE[s.cliente]?.label || s.cliente}
                         </span>
                         {s.actual && <Badge tone="accent">Esta sesión</Badge>}
