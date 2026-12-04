@@ -3,11 +3,11 @@
 «Descubre Núcleo»: página pública que presenta la plataforma web, la app móvil, el dispositivo y
 Nico AI, con los pasos para integrarse y los planes. Nico la narra: cada sección abre con su
 explicación y un Nico guía flotante cambia de frase según la sección visible. En la portada, Nico es el
-protagonista: aparece de cuerpo completo sobre un escenario en relieve y saluda con su burbuja.
+protagonista: aparece de cuerpo completo (imagen plana) en un escenario verde y saluda con su burbuja.
 
 Diseño: modo oscuro y claro (sigue al sistema; el botón del menú lo cambia y lo recuerda) con los mismos
 tokens de color de la plataforma (`FrontEnd/src/design-system/estilos/colors.css`). Bento grids de 12 columnas,
-tipografía gigante y superficies en soft 3D (relieves suaves, sin brillos ni retículas). Las animaciones de
+tipografía grande y las mismas superficies que la web y la app: tarjetas con borde fino, botones píldora planos con texto `#0B4128` sobre el verde, banda negra de cifras como la del Panel, sin relieves, brillos ni retículas. Las animaciones de
 entrada usan `.anim` + `data-anim` y `.titulo-partido`; todo respeta «reducir movimiento».
 
 Son archivos estáticos, sin build ni dependencias externas:

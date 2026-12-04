@@ -13,7 +13,7 @@
   <link rel="icon" href="favicon.png" type="image/png">
   <link rel="apple-touch-icon" href="apple-touch-icon.png">
   <link rel="preload" href="fuentes/PlusJakartaSans-800.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="estilos.css?v=20261118i">
+  <link rel="stylesheet" href="estilos.css?v=20261203a">
   <script src="tema.js"></script>
 </head>
 <body>
@@ -107,10 +107,8 @@
               <a class="btn btn--contorno" href="#nico">Conoce a Nico</a>
             </div>
           </div>
-          <div class="escenario__nico soft3d" data-inclinar>
-            <span class="escenario__disco" aria-hidden="true"></span>
-            <span class="soft3d__piso" aria-hidden="true"></span>
-            <img class="soft3d__img" src="medios/nico/conoce-saluda.webp?v=20261118d" alt="Nico, la mascota de Núcleo, saluda con la mano" width="674" height="960" fetchpriority="high">
+          <div class="escenario__nico">
+            <img class="nico-img" src="medios/nico/conoce-saluda.webp?v=20261118d" alt="Nico, la mascota de Núcleo, saluda con la mano" width="674" height="960" fetchpriority="high">
             <div class="burbuja--hero" role="status" aria-live="polite">
               <b>Nico</b>
               <span id="saludo">¡Hola! Soy Nico, el guía de Núcleo.</span>
@@ -120,7 +118,7 @@
         <div class="bento bento--hero">
           <article class="celda celda--numero celda--verde anim" data-anim="subir" style="--d:.1s">
             <strong class="numero"><span data-contar="60">60</span> s</strong>
-            <span>entre cada lectura</span>
+            <span>entre lecturas, ajustable por dispositivo</span>
           </article>
           <article class="celda celda--numero anim" data-anim="subir" style="--d:.2s">
             <strong class="numero">24/7</strong>
@@ -147,10 +145,8 @@
 
         <div class="bento bento--nico">
           <article class="celda celda--nico anim" data-anim="escala">
-            <div class="soft3d" data-inclinar>
-              
-              <img class="soft3d__img" src="medios/nico/funciona-senala.webp?v=20261118d" alt="Nico, la mascota verde de Núcleo, señalando con la mano" width="516" height="640" loading="lazy">
-              <span class="soft3d__piso" aria-hidden="true"></span>
+            <div class="nico-fig">
+              <img class="nico-img" src="medios/nico/funciona-senala.webp?v=20261118d" alt="Nico, la mascota verde de Núcleo, señalando con la mano" width="516" height="640" loading="lazy">
             </div>
             <div class="nico-dice">
               <b>Nico</b>
@@ -192,7 +188,7 @@
             <h2 class="titulo-partido">Del sensor a tu pantalla <em>en segundos</em></h2>
           </div>
           <div class="narra anim" data-anim="der">
-            <div class="narra__nico soft3d soft3d--chico"><img class="soft3d__img" src="medios/nico/funciona-aparato.webp" alt="" width="484" height="640" loading="lazy"></div>
+            <div class="narra__nico"><img class="nico-img" src="medios/nico/funciona-aparato.webp" alt="" width="484" height="640" loading="lazy"></div>
             <p><b>Nico</b>El dispositivo mide, la lectura viaja cifrada, tú la ves en vivo y yo te ayudo a entenderla.</p>
           </div>
         </header>
@@ -209,7 +205,7 @@
               <li><span class="nodo nodo--lima"><svg class="ico"><use href="#i-chispa"/></svg></span><b>Nico lo explica</b><small>Nico AI</small></li>
             </ol>
           </article>
-          <article class="celda celda--linea anim" data-anim="subir"><span class="icono"><svg class="ico"><use href="#i-usuarios"/></svg></span><div><h3>Roles por empresa y área</h3><p>Administrador, supervisor, analista y operador ven solo lo suyo.</p></div></article>
+          <article class="celda celda--linea anim" data-anim="subir"><span class="icono"><svg class="ico"><use href="#i-usuarios"/></svg></span><div><h3>Cinco roles, cada quien ve lo suyo</h3><p>Administrador de la plataforma, administrador, supervisor, analista y operador, por empresa y área.</p></div></article>
           <article class="celda celda--linea anim" data-anim="subir" style="--d:.1s"><span class="icono"><svg class="ico"><use href="#i-ojo"/></svg></span><div><h3>En tiempo real</h3><p>Lecturas y alertas por WebSocket, sin recargar la página.</p></div></article>
           <article class="celda celda--linea anim" data-anim="subir" style="--d:.2s"><span class="icono"><svg class="ico"><use href="#i-bajar"/></svg></span><div><h3>Tus datos son tuyos</h3><p>Exporta histórico y alertas a CSV y reportes a PDF.</p></div></article>
         </div>
@@ -225,8 +221,8 @@
             <h2 class="titulo-partido">Todo tu monitoreo en <em>un solo tablero</em></h2>
           </div>
           <div class="narra anim" data-anim="der">
-            <div class="narra__nico soft3d soft3d--chico"><img class="soft3d__img" src="medios/nico/plataforma-salta.webp?v=20261118d" alt="" width="526" height="640" loading="lazy"></div>
-            <p><b>Nico</b>Este es mi tablero. Toca las pestañas: así se ve Núcleo por dentro, con datos de una empresa de prueba.</p>
+            <div class="narra__nico"><img class="nico-img" src="medios/nico/plataforma-salta.webp?v=20261118d" alt="" width="526" height="640" loading="lazy"></div>
+            <p><b>Nico</b>Este es mi tablero. Toca las pestañas: así se ve Núcleo por dentro, con datos de una empresa de prueba. Y se instala como app desde el navegador.</p>
           </div>
         </header>
 
@@ -239,7 +235,7 @@
           <button role="tab" aria-selected="false" data-vista="5" aria-controls="vista">Reportes</button>
         </div>
 
-        <div class="navegador anim" data-anim="inclinar" id="vista" role="tabpanel">
+        <div class="navegador anim" data-anim="subir" id="vista" role="tabpanel">
           <div class="navegador__barra" aria-hidden="true">
             <span class="navegador__puntos"><i></i><i></i><i></i></span>
             <span class="navegador__url"><svg class="ico"><use href="#i-candado"/></svg><span id="vistaUrl">bynucleo.com/panel</span></span>
@@ -247,7 +243,6 @@
           </div>
           <div class="navegador__pantalla">
             <img id="vistaImg" src="medios/capturas/oscuro/web-panel.webp" alt="Panel de Núcleo con temperatura en vivo, tendencia y alertas recientes" width="1600" height="1000" loading="lazy">
-            <span class="escaneo" aria-hidden="true"></span>
           </div>
           <div class="navegador__pie">
             <p id="vistaNota">Temperatura en vivo, tendencia del día, alertas recientes y los dispositivos que requieren atención.</p>
@@ -267,7 +262,7 @@
             <h2 class="titulo-partido">Tus espacios, <em>en el bolsillo</em></h2>
           </div>
           <div class="narra anim" data-anim="der">
-            <div class="narra__nico soft3d soft3d--chico"><img class="soft3d__img" src="medios/nico/app-pulgar.webp?v=20261118d" alt="" width="427" height="640" loading="lazy"></div>
+            <div class="narra__nico"><img class="nico-img" src="medios/nico/app-pulgar.webp?v=20261118d" alt="" width="427" height="640" loading="lazy"></div>
             <p><b>Nico</b>¿Saliste de la oficina? Yo sigo vigilando. Si algo se sale de rango te mando una notificación y desde ahí mismo la atiendes.</p>
           </div>
         </header>
@@ -283,11 +278,11 @@
           <article class="celda celda--descarga anim" data-anim="der" style="--d:.1s">
             <span class="icono icono--lima"><svg class="ico"><use href="#i-cel"/></svg></span>
             <h3>Descárgala para Android</h3>
-            <p>APK directo desde nuestro servidor. Android 7 o superior.</p>
+            <p>APK directo desde nuestro servidor, versión 0.2.24. Android 7 o superior.</p>
             <ul class="lista-iconos">
-              <li><span class="icono"><svg class="ico"><use href="#i-campana"/></svg></span><div><b>Notificaciones push</b><small>Críticas y de advertencia, con la app cerrada.</small></div></li>
+              <li><span class="icono"><svg class="ico"><use href="#i-campana"/></svg></span><div><b>Notificaciones push</b><small>Críticas y de advertencia, con la app cerrada, y aviso cuando hay una versión nueva.</small></div></li>
               <li><span class="icono"><svg class="ico"><use href="#i-umbral"/></svg></span><div><b>Histórico a la mano</b><small>24 h, 7 y 30 días por variable y dispositivo.</small></div></li>
-              <li><span class="icono"><svg class="ico"><use href="#i-chat"/></svg></span><div><b>Nico en el celular</b><small>Pregúntale lo que quieras desde cualquier lugar.</small></div></li>
+              <li><span class="icono"><svg class="ico"><use href="#i-chat"/></svg></span><div><b>Nico con voz y burbuja</b><small>Te lee las respuestas y una burbuja flotante muestra tus alertas pendientes.</small></div></li>
             </ul>
             <a class="btn btn--lima" href="https://app.bynucleo.com">Descargar la app <svg class="ico"><use href="#i-bajar"/></svg></a>
           </article>
@@ -304,7 +299,7 @@
             <h2 class="titulo-partido">Núcleo: el sensor que hace <em>todo el trabajo</em></h2>
           </div>
           <div class="narra anim" data-anim="der">
-            <div class="narra__nico soft3d soft3d--chico"><img class="soft3d__img" src="medios/nico/dispositivo-nucleo.webp" alt="" width="625" height="640" loading="lazy"></div>
+            <div class="narra__nico"><img class="nico-img" src="medios/nico/dispositivo-nucleo.webp" alt="" width="625" height="640" loading="lazy"></div>
             <p><b>Nico</b>Este es mi cuerpo. Toca cualquier parte del dibujo y te cuento para qué sirve.</p>
           </div>
         </header>
@@ -358,7 +353,7 @@
             <h2 class="titulo-partido">Nico AI responde con <em>tus datos reales</em></h2>
           </div>
           <div class="narra anim" data-anim="der">
-            <div class="narra__nico soft3d soft3d--chico"><img class="soft3d__img" src="medios/nico/preguntas-piensa.webp" alt="" width="420" height="640" loading="lazy"></div>
+            <div class="narra__nico"><img class="nico-img" src="medios/nico/preguntas-piensa.webp" alt="" width="420" height="640" loading="lazy"></div>
             <p><b>Nico</b>Yo consulto las cifras en el sistema y te las explico. Nunca invento un número: si no lo sé, te lo digo.</p>
           </div>
         </header>
@@ -373,15 +368,15 @@
           <article class="celda celda--preguntas anim" data-anim="subir" style="--d:.2s">
             <span class="codigo">Pregúntale, por ejemplo</span>
             <ul class="burbujas-preg">
-              <li>¿Qué dispositivo tuvo más alertas este mes?</li>
+              <li>Resume mis alertas pendientes</li>
               <li>¿Cómo estuvo el aire ayer en el laboratorio?</li>
               <li>Genera el reporte de esta semana</li>
             </ul>
           </article>
           <article class="celda celda--rasgos anim" data-anim="subir" style="--d:.3s">
             <ul class="lista-iconos lista-iconos--compacta">
-              <li><span class="icono"><svg class="ico"><use href="#i-chat"/></svg></span><div><b>Lenguaje natural</b><small>Texto, gráficas o tablas.</small></div></li>
-              <li><span class="icono"><svg class="ico"><use href="#i-ojo"/></svg></span><div><b>Solo lectura</b><small>Consulta; no cambia nada.</small></div></li>
+              <li><span class="icono"><svg class="ico"><use href="#i-chat"/></svg></span><div><b>Texto y voz</b><small>Respuestas escritas, gráficas, tablas o en voz alta.</small></div></li>
+              <li><span class="icono"><svg class="ico"><use href="#i-ojo"/></svg></span><div><b>Tú decides</b><small>Atiende alertas y genera reportes desde el chat.</small></div></li>
               <li><span class="icono"><svg class="ico"><use href="#i-escudo"/></svg></span><div><b>Firmado por el equipo</b><small>Cada uso lo autoriza el Núcleo.</small></div></li>
               <li><span class="icono"><svg class="ico"><use href="#i-servidor"/></svg></span><div><b>IA en nuestro servidor</b><small>Tus datos no salen a terceros.</small></div></li>
             </ul>
@@ -413,9 +408,9 @@
               <li><span class="chip chip--ok">Atendida</span><b>Calidad del aire</b><small>Núcleo L-01 · 1,120 ppm · ayer</small></li>
             </ul>
           </article>
-          <article class="celda celda--cuarto anim" data-anim="subir" style="--d:.05s"><span class="icono"><svg class="ico"><use href="#i-umbral"/></svg></span><h3>Umbrales por equipo</h3><p>Rango normal y de advertencia por variable.</p></article>
-          <article class="celda celda--cuarto anim" data-anim="subir" style="--d:.1s"><span class="icono"><svg class="ico"><use href="#i-doc"/></svg></span><h3>Reportes PDF</h3><p>Programados por día, semana o mes, al correo.</p></article>
-          <article class="celda celda--cuarto anim" data-anim="subir" style="--d:.15s"><span class="icono"><svg class="ico"><use href="#i-escudo"/></svg></span><h3>Seguridad</h3><p>Segundo factor, sesiones por equipo y auditoría.</p></article>
+          <article class="celda celda--cuarto anim" data-anim="subir" style="--d:.05s"><span class="icono"><svg class="ico"><use href="#i-umbral"/></svg></span><h3>Rangos por tipo de área</h3><p>Almacén, laboratorio, oficina y más: los equipos heredan sus rangos y puedes ajustar uno.</p></article>
+          <article class="celda celda--cuarto anim" data-anim="subir" style="--d:.1s"><span class="icono"><svg class="ico"><use href="#i-doc"/></svg></span><h3>Reportes y analítica</h3><p>PDF programados al correo y tableros de indicadores por organización.</p></article>
+          <article class="celda celda--cuarto anim" data-anim="subir" style="--d:.15s"><span class="icono"><svg class="ico"><use href="#i-escudo"/></svg></span><h3>Seguridad y consola</h3><p>Segundo factor, sesiones por equipo, auditoría y consola de administración.</p></article>
           <article class="celda celda--cuarto anim" data-anim="subir" style="--d:.2s"><span class="icono"><svg class="ico"><use href="#i-enchufe"/></svg></span><h3>Integraciones</h3><p>API con tokens y webhooks.</p></article>
         </div>
       </div>
@@ -471,7 +466,7 @@
             </div>
           </div>
           <div class="narra anim" data-anim="der">
-            <div class="narra__nico soft3d soft3d--chico"><img class="soft3d__img" src="medios/nico/planes-celebra.webp?v=20261118d" alt="" width="543" height="640" loading="lazy"></div>
+            <div class="narra__nico"><img class="nico-img" src="medios/nico/planes-celebra.webp?v=20261118d" alt="" width="543" height="640" loading="lazy"></div>
             <div class="narra__cuerpo">
               <p><b>Nico</b>Los planes son del servicio y <strong>no incluyen el dispositivo Núcleo</strong>: cambian por cuántos Núcleos puedes dar de alta, cuánto guardas y cuántas preguntas me haces.</p>
               <button class="btn btn--contorno btn--chico" id="precioBtn" aria-expanded="false" aria-controls="precioNucleo">¿Cuánto vale un Núcleo? <svg class="ico"><use href="#i-chip"/></svg></button>
@@ -527,7 +522,7 @@
     <section class="seccion" id="preguntas" data-guia="Estas son las que más me hacen.">
       <div class="contenedor preguntas">
         <div class="preguntas__nico anim" data-anim="izq">
-          <div class="soft3d" data-inclinar><img class="soft3d__img" src="medios/nico/preguntas-piensa.webp" alt="" width="420" height="640" loading="lazy"><span class="soft3d__piso" aria-hidden="true"></span></div>
+          <div class="nico-fig"><img class="nico-img" src="medios/nico/preguntas-piensa.webp" alt="" width="420" height="640" loading="lazy"></div>
           <p class="narra__solo"><b>Nico</b>Estas son las preguntas que más me hacen.</p>
         </div>
         <div>
@@ -537,8 +532,9 @@
             <details class="pregunta anim" data-anim="subir"><summary>¿Qué pasa si se va el internet?</summary><p>El Núcleo sigue midiendo, guarda las lecturas con su hora y las envía al volver la conexión. Mientras tanto, la luz y el zumbador avisan en el lugar con el último umbral que recibió.</p></details>
             <details class="pregunta anim" data-anim="subir"><summary>¿Qué cuenta como una petición a Nico AI?</summary><p>Cada pregunta que me haces en el chat de la web o la app. Si llegas al límite del día o de la hora, sigues viendo todo el panel; solo esperas a que se renueve.</p></details>
             <details class="pregunta anim" data-anim="subir"><summary>¿Qué ocupa el almacenamiento?</summary><p>Las lecturas de tus dispositivos, los reportes PDF y los archivos que adjuntas. Una lectura por minuto por equipo ocupa alrededor de 0.5 GB al año.</p></details>
-            <details class="pregunta anim" data-anim="subir"><summary>¿Necesito instalar algo?</summary><p>La plataforma funciona en el navegador. La app de Android se descarga desde app.bynucleo.com. El Núcleo solo necesita Wi-Fi de 2.4 GHz y corriente por USB-C.</p></details>
+            <details class="pregunta anim" data-anim="subir"><summary>¿Necesito instalar algo?</summary><p>La plataforma funciona en el navegador y se puede instalar como app (PWA). La app de Android se descarga desde app.bynucleo.com y avisa cuando hay una versión nueva. El Núcleo solo necesita Wi-Fi de 2.4 GHz y corriente por USB-C.</p></details>
             <details class="pregunta anim" data-anim="subir"><summary>¿Quién puede ver mis datos?</summary><p>Solo las personas de tu empresa, según su rol y área. La comunicación va cifrada y la IA corre en nuestro propio servidor.</p></details>
+            <details class="pregunta anim" data-anim="subir"><summary>¿Tengo que configurar rangos equipo por equipo?</summary><p>No. Cada área puede tener un tipo (almacén, laboratorio, oficina…) y sus equipos heredan los rangos de advertencia y peligro. Si ajustas uno a mano, se conserva y puedes volver al tipo cuando quieras.</p></details>
             <details class="pregunta anim" data-anim="subir"><summary>¿Puedo cambiar de plan?</summary><p>Sí, cuando quieras. Al subir de plan los nuevos límites aplican al momento; al bajar, desde el siguiente periodo.</p></details>
           </div>
         </div>
@@ -569,7 +565,7 @@
       <a href="#inicio" aria-label="Volver al inicio"><img src="medios/nucleo-logo-verde.svg" alt="Núcleo" width="88" height="39"></a>
       <nav aria-label="Enlaces">
         <a href="https://bynucleo.com">Plataforma web</a>
-        <a href="https://app.bynucleo.com">App Android</a>
+        <a href="https://app.bynucleo.com">App Android 0.2.24</a>
         <a href="#planes">Planes</a>
         <a href="#preguntas">Preguntas</a>
         <a href="#" data-contacto="Contacto">Contacto</a>
@@ -602,6 +598,6 @@
 
   <div class="aviso" id="aviso" role="status" aria-live="polite" hidden></div>
 
-  <script src="landing.js?v=20261118d" defer></script>
+  <script src="landing.js?v=20261203a" defer></script>
 </body>
 </html>

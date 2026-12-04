@@ -7845,6 +7845,14 @@ button.ui-link.ui-marca__quitar { color: var(--text-muted); }
   outline: 2px solid var(--focus-ring);
   outline-offset: 3px;
 }
+/* En pantallas táctiles el contorno de foco se quedaba como un aro verde fijo tras tocarla:
+   solo se dibuja con teclado (los lectores de pantalla del celular marcan el foco por su cuenta). */
+@media (hover: none) {
+  .ui-nico-burbuja:focus,
+  .ui-nico-burbuja:focus-visible {
+    outline: none;
+  }
+}
 .ui-nico-burbuja__contador {
   position: absolute;
   top: -4px;

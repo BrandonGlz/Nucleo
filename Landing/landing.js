@@ -1,5 +1,5 @@
 // Descubre Núcleo. Sin dependencias: navegación, animaciones de entrada y salida con el scroll,
-// títulos por palabra, parallax, Nico en soft 3D (inclinación con el puntero), contadores, pestañas
+// títulos por palabra, parallax, contadores, pestañas
 // de la plataforma, puntos y vistas del dispositivo, Nico guía, planes y contacto.
 
 // Planes: cambia aquí precios y límites; las tarjetas y la tabla se generan con estos datos.
@@ -39,7 +39,6 @@ const COMPARAR = [
 ]
 
 const reducido = window.matchMedia('(prefers-reduced-motion: reduce)').matches
-const punteroFino = window.matchMedia('(pointer: fine)').matches
 
 /* ---------- Tema claro / oscuro ---------- */
 const raiz = document.documentElement
@@ -260,29 +259,6 @@ if (!reducido && capas.length) {
   mover()
 }
 
-// ---------- Soft 3D: Nico se inclina siguiendo el puntero ----------
-if (punteroFino && !reducido) {
-  $$('[data-inclinar]').forEach((caja) => {
-    const img = $('.soft3d__img', caja)
-    caja.addEventListener('pointermove', (e) => {
-      const r = caja.getBoundingClientRect()
-      const x = (e.clientX - r.left) / r.width - 0.5
-      const y = (e.clientY - r.top) / r.height - 0.5
-      img.style.setProperty('--ry', `${(x * 18).toFixed(1)}deg`)
-      img.style.setProperty('--rx', `${(-y * 14).toFixed(1)}deg`)
-    })
-    caja.addEventListener('pointerleave', () => { img.style.setProperty('--ry', '0deg'); img.style.setProperty('--rx', '0deg') })
-  })
-  // Luz que sigue al puntero dentro de las celdas del bento
-  document.addEventListener('pointermove', (e) => {
-    const c = e.target.closest?.('.celda')
-    if (!c) return
-    const r = c.getBoundingClientRect()
-    c.style.setProperty('--mx', `${e.clientX - r.left}px`)
-    c.style.setProperty('--my', `${e.clientY - r.top}px`)
-  }, { passive: true })
-}
-
 // ---------- Saludo de Nico en el hero ----------
 const SALUDOS = [
   '¡Hola! Soy Nico, el guía de Núcleo.',
@@ -317,7 +293,6 @@ const DURACION_VISTA = 6000
 const pestanas = $$('.pestanas [role="tab"]')
 const vistaImg = $('#vistaImg')
 const avance = $('#vistaAvance')
-const escaneo = $('.escaneo')
 let vistaActual = 0
 let autoVistas = null
 let tocada = false
@@ -344,7 +319,6 @@ const mostrarVista = (n) => {
     vistaImg.src = nueva.src
     vistaImg.alt = alt
     vistaImg.classList.remove('cambiando')
-    escaneo.classList.remove('activo'); void escaneo.offsetWidth; escaneo.classList.add('activo')
   }
   nueva.src = `medios/capturas/${carpetaTema()}/${archivo}.webp`
   reiniciarAvance()
