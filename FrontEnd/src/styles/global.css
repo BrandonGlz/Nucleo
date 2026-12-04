@@ -7878,17 +7878,16 @@ button.ui-link.ui-marca__quitar { color: var(--text-muted); }
   opacity: 0;
   pointer-events: none;
 }
-.ui-nico-burbuja.is-pulso .ui-nico-burbuja__pulso {
-  animation: ui-nico-pulso 1.6s var(--ease-standard) 1;
+/* Alerta nueva: un salto corto de la burbuja, sin anillo (el aro verde se leía como un borde fijo). */
+.ui-nico-burbuja__pulso {
+  display: none;
 }
-@keyframes ui-nico-pulso {
-  0% {
-    transform: scale(1);
-    opacity: 0.55;
-  }
-  100% {
-    transform: scale(1.5);
-    opacity: 0;
+.ui-nico-burbuja.is-pulso {
+  animation: ui-nico-salto 0.6s var(--ease-standard) 1;
+}
+@keyframes ui-nico-salto {
+  40% {
+    transform: translateY(-6px) scale(1.06);
   }
 }
 /* Un modal o una hoja abierta tapa la burbuja: no debe quedar encima del diálogo. */
@@ -7902,7 +7901,7 @@ body:has(.ui-modal) .ui-nico-burbuja {
   .ui-nico-burbuja {
     transition: none;
   }
-  .ui-nico-burbuja.is-pulso .ui-nico-burbuja__pulso {
+  .ui-nico-burbuja.is-pulso {
     animation: none;
   }
 }

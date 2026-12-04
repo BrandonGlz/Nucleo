@@ -1048,3 +1048,8 @@ h2, .preguntas h2, .cierre__texto h2 { font-size: clamp(34px, min(4.6vw, 7.6svh)
 .bento--hero .numero { color: #2BC47A; }
 .nico-fig, .escenario__nico { position: relative; }
 .bento--hero .numero span, .bento--hero .celda--verde span.numero, .bento--hero .celda--verde .numero { color: #2BC47A; }
+
+/* Planes: el precio del Núcleo se abre dentro de la tarjeta de Nico, junto a su botón, no bajo el selector. */
+.narra__cuerpo .precio-nucleo { flex-direction: column; align-items: flex-start; gap: 6px; max-width: none; width: 100%; padding: 12px 14px; }
+.narra__cuerpo .precio-nucleo > span { padding: 0; border: 0; }
+.narra__cuerpo .precio-nucleo strong { font-size: 26px; }
