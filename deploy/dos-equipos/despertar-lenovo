@@ -1,26 +1,42 @@
 #!/usr/bin/env python3
-"""Despierta a lenovo si está suspendida (descanso de 06:00 a 12:00) con un «magic packet» por la red de la casa.
-Uso: despertar-lenovo   (espera hasta 90 s a que responda por Tailscale)."""
+"""Despierta a lenovo si está suspendida (descanso de 06:00 a 12:00) con «magic packets».
+Uso: despertar-lenovo   (espera hasta 90 s a que responda por Tailscale).
+
+Desde 2026-12-04 asus no tiene Wi-Fi y solo está unida a lenovo por el cable directo: el paquete va por ahí,
+a la MAC del adaptador USB de lenovo (probado el 2026-11-27: la despierta en segundos). Si el equipo que lo corre
+está además en la red de la casa (192.168.1.x), también lo manda por el Wi-Fi (Wake-on-WLAN) como antes."""
 import socket, subprocess, sys, time
-MAC = "10:91:d1:9a:25:18"          # Wi-Fi de lenovo (wlp0s20f3)
-DESTINOS = ["192.168.1.255", "255.255.255.255", "192.168.1.80"]
-paquete = b"\xff" * 6 + bytes.fromhex(MAC.replace(":", "")) * 16
-# asus ya no tiene Wi-Fi (tarjeta muerta desde 2026-12-04) y sale a internet por el cable a través de lenovo:
-# el paquete tiene que salir de un equipo que esté en la red de la casa (192.168.1.0/24), p. ej. la PC.
-if "192.168.1." not in subprocess.run(["ip", "-4", "addr"], capture_output=True, text=True).stdout:
-    print("Este equipo no está en la red de la casa (192.168.1.x): el paquete no llegaría a lenovo.\n"
-          "Córrelo desde un equipo conectado al Wi-Fi de la casa (copia este script; solo necesita python3),\n"
-          "o despiértala con el botón de encendido."); sys.exit(2)
+
+def paquete(mac):
+    return b"\xff" * 6 + bytes.fromhex(mac.replace(":", "")) * 16
+
+ENVIOS = [
+    # (MAC, destinos)
+    ("c8:17:f5:b9:f4:6a", ["10.77.77.3", "10.77.77.1"]),                        # cable: adaptador USB de lenovo
+    ("10:91:d1:9a:25:18", ["192.168.1.255", "255.255.255.255", "192.168.1.80"]),  # Wi-Fi de lenovo (wlp0s20f3)
+]
+ips = subprocess.run(["ip", "-4", "addr"], capture_output=True, text=True).stdout
+en_cable, en_casa = "10.77.77." in ips, "192.168.1." in ips
+if not (en_cable or en_casa):
+    print("Este equipo no está ni en el cable con lenovo (10.77.77.x) ni en la red de la casa (192.168.1.x):\n"
+          "el paquete no llegaría. Córrelo desde asus o desde un equipo de la casa, o usa el botón de encendido.")
+    sys.exit(2)
+
 s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM); s.setsockopt(socket.SOL_SOCKET, socket.SO_BROADCAST, 1)
 for _ in range(3):
-    for d in DESTINOS:
-        for puerto in (9, 7):
-            try: s.sendto(paquete, (d, puerto))
-            except OSError: pass
+    for mac, destinos in ENVIOS:
+        for d in destinos:
+            if d.startswith("10.77.77.") and not en_cable: continue
+            if not d.startswith("10.77.77.") and not en_casa: continue
+            for puerto in (9, 7):
+                try: s.sendto(paquete(mac), (d, puerto))
+                except OSError: pass
     time.sleep(1)
-print("Paquete enviado; esperando a lenovo…")
+print("Paquete enviado por " + " y ".join(n for n, si in (("el cable", en_cable), ("el Wi-Fi de la casa", en_casa)) if si)
+      + "; esperando a lenovo…")
 for i in range(45):
-    if subprocess.run(["ping", "-c1", "-W2", "100.107.247.90"], capture_output=True).returncode == 0:
+    if subprocess.run(["ping", "-c1", "-W2", "100.107.247.90"], capture_output=True).returncode == 0 or \
+       (en_cable and subprocess.run(["ping", "-c1", "-W2", "10.77.77.1"], capture_output=True).returncode == 0):
         print(f"lenovo responde ({(i + 1) * 2} s aprox.)."); sys.exit(0)
     time.sleep(2)
 print("lenovo no respondió en 90 s: puede que no esté suspendida sino apagada; usa el botón de encendido."); sys.exit(1)

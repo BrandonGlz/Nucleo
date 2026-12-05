@@ -126,10 +126,10 @@ cae, se cae Núcleo y el vigilante avisa por correo; no hay conmutación automá
   después reanuda `nucleo-sin-conexion`. Durante el descanso Núcleo no responde ni guarda lecturas.
   No se suspende si hay un despliegue o una build en curso, ni si tras el reinicio algo no levantó
   (para que el vigilante lo vea). Para saltárselo: `sudo touch /etc/descanso-lenovo.desactivado`
-  (se borra para reactivarlo). Para despertarlo antes: el botón de encendido o `despertar-lenovo`
-  (*magic packet* por el Wi-Fi de la casa; Wake-on-WLAN activado en las dos redes con
-  `802-11-wireless.wake-on-wlan magic`) desde un equipo conectado a la red de la casa: el de
-  compilación ya no lo está (no tiene Wi-Fi), así que se copia el script a otra máquina de la casa. Registro: `/var/log/descanso-lenovo.log`.
+  (se borra para reactivarlo). Para despertarlo antes: el botón de encendido o, desde el equipo de
+  compilación, `despertar-lenovo`: manda el *magic packet* por el cable directo a la MAC del adaptador
+  USB del servidor y, si el equipo está en la red de la casa, también por el Wi-Fi (Wake-on-WLAN
+  activado en las dos redes con `802-11-wireless.wake-on-wlan magic`). Registro: `/var/log/descanso-lenovo.log`.
   Con el procesador en reposo gasta unos 2.2 W y suspendido 0.06 W.
 - Temperatura: `termica-servidor.service` (fuera del repo, `/usr/local/sbin/termica-servidor`) deja
   el perfil de energía en bajo consumo, EPP `balance_performance` y `max_perf_pct` 65 (tope de
