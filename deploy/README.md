@@ -13,8 +13,12 @@ Tailscale de los equipos solo sirve para entrar por SSH y para que el equipo de 
 con el servidor. Los dos equipos están unidos además por un cable Ethernet directo (en el servidor, un
 adaptador USB de 10/100; `10.77.77.1/30` y `10.77.77.2/30`, sin ruta por defecto ni DNS, perfiles de
 NetworkManager `enlace-asus` y `enlace-lenovo`): Tailscale lo descubre solo y su tráfico entre ellos
-va por ahí (~2 ms y ~84 Mbit/s, contra ~13 ms y ~30 Mbit/s por el Wi-Fi). Cada uno sigue saliendo a
-internet por su Wi-Fi, y el firewall solo deja entrar por Tailscale, también por el cable.
+va por ahí (~2 ms). El servidor sale a internet por su Wi-Fi. El equipo de compilación ya no tiene
+Wi-Fi (su tarjeta dejó de funcionar el 2026-12-04): sale a internet **por el cable a través del
+servidor** (`enlace-lenovo` con puerta de enlace `10.77.77.1`, métrica 700; en el servidor, NAT con
+`nat-asus.service` y una regla `ufw route` del cable al Wi-Fi). Así que mientras el servidor descansa
+o se reinicia, el equipo de compilación se queda sin internet (lo normal: a esas horas no compila ni
+respalda). El firewall de los dos solo deja entrar por Tailscale, también por el cable.
 
 | Qué | Dirección |
 | --- | --- |
@@ -122,9 +126,10 @@ cae, se cae Núcleo y el vigilante avisa por correo; no hay conmutación automá
   después reanuda `nucleo-sin-conexion`. Durante el descanso Núcleo no responde ni guarda lecturas.
   No se suspende si hay un despliegue o una build en curso, ni si tras el reinicio algo no levantó
   (para que el vigilante lo vea). Para saltárselo: `sudo touch /etc/descanso-lenovo.desactivado`
-  (se borra para reactivarlo). Para despertarlo antes: el botón de encendido o, desde el equipo de
-  compilación, `despertar-lenovo` (*magic packet* por el Wi-Fi de la casa; Wake-on-WLAN activado en
-  las dos redes con `802-11-wireless.wake-on-wlan magic`). Registro: `/var/log/descanso-lenovo.log`.
+  (se borra para reactivarlo). Para despertarlo antes: el botón de encendido o `despertar-lenovo`
+  (*magic packet* por el Wi-Fi de la casa; Wake-on-WLAN activado en las dos redes con
+  `802-11-wireless.wake-on-wlan magic`) desde un equipo conectado a la red de la casa: el de
+  compilación ya no lo está (no tiene Wi-Fi), así que se copia el script a otra máquina de la casa. Registro: `/var/log/descanso-lenovo.log`.
   Con el procesador en reposo gasta unos 2.2 W y suspendido 0.06 W.
 - Temperatura: `termica-servidor.service` (fuera del repo, `/usr/local/sbin/termica-servidor`) deja
   el perfil de energía en bajo consumo, EPP `balance_performance` y `max_perf_pct` 65 (tope de

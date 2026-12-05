@@ -5,6 +5,12 @@ import socket, subprocess, sys, time
 MAC = "10:91:d1:9a:25:18"          # Wi-Fi de lenovo (wlp0s20f3)
 DESTINOS = ["192.168.1.255", "255.255.255.255", "192.168.1.80"]
 paquete = b"\xff" * 6 + bytes.fromhex(MAC.replace(":", "")) * 16
+# asus ya no tiene Wi-Fi (tarjeta muerta desde 2026-12-04) y sale a internet por el cable a través de lenovo:
+# el paquete tiene que salir de un equipo que esté en la red de la casa (192.168.1.0/24), p. ej. la PC.
+if "192.168.1." not in subprocess.run(["ip", "-4", "addr"], capture_output=True, text=True).stdout:
+    print("Este equipo no está en la red de la casa (192.168.1.x): el paquete no llegaría a lenovo.\n"
+          "Córrelo desde un equipo conectado al Wi-Fi de la casa (copia este script; solo necesita python3),\n"
+          "o despiértala con el botón de encendido."); sys.exit(2)
 s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM); s.setsockopt(socket.SOL_SOCKET, socket.SO_BROADCAST, 1)
 for _ in range(3):
     for d in DESTINOS:
