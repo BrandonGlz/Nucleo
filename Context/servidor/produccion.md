@@ -153,7 +153,7 @@ flowchart LR
   menos memoria. Detalle en [Nico AI](../agente/nico-ai.md).
 - **Vigilancia:** `nucleo-aviso@.service` y `vigilar_recursos.sh` avisan desde el servidor; el
   vigilante externo y el vigía de GitHub, desde fuera. El panel del servidor
-  (`hostprojects.bynucleo.com`, con usuario y contraseña, fuera del repo) usa el mismo túnel y
+  (fuera del repo; desde 2026-12-09 solo por la red privada del servidor, ya no por el túnel)
   muestra el estado de Núcleo, sus respaldos y los trabajos en curso. Detalle en
   [`deploy/README.md`](../../deploy/README.md#avisos-y-vigilancia).
 

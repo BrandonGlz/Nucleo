@@ -531,8 +531,8 @@ Tras un deploy que cambie encabezados, vacía la caché en **Caching → Configu
   de la plataforma afectada (túnel, dominios, Daphne o MQTT detenidos, ESP32 sin conexión,
   Nico AI, seguridad, respaldos, Caddy, Ollama, red). Usa el SMTP del `.env` y no repite lo que ya
   avisan `aviso_fallo.sh` y `vigilar_recursos.sh`.
-- **Panel del servidor** (`https://hostprojects.bynucleo.com`, con usuario y contraseña; no es parte
-  de Núcleo, solo usa su túnel: Caddy `127.0.0.1:8082`, archivos en `/var/www/hostprojects`,
+- **Panel del servidor** (no es parte de Núcleo; desde 2026-12-09 solo se abre por la red privada del
+  servidor, ya no por el túnel de Cloudflare: Caddy `127.0.0.1:8082`, archivos en `/var/www/hostprojects`,
   instalado fuera del repo). Se actualiza cada minuto (`hostpanel.timer`) y muestra, de Núcleo:
   túnel y subdominios, Daphne, MQTT y contenedores, personas conectadas y peticiones del día
   (de la bitácora JSON de Caddy), Nico AI (puente ESP, preguntas y tokens de `pregunta_agente`),

@@ -4,8 +4,7 @@
 #   admin.bynucleo.com: consola de administración (seguridad, accesos y equipos; igual que nicoai)
 #   info.bynucleo.com: landing pública (Landing/, archivos estáticos)
 #   dispositivos.bynucleo.com: los ESP32 (/mqtt va directo al WebSocket de Mosquitto).
-#   hostprojects.bynucleo.com: panel del servidor (Caddy 127.0.0.1:8082, con usuario y contraseña); no es parte
-#   de Núcleo, solo usa este túnel. Lo instala y documenta el propio servidor (/etc/caddy/sitios/hostprojects.caddy).
+#   (El panel del servidor ya no pasa por este túnel: desde 2026-12-09 solo es accesible por la red privada del servidor.)
 # deploy/instalar.sh lo copia a /etc/cloudflared/config.yml si CLOUDFLARE_TUNEL está en el .env raíz;
 # __TUNEL__ es el ID del túnel y sus credenciales van en /etc/cloudflared/<ID>.json (fuera de git).
 # Las métricas locales (127.0.0.1:20241) las lee estadoServer.sh para contar las conexiones.
@@ -37,6 +36,4 @@ ingress:
     service: http://127.0.0.1:51884
   - hostname: dispositivos.bynucleo.com
     service: http://127.0.0.1:8081
-  - hostname: hostprojects.bynucleo.com
-    service: http://127.0.0.1:8082
   - service: http_status:404
