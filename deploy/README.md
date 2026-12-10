@@ -275,6 +275,19 @@ compilación consulta y despliega por su cuenta. Detalles:
   `~/despliegues/automatico.log`.
 - La primera vez solo toma el `main` actual como base, sin desplegar.
 
+### Modo mantenimiento de un dominio
+
+El panel del servidor (página «Control») puede poner un dominio en mantenimiento sin apagar nada: crea
+`/etc/caddy/mantenimiento/<dominio>.caddy` y recarga Caddy. `deploy/nucleo.caddy` importa esos archivos con un comodín
+(`import /etc/caddy/mantenimiento/*bynucleo.com.caddy`) antes de todo lo demás; sin archivos no hace nada y un despliegue no los toca.
+Con el archivo, ese dominio contesta **503** con una página de mantenimiento (la API y `/ws/` contestan JSON; las dos llevan la
+cabecera `X-Mantenimiento: 1`). En `bynucleo.com` y `dispositivos.bynucleo.com` sigue pasando `/api/v1/health/` (los vigilantes y el
+reloj de los ESP32 lo usan). Los vigilantes (`vigia.yml` y el `vigia` del equipo de compilación) y las revisiones del panel tratan
+un 503 con `X-Mantenimiento` como «en mantenimiento a propósito», no como falla, y no mandan correo.
+Ojo con `dispositivos.`: los ESP32 publican por MQTT sobre WebSocket (`/mqtt`) que cloudflared manda directo a Mosquitto sin pasar
+por Caddy; el mantenimiento solo corta el respaldo HTTPS de Nico (`/api/v1/puente/`), así que **las lecturas siguen entrando**.
+Quitarlo a mano: borrar el archivo y `sudo systemctl reload caddy`.
+
 ### Volver a una versión anterior
 
 Siempre se vuelve **hacia adelante**: el código malo se revierte con un commit nuevo, así `dev`,

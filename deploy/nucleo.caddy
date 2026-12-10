@@ -20,6 +20,12 @@ http://:8081 {
 		-Server
 	}
 
+	# Modo mantenimiento (panel del servidor › Control): por cada dominio puesto en mantenimiento el panel crea
+	# /etc/caddy/mantenimiento/<dominio>.caddy con su página 503 (la API y el canal en vivo contestan JSON; /api/v1/health/
+	# sigue pasando en bynucleo.com y dispositivos.). Sin archivos no pasa nada: un import con comodín que no encuentra
+	# nada solo avisa. Va antes de los demás «handle» porque entre ellos gana el primero que coincide.
+	import /etc/caddy/mantenimiento/*bynucleo.com.caddy
+
 	# Visitas por http:// (Cloudflare lo avisa en X-Forwarded-Proto) -> https://
 	@http header X-Forwarded-Proto http
 	redir @http https://{host}{uri} permanent
