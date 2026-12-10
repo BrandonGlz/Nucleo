@@ -27,13 +27,17 @@ jobs:
           fi
           fallas=0
           revisar() {  # nombre url [texto esperado]
+            local cab; cab="$(mktemp)"
             if salida="$(curl -fsSL --retry 3 --retry-delay 20 --retry-all-errors --max-time 20 \
-                -A "Nucleo-Vigia/1.0" "$2")"; then
+                -D "$cab" -A "Nucleo-Vigia/1.0" "$2")"; then
               if [[ -n "${3:-}" && "$salida" != *"$3"* ]]; then
                 echo "::error::$1 respondió sin «$3»"; fallas=$((fallas + 1))
               else
                 echo "OK  $1"
               fi
+            elif grep -qi '^x-mantenimiento:' "$cab"; then
+              # 503 con esa cabecera = dominio puesto en mantenimiento a propósito desde el panel del servidor: no es una falla
+              echo "OK  $1 (en mantenimiento a propósito)"
             else
               echo "::error::$1 no responde ($2)"; fallas=$((fallas + 1))
             fi
