@@ -24,7 +24,7 @@ Cada componente conserva su propio número porque se publica por separado.
 | Componente | Versión actual |
 | --- | --- |
 | Proyecto | 0.9.0 |
-| App Android | 0.2.25 (código 37) |
+| App Android | 0.2.26 (código 38) |
 | Firmware del ESP32 | 1.1.6 |
 | Web | 0.1.0 |
 | API | 0.1.0 |
@@ -123,6 +123,7 @@ Los 13 criterios del SRS que faltan (74 de 87 cumplidos, 85 %); detalle y criter
 
 ### Cambiado
 
+- App Android 0.2.26 (código 38): al llegar una alerta, la burbuja de Nico da un salto corto, sin anillo, igual que en la web.
 - Cerrar una sesión (salir, cambiar la contraseña, desactivar o bloquear la cuenta, o desde la
   consola) corta al momento su conexión en vivo y saca a la web y a la app; cerrar la sesión de un
   teléfono le quita los avisos push y ya no se envían a sesiones caducadas.

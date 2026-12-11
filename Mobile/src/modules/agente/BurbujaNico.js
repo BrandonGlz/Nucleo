@@ -40,7 +40,7 @@ export function espacioBurbuja(enPestana, insetInferior) {
 // se oculta en la propia pantalla de Nico, con el teclado abierto (igual que la barra) y sin
 // sesión. Al tocarla abre el chat; con alertas pendientes envía la pregunta para que Nico las resuma.
 // Misma presencia que la de la web (FrontEnd/src/components/BurbujaNico.jsx): borde de 1 px,
-// fondo elevado, contador de peso 700 con «99+» y un anillo que se expande al llegar una alerta.
+// fondo elevado, contador de peso 700 con «99+» y un salto corto al llegar una alerta (sin anillo).
 export function BurbujaNico({ ruta, onAbrir }) {
   const { c } = useTema()
   const permitida = useBurbujaVisible()
@@ -50,7 +50,7 @@ export function BurbujaNico({ ruta, onAbrir }) {
   const pendientes = pendientesDe(datos).length
   const [teclado, setTeclado] = useState(false)
   const visible = permitida && ruta !== 'Agente'
-  // En reposo el anillo está en 1 (opacidad 0, invisible); solo baja a 0 y vuelve a subir al pulsar.
+  // En reposo el valor está en 1 (quieta); al llegar una alerta va de 0 a 1 y la burbuja da un salto.
   const [anillo] = useState(() => new Animated.Value(1))
   const antes = useRef(null)
 
@@ -63,7 +63,7 @@ export function BurbujaNico({ ruta, onAbrir }) {
     }
   }, [])
 
-  // Un anillo que se expande solo cuando llega una alerta nueva (1,6 s, una vez), no al abrir la
+  // Un salto corto solo cuando llega una alerta nueva (0,6 s, una vez), no al abrir la
   // pantalla; con «Reducir animaciones» no se mueve. La primera carga se toma como base.
   useEffect(() => {
     if (estado !== 'listo') return
@@ -75,7 +75,7 @@ export function BurbujaNico({ ruta, onAbrir }) {
     antes.current = pendientes
     if (!subio || !animar || !visible) return
     anillo.setValue(0)
-    Animated.timing(anillo, { toValue: 1, duration: 1600, easing: Easing.bezier(0.2, 0, 0, 1), useNativeDriver: true }).start()
+    Animated.timing(anillo, { toValue: 1, duration: 600, easing: Easing.bezier(0.2, 0, 0, 1), useNativeDriver: true }).start()
   }, [pendientes, estado, animar, visible, anillo])
 
   if (!visible || teclado) return null
@@ -100,17 +100,17 @@ export function BurbujaNico({ ruta, onAbrir }) {
         style={({ pressed }) => [s.toque, pressed && { opacity: 0.82 }]}
       >
         <Animated.View
-          pointerEvents="none"
           style={[
-            s.anillo,
+            s.burbuja,
+            { backgroundColor: c.surfaceElevated, borderColor: c.border },
             {
-              borderColor: c.accent,
-              opacity: anillo.interpolate({ inputRange: [0, 1], outputRange: [0.55, 0] }),
-              transform: [{ scale: anillo.interpolate({ inputRange: [0, 1], outputRange: [1, 1.5] }) }],
+              transform: [
+                { translateY: anillo.interpolate({ inputRange: [0, 0.4, 1], outputRange: [0, -6, 0] }) },
+                { scale: anillo.interpolate({ inputRange: [0, 0.4, 1], outputRange: [1, 1.06, 1] }) },
+              ],
             },
           ]}
-        />
-        <View style={[s.burbuja, { backgroundColor: c.surfaceElevated, borderColor: c.border }]}>
+        >
           <Image
             source={require('../../../assets/nico-cara.png')}
             style={s.cara}
@@ -118,7 +118,7 @@ export function BurbujaNico({ ruta, onAbrir }) {
             accessible={false}
             accessibilityIgnoresInvertColors
           />
-        </View>
+        </Animated.View>
         {pendientes > 0 && (
           <View style={[s.contador, { backgroundColor: c.danger, borderColor: c.surfaceElevated }]}>
             <T size={11} peso={700} color={c.dangerContrast}>
@@ -150,7 +150,6 @@ const s = StyleSheet.create({
     borderWidth: 1,
     overflow: 'hidden',
   },
-  anillo: { position: 'absolute', top: -2, left: -2, right: -2, bottom: -2, borderWidth: 2, borderRadius: 26 },
   cara: { width: '100%', height: '100%', borderRadius: 24 },
   contador: {
     position: 'absolute',
