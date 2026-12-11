@@ -5,7 +5,7 @@ Núcleo corre en dos laptops con Debian 13, unidas por Tailscale:
 | Equipo | Hardware | Papel |
 | --- | --- | --- |
 | **Servidor** (`lenovo`) | Intel Core i5-12450H, 8 GB de RAM, NVMe de 512 GB | Atiende todo: web, API, bases, broker, Ollama y el túnel |
-| **Equipo de compilación y respaldo** (`asus`) | Intel Core i5-3230M, 8 GB de RAM, HDD de 750 GB | Compila la web y el APK, despliega, respalda, prueba las restauraciones y vigila |
+| **Equipo de compilación y respaldo** (`asus`) | Intel Core i5-3230M, 8 GB de RAM, SSD de 480 GB | Compila la web y el APK, despliega, respalda, prueba las restauraciones y vigila |
 
 Se publica en internet con un Cloudflare Tunnel en el dominio `bynucleo.com`, sin puertos abiertos
 en el router, así que se llega desde cualquier red. Núcleo no usa Tailscale para las visitas; el
@@ -62,8 +62,8 @@ contraseña (`BatchMode`).
 
 ### Reparto entre los dos equipos
 
-Regla de diseño: los equipos se hablan por Tailscale (por el cable directo, ~2 ms; si se desconecta,
-por el Wi-Fi, con latencias que van de unos milisegundos a casi un segundo). Por eso **todo lo que se consulta muchas veces por petición vive
+Regla de diseño: los equipos se hablan por Tailscale a través del cable directo (~2 ms; si se
+desconecta, el equipo de compilación se queda sin red). Por eso **todo lo que se consulta muchas veces por petición vive
 en el servidor** (API, bases, Redis, broker, Ollama) y entre los equipos solo viajan órdenes,
 volcados, la web compilada y el APK.
 
@@ -224,11 +224,12 @@ estos pasos (con candado y registro en `~/despliegues/`):
 
 1. En el equipo de compilación: trae `main`, compila `FrontEnd/` con las mismas variables que usa
    `deploy/instalar.sh` (la URL de la API sale de `CORS_ALLOWED_ORIGINS` de su `BackEnd/.env`) y
-   copia `FrontEnd/dist/` al servidor (`rsync -a --delete --partial`).
+   copia el resultado al servidor, aparte (`~/despliegue-web/nucleo/`), para que nadie vea la web nueva con la API vieja.
 2. En el servidor, dentro de una sesión `tmux` con `umask 022` (con un umask más cerrado la web
-   queda en 403): `NUCLEO_SIN_WEB=1 bash deploy/desplegar.sh`. Hace todo lo demás (dependencias,
-   migraciones, servicios, Caddy y túnel) y usa la web que ya está en `FrontEnd/dist/` en lugar de
-   compilarla. La contraseña de `sudo` del servidor la lee de `~/.config/despliegue-lenovo`
+   queda en 403): `NUCLEO_SIN_WEB=1 con-mantenimiento nucleo bash deploy/desplegar.sh`. Pone la página de
+   mantenimiento ([Mantenimiento durante un despliegue](#mantenimiento-durante-un-despliegue)), coloca la
+   web nueva en `FrontEnd/dist/`, hace todo lo demás (dependencias, migraciones, servicios, Caddy y
+   túnel) sin compilarla y quita la página. La contraseña de `sudo` del servidor la lee de `~/.config/despliegue-lenovo`
    (permiso 600, fuera del repo).
 3. Espera a que termine, muestra el final del registro del servidor y comprueba
    `https://bynucleo.com/` y `/api/v1/health/`.
@@ -277,7 +278,7 @@ compilación consulta y despliega por su cuenta. Detalles:
 
 ### Modo mantenimiento de un dominio
 
-El panel del servidor (página «Control») puede poner un dominio en mantenimiento sin apagar nada: crea
+El panel del servidor (interruptor de cada dominio en la página de Núcleo) puede poner un dominio en mantenimiento sin apagar nada: crea
 `/etc/caddy/mantenimiento/<dominio>.caddy` y recarga Caddy. `deploy/nucleo.caddy` importa esos archivos con un comodín
 (`import /etc/caddy/mantenimiento/*bynucleo.com.caddy`) antes de todo lo demás; sin archivos no hace nada y un despliegue no los toca.
 Con el archivo, ese dominio contesta **503** con una página de mantenimiento (la API y `/ws/` contestan JSON; las dos llevan la
@@ -287,6 +288,25 @@ un 503 con `X-Mantenimiento` como «en mantenimiento a propósito», no como fal
 Ojo con `dispositivos.`: los ESP32 publican por MQTT sobre WebSocket (`/mqtt`) que cloudflared manda directo a Mosquitto sin pasar
 por Caddy; el mantenimiento solo corta el respaldo HTTPS de Nico (`/api/v1/puente/`), así que **las lecturas siguen entrando**.
 Quitarlo a mano: borrar el archivo y `sudo systemctl reload caddy`.
+
+Quien ya tiene abierta la web ve la alerta «Estamos en mantenimiento», que bloquea la pantalla y solo se puede aceptar: al
+hacerlo, la página se recarga. La web lo detecta por la cabecera `X-Mantenimiento`, en cualquier llamada a la API o al
+preguntar a `/latido` cada 15 s con la pestaña visible ([detalle](../Context/frontend/estructura-frontend.md)).
+
+### Mantenimiento durante un despliegue
+
+Cada despliegue muestra esa misma página en `bynucleo.com`, `admin.` y `nicoai.` durante unos 20 a 30 segundos; los demás
+dominios no se interrumpen. La página se recarga sola cada 10 s hasta que el sitio vuelve. Lo hace `con-mantenimiento`
+(en el servidor, `/usr/local/bin`, fuera del repo):
+
+1. Pone la página (`hostpanel-control deploy nucleo inicio`) y coloca la web nueva.
+2. Corre la instalación.
+3. Al terminar, bien o mal, espera a que la API conteste y quita la página (`… fin`).
+
+- Si la página no se puede poner, se despliega igual, sin ella.
+- Si el despliegue se corta a medias, la página se quita sola a los 15 minutos o al arrancar el servidor.
+- No quita el mantenimiento que alguien haya puesto desde el panel.
+- A mano, en el servidor: `con-mantenimiento nucleo bash deploy/desplegar.sh` (sin `con-mantenimiento`, despliega sin la página).
 
 ### Volver a una versión anterior
 
@@ -544,9 +564,10 @@ Tras un deploy que cambie encabezados, vacía la caché en **Caching → Configu
   de la plataforma afectada (túnel, dominios, Daphne o MQTT detenidos, ESP32 sin conexión,
   Nico AI, seguridad, respaldos, Caddy, Ollama, red). Usa el SMTP del `.env` y no repite lo que ya
   avisan `aviso_fallo.sh` y `vigilar_recursos.sh`.
-- **Panel del servidor** (no es parte de Núcleo; desde 2026-12-09 solo se abre por la red privada del
-  servidor, ya no por el túnel de Cloudflare: Caddy `127.0.0.1:8082`, archivos en `/var/www/hostprojects`,
-  instalado fuera del repo). Se actualiza cada minuto (`hostpanel.timer`) y muestra, de Núcleo:
+- **Panel del servidor**, HostProjects (https://hostprojects.tailb3f7d8.ts.net; no es parte de Núcleo,
+  está instalado fuera del repo y solo se abre por Tailscale, con usuario y contraseña propios). La cuenta
+  `adminnucleo` ve solo lo de Núcleo y los dos equipos, con su consola (pide la contraseña del equipo), y
+  puede poner en mantenimiento los dominios de Núcleo; no puede instalar, reiniciar ni apagar. Se actualiza cada minuto (`hostpanel.timer`) y muestra, de Núcleo:
   túnel y subdominios, Daphne, MQTT y contenedores, personas conectadas y peticiones del día
   (de la bitácora JSON de Caddy), Nico AI (puente ESP, preguntas y tokens de `pregunta_agente`),
   Ollama, el estado del respaldo del día y del último zip semanal en Drive, los trabajos en curso

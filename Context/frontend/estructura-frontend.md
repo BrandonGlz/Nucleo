@@ -35,6 +35,7 @@ FrontEnd/
 │   │   ├── Pantalla.jsx       # encabezado + tarjeta de cifras + contenido
 │   │   ├── CifrasClave.jsx    # tarjeta oscura nc-ink de cada pantalla
 │   │   ├── EstadoError.jsx    # tarjeta de error con reintento
+│   │   ├── AvisoMantenimiento.jsx  # alerta que bloquea la web en mantenimiento; solo «Aceptar» (recarga)
 │   │   ├── BurbujaNico.jsx    # botón flotante de Nico (≤ 900 px) con el contador de pendientes
 │   │   ├── PestanasAdaptables.jsx  # filtro de barra de tabla: pestañas o, si no caben, desplegable
 │   │   └── HealthStatusCard.jsx
@@ -80,7 +81,8 @@ FrontEnd/
 │   │   ├── global.css         # marco de la app y piezas propias de las pantallas
 │   │   └── movil.css          # celular y tableta (≤ 900 px)
 │   ├── utils/                 # convertir.js, formato.js, formatDate.js, foto.js (foto_url → URL),
-│   │                          # tablasMovil.js (data-label para tablas como tarjetas)
+│   │                          # tablasMovil.js (data-label para tablas como tarjetas),
+│   │                          # mantenimiento.js (fetchApi y detección del 503 con X-Mantenimiento)
 │   ├── App.jsx
 │   └── main.jsx
 ├── .env.example
@@ -379,6 +381,10 @@ componentes con `utils/convertir.js`.
   `nucleo:evento` en `window`. Con un evento de alerta se recargan la campana y el
   contador; Panel, Dispositivos y Detalle (`useDatos` con `enVivo`) vuelven a pedir sus
   datos. Además se actualizan cada 30 s; el mock varía las lecturas ±0.1.
+- **Modo mantenimiento:** un 503 con la cabecera `X-Mantenimiento` (de la API o de `/latido`) enciende
+  `AvisoMantenimiento` hasta recargar; un 503 sin ella, un 502 o la red caída no cuentan. Mientras tanto las
+  peticiones quedan en espera, así que no salen errores ni se cierra la sesión. Por eso toda llamada a la API,
+  descargas incluidas, usa `fetchApi` de `utils/mantenimiento.js` y no `fetch` directo.
 - `?estado=cargando|vacio|error|sinConexion` fuerza un estado de pantalla y
   `?agente=caido` simula el 503 del agente.
 - El contrato no guarda si una notificación se leyó; eso se recuerda en `localStorage`.

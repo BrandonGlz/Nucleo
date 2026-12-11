@@ -17,12 +17,12 @@ SSH y la instalación desde cero están en [`deploy/README.md`](../../deploy/REA
 Todo llega por un Cloudflare Tunnel, sin abrir puertos en el router. Abrir `dispositivos.` en el
 navegador lleva a `bynucleo.com`. Corre en equipos propios que funcionan como VPS casero, dos
 laptops con Debian 13 sin escritorio unidas por Tailscale (que va por un cable Ethernet directo entre
-ellas y, si se desconecta, por el Wi-Fi):
+ellas):
 
 | Equipo | Hardware | Papel |
 | --- | --- | --- |
 | Servidor | Intel Core i5-12450H (8 núcleos, 12 hilos), 8 GB de RAM, NVMe de 512 GB | Atiende todo lo de este diagrama |
-| Equipo de compilación y respaldo | Intel Core i5-3230M (2 núcleos, 4 hilos), 8 GB de RAM, HDD de 750 GB | Compila la web y el APK, despliega, respalda, prueba restauraciones y vigila el servidor |
+| Equipo de compilación y respaldo | Intel Core i5-3230M (2 núcleos, 4 hilos), 8 GB de RAM, SSD de 480 GB | Compila la web y el APK, despliega, respalda, prueba restauraciones y vigila el servidor |
 
 Entre los dos equipos solo viajan órdenes, volcados, la web compilada y el APK: todo lo que se
 consulta en cada petición (API, bases, Redis, broker, Ollama) vive en el servidor.
@@ -122,15 +122,15 @@ flowchart LR
   12:00; en ese horario Núcleo no responde ni guarda lecturas, y el vigilante y el vigía de GitHub
   no lo revisan. Desde el equipo de compilación, `despertar-lenovo` lo despierta antes. Fuera de
   ese horario los equipos no se suspenden con la tapa cerrada ni por inactividad; el equipo de
-  compilación nunca se suspende y se actualiza a mano (`mantenimiento-asus`). Van por Wi-Fi con IP fija y una red de respaldo, y el túnel usa `http2` (TCP), que
+  compilación nunca se suspende y se actualiza a mano (`mantenimiento-asus`). El servidor va por Wi-Fi, con redes de respaldo, y el equipo de compilación sale a internet por el cable a través de él. El túnel usa `http2` (TCP), que
   aguanta mejor los baches de señal que QUIC. Sin corriente y con poca batería se apagan en orden.
 
 ## Operación en dos equipos
 
 | Qué | Dónde | Cuándo |
 | --- | --- | --- |
-| Despliegue (`desplegar-nucleo`: compila la web, la copia y el servidor instala) | Equipo de compilación | A mano, tras unir `dev` a `main` |
-| Build del APK (`compilar-apk-nucleo`, ~8 min con cambios en `Mobile/`) | Equipo de compilación | Solo cuando se pide; nunca dos a la vez |
+| Despliegue (`desplegar-nucleo`: compila la web, la copia y el servidor instala) | Equipo de compilación | Automático, al llegar a `main` un commit probado; también a mano |
+| Build del APK (`compilar-apk-nucleo`, ~8 min con cambios en `Mobile/`) | Equipo de compilación | Automático si subió `versionCode`; también a mano. Nunca dos a la vez |
 | Respaldo diario (`respaldo-nucleo-remoto.timer`: bases, aplicación, broker y archivos, firma de la app) | Equipo de compilación, por SSH | Todos los días 23:30 (se guarda 10 días ahí) |
 | Zip semanal cifrado a Drive (`respaldo-nucleo-semanal.timer`) | Equipo de compilación | Lunes 00:30 (unas 5 semanas en Drive) |
 | Prueba de restauración (`prueba-restauracion-nucleo-remoto.timer`) | Equipo de compilación | Primer domingo del mes, 04:30 |
@@ -143,7 +143,7 @@ flowchart LR
 - `desplegar-nucleo` y `compilar-apk-nucleo` usan candado (`flock`): si ya hay uno en curso, el
   segundo se niega. El descanso tampoco suspende el servidor si hay un despliegue o una build en
   curso. No se despliega durante el descanso; `despertar-lenovo` (desde el equipo de compilación)
-  despierta antes al servidor con un *magic packet* por Wi-Fi.
+  despierta antes al servidor con un *magic packet* por el cable.
 - Si el equipo de compilación se apaga, Núcleo sigue igual: solo se pausan despliegues, builds,
   respaldos y el vigilante (el vigía de GitHub sigue). Si cae el servidor, cae Núcleo; no hay
   conmutación automática ([Servidor de reserva](../../deploy/README.md#servidor-de-reserva)).
@@ -153,7 +153,7 @@ flowchart LR
   menos memoria. Detalle en [Nico AI](../agente/nico-ai.md).
 - **Vigilancia:** `nucleo-aviso@.service` y `vigilar_recursos.sh` avisan desde el servidor; el
   vigilante externo y el vigía de GitHub, desde fuera. El panel del servidor
-  (fuera del repo; desde 2026-12-09 solo por la red privada del servidor, ya no por el túnel)
+  (HostProjects, fuera del repo; solo por Tailscale, cuenta `adminnucleo`)
   muestra el estado de Núcleo, sus respaldos y los trabajos en curso. Detalle en
   [`deploy/README.md`](../../deploy/README.md#avisos-y-vigilancia).
 
@@ -164,8 +164,10 @@ Producción corre la rama `main`. Un push a `dev` corre las pruebas en GitHub Ac
 `desplegar-nucleo` y, si subió la versión de la app, `compilar-apk-nucleo`. Detalle y cómo volver a
 una versión anterior en [`deploy/README.md`](../../deploy/README.md#despliegue-automático).
 `desplegar-nucleo`, que también se puede correr a mano, compila la web,
-la copia al servidor y ahí corre `NUCLEO_SIN_WEB=1 bash deploy/desplegar.sh` (trae `main`, migra
-y reinicia). Si ese equipo no está, `bash deploy/desplegar.sh` en el servidor hace todo, web
+la copia al servidor y ahí corre `NUCLEO_SIN_WEB=1 con-mantenimiento nucleo bash deploy/desplegar.sh`
+(trae `main`, migra y reinicia). Mientras dura (20 a 30 s) los visitantes ven una página de mantenimiento, y
+quien ya tenía abierta la web, una alerta para recargar
+([detalle](../../deploy/README.md#mantenimiento-durante-un-despliegue)). Si ese equipo no está, `bash deploy/desplegar.sh` en el servidor hace todo, web
 incluida. `deploy/instalar.sh` solo recarga Caddy y reinicia el túnel de Cloudflare si cambió su
 configuración (o no están activos): reiniciarlos siempre dejaba la web en 502 hasta dos minutos.
 El túnel tiene `grace-period: 5s` y un tope de cierre de 15 s (`cloudflared.service.d/cierre.conf`).

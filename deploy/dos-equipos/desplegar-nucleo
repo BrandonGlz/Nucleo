@@ -24,11 +24,11 @@ cd FrontEnd
 nice -n 10 npm ci --no-audit --no-fund
 VITE_API_BASE_URL="$origen/api/v1" VITE_USE_MOCKS=false VITE_MOCK_ROL=SUPER VITE_DEMO_PASSWORD= \
   NODE_OPTIONS=--max-old-space-size=1536 nice -n 10 npm run build
-paso "asus → lenovo: copia la web compilada"
-rsync -a --delete --partial dist/ "$LENOVO:/var/www/html/Nucleo/FrontEnd/dist/"
-paso "lenovo: instala (sin compilar la web)"
+paso "asus → lenovo: copia la web compilada (aparte; con-mantenimiento la pone en su lugar)"
+rsync -a --delete --partial --mkpath dist/ "$LENOVO:despliegue-web/nucleo/"
+paso "lenovo: instala, con la página de mantenimiento puesta"
 clave="$(cat ~/.config/despliegue-lenovo)"
-ssh "$LENOVO" "tmux kill-session -t deploy-nucleo 2>/dev/null; rm -f ~/deploy-nucleo.log; tmux new -d -s deploy-nucleo 'cd /var/www/html/Nucleo && umask 022 && export PATH=\$HOME/.local/bin:\$PATH && echo \"$clave\" | sudo -S -p \"\" -v && NUCLEO_SIN_WEB=1 bash deploy/desplegar.sh > ~/deploy-nucleo.log 2>&1; echo FIN \$? >> ~/deploy-nucleo.log'"
+ssh "$LENOVO" "tmux kill-session -t deploy-nucleo 2>/dev/null; rm -f ~/deploy-nucleo.log; tmux new -d -s deploy-nucleo 'cd /var/www/html/Nucleo && umask 022 && export PATH=\$HOME/.local/bin:\$PATH && echo \"$clave\" | sudo -S -p \"\" -v && NUCLEO_SIN_WEB=1 con-mantenimiento nucleo bash deploy/desplegar.sh > ~/deploy-nucleo.log 2>&1; echo FIN \$? >> ~/deploy-nucleo.log'"
 until ssh "$LENOVO" 'grep -q "^FIN" ~/deploy-nucleo.log 2>/dev/null'; do sleep 5; done
 ssh "$LENOVO" 'cat ~/deploy-nucleo.log' | tail -25
 ssh "$LENOVO" 'tail -1 ~/deploy-nucleo.log' | grep -q "^FIN 0" || { echo "FALLÓ la instalación en lenovo"; exit 1; }

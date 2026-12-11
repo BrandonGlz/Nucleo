@@ -46,6 +46,8 @@ Los 13 criterios del SRS que faltan (74 de 87 cumplidos, 85 %); detalle y criter
 
 ### Agregado
 
+- **Aviso de mantenimiento en la web** (2026-12-10): durante un despliegue se muestra una página de mantenimiento en vez
+  de un error, y quien ya tenía abierta la web ve una alerta que solo se puede aceptar y recarga la página.
 - **SRS revisión 3** (`Docs/PDFs/SRS.docx` y `SRS.pdf`, con `SRS-rev2.pdf` como respaldo): alinea el
   documento con el sistema desplegado (operador en web y app, intervalo por dispositivo, reportes
   con texto automático a partir de las cifras, Nico AI con el ESP32 puente, cambio de sensores a las
