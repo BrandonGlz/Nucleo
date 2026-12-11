@@ -9,6 +9,7 @@ import { Alerta } from '../../components/Alerta'
 import { Button, IconCircle, T } from '../../components/ui'
 import { useAnimaciones } from '../../context/PreferenciasContext'
 import { useTema } from '../../context/TemaContext'
+import { useMantenimiento } from '../../hooks/useMantenimiento'
 import {
   abrirAjustesInstalacion,
   actualizacionConocida,
@@ -19,6 +20,7 @@ import {
   tamanoLegible,
 } from '../../services/actualizacion'
 import { radius } from '../../theme'
+import { marcarVersionObligatoria } from '../../utils/mantenimiento.mjs'
 
 export function AvisoActualizacion({ soloObligatoria = false }) {
   const { c } = useTema()
@@ -69,8 +71,15 @@ export function AvisoActualizacion({ soloObligatoria = false }) {
     }
   }, [soloObligatoria])
 
+  // La obligatoria va antes que el aviso de mantenimiento; la opcional espera a que termine.
+  const { activo: enMantenimiento } = useMantenimiento()
+  const obligatoria = Boolean(aviso?.obligatoria)
+  useEffect(() => {
+    marcarVersionObligatoria(obligatoria)
+    return () => marcarVersionObligatoria(false)
+  }, [obligatoria])
   // Al cerrar sesión, una opcional que estaba abierta se oculta; la obligatoria se queda.
-  if (!aviso || (soloObligatoria && !aviso.obligatoria)) return null
+  if (!aviso || ((soloObligatoria || enMantenimiento) && !aviso.obligatoria)) return null
   const forzada = aviso.obligatoria
   const web = Platform.OS === 'web'
   // En 390 y menos (o con «Abrir ajustes», tres botones) se apilan: nunca una etiqueta en dos renglones.

@@ -1,3 +1,6 @@
+import { HEALTH } from '../../api'
+import { conMantenimiento, registrarRespuesta } from '../../utils/mantenimiento.mjs'
+
 const configuredBaseUrl = process.env.EXPO_PUBLIC_API_BASE_URL?.trim()
 
 export const API_BASE_URL = (
@@ -27,13 +30,17 @@ export async function apiRequest(path, options = {}) {
   let response
 
   try {
-    response = await fetch(`${API_BASE_URL}${normalizedPath}`, config)
+    // En mantenimiento (503 con X-Mantenimiento) se abre el aviso y la petición espera a que termine.
+    response = await conMantenimiento(() => fetch(`${API_BASE_URL}${normalizedPath}`, config), config.signal)
   } catch (error) {
     if (error.name === 'AbortError') {
       throw error
     }
     throw new Error('No se pudo conectar con la API de Núcleo.')
   }
+
+  // /health/ contesta normal durante el mantenimiento: no demuestra que no lo haya.
+  if (normalizedPath !== HEALTH) registrarRespuesta()
 
   if (!response.ok) {
     let datos = null

@@ -24,7 +24,7 @@ Cada componente conserva su propio número porque se publica por separado.
 | Componente | Versión actual |
 | --- | --- |
 | Proyecto | 0.9.0 |
-| App Android | 0.2.24 (código 36) |
+| App Android | 0.2.25 (código 37) |
 | Firmware del ESP32 | 1.1.6 |
 | Web | 0.1.0 |
 | API | 0.1.0 |
@@ -47,7 +47,8 @@ Los 13 criterios del SRS que faltan (74 de 87 cumplidos, 85 %); detalle y criter
 ### Agregado
 
 - **Aviso de mantenimiento en la web** (2026-12-10): durante un despliegue se muestra una página de mantenimiento en vez
-  de un error, y quien ya tenía abierta la web ve una alerta que solo se puede aceptar y recarga la página.
+  de un error, y quien ya tenía abierta la web ve una alerta que solo se puede aceptar y recarga la página. La app (0.2.25, código 37) muestra la misma alerta: sus
+  peticiones quedan en espera y siguen cuando el servicio vuelve.
 - **SRS revisión 3** (`Docs/PDFs/SRS.docx` y `SRS.pdf`, con `SRS-rev2.pdf` como respaldo): alinea el
   documento con el sistema desplegado (operador en web y app, intervalo por dispositivo, reportes
   con texto automático a partir de las cifras, Nico AI con el ESP32 puente, cambio de sensores a las

@@ -9,6 +9,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context'
 import { PreferenciasProvider, usePreferencias } from './src/context/PreferenciasContext'
 import { SesionProvider } from './src/context/SesionContext'
 import { TemaProvider } from './src/context/TemaContext'
+import { AvisoMantenimiento } from './src/modules/mantenimiento/AvisoMantenimiento'
 import { AppNavigator } from './src/navigation/AppNavigator'
 
 export default function App() {
@@ -38,6 +39,8 @@ function ConPreferencias() {
       <SesionProvider>
         <AppNavigator />
       </SesionProvider>
+      {/* Fuera de la sesión: también sale en el acceso y mientras se valida la sesión guardada. */}
+      <AvisoMantenimiento />
     </TemaProvider>
   )
 }

@@ -1,6 +1,8 @@
 import { WS_PANEL } from '../api'
 import { API_BASE_URL } from './api/client'
 import { USAR_MOCKS, avisarSinSesion, leerToken } from './config'
+import { comprobarMantenimiento } from './mantenimiento'
+import { alTerminarMantenimiento, mantenimientoActivo } from '../utils/mantenimiento.mjs'
 
 // Canal en vivo de la API (/ws/panel/), como en la web: alertas nuevas, atendidas o descartadas y
 // cambios de estado de los dispositivos, ya filtrados por el alcance del usuario. `alEvento` recibe
@@ -16,13 +18,16 @@ export function escucharPanel(alEvento) {
 
   const abrir = () => {
     const token = leerToken()
-    if (!token || cerrado) return
+    // En mantenimiento no se insiste: el canal se abre de nuevo al terminar.
+    if (!token || cerrado || mantenimientoActivo()) return
+    let conectado = false
     // Se compara contra el token actual al cerrar: un socket viejo no debe sacar a una
     // sesión nueva, y un cierre normal o de red (1006) tampoco.
     const tokenDeSocket = token
     socket = new WebSocket(`${base}${WS_PANEL}?token=${encodeURIComponent(token)}`)
     socket.onopen = () => {
       espera = 1000
+      conectado = true
       ping = setInterval(() => socket.readyState === 1 && socket.send(JSON.stringify({ tipo: 'ping' })), 25000)
     }
     socket.onmessage = (e) => {
@@ -43,15 +48,27 @@ export function escucharPanel(alEvento) {
         if (tokenDeSocket === leerToken()) avisarSinSesion('caducada')
         return
       }
+      // Un canal que estaba abierto y se cae puede ser un deploy: se comprueba una vez.
+      if (conectado) comprobarMantenimiento()
       reintento = setTimeout(abrir, espera)
       espera = Math.min(espera * 2, 30000)
     }
   }
+  const soltar = () => {
+    clearTimeout(reintento)
+    clearInterval(ping)
+    if (socket) socket.onclose = null
+    socket?.close()
+  }
+  const dejarDeEsperar = alTerminarMantenimiento(() => {
+    soltar()
+    espera = 1000
+    abrir()
+  })
   abrir()
   return () => {
     cerrado = true
-    clearTimeout(reintento)
-    clearInterval(ping)
-    socket?.close()
+    dejarDeEsperar()
+    soltar()
   }
 }

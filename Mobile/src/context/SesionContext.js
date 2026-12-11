@@ -7,6 +7,7 @@ import { alCaducarSesion, guardarToken, leerToken } from '../services/config'
 import { activarPush, olvidarToken, tokenDeSesion, tokenExpo } from '../services/notificaciones'
 import { borrarSesion, guardarSesion, guardarTelefono, guardarUsuario, leerSesion } from '../services/sesionGuardada'
 import { marca } from '../theme'
+import { esperarFin, mantenimientoActivo, vueltaMantenimiento } from '../utils/mantenimiento.mjs'
 import { usePreferencias } from './PreferenciasContext'
 
 const SesionContext = createContext(null)
@@ -15,6 +16,18 @@ const SesionContext = createContext(null)
 const ESPERA_VALIDACION_MS = 8000
 const conTiempo = (promesa, ms) =>
   Promise.race([promesa, new Promise((_, rechazar) => setTimeout(() => rechazar(new Error('Sin respuesta de la API.')), ms))])
+// Igual, pero el tiempo de un mantenimiento no cuenta: la petición espera a que termine y se repite.
+async function conTiempoYMantenimiento(promesa, ms) {
+  for (;;) {
+    const vuelta = vueltaMantenimiento()
+    try {
+      return await conTiempo(promesa, ms)
+    } catch (e) {
+      if (!mantenimientoActivo() && vuelta === vueltaMantenimiento()) throw e
+      await esperarFin()
+    }
+  }
+}
 
 // Pantalla breve mientras se valida la sesión guardada: mismo fondo que el arranque, y el logo solo
 // si tarda (así no parpadea nada cuando no hay sesión o la API contesta rápido).
@@ -92,12 +105,14 @@ export function SesionProvider({ children }) {
       guardarToken(g.token)
       if (g.vencida) {
         // Pasaron los 30 días: se cierra también en la API (y se quita el teléfono de los push).
-        await conTiempo(auth.logout(g.telefono), ESPERA_VALIDACION_MS).catch(() => {})
+        await conTiempoYMantenimiento(auth.logout(g.telefono), ESPERA_VALIDACION_MS).catch(() => {})
         await olvidar()
         return
       }
       try {
-        const u = await conTiempo(auth.yo(), ESPERA_VALIDACION_MS)
+        // Sin usuario guardado no hay con qué entrar: se espera el mantenimiento, no se borra la sesión.
+        const validar = g.usuario ? conTiempo : conTiempoYMantenimiento
+        const u = await validar(auth.yo(), ESPERA_VALIDACION_MS)
         if (vivo) setUsuario(u)
       } catch (e) {
         if (e?.status === 401 || !g.usuario) {

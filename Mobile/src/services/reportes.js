@@ -5,6 +5,7 @@ import * as mock from './mock/handlers'
 import { AREAS, REPORTE_PDF, REPORTES } from '../api'
 import { API_BASE_URL } from './api/client'
 import { pagina } from '../utils/convertir'
+import { conMantenimiento } from '../utils/mantenimiento.mjs'
 import { USAR_MOCKS, leerToken, pedir } from './config'
 
 // Roles que ven reportes (como la ruta /reportes de la web y ReporteViewSet en la API).
@@ -37,14 +38,14 @@ export async function abrirPdf(num) {
   const url = `${API_BASE_URL}${REPORTE_PDF(num)}`
   const headers = { Authorization: `Token ${leerToken()}` }
   if (Platform.OS === 'web') {
-    const r = await fetch(url, { headers })
+    const r = await conMantenimiento(() => fetch(url, { headers }))
     if (!r.ok) throw new Error(`La API respondió con el estado ${r.status}.`)
     const enlace = URL.createObjectURL(await r.blob())
     window.open(enlace, '_blank')
     setTimeout(() => URL.revokeObjectURL(enlace), 60000)
     return
   }
-  const r = await downloadAsync(url, `${cacheDirectory}reporte-${num}.pdf`, { headers })
+  const r = await conMantenimiento(() => downloadAsync(url, `${cacheDirectory}reporte-${num}.pdf`, { headers }))
   if (r.status !== 200) throw new Error(`La API respondió con el estado ${r.status}.`)
   await Sharing.shareAsync(r.uri, { mimeType: 'application/pdf', UTI: 'com.adobe.pdf', dialogTitle: `Reporte R-${num}` })
 }

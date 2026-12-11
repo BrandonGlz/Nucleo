@@ -7,6 +7,7 @@ import { fetch as fetchExpo } from 'expo/fetch'
 import { NICO_VOZ } from '../../api'
 import { API_BASE_URL } from '../../services/api/client'
 import { USAR_MOCKS, leerToken } from '../../services/config'
+import { esMantenimiento, iniciarMantenimiento } from '../../utils/mantenimiento.mjs'
 
 // Nico lee su respuesta en voz alta con su propia voz: masculina, amigable y la misma que en la web,
 // generada en el servidor (Supertonic). El texto se divide en fragmentos y se reproduce uno mientras
@@ -117,6 +118,7 @@ async function pedirAudio(texto, senal) {
     body: JSON.stringify({ texto }),
     signal: senal,
   })
+  if (esMantenimiento(r)) iniciarMantenimiento()
   if (!r.ok) throw new Error(`voz ${r.status}`)
   const datos = await r.arrayBuffer()
   if (!datos.byteLength) throw new Error('voz vacía')

@@ -3,6 +3,7 @@ import { NavigationContext } from '@react-navigation/native'
 import { claveCache, esClaveValida } from '../utils/claveDatos.mjs'
 import { ESTADO_FORZADO } from '../services/mock/handlers'
 import { leerToken, USAR_MOCKS } from '../services/config'
+import { alTerminarMantenimiento, mantenimientoActivo } from '../utils/mantenimiento.mjs'
 
 const forzado = USAR_MOCKS && ['cargando', 'error'].includes(ESTADO_FORZADO) ? ESTADO_FORZADO : null
 
@@ -58,12 +59,14 @@ export function useDatos(cargar, deps = [], { clave, esVacio, cadaMs, activo = t
   const [vuelta, setVuelta] = useState(0)
   const silencioso = useRef(() => {})
   const ultimo = useRef(0)
+  const enCamino = useRef(0)
 
   useEffect(() => {
     if (forzado === 'cargando') return undefined
     let vivo = true
     const traer = (callado) => {
       ultimo.current = Date.now()
+      enCamino.current++
       if (!callado) setRes((r) => ({ ...r, estado: 'cargando', error: null }))
       cargar()
         .then((datos) => {
@@ -77,13 +80,19 @@ export function useDatos(cargar, deps = [], { clave, esVacio, cadaMs, activo = t
           // Con datos ya en pantalla, un refresco fallido no los borra: se sigue mostrando lo último.
           if (vivo && !callado) setRes({ estado: 'error', datos: null, error })
         })
+        .finally(() => {
+          enCamino.current--
+        })
     }
     if (forzado === 'error') {
       setRes({ estado: 'error', datos: null, error: new Error('Error forzado con EXPO_PUBLIC_MOCK_ESTADO=error') })
     } else {
       // Con algo guardado se pinta de inmediato y se refresca en segundo plano, sin esqueleto.
       traer(Boolean(claveGuardada && cache.get(claveGuardada)))
-      silencioso.current = () => traer(true)
+      // En mantenimiento las peticiones esperan (utils/mantenimiento): no se acumulan más.
+      silencioso.current = () => {
+        if (!mantenimientoActivo()) traer(true)
+      }
     }
     return () => {
       vivo = false
@@ -101,6 +110,18 @@ export function useDatos(cargar, deps = [], { clave, esVacio, cadaMs, activo = t
       if (Date.now() - ultimo.current >= REFRESCO_AL_VOLVER_MS) silencioso.current()
     })
   }, [navegacion])
+
+  // Al terminar un mantenimiento se refresca lo que está a la vista; lo demás, al volver a ello. Una
+  // consulta que quedó en espera se repite sola y no se pide dos veces.
+  useEffect(
+    () =>
+      alTerminarMantenimiento(() => {
+        if (enCamino.current) return
+        if (!navegacion || navegacion.isFocused()) silencioso.current()
+        else ultimo.current = 0
+      }),
+    [navegacion],
+  )
 
   // Sondeo aparte de la carga: pausarlo o cambiar su frecuencia no vuelve a mostrar la carga.
   useEffect(() => {

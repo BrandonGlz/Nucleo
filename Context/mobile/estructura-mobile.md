@@ -37,6 +37,7 @@ Mobile/
 │   ├── hooks/useOperador.js        # OperadorProvider: dispositivo, lecturas, umbrales, alertas
 │   ├── hooks/useAvisos.js          # campana: alertas (lo visto, en el teléfono) + avisos de la API
 │   ├── hooks/useHealthCheck.js
+│   ├── hooks/useMantenimiento.js   # estado del modo mantenimiento (503 con X-Mantenimiento)
 │   ├── modules/index.js            # registro: acceso, publicas (sin sesión) y modulos
 │   ├── modules/<modulo>/           # acceso (MarcoAcceso, AccesoScreen, SolicitarAccesoScreen),
 │   │                               # panel, historico, mediciones (detalle de variable),
@@ -45,6 +46,7 @@ Mobile/
 │   │                               # contraseña), reportes, estado;
 │   │                               # dispositivos fuera de la navegación
 │   ├── modules/reportes/tableros/  # pestaña «Tableros» de Reportes (lista, vista y tarjetas)
+│   ├── modules/mantenimiento/      # AvisoMantenimiento: alerta a pantalla completa con «Aceptar»
 │   ├── modules/actualizacion/      # AvisoActualizacion: hoja «Hay una nueva versión»
 │   ├── modules/agente/BurbujaNico.js  # burbuja flotante de Nico y useBurbujaVisible()
 │   ├── navigation/AppNavigator.js
@@ -54,12 +56,13 @@ Mobile/
 │   ├── services/sesionGuardada.js  # token, usuario e inicio en expo-secure-store
 │   ├── services/avisosEnVivo.js    # avisos de la campana en memoria, compartidos
 │   ├── services/actualizacion.js   # lee version.json, descarga la APK y abre el instalador
+│   ├── services/mantenimiento.js   # pone las peticiones en espera y las repite al volver el servicio
 │   ├── services/mock/              # datos.js, handlers.js y analitica.js
 │   ├── services/<dominio>.js       # auth, dispositivos, lecturas, alertas, umbrales, usuarios,
 │   │                               # organizaciones, agente, reportes, analitica, solicitudes,
 │   │                               # notificaciones (push) y tiempoReal (canal en vivo)
 │   ├── utils/                      # convertir.js, formato.js (diaRelativo), formatDate.js,
-│   │                               # claveDatos.mjs (+ prueba)
+│   │                               # claveDatos.mjs y mantenimiento.mjs (+ pruebas)
 │   └── theme.js                    # colors.light/dark, marca, space, radius, font
 ├── App.js
 ├── index.js

@@ -9,6 +9,7 @@ import { avisarAlerta, marcarCanal, preparar } from '../services/notificaciones'
 import { escucharPanel } from '../services/tiempoReal'
 import * as umbralesApi from '../services/umbrales'
 import { pagina } from '../utils/convertir'
+import { alTerminarMantenimiento } from '../utils/mantenimiento.mjs'
 import { CLAVES_DATOS } from '../utils/claveDatos.mjs'
 import { useDatos } from './useDatos'
 
@@ -88,7 +89,11 @@ export function OperadorProvider({ usuario, children }) {
   useEffect(() => {
     if (!usuario?.organizacion) return undefined
     recargarAvisos()
-    return olvidarAvisos
+    const dejar = alTerminarMantenimiento(recargarAvisos)
+    return () => {
+      dejar()
+      olvidarAvisos()
+    }
   }, [usuario?.num, usuario?.organizacion])
   useEffect(() => {
     if (!alFrente || !usuario?.organizacion) return undefined

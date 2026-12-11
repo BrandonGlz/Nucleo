@@ -3,6 +3,7 @@ import * as Sharing from 'expo-sharing'
 import { LECTURAS, LECTURAS_EXPORTAR, LECTURAS_SERIE } from '../api'
 import { API_BASE_URL } from './api/client'
 import { pagina } from '../utils/convertir'
+import { conMantenimiento } from '../utils/mantenimiento.mjs'
 import { USAR_MOCKS, leerToken, pedir } from './config'
 import * as mock from './mock/handlers'
 
@@ -45,9 +46,11 @@ export async function compartirCsv(dispositivo, variable, desde) {
   if (USAR_MOCKS) throw new Error('Sin CSV en modo simulado.')
   const query = `?dispositivo=${dispositivo}&variable=${variable}&desde=${encodeURIComponent(desde)}`
   const destino = `${cacheDirectory}lecturas-${variable.toLowerCase()}-${dispositivo}.csv`
-  const r = await downloadAsync(`${API_BASE_URL}${LECTURAS_EXPORTAR}${query}`, destino, {
-    headers: { Authorization: `Token ${leerToken()}` },
-  })
+  const r = await conMantenimiento(() =>
+    downloadAsync(`${API_BASE_URL}${LECTURAS_EXPORTAR}${query}`, destino, {
+      headers: { Authorization: `Token ${leerToken()}` },
+    }),
+  )
   if (r.status !== 200) throw new Error(`La API respondió con el estado ${r.status}.`)
   await Sharing.shareAsync(r.uri, { mimeType: 'text/csv', dialogTitle: 'Lecturas en CSV' })
 }
