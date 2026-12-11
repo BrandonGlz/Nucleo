@@ -886,6 +886,16 @@ button.ui-menuitem:hover {
   border-radius: 24px;
   box-shadow: var(--shadow-lg);
 }
+/* Alerta de mantenimiento: encima de todo, también de otros modales y avisos */
+.ui-modal--bloqueo {
+  z-index: 100;
+}
+.ui-modal--bloqueo .ui-modal__caja {
+  gap: 20px;
+}
+html:has(.ui-modal--bloqueo) {
+  overflow: hidden;
+}
 .ui-modal__caja h2 {
   margin: 0;
   font-size: var(--h2-size);

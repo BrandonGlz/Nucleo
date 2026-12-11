@@ -1,5 +1,6 @@
 import { AUDITORIA, TOKEN_API, TOKENS_API, WEBHOOK, WEBHOOK_PROBAR, WEBHOOKS } from '../api'
 import { API_BASE_URL, ApiError, OPCIONES_SESION } from './api/client'
+import { fetchApi } from '../utils/mantenimiento'
 import { pedir } from './config'
 import * as mock from './mock/consola'
 
@@ -56,7 +57,7 @@ export async function probarWebhook(num, organizacion) {
 // Descarga un CSV de la API (lecturas o alertas) con la cookie de la sesión.
 export async function descargarCsv(ruta, params = {}) {
   const query = new URLSearchParams(Object.entries(params).filter(([, v]) => v != null && v !== '')).toString()
-  const respuesta = await fetch(`${API_BASE_URL}${ruta}${query ? `?${query}` : ''}`, OPCIONES_SESION)
+  const respuesta = await fetchApi(`${API_BASE_URL}${ruta}${query ? `?${query}` : ''}`, OPCIONES_SESION)
   if (!respuesta.ok) throw new ApiError(`La API respondió con el estado ${respuesta.status}.`, respuesta.status)
   const nombre =
     /filename="([^"]+)"/.exec(respuesta.headers.get('Content-Disposition') || '')?.[1] || 'nucleo.csv'

@@ -1,3 +1,5 @@
+import { fetchApi } from '../../utils/mantenimiento'
+
 const configuredBaseUrl = import.meta.env.VITE_API_BASE_URL?.trim()
 
 const baseConfigurada = (configuredBaseUrl || 'http://localhost:8000/api/v1').replace(/\/+$/, '')
@@ -58,7 +60,7 @@ export async function apiRequest(path, options = {}) {
   let response
 
   try {
-    response = await fetch(`${API_BASE_URL}${normalizedPath}`, config)
+    response = await fetchApi(`${API_BASE_URL}${normalizedPath}`, config)
   } catch (error) {
     if (error.name === 'AbortError') {
       throw error

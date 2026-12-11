@@ -1,5 +1,6 @@
 import { ANALITICA_CONSULTA, ANALITICA_CONSULTA_CSV, ANALITICA_HALLAZGOS, TABLEROS_ANALITICA, TABLERO_ANALITICA, TABLERO_ENVIAR, TABLERO_DESTINATARIOS, TABLERO_ENVIOS, TABLERO_PREDETERMINAR, TABLERO_RESTAURAR, TABLERO_RESTAURAR_ARCHIVO, TABLERO_VERSIONES } from '../api'
 import { API_BASE_URL, OPCIONES_SESION, apiRequest } from './api/client'
+import { fetchApi } from '../utils/mantenimiento'
 import { pedir } from './config'
 import * as mock from './mock/analitica'
 import { guardarArchivo } from './seguridad'
@@ -80,7 +81,7 @@ export async function descargarCsvTarjeta({ tarjeta, filtros, cruzado = null }) 
     guardarArchivo(new Blob([contenido], { type: 'text/csv;charset=utf-8' }), nombre)
     return
   }
-  const respuesta = await fetch(`${API_BASE_URL}${ANALITICA_CONSULTA_CSV}`, {
+  const respuesta = await fetchApi(`${API_BASE_URL}${ANALITICA_CONSULTA_CSV}`, {
     ...OPCIONES_SESION,
     method: 'POST',
     headers: { ...OPCIONES_SESION.headers, 'Content-Type': 'application/json' },

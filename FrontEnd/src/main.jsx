@@ -2,9 +2,11 @@ import { StrictMode, Suspense, lazy } from 'react'
 import { createRoot } from 'react-dom/client'
 import { unstable_HistoryRouter as HistoryRouter } from 'react-router-dom'
 import App from './App.jsx'
+import { AvisoMantenimiento } from './components/AvisoMantenimiento'
 import { ProveedorConfirmacion } from './components/Confirmar'
 import { SesionProvider } from './context/SesionContext'
 import { crearHistorial } from './navegacion/historial'
+import { latir } from './utils/mantenimiento'
 import { servidorResponde } from './utils/recarga'
 import './design-system/estilos/index.css'
 import './styles/fluido.css'
@@ -28,6 +30,8 @@ const preloadReciente = () => {
 }
 
 window.addEventListener('vite:preloadError', () => {
+  // En mantenimiento los trozos también contestan 503: si es eso, sale la alerta.
+  latir()
   if (comprobandoPreload || preloadReciente()) return
   comprobandoPreload = true
   servidorResponde()
@@ -89,6 +93,7 @@ createRoot(document.getElementById('root')).render(
             <App />
           )}
         </ProveedorConfirmacion>
+        <AvisoMantenimiento />
       </SesionProvider>
     </HistoryRouter>
   </StrictMode>,

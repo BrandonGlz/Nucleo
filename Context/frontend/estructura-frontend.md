@@ -60,7 +60,8 @@ FrontEnd/
 │   │   ├── useMonitoreo.js    # dispositivos + últimas lecturas + umbrales + alertas
 │   │   ├── useSalida.js       # useSalida (menús y listas) y useCierre (modales): animación de salida
 │   │   ├── useMenuMovil.js    # CONSULTA_MOVIL (max-width: 900px): menú lateral como cajón
-│   │   ├── useLatido.js       # GET /latido cada minuto en producción (Caddy cuenta conectados)
+│   │   ├── useLatido.js       # GET /latido en producción: cada 15 s con la pestaña visible (detecta el
+│   │   │                      # mantenimiento) y cada minuto oculta con sesión (Caddy cuenta conectados)
 │   │   └── useHealthCheck.js
 │   ├── layouts/
 │   │   ├── MainLayout.jsx     # menú lateral por secciones y filtrado por rol

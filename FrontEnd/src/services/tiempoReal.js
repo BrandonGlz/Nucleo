@@ -1,4 +1,5 @@
 import { WS_PANEL } from '../api'
+import { latir } from '../utils/mantenimiento'
 import { API_BASE_URL, EVENTO_SESION_CADUCADA } from './api/client'
 import { USAR_MOCKS } from './config'
 
@@ -43,6 +44,8 @@ export function escucharPanel() {
         window.dispatchEvent(new CustomEvent(EVENTO_SESION_CADUCADA))
         return
       }
+      // Un corte inesperado puede ser el inicio de un mantenimiento: se pregunta ya.
+      latir()
       reintento = setTimeout(abrir, espera)
       espera = Math.min(espera * 2, 30000)
     }

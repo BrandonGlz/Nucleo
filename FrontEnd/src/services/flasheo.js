@@ -5,6 +5,7 @@ import {
   CONSOLA_FLASHEO_MICROPYTHON,
 } from '../api'
 import { API_BASE_URL, OPCIONES_SESION } from './api/client'
+import { fetchApi } from '../utils/mantenimiento'
 import { USAR_MOCKS, pedir } from './config'
 
 // Carga de firmware por USB desde la consola de administración. Con VITE_USE_MOCKS=true solo
@@ -24,7 +25,7 @@ export const archivos = () => pedir(CONSOLA_FLASHEO_ARCHIVOS, { params: {} })
 export const configuracion = (datos) => pedir(CONSOLA_FLASHEO_CONFIGURACION, { metodo: 'POST', cuerpo: datos })
 
 export async function micropython(chip) {
-  const r = await fetch(`${API_BASE_URL}${CONSOLA_FLASHEO_MICROPYTHON(chip)}`, {
+  const r = await fetchApi(`${API_BASE_URL}${CONSOLA_FLASHEO_MICROPYTHON(chip)}`, {
     credentials: OPCIONES_SESION.credentials,
     headers: OPCIONES_SESION.headers,
   })

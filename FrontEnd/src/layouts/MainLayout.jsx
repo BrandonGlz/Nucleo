@@ -5,7 +5,6 @@ import { AgenteProvider } from '../context/AgenteContext'
 import { AvisosProvider, useAvisos } from '../context/AvisosContext'
 import { useSesion } from '../context/SesionContext'
 import { BurbujaNico } from '../components/BurbujaNico'
-import { useLatido } from '../hooks/useLatido'
 import { MenuMovilContext, useEsMovil, useMenuMovil } from '../hooks/useMenuMovil'
 import { modulos, puedeVer } from '../features'
 import { actualizarVisible } from '../navegacion/historial'
@@ -158,7 +157,6 @@ function Version() {
 
 // Marco de las pantallas con sesión: menú lateral y columna de contenido que llena la ventana.
 export function MainLayout() {
-  useLatido()
   const movil = useEsMovil()
   const principal = useRef(null)
   const [abiertoMenu, setAbiertoMenu] = useState(false)
