@@ -6916,15 +6916,25 @@ button.ui-link.ui-marca__quitar { color: var(--text-muted); }
   font-size: 12px;
   line-height: 16px;
 }
-/* Organización: banda de cifras, pestañas con filtros en la barra y tarjetas que llenan el alto,
-   igual que Dispositivos y Usuarios. */
-.ui-org-filtros {
+/* Organización: las pestañas de sección van en la fila superior de la primera tarjeta de cada pestaña
+   (como los filtros de Alertas), con el título de la tarjeta debajo; las tarjetas llenan el alto. */
+.ui-org-secciones {
   display: flex;
   align-items: center;
-  gap: 10px;
+  flex-wrap: nowrap;
+  gap: 8px;
   min-width: 0;
+  margin-bottom: clamp(10px, -20px + 3vh, 16px);
 }
-.ui-org-filtros__tabs { flex: none; }
+/* Escritorio angosto (contenido ≤1040 px): «Datos de la empresa» comparte la fila con «Marca en
+   reportes» y su tarjeta no llega a 480 px. Sin íconos y con menos relleno las cuatro caben; se aplica
+   en las cuatro pestañas para que la barra se vea igual al cambiar. */
+@media (min-width: 901px) {
+  @container contenido (max-width: 1040px) {
+    .ui-org-secciones .nc-tab { gap: 4px; padding-inline: 10px; }
+    .ui-org-secciones .nc-tab > svg { display: none; }
+  }
+}
 
 .ui-org-empresa { grid-template-columns: minmax(0, 1.25fr) minmax(300px, 1fr); }
 
@@ -7241,11 +7251,6 @@ button.ui-link.ui-marca__quitar { color: var(--text-muted); }
 
 @container contenido (max-width: 1050px) {
   .ui-org-empresa { grid-template-columns: minmax(0, 1fr) minmax(260px, 0.9fr); }
-}
-@container contenido (max-width: 720px) {
-  .ui-org-filtros { flex-wrap: wrap; }
-  .ui-org-filtros__tabs { flex: 1 1 100%; }
-  .ui-org-filtros__tabs .nc-tab { flex: 1; justify-content: center; }
 }
 @media (max-width: 900px) {
   .ui-org-hoja { flex: none; height: 300px; }

@@ -1,8 +1,8 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import {
-  Button, Icon, IconCircle, Input, ThresholdSlider,
+  Badge, Button, Icon, IconCircle, Input, ThresholdSlider,
 } from '../../design-system/componentes/index.js'
-import { MenuAcciones } from '../../components/MenuAcciones'
+import { CONSULTA_MOVIL } from '../../hooks/useMenuMovil'
 import { Modal } from '../../components/Modal'
 import { RANGO_FISICO, VARIABLE } from '../../utils/convertir'
 import {
@@ -39,16 +39,26 @@ function borradorDe(tipo, plantilla) {
   )
 }
 
-function tablaDeRangos(rangos) {
+const cuentaDe = (n, uno, varios) => `${n} ${n === 1 ? uno : varios}`
+const usoDe = (tipo) =>
+  `${cuentaDe(tipo.areas_count ?? 0, 'área', 'áreas')} · ${cuentaDe(tipo.dispositivos_count ?? 0, 'núcleo', 'núcleos')}`
+
+function TablaRangos({ rangos }) {
   const porVariable = Object.fromEntries((rangos ?? []).map((r) => [r.variable, r]))
+  const intervalo = (rango, min, max, variable) =>
+    rango ? `${numeroTipo(rango[min])}–${numeroTipo(rango[max])} ${UNIDAD_TIPO[variable]}` : '—'
   return (
-    <table className="ui-tipo-rangos">
+    <table className="ui-tipos-md__rangos">
       <caption className="ui-sr-only">Rangos por variable</caption>
       <thead>
         <tr>
-          <th scope="col">Variable</th>
-          <th scope="col">Advertencia</th>
-          <th scope="col">Peligro</th>
+          <th scope="col" className="ui-tipos-md__col-variable">Variable</th>
+          <th scope="col" className="ui-tipos-md__col-rango">
+            <span className="ui-tipos-md__nivel ui-tipos-md__nivel--advertencia">Advertencia</span>
+          </th>
+          <th scope="col" className="ui-tipos-md__col-rango">
+            <span className="ui-tipos-md__nivel ui-tipos-md__nivel--peligro">Peligro</span>
+          </th>
         </tr>
       </thead>
       <tbody>
@@ -56,19 +66,18 @@ function tablaDeRangos(rangos) {
           const rango = porVariable[variable]
           return (
             <tr key={variable}>
-              <th scope="row" title={VARIABLE[variable].etiqueta}>
-                <Icon name={VARIABLE[variable].icono} size={14} />
-                <span>{VARIABLE[variable].corta}</span>
+              <th scope="row" className="ui-tipos-md__col-variable">
+                <span className="ui-tipos-md__variable">
+                  <Icon name={VARIABLE[variable].icono} size={16} />
+                  <span className="ui-tipos-md__variable-larga">{VARIABLE[variable].etiqueta}</span>
+                  <span className="ui-tipos-md__variable-corta">{VARIABLE[variable].corta}</span>
+                </span>
               </th>
-              <td>
-                {rango
-                  ? `${numeroTipo(rango.advertencia_min)}–${numeroTipo(rango.advertencia_max)} ${UNIDAD_TIPO[variable]}`
-                  : '—'}
+              <td className="ui-tipos-md__col-rango">
+                {intervalo(rango, 'advertencia_min', 'advertencia_max', variable)}
               </td>
-              <td>
-                {rango
-                  ? `${numeroTipo(rango.peligro_min)}–${numeroTipo(rango.peligro_max)} ${UNIDAD_TIPO[variable]}`
-                  : '—'}
+              <td className="ui-tipos-md__col-rango">
+                {intervalo(rango, 'peligro_min', 'peligro_max', variable)}
               </td>
             </tr>
           )
@@ -78,53 +87,80 @@ function tablaDeRangos(rangos) {
   )
 }
 
-function TarjetaTipo({ tipo, editable, onEditar, onDuplicar, onArchivar, onRestaurar }) {
-  const acciones = [
-    editable && !tipo.global && tipo.activo
-      ? { label: 'Editar tipo', icon: 'pencil', onClick: () => onEditar(tipo) }
-      : null,
-    { label: 'Duplicar como propio', icon: 'plus', onClick: () => onDuplicar(tipo) },
-    editable && !tipo.global && tipo.activo
-      ? { label: 'Archivar tipo', icon: 'x', peligro: true, onClick: () => onArchivar(tipo) }
-      : null,
-    editable && !tipo.global && !tipo.activo
-      ? { label: 'Restaurar tipo', icon: 'archive-restore', onClick: () => onRestaurar(tipo) }
-      : null,
-  ].filter(Boolean)
+function FilaTipo({ tipo, elegido, onElegir }) {
   return (
-    <article className="ui-tipo-card">
-      <div className="ui-tipo-card__cabeza">
-        <IconCircle name="layout-grid" size="sm" tone="neutral" />
-        <div className="ui-tipo-card__titulo">
-          <strong title={tipo.nombre}>{tipo.nombre}</strong>
-          <span className="ui-tipo-card__cuenta">
-            {tipo.areas_count} {tipo.areas_count === 1 ? 'área' : 'áreas'} ·{' '}
-            {tipo.dispositivos_count} {tipo.dispositivos_count === 1 ? 'núcleo' : 'núcleos'}
-          </span>
-        </div>
-        {editable && acciones.length > 0 && (
-          <MenuAcciones label={`Opciones de ${tipo.nombre}`} items={acciones} />
-        )}
-      </div>
-      {tipo.descripcion && <p className="ui-tipo-card__desc">{tipo.descripcion}</p>}
-      {tablaDeRangos(tipo.rangos)}
-    </article>
+    <button
+      type="button"
+      className={`ui-tipos-md__fila${elegido ? ' is-selected' : ''}`}
+      aria-pressed={elegido}
+      onClick={() => onElegir(tipo)}
+    >
+      <IconCircle name={tipo.global ? 'book-open' : 'layout-grid'} size="sm" tone={elegido ? 'accent' : 'neutral'} />
+      <span className="ui-tipos-md__fila-texto">
+        <strong title={tipo.nombre}>{tipo.nombre}</strong>
+        <span>{usoDe(tipo)}</span>
+      </span>
+    </button>
   )
 }
 
-function Grupo({ titulo, sub, tipos, ...resto }) {
+function GrupoTipos({ titulo, tipos, elegido, onElegir, children }) {
   return (
-    <section className="ui-tipos__grupo" aria-label={titulo}>
-      <div className="ui-tipos__grupo-cabeza">
-        <h4>{titulo}</h4>
-        {sub && <p className="ui-muted">{sub}</p>}
-      </div>
-      <div className="ui-tipos__rejilla">
-        {tipos.map((tipo) => (
-          <TarjetaTipo key={tipo.num} tipo={tipo} {...resto} />
-        ))}
-      </div>
+    <section className="ui-tipos-md__grupo" aria-label={titulo}>
+      <h4 className="ui-tipos-md__grupo-titulo">{titulo}</h4>
+      {tipos.map((tipo) => (
+        <FilaTipo key={tipo.num} tipo={tipo} elegido={elegido?.num === tipo.num} onElegir={onElegir} />
+      ))}
+      {children}
     </section>
+  )
+}
+
+function DetalleTipo({ tipo, editable, onEditar, onDuplicar, onArchivar, onRestaurar }) {
+  const propio = !tipo.global
+  return (
+    <div className="ui-tipos-md__detalle-cuerpo">
+      <div className="ui-tipos-md__cabeza">
+        <div className="ui-tipos-md__titulo">
+          <h4 title={tipo.nombre}>{tipo.nombre}</h4>
+          <div className="ui-tipos-md__meta">
+            <span className="ui-num">{usoDe(tipo)}</span>
+            {tipo.global && (
+              <Badge tone="neutral" icon="lock">
+                Catálogo · solo lectura
+              </Badge>
+            )}
+            {propio && !tipo.activo && <Badge tone="warning">Archivado</Badge>}
+          </div>
+        </div>
+        {editable && (
+          <div className="ui-tipos-md__acciones">
+            {propio && tipo.activo && (
+              <Button variant="secondary" size="sm" icon="pencil" onClick={() => onEditar(tipo)}>
+                Editar
+              </Button>
+            )}
+            <Button variant="secondary" size="sm" icon="copy" onClick={() => onDuplicar(tipo)}>
+              Duplicar
+            </Button>
+            {propio && tipo.activo && (
+              <Button variant="ghost" size="sm" icon="trash-2" className="ui-tipos-md__peligro" onClick={() => onArchivar(tipo)}>
+                Archivar
+              </Button>
+            )}
+            {propio && !tipo.activo && (
+              <Button variant="secondary" size="sm" icon="archive-restore" onClick={() => onRestaurar(tipo)}>
+                Restaurar
+              </Button>
+            )}
+          </div>
+        )}
+      </div>
+      <p className={`ui-tipos-md__desc${tipo.descripcion ? '' : ' is-vacio'}`}>
+        {tipo.descripcion || 'Sin descripción.'}
+      </p>
+      <TablaRangos rangos={tipo.rangos} />
+    </div>
   )
 }
 
@@ -133,36 +169,58 @@ export function TiposTab({ tipos, editable, onEditar, onDuplicar, onArchivar, on
   const propios = activos.filter((tipo) => !tipo.global)
   const globales = activos.filter((tipo) => tipo.global)
   const archivados = tipos.filter((tipo) => !tipo.global && !tipo.activo)
+  const orden = [...propios, ...globales, ...archivados]
+
+  // Un tipo propio recién agregado (duplicado o nuevo) queda elegido para verlo enseguida.
+  const nums = tipos.map((tipo) => tipo.num).join(',')
+  const [vistos, setVistos] = useState(nums)
+  const [elegidoNum, setElegidoNum] = useState(null)
+  if (vistos !== nums) {
+    const antes = new Set(vistos.split(','))
+    const nuevo = tipos.find((tipo) => !tipo.global && !antes.has(String(tipo.num)))
+    setVistos(nums)
+    if (nuevo) setElegidoNum(nuevo.num)
+  }
+  const elegido = orden.find((tipo) => tipo.num === elegidoNum) ?? orden[0] ?? null
+
+  const detalle = useRef(null)
+  const elegir = (tipo) => {
+    setElegidoNum(tipo.num)
+    // En el celular el detalle queda debajo de la lista: se lleva a la vista (como en Alertas).
+    if (window.matchMedia?.(CONSULTA_MOVIL).matches) {
+      requestAnimationFrame(() => detalle.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }))
+    }
+  }
   const acciones = { editable, onEditar, onDuplicar, onArchivar, onRestaurar }
+  const base = globales.find((tipo) => tipo.num === elegido?.num) ?? globales[0]
+
   return (
-    <div className="ui-tipos">
-      {propios.length > 0 && (
-        <Grupo
-          titulo="Propios de la organización"
-          sub="Solo el administrador los edita; sus áreas heredan estos rangos."
-          tipos={propios}
-          {...acciones}
-        />
-      )}
-      {propios.length === 0 && editable && (
-        <p className="ui-muted ui-tipos__vacio">
-          Aún no hay tipos propios. Duplica uno del catálogo de Núcleo para ajustarlo.
-        </p>
-      )}
-      <Grupo
-        titulo="Catálogo de Núcleo"
-        sub="Solo lectura; duplica uno para ajustarlo a tu organización."
-        tipos={globales}
-        {...acciones}
-      />
-      {archivados.length > 0 && (
-        <Grupo
-          titulo="Archivados"
-          sub="No aparecen al elegir el tipo de un área; las que ya lo usan lo conservan."
-          tipos={archivados}
-          {...acciones}
-        />
-      )}
+    <div className="ui-tipos-md">
+      <nav className="ui-tipos-md__lista" aria-label="Tipos de área">
+        <GrupoTipos titulo="De tu organización" tipos={propios} elegido={elegido} onElegir={elegir}>
+          {propios.length === 0 && (
+            <div className="ui-tipos-md__vacio">
+              <span>Aún no hay tipos propios.</span>
+              {editable && base && (
+                <Button variant="ghost" size="sm" icon="copy" onClick={() => onDuplicar(base)}>
+                  Duplicar del catálogo
+                </Button>
+              )}
+            </div>
+          )}
+        </GrupoTipos>
+        <GrupoTipos titulo="Catálogo de Núcleo" tipos={globales} elegido={elegido} onElegir={elegir} />
+        {archivados.length > 0 && (
+          <GrupoTipos titulo="Archivados" tipos={archivados} elegido={elegido} onElegir={elegir} />
+        )}
+      </nav>
+      <section className="ui-tipos-md__detalle" ref={detalle} aria-label="Detalle del tipo">
+        {elegido ? (
+          <DetalleTipo key={elegido.num} tipo={elegido} {...acciones} />
+        ) : (
+          <p className="ui-muted ui-tipos-md__desc">No hay tipos de área.</p>
+        )}
+      </section>
     </div>
   )
 }

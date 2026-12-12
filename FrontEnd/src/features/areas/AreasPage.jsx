@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import {
-  Avatar, Badge, Button, Card, Icon, IconButton, IconCircle, Input, Skeleton, StatusBadge, Tabs,
+  Avatar, Badge, Button, Card, Icon, IconButton, IconCircle, Input, Skeleton, StatusBadge,
 } from '../../design-system/componentes/index.js'
 import { Buscador } from '../../components/Buscador'
 import { aviso, confirmar } from '../../components/confirmacion'
@@ -11,6 +11,7 @@ import { EstadoError } from '../../components/EstadoError'
 import { MenuAcciones } from '../../components/MenuAcciones'
 import { Modal } from '../../components/Modal'
 import { Pantalla } from '../../components/Pantalla'
+import { PestanasAdaptables } from '../../components/PestanasAdaptables'
 import { useSesion } from '../../context/SesionContext'
 import { useDatos } from '../../hooks/useDatos'
 import * as dispositivosApi from '../../services/dispositivos'
@@ -463,14 +464,8 @@ function MarcaReportes({ org, editable, guardada, avisar }) {
 
 // Pestaña Empresa: datos de contacto y resumen de áreas a la izquierda; la marca de los reportes,
 // con una hoja de muestra, a la derecha.
-function EmpresaTab({ org, datos, editable, editar, irAreas }) {
-  if (!org) {
-    return (
-      <Card className="nc-grow">
-        <p className="ui-muted">No hay datos de la organización.</p>
-      </Card>
-    )
-  }
+function DatosEmpresa({ org, datos, irAreas }) {
+  if (!org) return <p className="ui-muted">No hay datos de la organización.</p>
   const calle = [org.dir_calle, org.dir_numero].filter(Boolean).join(' ')
   const filas = [
     { icono: 'building-2', etiqueta: 'Nombre', valor: org.nombre },
@@ -480,91 +475,95 @@ function EmpresaTab({ org, datos, editable, editar, irAreas }) {
     { icono: 'phone', etiqueta: 'Teléfono', valor: org.telefono },
   ]
   return (
-    <div className="ui-fila ui-org-empresa">
-      <Card className="nc-grow ui-org-datos">
-        <div className="nc-card__head">
-          <div>
-            <h3 className="nc-card__title">Datos de la empresa</h3>
-            <p className="nc-card__sub">Aparecen en los reportes y en los correos de alerta</p>
-          </div>
+    <>
+      <div className="nc-card__head">
+        <div>
+          <h3 className="nc-card__title">Datos de la empresa</h3>
+          <p className="nc-card__sub">Aparecen en los reportes y en los correos de alerta</p>
         </div>
-        <div className="nc-scroll ui-org-datos__cuerpo">
-          <dl className="ui-org-datos__lista">
-            {filas.map((f) => (
-              <div key={f.etiqueta} className="ui-org-datos__fila">
-                <dt>
-                  <Icon name={f.icono} size={16} />
-                  {f.etiqueta}
-                </dt>
-                <dd className={f.valor ? undefined : 'ui-muted'}>{f.valor || 'Sin registrar'}</dd>
-              </div>
-            ))}
-          </dl>
-          <div className="ui-org-datos__areas">
-            <div className="ui-org-datos__areas-cabeza">
-              <span className="ui-eyebrow">Áreas</span>
-              <button type="button" className="ui-link" onClick={irAreas}>
-                Ver todas
-              </button>
+      </div>
+      <div className="nc-scroll ui-org-datos__cuerpo">
+        <dl className="ui-org-datos__lista">
+          {filas.map((f) => (
+            <div key={f.etiqueta} className="ui-org-datos__fila">
+              <dt>
+                <Icon name={f.icono} size={16} />
+                {f.etiqueta}
+              </dt>
+              <dd className={f.valor ? undefined : 'ui-muted'}>{f.valor || 'Sin registrar'}</dd>
             </div>
-            {datos.areas.length ? (
-              datos.areas.map((area) => {
-                const n = datos.dispositivos.filter((d) => d.area === area.num).length
-                return (
-                  <button key={area.num} type="button" className="ui-item ui-item--boton ui-org-datos__area" onClick={irAreas}>
-                    <IconCircle name="map-pin" size="sm" tone="neutral" />
-                    <span className="ui-org-datos__area-texto">
-                      <strong>{area.nombre}</strong>
-                      <span>
-                        {n} {n === 1 ? 'núcleo' : 'núcleos'}
-                        {area.supervisor_nombre ? ` · ${area.supervisor_nombre}` : ''}
-                      </span>
+          ))}
+        </dl>
+        <div className="ui-org-datos__areas">
+          <div className="ui-org-datos__areas-cabeza">
+            <span className="ui-eyebrow">Áreas</span>
+            <button type="button" className="ui-link" onClick={irAreas}>
+              Ver todas
+            </button>
+          </div>
+          {datos.areas.length ? (
+            datos.areas.map((area) => {
+              const n = datos.dispositivos.filter((d) => d.area === area.num).length
+              return (
+                <button key={area.num} type="button" className="ui-item ui-item--boton ui-org-datos__area" onClick={irAreas}>
+                  <IconCircle name="map-pin" size="sm" tone="neutral" />
+                  <span className="ui-org-datos__area-texto">
+                    <strong>{area.nombre}</strong>
+                    <span>
+                      {n} {n === 1 ? 'núcleo' : 'núcleos'}
+                      {area.supervisor_nombre ? ` · ${area.supervisor_nombre}` : ''}
                     </span>
-                    {area.puente_nico ? (
-                      <Badge tone="accent" icon="sparkles">Nico</Badge>
-                    ) : null}
-                    <Icon name="chevron-right" size={16} className="ui-org-datos__flecha" />
-                  </button>
-                )
-              })
-            ) : (
-              <p className="ui-muted">Aún no hay áreas.</p>
-            )}
-          </div>
-        </div>
-      </Card>
-      <Card className="nc-grow ui-org-marca">
-        <div className="nc-card__head">
-          <div>
-            <h3 className="nc-card__title">Marca en reportes</h3>
-            <p className="nc-card__sub">Logo y color con los que salen los PDF</p>
-          </div>
-          {editable && (
-            <Button variant="secondary" size="sm" icon="palette" onClick={editar}>
-              Cambiar
-            </Button>
+                  </span>
+                  {area.puente_nico ? (
+                    <Badge tone="accent" icon="sparkles">Nico</Badge>
+                  ) : null}
+                  <Icon name="chevron-right" size={16} className="ui-org-datos__flecha" />
+                </button>
+              )
+            })
+          ) : (
+            <p className="ui-muted">Aún no hay áreas.</p>
           )}
         </div>
-        <HojaMuestra org={org} />
-        <div className="ui-org-marca__datos">
-          <div className="ui-dato">
-            <span className="ui-eyebrow">Logo</span>
-            {org.logo_url ? (
-              <img className="ui-org-marca__logo" src={logoDe(org)} alt={`Logo de ${org.nombre}`} />
-            ) : (
-              <strong className="ui-muted">Sin logo</strong>
-            )}
-          </div>
-          <div className="ui-dato">
-            <span className="ui-eyebrow">Color</span>
-            <strong className="ui-org-marca__color">
-              <span style={{ background: org.color_reporte || VERDE_MARCA }} aria-hidden />
-              {org.color_reporte || 'Verde de Núcleo'}
-            </strong>
-          </div>
+      </div>
+    </>
+  )
+}
+
+// Tarjeta «Marca en reportes», a la derecha de los datos de la empresa.
+function MarcaEmpresa({ org, editable, editar }) {
+  return (
+    <Card className="nc-grow ui-org-marca">
+      <div className="nc-card__head">
+        <div>
+          <h3 className="nc-card__title">Marca en reportes</h3>
+          <p className="nc-card__sub">Logo y color con los que salen los PDF</p>
         </div>
-      </Card>
-    </div>
+        {editable && (
+          <Button variant="secondary" size="sm" icon="palette" onClick={editar}>
+            Cambiar
+          </Button>
+        )}
+      </div>
+      <HojaMuestra org={org} />
+      <div className="ui-org-marca__datos">
+        <div className="ui-dato">
+          <span className="ui-eyebrow">Logo</span>
+          {org.logo_url ? (
+            <img className="ui-org-marca__logo" src={logoDe(org)} alt={`Logo de ${org.nombre}`} />
+          ) : (
+            <strong className="ui-muted">Sin logo</strong>
+          )}
+        </div>
+        <div className="ui-dato">
+          <span className="ui-eyebrow">Color</span>
+          <strong className="ui-org-marca__color">
+            <span style={{ background: org.color_reporte || VERDE_MARCA }} aria-hidden />
+            {org.color_reporte || 'Verde de Núcleo'}
+          </strong>
+        </div>
+      </div>
+    </Card>
   )
 }
 
@@ -616,7 +615,7 @@ function TarjetasAreas({ datos, editable, editar, eliminar, rol }) {
     return area.dispositivos_count ?? datos.dispositivos.filter((d) => d.area === area.num).length
   }
   return (
-    <Card className="nc-grow">
+    <>
       <div className="nc-card__head">
         <div>
           <h3 className="nc-card__title">Áreas</h3>
@@ -717,12 +716,12 @@ function TarjetasAreas({ datos, editable, editar, eliminar, rol }) {
           <p className="ui-muted">Aún no hay áreas en la organización.</p>
         </div>
       )}
-    </Card>
+    </>
   )
 }
 
-// Pestaña Núcleos: dispositivos con su área, operador y ESP de Nico. Los filtros viven en la barra
-// de arriba, junto a las pestañas, como en Dispositivos.
+// Pestaña Núcleos: dispositivos con su área, operador y ESP de Nico. Los filtros van en el encabezado
+// de la tarjeta, a la derecha del título.
 function NucleosTab({
   datos, filtrados, areaFiltro, setAreaFiltro, busqueda, setBusqueda,
   editable, puedePuente, mover, cambiarOperador, marcarEsp, guardando, guardandoEsp,
@@ -734,7 +733,7 @@ function NucleosTab({
     )
   const nombreArea = areaFiltro ? areasPorNum.get(Number(areaFiltro))?.nombre : 'Todas las áreas'
   return (
-    <Card className="nc-grow">
+    <>
       <div className="nc-card__head ui-org-tabla__cabeza">
         <div>
           <h3 className="nc-card__title">Núcleos</h3>
@@ -890,15 +889,16 @@ function NucleosTab({
           <p className="ui-muted">No hay núcleos que coincidan con el filtro.</p>
         </div>
       )}
-    </Card>
+    </>
   )
 }
 
-// Esqueleto con la forma de la pestaña pedida.
+// Esqueleto con la forma de la pestaña pedida: el contenido de la tarjeta principal (la barra de
+// secciones ya está arriba, en TarjetaSecciones).
 function EsqueletoOrganizacion({ pestana }) {
   if (pestana === 'nucleos') {
     return (
-      <Card className="nc-grow" aria-busy="true" aria-label="Cargando núcleos">
+      <>
         <div className="nc-card__head">
           <span className="ui-esqueleto-lineas">
             <Skeleton width={120} height={18} />
@@ -911,12 +911,12 @@ function EsqueletoOrganizacion({ pestana }) {
           anchos={['54%', '62%', '58%', '52%', '44%']}
           primera="doble"
         />
-      </Card>
+      </>
     )
   }
   if (pestana === 'areas') {
     return (
-      <Card className="nc-grow" aria-busy="true" aria-label="Cargando áreas">
+      <>
         <div className="nc-card__head">
           <span className="ui-esqueleto-lineas">
             <Skeleton width={90} height={18} />
@@ -939,12 +939,12 @@ function EsqueletoOrganizacion({ pestana }) {
             </div>
           ))}
         </div>
-      </Card>
+      </>
     )
   }
   if (pestana === 'tipos') {
     return (
-      <Card className="nc-grow" aria-busy="true" aria-label="Cargando tipos de área">
+      <>
         <div className="nc-card__head">
           <span className="ui-esqueleto-lineas">
             <Skeleton width={150} height={18} />
@@ -965,38 +965,56 @@ function EsqueletoOrganizacion({ pestana }) {
             </div>
           ))}
         </div>
-      </Card>
+      </>
     )
   }
   return (
-    <div className="ui-fila ui-org-empresa" aria-busy="true" aria-label="Cargando organización">
-      <Card className="nc-grow">
-        <div className="nc-card__head">
-          <span className="ui-esqueleto-lineas">
-            <Skeleton width={180} height={18} />
-            <Skeleton width={240} height={12} />
-          </span>
-        </div>
-        <div className="ui-org-datos__lista">
-          {[0, 1, 2, 3, 4].map((n) => (
-            <div key={n} className="ui-org-datos__fila">
-              <Skeleton width={110} height={13} />
-              <Skeleton width="60%" height={13} />
-            </div>
-          ))}
-        </div>
+    <>
+      <div className="nc-card__head">
+        <span className="ui-esqueleto-lineas">
+          <Skeleton width={180} height={18} />
+          <Skeleton width={240} height={12} />
+        </span>
+      </div>
+      <div className="ui-org-datos__lista">
+        {[0, 1, 2, 3, 4].map((n) => (
+          <div key={n} className="ui-org-datos__fila">
+            <Skeleton width={110} height={13} />
+            <Skeleton width="60%" height={13} />
+          </div>
+        ))}
+      </div>
+    </>
+  )
+}
+
+function EsqueletoMarca() {
+  return (
+    <Card className="nc-grow" aria-busy="true" aria-label="Cargando marca en reportes">
+      <div className="nc-card__head">
+        <span className="ui-esqueleto-lineas">
+          <Skeleton width={160} height={18} />
+          <Skeleton width={200} height={12} />
+        </span>
+      </div>
+      <div className="ui-org-hoja">
+        <Skeleton width="100%" height="100%" />
+      </div>
+    </Card>
+  )
+}
+
+// Primera tarjeta de cada pestaña, con las pestañas de sección en su fila superior y el título debajo.
+// Es el mismo elemento en las cuatro pestañas: la barra no salta al cambiar y su pastilla se desliza.
+// aparte: tarjetas que van al lado en la misma fila (Empresa: «Marca en reportes»).
+function TarjetaSecciones({ barra, claseFila, claseTarjeta, aparte, children, ...resto }) {
+  return (
+    <div className={claseFila ? `ui-fila ${claseFila}` : 'ui-fila'}>
+      <Card className={claseTarjeta ? `nc-grow ui-org-principal ${claseTarjeta}` : 'nc-grow ui-org-principal'} {...resto}>
+        <div className="ui-org-secciones">{barra}</div>
+        {children}
       </Card>
-      <Card className="nc-grow">
-        <div className="nc-card__head">
-          <span className="ui-esqueleto-lineas">
-            <Skeleton width={160} height={18} />
-            <Skeleton width={200} height={12} />
-          </span>
-        </div>
-        <div className="ui-org-hoja">
-          <Skeleton width="100%" height="100%" />
-        </div>
-      </Card>
+      {aparte}
     </div>
   )
 }
@@ -1271,6 +1289,20 @@ export function AreasPage() {
     : undefined
 
   const cuenta = { areas: areas.length, nucleos: dispositivos.length, tipos: tiposActivos.length }
+  // Pestañas de sección: van en la fila superior de la primera tarjeta (TarjetaSecciones), como en
+  // Alertas; si no caben se vuelven un desplegable.
+  const barra = (
+    <PestanasAdaptables
+      ariaLabel="Secciones"
+      value={pestana}
+      onChange={cambiarPestana}
+      items={PESTANAS.map((p) => ({
+        ...p,
+        icon: ICONO_PESTANA[p.id],
+        count: listo && p.id !== 'empresa' ? cuenta[p.id] : undefined,
+      }))}
+    />
+  )
 
   return (
     <Pantalla
@@ -1279,77 +1311,75 @@ export function AreasPage() {
       acciones={accion}
       cifras={cifras}
     >
-      <div className="ui-filtros ui-org-filtros">
-        <Tabs
-          className="ui-org-filtros__tabs"
-          ariaLabel="Secciones"
-          value={pestana}
-          onChange={cambiarPestana}
-          items={PESTANAS.map((p) => ({
-            ...p,
-            icon: ICONO_PESTANA[p.id],
-            count: listo && p.id !== 'empresa' ? cuenta[p.id] : undefined,
-          }))}
-        />
-      </div>
-      {estado === 'error' && <EstadoError reintentar={reintentar} />}
-      {estado === 'cargando' && <EsqueletoOrganizacion pestana={pestana} />}
-      {listo && pestana === 'empresa' && (
-        <EmpresaTab
-          org={org}
-          datos={datos}
-          editable={editable}
-          editar={() => setModal({ tipo: 'empresa' })}
-          irAreas={() => cambiarPestana('areas')}
-        />
-      )}
-      {listo && pestana === 'areas' && (
-        <TarjetasAreas
-          datos={datos}
-          editable={editable}
-          rol={rol}
-          editar={(area) => setModal({ tipo: 'area', area })}
-          eliminar={(area) => setModal({ tipo: 'eliminar', area })}
-        />
-      )}
-      {listo && pestana === 'nucleos' && (
-        <NucleosTab
-          datos={datos}
-          filtrados={filtrados}
-          areaFiltro={areaFiltro}
-          setAreaFiltro={setAreaFiltro}
-          busqueda={busqueda}
-          setBusqueda={setBusqueda}
-          editable={editable}
-          puedePuente={puedePuente}
-          mover={mover}
-          cambiarOperador={cambiarOperador}
-          marcarEsp={marcarEsp}
-          guardando={guardando}
-          guardandoEsp={guardandoEsp}
-        />
-      )}
-      {listo && pestana === 'tipos' && (
-        <Card className="nc-grow">
-          <div className="nc-card__head">
-            <div>
-              <h3 className="nc-card__title">Tipos de área</h3>
-              <p className="nc-card__sub">
-                {tiposActivos.length} {tiposActivos.length === 1 ? 'tipo' : 'tipos'} · los núcleos de un área heredan sus rangos
-              </p>
-            </div>
-          </div>
-          <div className="nc-scroll ui-tipos-scroll">
-            <TiposTab
-              tipos={tipos}
+      {estado === 'error' ? (
+        <EstadoError reintentar={reintentar} />
+      ) : (
+        <TarjetaSecciones
+          barra={barra}
+          claseFila={pestana === 'empresa' && (!listo || org) ? 'ui-org-empresa' : undefined}
+          claseTarjeta={pestana === 'empresa' ? 'ui-org-datos' : undefined}
+          aria-busy={listo ? undefined : 'true'}
+          aparte={
+            pestana === 'empresa'
+              ? listo
+                ? org && <MarcaEmpresa org={org} editable={editable} editar={() => setModal({ tipo: 'empresa' })} />
+                : <EsqueletoMarca />
+              : null
+          }
+        >
+          {!listo && <EsqueletoOrganizacion pestana={pestana} />}
+          {listo && pestana === 'empresa' && (
+            <DatosEmpresa org={org} datos={datos} irAreas={() => cambiarPestana('areas')} />
+          )}
+          {listo && pestana === 'areas' && (
+            <TarjetasAreas
+              datos={datos}
               editable={editable}
-              onEditar={(tipo) => setModal({ tipo: 'tipo-area', tipoArea: tipo })}
-              onDuplicar={(tipo) => setModal({ tipo: 'duplicar-tipo', tipoArea: tipo })}
-              onArchivar={archivarTipo}
-              onRestaurar={restaurarTipo}
+              rol={rol}
+              editar={(area) => setModal({ tipo: 'area', area })}
+              eliminar={(area) => setModal({ tipo: 'eliminar', area })}
             />
-          </div>
-        </Card>
+          )}
+          {listo && pestana === 'nucleos' && (
+            <NucleosTab
+              datos={datos}
+              filtrados={filtrados}
+              areaFiltro={areaFiltro}
+              setAreaFiltro={setAreaFiltro}
+              busqueda={busqueda}
+              setBusqueda={setBusqueda}
+              editable={editable}
+              puedePuente={puedePuente}
+              mover={mover}
+              cambiarOperador={cambiarOperador}
+              marcarEsp={marcarEsp}
+              guardando={guardando}
+              guardandoEsp={guardandoEsp}
+            />
+          )}
+          {listo && pestana === 'tipos' && (
+            <>
+              <div className="nc-card__head">
+                <div>
+                  <h3 className="nc-card__title">Tipos de área</h3>
+                  <p className="nc-card__sub">
+                    {tiposActivos.length} {tiposActivos.length === 1 ? 'tipo' : 'tipos'} · los núcleos de un área heredan sus rangos
+                  </p>
+                </div>
+              </div>
+              <div className="nc-scroll ui-tipos-scroll">
+                <TiposTab
+                  tipos={tipos}
+                  editable={editable}
+                  onEditar={(tipo) => setModal({ tipo: 'tipo-area', tipoArea: tipo })}
+                  onDuplicar={(tipo) => setModal({ tipo: 'duplicar-tipo', tipoArea: tipo })}
+                  onArchivar={archivarTipo}
+                  onRestaurar={restaurarTipo}
+                />
+              </div>
+            </>
+          )}
+        </TarjetaSecciones>
       )}
       {modal?.tipo === 'empresa' && (
         <EditarEmpresa

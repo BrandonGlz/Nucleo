@@ -7,7 +7,7 @@ const h = React.createElement;
 // Pestañas con un indicador que se desliza hasta la elegida (la pastilla oscura, o la raya en la variante
 // «underline»), medido con useIndicadorDeslizante: sigue al cambiar contadores o tamaño.
 // `size="sm"` (barras de tabla dentro de una tarjeta): el segmento completo mide 36 px, como Buscador y Select sm.
-// Dos formas («Pestañas: sección vs. filtro» en Context/frontend/estructura-frontend.md): de sección (barra propia fuera de las tarjetas, con `icon`) y
+// Dos formas («Pestañas: sección vs. filtro» en Context/frontend/estructura-frontend.md): de sección (en la fila superior de la primera tarjeta, con `icon`) y
 // de filtro (dentro de la tarjeta de su lista, sin ícono). En las dos, `count` es la misma burbuja discreta y
 // neutra; `atencion: true` la pinta de verde de acento: lo decide la página («Pendientes» con alguna pendiente).
 // Sin `ariaLabel`, una pestaña con contador y rótulo de texto se anuncia «Pendientes (3)».

@@ -160,9 +160,13 @@ es el `<main>` de la página (también `/estado`).
 
 Las pestañas (`Tabs`, cápsula con indicador deslizante) tienen dos formas, según lo que cambian:
 
-1. **De sección.** Cambian la página o sección entera (otras tarjetas, otro contenido). Van en una barra
-   propia, arriba y **fuera** de las tarjetas, con ícono (`icon`). Referencia: Organización
-   (Empresa · Áreas · Núcleos · Tipos).
+1. **De sección.** Cambian la página o sección entera (otras tarjetas, otro contenido). Van **integradas
+   en el contenido**, no en una franja suelta entre la banda de cifras y las tarjetas: en la fila superior
+   de la **primera tarjeta** de cada sección, a la izquierda, con el título y el subtítulo de la tarjeta
+   debajo (y sus acciones, si las hay, a la derecha de esa fila). Llevan ícono (`icon`) y se usan con
+   `PestanasAdaptables` (desplegable si no caben). La tarjeta es el mismo elemento en todas las secciones
+   para que la barra no salte de lugar y la pastilla se deslice. Referencia: Organización
+   (Empresa · Áreas · Núcleos · Tipos, componente `TarjetaSecciones` en `AreasPage.jsx`).
 2. **De filtro.** Filtran una sola lista o tabla. Van **dentro** de la tarjeta de esa lista, en la misma
    fila que sus acciones (CSV, buscador, selects, botones), con `size="sm"` y **sin ícono**. Se usan con
    `PestanasAdaptables`: si no caben en el espacio que les deja la barra, pasan a un desplegable con las

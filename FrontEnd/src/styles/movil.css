@@ -627,21 +627,6 @@
   }
 }
 
-/* Organización: las tres pestañas caben en un renglón (con su ícono y contador) en vez de partir
-   «Núcleos» a un segundo renglón; cada una reparte el ancho por igual. */
-@container contenido (max-width: 528px) {
-  .ui-org-filtros .ui-org-filtros__tabs.nc-tabs {
-    flex-wrap: nowrap;
-    overflow: hidden;
-  }
-  .ui-org-filtros .ui-org-filtros__tabs.nc-tabs .nc-tab {
-    flex: 1 1 0;
-    min-width: 0;
-    gap: 4px;
-    padding: 0 6px;
-  }
-}
-
 /* Nico AI: el chat ocupa el alto de la pantalla (el hilo hace scroll dentro y el compositor
    queda abajo); las conversaciones y la vista del reporte se abren encima. */
 @media (max-width: 900px) {
