@@ -1,8 +1,7 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { ActivityFeed, Button, Card, Icon, IconCircle, Skeleton, Toggle } from '../../design-system/componentes/index.js'
+import { ActivityFeed, Button, Card, Icon, IconCircle, Skeleton, Tabs, Toggle } from '../../design-system/componentes/index.js'
 import { EstadoError } from '../../components/EstadoError'
-import { PestanasAdaptables } from '../../components/PestanasAdaptables'
 import { Pantalla } from '../../components/Pantalla'
 import { useAvisos } from '../../context/AvisosContext'
 import { useDatos } from '../../hooks/useDatos'
@@ -103,12 +102,33 @@ export default function NotificacionesConsola() {
       <div className="ui-consola-notif">
       <Card className="nc-grow ui-consola-notif__lista">
         <div className="ui-consola-barra">
-          <PestanasAdaptables
-            ariaLabel="Filtro"
+          <Tabs
+            size="sm"
+            className="ui-consola-notif__tabs"
             items={[
-              { id: 'todas', label: 'Todas', count: notificaciones.length },
-              { id: 'sinLeer', label: 'Sin leer', count: noLeidas, atencion: noLeidas > 0 },
-              ...Object.entries(TIPOS_AVISO).map(([id, t]) => ({ id, label: t.label })),
+              {
+                id: 'todas',
+                label: <span className="ui-consola-tab-texto">Todas</span>,
+                ariaLabel: `Todas (${notificaciones.length})`,
+                title: `Todas (${notificaciones.length})`,
+                icon: 'list',
+                count: notificaciones.length,
+              },
+              {
+                id: 'sinLeer',
+                label: <span className="ui-consola-tab-texto">Sin leer</span>,
+                ariaLabel: `Sin leer (${noLeidas})`,
+                title: `Sin leer (${noLeidas})`,
+                icon: 'bell',
+                count: noLeidas,
+              },
+              ...Object.entries(TIPOS_AVISO).map(([id, t]) => ({
+                id,
+                label: <span className="ui-consola-tab-texto">{t.label}</span>,
+                ariaLabel: t.label,
+                title: t.label,
+                icon: t.icon,
+              })),
             ]}
             value={filtro}
             onChange={setFiltro}

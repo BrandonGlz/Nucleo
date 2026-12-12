@@ -1,9 +1,8 @@
 import { Suspense, useEffect, useMemo, useState } from 'react'
-import { NavLink, Outlet, useLocation } from 'react-router-dom'
+import { NavLink, Outlet } from 'react-router-dom'
 import { Avatar, Icon, IconButton, Logo, LogoMark } from '../design-system/componentes/index.js'
 import { useSesion } from '../context/SesionContext'
 import { MenuMovilContext, useEsMovil, useMenuMovil } from '../hooks/useMenuMovil'
-import { useIndicadorMenu } from '../hooks/useIndicadorMenu'
 import { nombreCompleto, ROL } from '../utils/convertir'
 import { AvisosNicoProvider } from './AvisosNico'
 import { GRUPOS, SECCIONES } from './secciones'
@@ -27,8 +26,6 @@ function MenuConsola() {
   const movil = useEsMovil()
   const [compactoGuardado, setCompacto] = useState(leerCompacto)
   const compacto = compactoGuardado && !movil
-  const { pathname } = useLocation()
-  const { caja: cajaMenu, clase: claseMenu, indicador } = useIndicadorMenu([pathname, compacto, movil])
   const alternar = () => {
     try {
       localStorage.setItem(CLAVE_COMPACTO, compacto ? '0' : '1')
@@ -39,13 +36,11 @@ function MenuConsola() {
   }
   return (
     <nav
-      ref={cajaMenu}
       id="menu-principal"
-      className={`nc-sidebar${compacto ? ' is-compacto' : ''}${abierto ? ' is-abierto' : ''}${claseMenu}`}
+      className={`nc-sidebar${compacto ? ' is-compacto' : ''}${abierto ? ' is-abierto' : ''}`}
       aria-label="Navegación de la consola"
       inert={movil && !abierto}
     >
-      {indicador}
       {movil ? (
         <div className="nc-sidebar__brand ui-menu-logo">
           <Logo size={32} inverse />

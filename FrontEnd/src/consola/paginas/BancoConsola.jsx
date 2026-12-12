@@ -148,10 +148,9 @@ export default function BancoConsola() {
           <div className="ui-consola-barra">
             <Tabs
               size="sm"
-              ariaLabel="Respuestas"
               items={[
-                { id: 'incluidas', label: 'Incluidas en Nico', count: incluidas.length },
-                { id: 'propias', label: 'Personalizadas', count: total.length },
+                { id: 'incluidas', label: `Incluidas en Nico (${incluidas.length})` },
+                { id: 'propias', label: `Personalizadas (${total.length})` },
               ]}
               value={vista}
               onChange={setVista}

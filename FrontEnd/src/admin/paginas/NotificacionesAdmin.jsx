@@ -108,7 +108,7 @@ export default function NotificacionesAdmin() {
             <PestanasAdaptables
               items={[
                 { id: 'todas', label: 'Todas', count: notificaciones.length },
-                { id: 'sinLeer', label: 'Sin leer', count: noLeidas, atencion: noLeidas > 0 },
+                { id: 'sinLeer', label: 'Sin leer', count: noLeidas },
                 { id: 'criticas', label: 'Críticas' },
                 { id: 'advertencias', label: 'Advertencias' },
               ]}

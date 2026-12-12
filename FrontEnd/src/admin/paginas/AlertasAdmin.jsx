@@ -1,11 +1,10 @@
 import { useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import {
-  ActivityFeed, Badge, Button, Card, EmptyState, Icon, IconCircle, Input, Skeleton,
+  ActivityFeed, Badge, Button, Card, EmptyState, Icon, IconCircle, Input, Skeleton, Tabs,
 } from '../../design-system/componentes/index.js'
 import { Buscador } from '../../components/Buscador'
 import { Select } from '../../components/Desplegable'
-import { PestanasAdaptables } from '../../components/PestanasAdaptables'
 import { Pantalla } from '../../components/Pantalla'
 import { useAvisos } from '../../context/AvisosContext'
 import { useDatos } from '../../hooks/useDatos'
@@ -19,10 +18,10 @@ import { Confirmar, ErrorCarga, Recorte } from '../comunes'
 import { mensajeError, useDiferido } from '../utilidades'
 
 const PESTANAS = [
-  ['nueva', 'Nuevas'],
-  ['revisada', 'Revisadas'],
-  ['descartada', 'Descartadas'],
-  ['todas', 'Todas'],
+  ['nueva', 'Nuevas', 'bell'],
+  ['revisada', 'Revisadas', 'circle-check'],
+  ['descartada', 'Descartadas', 'circle-x'],
+  ['todas', 'Todas', 'list'],
 ]
 const NIVELES = [
   { value: '', label: 'Todos los niveles' },
@@ -290,18 +289,6 @@ export default function AlertasAdmin() {
 
   const barraFiltros = (
     <div className="ui-admin-filtros ui-barra-tabla">
-      <PestanasAdaptables
-        ariaLabel="Estado"
-        items={PESTANAS.map(([id, label]) => {
-          const cuenta = conteos.datos?.[id]
-          return { id, label, count: cuenta, atencion: id === 'nueva' && cuenta > 0 }
-        })}
-        value={pestana}
-        onChange={(v) => {
-          setPestana(v)
-          setElegida(null)
-        }}
-      />
       <Select size="sm" ariaLabel="Nivel" value={nivel} options={NIVELES} onChange={(e) => setNivel(e.target.value)} />
       <Select size="sm" ariaLabel="Tipo" value={tipo} options={TIPOS} onChange={(e) => setTipo(e.target.value)} />
       <div style={{ flex: 1 }} />
@@ -351,6 +338,28 @@ export default function AlertasAdmin() {
         <div className="ui-fila" style={{ gridTemplateColumns: 'minmax(0,1fr) clamp(300px, 34%, 400px)' }}>
           <Card className="nc-grow">
             {barraFiltros}
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8, marginBottom: 8 }}>
+              <Tabs
+                size="sm"
+                className="ui-admin-alertas__tabs"
+                items={PESTANAS.map(([id, label, icon]) => {
+                  const cuenta = conteos.datos?.[id]
+                  return {
+                    id,
+                    label: <span className="ui-admin-tab-texto">{label}</span>,
+                    ariaLabel: cuenta != null ? `${label} (${cuenta})` : label,
+                    title: cuenta != null ? `${label} (${cuenta})` : label,
+                    icon,
+                    count: cuenta,
+                  }
+                })}
+                value={pestana}
+                onChange={(v) => {
+                  setPestana(v)
+                  setElegida(null)
+                }}
+              />
+            </div>
             <div className="ui-alerta ui-alerta--cabecera">
               <span />
               <span>Alerta</span>

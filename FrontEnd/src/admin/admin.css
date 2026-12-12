@@ -589,6 +589,18 @@
   color: var(--accent);
   font-weight: 600;
 }
+/* En la lista de alertas angosta las pestañas se quedan con su ícono y su contador: el texto
+   completo no cabe y se cortaba en «Desca…». */
+@container alertas (max-width: 560px) {
+  .ui-admin-alertas__tabs .ui-admin-tab-texto {
+    display: none;
+  }
+  .ui-admin-alertas__tabs .nc-tab {
+    gap: 4px;
+    padding-inline: 8px;
+  }
+}
+
 /* Políticas */
 .ui-admin-politicas {
   display: flex;
@@ -810,3 +822,9 @@
    invade la columna de la IP. */
 .nc-table td.ui-admin-detalle { min-width: 200px; max-width: 300px; white-space: normal; overflow-wrap: anywhere; word-break: break-word; }
 .nc-table td.ui-admin-detalle * { white-space: normal; overflow-wrap: anywhere; }
+
+/* Las consolas conservan el contador de pestañas de antes (verde en la elegida); el contador
+   unificado (neutro, verde solo con `atencion`) es solo de la web principal. */
+.nc-tab__count { background: var(--surface); color: var(--text-secondary); }
+.nc-tab.is-active .nc-tab__count { background: var(--accent); color: var(--accent-contrast); }
+:root:not([data-theme="dark"]) .nc-tab.is-active .nc-tab__count { background: var(--success-contrast); color: var(--success); }
