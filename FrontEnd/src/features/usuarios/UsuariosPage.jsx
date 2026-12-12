@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import {
-  Avatar, Badge, Button, Card, Icon, IconButton, Input, Tabs,
+  Avatar, Badge, Button, Card, Icon, IconButton, Input,
 } from '../../design-system/componentes/index.js'
 import { Buscador } from '../../components/Buscador'
 import { Select } from '../../components/Desplegable'
@@ -9,6 +9,7 @@ import { EsqueletoTabla } from '../../components/Esqueleto'
 import { EstadoError } from '../../components/EstadoError'
 import { aviso as avisar } from '../../components/confirmacion'
 import { MenuAcciones } from '../../components/MenuAcciones'
+import { PestanasAdaptables } from '../../components/PestanasAdaptables'
 import { Pantalla } from '../../components/Pantalla'
 import { useSesion } from '../../context/SesionContext'
 import { useDatos } from '../../hooks/useDatos'
@@ -27,8 +28,6 @@ const FILTROS = [
   ['ANALISTA', 'Analistas'],
   ['OPER', 'Operadores'],
 ]
-// En celular las pestañas se compactan a ícono + contador; el nombre completo queda en title y aria.
-const ICONO_FILTRO = { todos: 'users', ADMIN: 'shield-check', SUPER: 'user-check', ANALISTA: 'chart-column', OPER: 'wrench' }
 const ROLES_ALTA = ['ADMIN', 'SUPER', 'ANALISTA', 'OPER']
 const sinAcentos = (t) => t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
 
@@ -235,22 +234,11 @@ export function UsuariosPage() {
       {estado === 'listo' && (
         <Card className="nc-grow">
           <div className="ui-filtros ui-usuarios__filtros ui-barra-tabla">
-            <Tabs
-              size="sm"
-              className="ui-usuarios__tabs"
+            <PestanasAdaptables
+              ariaLabel="Rol"
               value={filtro}
               onChange={setFiltro}
-              items={FILTROS.map(([id, label]) => {
-                const total = id === 'todos' ? usuarios.length : cuenta(id)
-                return {
-                  id,
-                  icon: ICONO_FILTRO[id],
-                  label: <span className="ui-usuarios__tab-texto">{label}</span>,
-                  count: total,
-                  ariaLabel: `${label}: ${total}`,
-                  title: label,
-                }
-              })}
+              items={FILTROS.map(([id, label]) => ({ id, label, count: id === 'todos' ? usuarios.length : cuenta(id) }))}
             />
             <div className="ui-usuarios__busqueda">
               <Buscador size="sm" valor={busqueda} cambiar={setBusqueda} placeholder="Buscar…" ancho="100%" />

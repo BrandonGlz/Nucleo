@@ -1282,6 +1282,7 @@ export function AreasPage() {
       <div className="ui-filtros ui-org-filtros">
         <Tabs
           className="ui-org-filtros__tabs"
+          ariaLabel="Secciones"
           value={pestana}
           onChange={cambiarPestana}
           items={PESTANAS.map((p) => ({

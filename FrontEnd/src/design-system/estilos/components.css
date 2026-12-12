@@ -126,8 +126,10 @@ input[type=number]::-webkit-inner-spin-button { opacity: 0.4; }
 .nc-tab:hover { color: var(--text-primary); }
 .nc-tab.is-active { background: var(--text-primary); color: var(--surface); }
 .nc-tab:disabled { color: var(--text-muted); opacity: 0.6; cursor: not-allowed; }
-.nc-tab__count { font-size: 11px; min-width: 20px; height: 20px; line-height: 20px; padding: 0 6px; border-radius: var(--radius-full); background: var(--surface); color: var(--text-secondary); }
-.nc-tab.is-active .nc-tab__count { background: var(--accent); color: var(--accent-contrast); }
+/* Contador: una sola burbuja discreta en las pestañas de sección y de filtro. Neutra (un velo del color del texto
+   de su pestaña, así se lee igual sobre la cápsula elegida y en claro u oscuro); verde solo con `atencion`. */
+.nc-tab__count { display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; font-size: 11px; min-width: 20px; height: 20px; line-height: 20px; padding: 0 6px; border-radius: var(--radius-full); background: color-mix(in srgb, currentColor 14%, transparent); color: inherit; font-variant-numeric: tabular-nums; }
+.nc-tab__count--atencion { background: var(--accent); color: var(--accent-contrast); }
 .nc-tabs--underline { background: transparent; padding: 0; gap: var(--space-6); border-bottom: 1px solid var(--border); border-radius: 0; }
 .nc-tabs--underline .nc-tab { border-radius: 0; padding: 0; height: 40px; }
 .nc-tabs--underline .nc-tab.is-active { background: transparent; color: var(--text-primary); box-shadow: inset 0 -3px 0 var(--text-primary); }
@@ -490,7 +492,6 @@ button.nc-ranking__fila { cursor: pointer; }
    tarjeta de cifras) y 10 % verde de acento. Estos elementos llevan el acento solo en claro; en
    oscuro se quedan como estaban. */
 :root:not([data-theme="dark"]) .nc-tab.is-active { background: var(--success); color: var(--success-contrast); }
-:root:not([data-theme="dark"]) .nc-tab.is-active .nc-tab__count { background: var(--success-contrast); color: var(--success); }
 :root:not([data-theme="dark"]) .nc-iconcircle.nc-tone--neutral { background: var(--accent-soft); color: var(--success); }
 :root:not([data-theme="dark"]) .nc-chip.is-selected { background: var(--success); border-color: var(--success); color: var(--success-contrast); }
 :root:not([data-theme="dark"]) .nc-tabs__indicador { background: var(--success); }

@@ -37,7 +37,7 @@ FrontEnd/
 │   │   ├── EstadoError.jsx    # tarjeta de error con reintento
 │   │   ├── AvisoMantenimiento.jsx  # alerta que bloquea la web en mantenimiento; solo «Aceptar» (recarga)
 │   │   ├── BurbujaNico.jsx    # botón flotante de Nico (≤ 900 px) con el contador de pendientes
-│   │   ├── PestanasAdaptables.jsx  # filtro de barra de tabla: pestañas o, si no caben, desplegable
+│   │   ├── PestanasAdaptables.jsx  # pestañas (de filtro o de sección) o, si no caben, desplegable
 │   │   └── HealthStatusCard.jsx
 │   ├── admin/            # consola de administración (admin.<dominio>), se descarga aparte
 │   ├── consola/          # consola de Nico AI (nicoai.<dominio>), se descarga aparte
@@ -150,11 +150,33 @@ es el `<main>` de la página (también `/estado`).
 - **Alertas:** atender o descartar exige una **nota** (5 a 500 caracteres, igual que la API:
   «¿Qué se hizo para atenderla?» o por qué se descarta); la nota se ve después en las resueltas.
 
-- **Usuarios:** filtro por rol con `PestanasAdaptables` (`Tabs` deslizantes con contadores que pasan
+- **Usuarios:** filtro por rol con `PestanasAdaptables` (pestañas de filtro con contadores que pasan
   a un desplegable si no caben en la barra); rol y búsqueda viajan en la URL enmascarada
   (`history.state.masked`).
 - **Barras de tabla:** el filtro, el buscador y los selects van dentro de la tarjeta de la tabla, en
   una fila de 36 px (`size="sm"` en `Tabs`, `Buscador` y `Desplegable`).
+
+### Pestañas: sección vs. filtro
+
+Las pestañas (`Tabs`, cápsula con indicador deslizante) tienen dos formas, según lo que cambian:
+
+1. **De sección.** Cambian la página o sección entera (otras tarjetas, otro contenido). Van en una barra
+   propia, arriba y **fuera** de las tarjetas, con ícono (`icon`). Referencia: Organización
+   (Empresa · Áreas · Núcleos · Tipos).
+2. **De filtro.** Filtran una sola lista o tabla. Van **dentro** de la tarjeta de esa lista, en la misma
+   fila que sus acciones (CSV, buscador, selects, botones), con `size="sm"` y **sin ícono**. Se usan con
+   `PestanasAdaptables`: si no caben en el espacio que les deja la barra, pasan a un desplegable con las
+   mismas opciones («Pendientes (3)»). Referencia: Alertas (Pendientes · Atendidas · Descartadas · Todas + CSV).
+
+**Contador:** el mismo en las dos formas, `count` en el ítem: una burbuja discreta y neutra. Solo se pinta
+en verde de acento cuando el número pide atención, y eso lo declara la página con `atencion: true`
+(p. ej. `atencion: pendientes > 0`; con 0 queda neutra). El `aria-label` incluye el número
+(«Pendientes (3)»); `Tabs` lo arma solo si el rótulo es texto.
+
+**No son pestañas de navegación ni de filtro** y se quedan como están: el tema Claro/Oscuro
+(encabezado y Mi perfil), `PeriodFilter` (Hoy/7/30), la vista Lista/Tarjetas de Dispositivos, la
+variable de la vista previa de Umbrales, las páginas de un tablero y los controles internos de un
+editor (Hoja/Tarjetas, Agregar/Tarjeta/Lienzo).
 - **Umbrales:** vista previa por variable con las lecturas reales de 24 h (o «Ejemplo»), la banda
   en vivo mientras se edita y los tramos fuera de rango marcados. Cada umbral dice «Del tipo «X»» o
   «Personalizado» (`personalizado`, `tipo_area_nombre`) y «Volver al tipo» lo regresa a los rangos

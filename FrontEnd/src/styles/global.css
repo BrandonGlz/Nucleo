@@ -5085,8 +5085,8 @@ button.ui-menuitem:not(:disabled):hover svg {
 .nc-tabs--underline.con-indicador .nc-tab.is-active {
   box-shadow: none;
 }
-/* Filtro por estado de Dispositivos (selector segmentado): sin cortar etiquetas y con un viaje
-   parejo, porque las opciones están lejos entre sí. */
+/* Filtro por estado de Dispositivos: sin cortar etiquetas y con un viaje parejo, porque las
+   opciones están lejos entre sí. */
 .ui-filtros__estado .nc-tab {
   white-space: nowrap;
 }
@@ -5174,10 +5174,7 @@ button.ui-menuitem:not(:disabled):hover svg {
     color var(--duration-slow) var(--ease-standard);
 }
 
-/* Usuarios: filtro de rol con las pestañas deslizantes de Alertas. En celular se compacta a
-   ícono + contador (el nombre completo queda en title y aria) para que las cinco opciones quepan
-   en una sola fila. La tabla conserva visible la columna de acciones en todos los anchos. */
-/* Filtro por tipo adaptable (PestanasAdaptables): pestañas en un renglón o, si no caben, Desplegable.
+/* Pestañas adaptables (PestanasAdaptables): pestañas en un renglón o, si no caben, Desplegable.
    Las pestañas miden su ancho natural (sin partirse) aunque estén ocultas. */
 .ui-pestanas {
   position: relative;
@@ -5188,12 +5185,13 @@ button.ui-menuitem:not(:disabled):hover svg {
   width: max-content;
   max-width: none;
 }
-.ui-pestanas .nc-tabs.nc-tabs--sm:not(.nc-tabs--underline) {
+.ui-pestanas .nc-tabs:not(.nc-tabs--underline) {
   width: max-content;
+  max-width: none;
   flex-wrap: nowrap;
   overflow: visible;
 }
-.ui-pestanas .nc-tabs.nc-tabs--sm:not(.nc-tabs--underline) .nc-tab {
+.ui-pestanas .nc-tabs:not(.nc-tabs--underline) .nc-tab {
   flex: 0 0 auto;
   white-space: nowrap;
 }
@@ -5201,30 +5199,26 @@ button.ui-menuitem:not(:disabled):hover svg {
   flex: 1 1 200px;
   max-width: 280px;
 }
+/* Ocultas y medidas por dentro: la caja de 0 px recorta las pestañas para que no ensanchen la página. */
 .ui-pestanas.is-compacto .ui-pestanas__tabs {
   position: absolute;
   top: 0;
   left: 0;
+  width: 0;
+  height: 0;
+  overflow: hidden;
   visibility: hidden;
   pointer-events: none;
 }
 
+/* Usuarios: filtro de rol (pestañas de filtro) y buscador en la barra de la tabla. La tabla conserva
+   visible la columna de acciones en todos los anchos. */
 .ui-usuarios__filtros {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
   min-width: 0;
-}
-.ui-usuarios__tabs {
-  flex: 0 1 auto;
-  min-width: 0;
-}
-.ui-usuarios__tabs .nc-tab > svg {
-  display: none;
-}
-.ui-usuarios__tab-texto {
-  white-space: nowrap;
 }
 .ui-usuarios__busqueda {
   flex: 0 1 280px;
@@ -5238,20 +5232,6 @@ button.ui-menuitem:not(:disabled):hover svg {
 }
 
 @container contenido (max-width: 1050px) {
-  .ui-usuarios__tabs {
-    gap: 2px;
-    padding: 2px;
-  }
-  .ui-usuarios__tabs .nc-tab {
-    padding: 0 8px;
-    font-size: 12px;
-  }
-  .ui-usuarios__tabs .nc-tab__count {
-    min-width: 18px;
-    height: 18px;
-    line-height: 18px;
-    padding: 0 4px;
-  }
   .ui-usuarios__busqueda {
     flex-basis: 190px;
   }
@@ -5260,9 +5240,6 @@ button.ui-menuitem:not(:disabled):hover svg {
 @container contenido (max-width: 740px) {
   .ui-usuarios__filtros {
     flex-wrap: wrap;
-  }
-  .ui-usuarios__tabs {
-    flex: 1 1 100%;
   }
   .ui-usuarios__busqueda {
     flex: 1 1 100%;
@@ -5465,24 +5442,6 @@ button.ui-menuitem:not(:disabled):hover svg {
   }
   .ui-organizaciones__tabla__accion {
     width: 44px;
-  }
-}
-
-@media (max-width: 900px) {
-  .ui-usuarios__tabs {
-    gap: 2px;
-    padding: 2px;
-  }
-  .ui-usuarios__tabs .nc-tab {
-    flex: 1;
-    justify-content: center;
-    padding: 0 4px;
-  }
-  .ui-usuarios__tabs .nc-tab > svg {
-    display: block;
-  }
-  .ui-usuarios__tab-texto {
-    display: none;
   }
 }
 
@@ -9344,8 +9303,6 @@ body:has(.ui-modal) .ui-nico-burbuja {
   min-width: min(240px, 100%);
 }
 .ui-filtros--dispositivos .ui-filtros__estado {
-  flex: 0 1 auto;
-  min-width: 0;
   padding-bottom: 2px;
 }
 .ui-filtros--dispositivos .ui-filtros__derecha {
@@ -9407,7 +9364,8 @@ body:has(.ui-modal) .ui-nico-burbuja {
   }
 }
 
-/* 5.1 · Alertas: pestañas y CSV comparten una sola fila, sin cortes. */
+/* 5.1 · Alertas: pestañas de filtro y CSV comparten una sola fila, sin cortes; si las pestañas no caben,
+   PestanasAdaptables las vuelve un desplegable. */
 .ui-alertas__filtros {
   display: flex;
   align-items: center;
@@ -9416,16 +9374,8 @@ body:has(.ui-modal) .ui-nico-burbuja {
   gap: 8px;
   margin-bottom: 8px;
 }
-.ui-alertas__filtros .nc-tabs {
-  flex: 0 1 auto;
-  min-width: 0;
-}
-/* Los íconos solo se usan cuando las pestañas se compactan a íconos en el celular. */
-.ui-alertas__tabs .nc-tab > svg {
-  display: none;
-}
 /* En la tarjeta de la lista angosta (columna de una laptop chica o un celular de 360) el CSV se
-   queda solo con su ícono: así las pestañas conservan su contador sin pasar bajo el botón. */
+   queda solo con su ícono: así el filtro tiene más espacio a su lado. */
 @container alertas (max-width: 325px) {
   .ui-alertas__filtros .ui-alertas__csv {
     min-width: 0;
@@ -9435,19 +9385,6 @@ body:has(.ui-modal) .ui-nico-burbuja {
     justify-content: center;
   }
   .ui-alertas__filtros .ui-alertas__csv > span {
-    display: none;
-  }
-}
-@container contenido (max-width: 1000px) {
-  .ui-alertas__tabs {
-    gap: 2px;
-    padding: 2px;
-  }
-  .ui-alertas__tabs .nc-tab {
-    padding: 0 8px;
-    font-size: 12px;
-  }
-  .ui-alertas__tabs .nc-tab__count {
     display: none;
   }
 }

@@ -825,24 +825,6 @@
   }
 }
 
-/* 3.1 · Las cinco pestañas de estado con su texto no caben en la columna angosta: se quedan
-   el ícono y el contador (el nombre sigue en title y aria), como en Alertas y Usuarios. */
-@container contenido (max-width: 700px) {
-  .ui-filtros.ui-filtros--dispositivos .ui-filtros__estado .nc-tabs {
-    width: 100%;
-    flex-wrap: nowrap;
-    justify-content: space-between;
-  }
-  .ui-filtros.ui-filtros--dispositivos .ui-filtros__estado .nc-tab {
-    flex: 1 1 auto;
-    justify-content: center;
-    padding: 0 6px;
-  }
-  .ui-filtros__estado-texto {
-    display: none;
-  }
-}
-
 /* 3.1 · En la columna angosta, la vista Lista/Tarjetas se queda con sus íconos y comparte
    renglón con el buscador, sin empujar la barra a un renglón extra. */
 @container contenido (max-width: 528px) {
@@ -890,32 +872,6 @@
   }
 }
 
-/* 5.1 · En la columna angosta las pestañas de Alertas quedan en íconos con su contador,
-   para que el CSV siga en la misma fila. */
-@container contenido (max-width: 700px) {
-  .ui-alertas__tabs.nc-tabs {
-    width: auto;
-    flex-wrap: nowrap;
-    overflow: visible;
-    border-radius: var(--radius-full);
-  }
-  .ui-alertas__tabs.nc-tabs .nc-tab {
-    flex: 0 0 auto;
-    height: 34px;
-    padding: 0 8px;
-    font-size: 13px;
-  }
-  .ui-alertas__tabs .nc-tab__count {
-    display: inline-block;
-  }
-  .ui-alertas__tabs .nc-tab > svg {
-    display: block;
-  }
-  .ui-alertas__tab-texto {
-    display: none;
-  }
-}
-
 /* Tabs size="sm" (barras de tabla dentro de una tarjeta): el segmento completo mide 36 px (2 + 32 + 2),
    igual que Buscador y Select sm, también en el celular. Va al final para ganarle a los tamaños táctiles
    y a las reglas por pantalla con la misma especificidad. */
@@ -927,14 +883,3 @@
   height: 32px;
 }
 
-/* Usuarios: las pastillas de rol (ícono y contador) caben en un renglón a 384-561 px; sin esto el
-   «flex-wrap» del celular dejaba una sola pastilla sola abajo. */
-@container contenido (max-width: 528px) {
-  .ui-usuarios__tabs.nc-tabs:not(.nc-tabs--underline) {
-    flex-wrap: nowrap;
-  }
-  .ui-usuarios__tabs.nc-tabs:not(.nc-tabs--underline) .nc-tab {
-    padding: 0 4px;
-    gap: 4px;
-  }
-}

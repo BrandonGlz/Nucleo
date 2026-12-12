@@ -907,40 +907,6 @@
   container: notificaciones / inline-size;
 }
 /* Si los filtros no caben en una fila, pasan a dos sin partir las etiquetas. */
-.ui-consola-notif__lista .nc-tabs {
-  flex-wrap: wrap;
-  border-radius: var(--radius-lg);
-}
-.ui-consola-notif__lista .nc-tab {
-  white-space: nowrap;
-}
-/* En la tarjeta angosta las siete pestañas se quedan con su ícono (y su contador las dos
-   primeras). Se usan el relleno y la separación de Alertas admin, sin !important: 32 px de alto
-   como mínimo, el título completo en `title` y el contador en el `aria-label`. */
-@container notificaciones (max-width: 600px) {
-  .ui-consola-notif__tabs.nc-tabs {
-    flex-wrap: nowrap;
-    width: 100%;
-    overflow-x: auto;
-    scrollbar-width: none;
-  }
-  .ui-consola-notif__tabs.nc-tabs::-webkit-scrollbar {
-    display: none;
-  }
-  .ui-consola-notif__tabs .ui-consola-tab-texto {
-    display: none;
-  }
-  .ui-consola-notif__lista .ui-consola-notif__tabs .nc-tab {
-    flex: 0 0 auto;
-    gap: 4px;
-    min-height: 32px;
-    padding-inline: 8px;
-  }
-  .ui-consola-notif__lista .ui-consola-notif__tabs .nc-tab__count {
-    min-width: 18px;
-    padding-inline: 4px;
-  }
-}
 .ui-consola-notif > .nc-card {
   min-height: 0;
 }

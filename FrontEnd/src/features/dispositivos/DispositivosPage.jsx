@@ -8,6 +8,7 @@ import { Buscador } from '../../components/Buscador'
 import { Select } from '../../components/Desplegable'
 import { EsqueletoTabla } from '../../components/Esqueleto'
 import { EstadoError } from '../../components/EstadoError'
+import { PestanasAdaptables } from '../../components/PestanasAdaptables'
 import { Pantalla } from '../../components/Pantalla'
 import { useMonitoreo } from '../../hooks/useMonitoreo'
 import { enLinea, nivelLectura, statusDispositivo, VARIABLE } from '../../utils/convertir'
@@ -30,12 +31,13 @@ const ETIQUETA_CORTA = { TEMP: 'Temp.', HUM: 'Humedad', AIRE: 'Aire' }
 const sinAcentos = (t) => t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
 
 const FILTROS = [
-  ['all', 'Todos', 'list'],
-  ['normal', 'Normal', 'circle-check'],
-  ['warning', 'Advertencia', 'triangle-alert'],
-  ['critical', 'Crítico', 'octagon-alert'],
-  ['offline', 'Sin conexión', 'wifi-off'],
+  ['all', 'Todos'],
+  ['normal', 'Normal'],
+  ['warning', 'Advertencia'],
+  ['critical', 'Crítico'],
+  ['offline', 'Sin conexión'],
 ]
+const ESTADOS_ATENCION = new Set(['warning', 'critical', 'offline'])
 // El contrato no trae la intensidad de la señal: se estima con la última conexión.
 const senal = (d) => (!enLinea(d) ? 0 : (d.nivel_bateria ?? 100) > 60 ? 4 : 3)
 
@@ -226,25 +228,18 @@ export function DispositivosPage() {
               options={[{ value: '', label: 'Todas las áreas' }, ...areas.map((a) => ({ value: String(a.num), label: a.nombre }))]}
             />
           </div>
-          {/* Filtro por estado: el mismo selector segmentado que Lista / Tarjetas (la pastilla se desliza) */}
-          <div className="ui-filtros__chips ui-filtros__estado" aria-label="Estado">
-            <Tabs
-              size="sm"
-              value={filtro}
-              onChange={setFiltro}
-              items={FILTROS.map(([id, label, icon]) => {
-                const total = id === 'all' ? delArea.length : delArea.filter((d) => d.status === id).length
-                return {
-                  id,
-                  icon,
-                  label: <span className="ui-filtros__estado-texto">{label}</span>,
-                  count: total,
-                  ariaLabel: `${label}: ${total}`,
-                  title: label,
-                }
-              })}
-            />
-          </div>
+          {/* Filtro por estado (pestañas de filtro: sin ícono; si no caben, desplegable). Los estados que
+              piden revisión resaltan su contador cuando hay alguno. */}
+          <PestanasAdaptables
+            className="ui-filtros__estado"
+            ariaLabel="Estado"
+            value={filtro}
+            onChange={setFiltro}
+            items={FILTROS.map(([id, label]) => {
+              const total = id === 'all' ? delArea.length : delArea.filter((d) => d.status === id).length
+              return { id, label, count: total, atencion: ESTADOS_ATENCION.has(id) && total > 0 }
+            })}
+          />
           <div className="ui-filtros__derecha">
             <Buscador size="sm" valor={busqueda} cambiar={setBusqueda} placeholder="Nombre o código…" ancho={280} />
             <div className="ui-filtros__vista" role="group" aria-label="Vista de dispositivos">

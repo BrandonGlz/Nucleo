@@ -1,8 +1,9 @@
 import { useMemo, useRef, useState } from 'react'
 import {
-  ActivityFeed, Badge, Button, Card, Icon, IconCircle, Skeleton, StatusBadge, Tabs,
+  ActivityFeed, Badge, Button, Card, Icon, IconCircle, Skeleton, StatusBadge,
 } from '../../design-system/componentes/index.js'
 import { EstadoError } from '../../components/EstadoError'
+import { PestanasAdaptables } from '../../components/PestanasAdaptables'
 import { Pantalla } from '../../components/Pantalla'
 import { useAvisos } from '../../context/AvisosContext'
 import { useSesion } from '../../context/SesionContext'
@@ -18,10 +19,10 @@ import { esHoy, fechaCorta, hora, horaSeg } from '../../utils/formato'
 import { aviso } from '../../components/confirmacion'
 
 const PESTANAS = [
-  ['PENDIENTE', 'Pendientes', 'clock'],
-  ['ATENDIDA', 'Atendidas', 'circle-check'],
-  ['DESCARTADA', 'Descartadas', 'circle-x'],
-  ['todas', 'Todas', 'list'],
+  ['PENDIENTE', 'Pendientes'],
+  ['ATENDIDA', 'Atendidas'],
+  ['DESCARTADA', 'Descartadas'],
+  ['todas', 'Todas'],
 ]
 
 async function cargar() {
@@ -358,19 +359,11 @@ export function AlertasPage() {
         <div className="ui-fila" style={{ gridTemplateColumns: 'minmax(0,1fr) clamp(300px, 34%, 400px)' }}>
           <Card className="nc-grow">
             <div className="ui-alertas__filtros">
-              <Tabs
-                size="sm"
-                className="ui-alertas__tabs"
-                items={PESTANAS.map(([id, label, icon]) => {
+              <PestanasAdaptables
+                ariaLabel="Estado"
+                items={PESTANAS.map(([id, label]) => {
                   const count = id === 'todas' ? alertas.length : cuenta(id)
-                  return {
-                    id,
-                    icon,
-                    label: <span className="ui-alertas__tab-texto">{label}</span>,
-                    count,
-                    ariaLabel: `${label}: ${count}`,
-                    title: label,
-                  }
+                  return { id, label, count, atencion: id === 'PENDIENTE' && count > 0 }
                 })}
                 value={pestana}
                 onChange={(v) => {

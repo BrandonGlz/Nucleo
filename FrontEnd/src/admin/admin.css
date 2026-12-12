@@ -589,18 +589,6 @@
   color: var(--accent);
   font-weight: 600;
 }
-/* En la lista de alertas angosta las pestañas se quedan con su ícono y su contador: el texto
-   completo no cabe y se cortaba en «Desca…». */
-@container alertas (max-width: 560px) {
-  .ui-admin-alertas__tabs .ui-admin-tab-texto {
-    display: none;
-  }
-  .ui-admin-alertas__tabs .nc-tab {
-    gap: 4px;
-    padding-inline: 8px;
-  }
-}
-
 /* Políticas */
 .ui-admin-politicas {
   display: flex;
