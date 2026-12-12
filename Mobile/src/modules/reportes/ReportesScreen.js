@@ -238,53 +238,17 @@ export function ReportesScreen({ navigation, route }) {
             : 'Los reportes de tu organización o de tu área. Se piden y programan en la web o con Nico AI.'
           : 'Los tableros de tu organización, con datos en vivo.'}
       </T>
+      {/* Pestañas de sección: cambian la pantalla entera, por eso van solas en la zona oscura y con
+          ícono. La búsqueda y los filtros de cada lista van abajo, con su lista. */}
       <Tabs
         items={[
-          { id: 'reportes', label: 'Reportes' },
-          { id: 'tableros', label: 'Tableros' },
+          { id: 'reportes', label: 'Reportes', icon: 'file-text' },
+          { id: 'tableros', label: 'Tableros', icon: 'layout-dashboard' },
         ]}
         value={pestana}
         onChange={cambiarPestana}
         lleno
       />
-      {pestana === 'reportes' ? (
-        <>
-          <Input
-            icon="search"
-            placeholder="Buscar reporte…"
-            value={busqueda}
-            onChangeText={setBusqueda}
-            autoCapitalize="none"
-          />
-          <View style={s.filtros}>
-            {[
-              ['', 'Todos'],
-              ['MANUAL', 'Manual'],
-              ['PROGRAMADO', 'Programado'],
-              ['AGENTE', 'Nico AI'],
-            ].map(([valor, etiqueta]) => (
-              <Chip key={valor || 'todos'} selected={origen === valor} onPress={() => setOrigen(valor)}>
-                {etiqueta}
-              </Chip>
-            ))}
-          </View>
-          <View style={s.filtros}>
-            {PERIODOS.map(([valor, etiqueta]) => (
-              <Chip key={valor} selected={periodo === valor} onPress={() => setPeriodo(valor)}>
-                {etiqueta}
-              </Chip>
-            ))}
-          </View>
-        </>
-      ) : (
-        <Input
-          icon="search"
-          placeholder="Buscar tablero…"
-          value={busquedaTableros}
-          onChangeText={setBusquedaTableros}
-          autoCapitalize="none"
-        />
-      )}
     </>
   )
 
@@ -324,6 +288,45 @@ export function ReportesScreen({ navigation, route }) {
           ) : null,
       }}
     >
+      {pestana === 'tableros' ? (
+        <Input
+          icon="search"
+          placeholder="Buscar tablero…"
+          value={busquedaTableros}
+          onChangeText={setBusquedaTableros}
+          autoCapitalize="none"
+        />
+      ) : (
+        <View style={{ gap: 10 }}>
+          <Input
+            icon="search"
+            placeholder="Buscar reporte…"
+            value={busqueda}
+            onChangeText={setBusqueda}
+            autoCapitalize="none"
+          />
+          {/* Pestañas de filtro de la lista: sin ícono, junto a su búsqueda. */}
+          <View style={s.filtros}>
+            {[
+              ['', 'Todos'],
+              ['MANUAL', 'Manual'],
+              ['PROGRAMADO', 'Programado'],
+              ['AGENTE', 'Nico AI'],
+            ].map(([valor, etiqueta]) => (
+              <Chip key={valor || 'todos'} selected={origen === valor} onPress={() => setOrigen(valor)}>
+                {etiqueta}
+              </Chip>
+            ))}
+          </View>
+          <View style={s.filtros}>
+            {PERIODOS.map(([valor, etiqueta]) => (
+              <Chip key={valor} selected={periodo === valor} onPress={() => setPeriodo(valor)}>
+                {etiqueta}
+              </Chip>
+            ))}
+          </View>
+        </View>
+      )}
       {pestana === 'tableros' ? (
         <ListaTableros
           busqueda={busquedaTableros}

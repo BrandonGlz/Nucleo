@@ -299,7 +299,27 @@ export function Input({ label, icon, suffix, error, secureTextEntry, ...rest }) 
   )
 }
 
-export function Chip({ selected, count, onPress, children }) {
+// Contador de pestañas y chips: la misma burbuja discreta en las pestañas de sección y en las de
+// filtro. Solo se pinta con el verde de acento cuando el número pide atención (`atencion`, que decide
+// cada pantalla: pendientes > 0, sin leer > 0…); si no, queda neutra, también con 0.
+// `sobreSeleccion`: va sobre la pastilla elegida (la neutra toma el color del texto de la selección).
+export function Contador({ valor, atencion, sobreSeleccion }) {
+  const { c } = useTema()
+  const tinta = sobreSeleccion ? c.seleccionTexto : c.textPrimary
+  // La neutra es una veladura del color del texto: se ve igual sobre la superficie, sobre el fondo
+  // hundido de Tabs y sobre la pastilla elegida, en tema claro y oscuro.
+  const [fondo, texto] = atencion ? [c.accent, c.accentContrast] : [`${tinta}1F`, sobreSeleccion ? c.seleccionTexto : c.textSecondary]
+  return (
+    <View style={[s.cuenta, { backgroundColor: fondo }]}>
+      <T peso={600} size={11} lh={20} num color={texto}>
+        {valor}
+      </T>
+    </View>
+  )
+}
+
+// Chip de filtro: sin ícono, con el contador compartido (`count` y `atencion`).
+export function Chip({ selected, count, atencion, onPress, children }) {
   const { c } = useTema()
   // El fondo y el borde pasan de un color a otro en lugar de cambiar de golpe.
   const p = useSigue(selected ? 1 : 0)
@@ -309,6 +329,7 @@ export function Chip({ selected, count, onPress, children }) {
     <Pressable
       accessibilityRole="button"
       accessibilityState={{ selected: !!selected }}
+      accessibilityLabel={count != null && typeof children === 'string' ? `${children} (${count})` : undefined}
       onPress={onPress}
       // El chip mide 40 de alto: el hitSlop vertical completa los 44 de toque.
       hitSlop={{ top: 2, bottom: 2 }}
@@ -318,13 +339,7 @@ export function Chip({ selected, count, onPress, children }) {
         <T peso={600} size={13} color={selected ? c.seleccionTexto : c.textSecondary}>
           {children}
         </T>
-        {count != null && (
-          <View style={[s.cuenta, { backgroundColor: selected ? c.cuentaSeleccion : c.surfaceMuted }]}>
-            <T peso={600} size={11} lh={20} color={selected ? c.cuentaSeleccionTexto : c.textSecondary}>
-              {count}
-            </T>
-          </View>
-        )}
+        {count != null && <Contador valor={count} atencion={atencion} sobreSeleccion={selected} />}
       </Animated.View>
     </Pressable>
   )
@@ -333,6 +348,8 @@ export function Chip({ selected, count, onPress, children }) {
 // La pastilla oscura se desliza hasta la pestaña elegida (posición y ancho medidos de cada pestaña).
 // `compacto`: más bajo y con letra menor, para ponerlo dentro de una tarjeta.
 // `lleno`: las pestañas se reparten todo el ancho (la pastilla llega hasta el borde).
+// Cada ítem: `{ id, label, icon?, count?, atencion? }`. Las pestañas de sección llevan `icon`; las de
+// filtro y los selectores (tema, periodo) van sin él. `count` usa el mismo Contador que los chips.
 export function Tabs({ items, value, onChange, compacto, lleno }) {
   const { c } = useTema()
   const [medidas, setMedidas] = useState({})
@@ -380,6 +397,7 @@ export function Tabs({ items, value, onChange, compacto, lleno }) {
             key={it.id}
             accessibilityRole="tab"
             accessibilityState={{ selected: activo }}
+            accessibilityLabel={it.count != null ? `${it.label} (${it.count})` : undefined}
             onPress={() => onChange?.(it.id)}
             // La pestaña mide 36 (32 compacta): el hitSlop solo es vertical, para no invadir la vecina.
             hitSlop={compacto ? { top: 6, bottom: 6 } : { top: 4, bottom: 4 }}
@@ -391,9 +409,11 @@ export function Tabs({ items, value, onChange, compacto, lleno }) {
             }}
             style={({ pressed }) => [s.tab, compacto && s.tabCompacto, lleno && { flex: 1, paddingHorizontal: 8 }, !m && activo && { backgroundColor: c.seleccion }, pressed && { transform: [{ scale: 0.96 }] }]}
           >
+            {it.icon ? <Icon name={it.icon} size={compacto ? 14 : 16} color={activo ? c.seleccionTexto : c.textSecondary} /> : null}
             <T peso={600} size={compacto ? 12 : 14} color={activo ? c.seleccionTexto : c.textSecondary}>
               {it.label}
             </T>
+            {it.count != null ? <Contador valor={it.count} atencion={it.atencion} sobreSeleccion={activo} /> : null}
           </Pressable>
         )
       })}
@@ -518,7 +538,7 @@ const s = StyleSheet.create({
   tabs: { flexDirection: 'row', gap: 4, padding: 4, borderRadius: 999 },
   tabPieza: { position: 'absolute', left: 0 },
   tabCompacto: { height: 32, paddingHorizontal: 10 },
-  tab: { height: 36, paddingHorizontal: 16, borderRadius: 999, alignItems: 'center', justifyContent: 'center' },
+  tab: { flexDirection: 'row', gap: 6, height: 36, paddingHorizontal: 16, borderRadius: 999, alignItems: 'center', justifyContent: 'center' },
   toggleFila: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 28 },
   toggle: { width: 48, height: 28, borderRadius: 14 },
   pulgar: { position: 'absolute', top: 3, left: 3, width: 22, height: 22, borderRadius: 11 },
