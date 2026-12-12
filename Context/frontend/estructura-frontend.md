@@ -36,7 +36,7 @@ FrontEnd/
 │   │   ├── CifrasClave.jsx    # tarjeta oscura nc-ink de cada pantalla
 │   │   ├── EstadoError.jsx    # tarjeta de error con reintento
 │   │   ├── AvisoMantenimiento.jsx  # alerta que bloquea la web en mantenimiento; solo «Aceptar» (recarga)
-│   │   ├── BurbujaNico.jsx    # botón flotante de Nico (≤ 900 px) con el contador de pendientes
+│   │   ├── BurbujaNico.jsx    # burbuja de Nico (≤ 900 px), solo con motivo, con su globo
 │   │   ├── PestanasAdaptables.jsx  # pestañas (de filtro o de sección) o, si no caben, desplegable
 │   │   └── HealthStatusCard.jsx
 │   ├── admin/            # consola de administración (admin.<dominio>), se descarga aparte
@@ -194,6 +194,25 @@ editor (Hoja/Tarjetas, Agregar/Tarjeta/Lienzo).
   se duplica) y los propios, con áreas y núcleos que los usan, y su editor muestra los cuatro
   límites por variable con validación contra el rango físico de la variable; un tipo se archiva
   (y se restaura), no se borra. Solo el ADMIN asigna y edita; el SUPER solo cambia el ESP de Nico de su área.
+- **Organización: diseño de las pestañas** (2026-12-12, `AreasPage.jsx`, `areas.css`): fichas con la
+  etiqueta arriba y el valor abajo, separadas por `--linea`; cada dato una sola vez.
+  - **Empresa:** «Datos de la empresa» es una ficha en dos columnas (el nombre a todo el ancho; una
+    columna si la tarjeta mide ≤420 px, `@container datos`). Ya no lista las áreas (repetía la pestaña
+    Áreas): debajo va «Configuración de las áreas», solo con lo que falta (áreas sin tipo, sin supervisor
+    o sin ESP de Nico, con sus nombres) y cada renglón lleva a la pestaña donde se resuelve; sin
+    pendientes, una línea «Todas las áreas tienen tipo, supervisor y ESP de Nico». «Marca en reportes»
+    usa la misma ficha para logo y color bajo la hoja de muestra.
+  - **Áreas:** cada tarjeta lleva el nombre, una línea con tipo · núcleos · usuarios (sin los recuadros
+    de cifras), la descripción solo si existe y al pie, con separadores, Supervisor y ESP de Nico.
+  - **Núcleos:** la tabla es de texto plano (Dispositivo, Área, Operador, Estado); el ESP de Nico se marca
+    con «Nico» junto al área de ese núcleo. Un lápiz por fila abre «Asignar» (`AsignarNucleo`): el ADMIN
+    cambia área, operador y ESP de Nico; el SUPER solo ve el lápiz en los núcleos de su área que pueden ser
+    ESP (`puente_ia`) y solo cambia esa casilla. Al guardar se aplican área → operador → ESP en ese orden con
+    un solo aviso (`guardarNucleo`). Sin filas editables no hay columna de acción. De 529 a 760 px de
+    contenido el estado queda como punto de color; en ≤528 la tabla pasa a tarjetas y el lápiz va arriba a
+    la derecha.
+  - **Tipos:** «Archivar» pasó al menú «⋯» del detalle (rojo solo dentro del menú); Editar y Duplicar
+    siguen como botones secundarios.
 
 ## Analítica
 
@@ -211,6 +230,25 @@ su destinatario. Los avisos se piden de 50 en 50 (`page_size`); el contador sin 
 `/avisos/conteo/` (cuenta también los no cargados) y `/notificaciones` trae más con «Cargar más».
 La campana del encabezado muestra los últimos y `/notificaciones` los separa en pestañas, solo de
 los tipos que la cuenta recibió. El administrador ve como notificación cada alerta de su organización.
+
+## Burbuja de Nico
+
+`components/BurbujaNico.jsx` (en `MainLayout`, solo ≤ 900 px y PWA) muestra la cara de Nico abajo a
+la derecha **solo cuando hay motivo**, con esta prioridad: respuesta de Nico lista sin ver >
+respuesta en curso > aviso NICO sin leer > alertas pendientes. Usa lo que ya hay, sin endpoints
+nuevos: `pensando` de `AgenteContext` (la conversación vive en el marco, así que la respuesta llega
+aunque se cambie de pantalla; si llega fuera de `/agente` queda «lista» hasta abrirlo), los avisos
+NICO sin leer de `AvisosContext` (`/avisos/` y `aviso.nuevo` en vivo) y sus alertas `pendientes`.
+Al aparecer por un motivo nuevo muestra un globo corto a su izquierda («Nueva respuesta de Nico
+lista», «Nico está respondiendo…», «Nico: Núcleo A-01 se quedó sin conexión», «Alerta pendiente:
+Núcleo T-02 · temperatura», «3 alertas pendientes · 1 crítica»), una vez por motivo, que se oculta
+solo a los 6 s. Tocar la burbuja o el globo abre `/agente`: con la respuesta, con el aviso (que se
+marca leído) o con «Resume mis alertas pendientes» enviada. El contador es el de alertas pendientes
+del menú. Burbuja y globo entran y salen con escala/desplazamiento corto (`useSalida`, clase
+`is-saliendo`; sin animación con «reducir movimiento»). El globo vive en una región `aria-live="polite"`
+siempre presente y la burbuja lleva el motivo en su `aria-label`. Se oculta en `/agente`, con el
+cajón del menú o un modal abiertos y para quien no tiene organización o acceso a Nico. Mismas reglas
+y textos que la app (`Mobile/src/utils/motivoNico.mjs`).
 
 ## Web instalable (PWA)
 
@@ -418,11 +456,12 @@ componentes con `utils/convertir.js`.
   conserva formatos viejos en `nucleo.reportes.formatos`, Reportes le ofrece subirlos a la
   organización o descartarlos; ANALISTA no ve ese aviso y su navegador no se toca.
 - Reportes muestra el historial de envíos de cada reporte (`envios`) y filtra por periodo con
-  `?desde=&hasta=`. «Organización» (`/organizacion`; `/areas` redirige) tiene las pestañas Empresa, Áreas y Núcleos; la
-  pestaña vive en `?pestana=empresa|areas|nucleos` (en `history.state.masked` con las direcciones
-  limpias). Áreas muestra tarjetas con supervisor, conteos y ESP de Nico; Núcleos lista los
-  dispositivos con su área, operador y ESP, con filtros y las acciones de cambiar área, asignar o
-  quitar operador y marcar el ESP del área (`puente_nico`; el SUPER solo ese campo en las suyas).
+  `?desde=&hasta=`. «Organización» (`/organizacion`; `/areas` redirige) tiene las pestañas Empresa, Áreas, Núcleos y
+  Tipos; la pestaña vive en `?pestana=empresa|areas|nucleos|tipos` (en `history.state.masked` con las direcciones
+  limpias). Áreas muestra tarjetas con tipo, conteos, supervisor y ESP de Nico; Núcleos lista los
+  dispositivos con su área, operador y estado, con filtros, y el lápiz de cada fila abre «Asignar» para
+  cambiar área, asignar o quitar operador y marcar el ESP del área (`puente_nico`; el SUPER solo ese campo
+  en las suyas). Detalle del diseño en «Organización: diseño de las pestañas».
 - Nico AI (`features/agente/AgentePage.jsx` y `context/AgenteContext.jsx`): un selector de
   alcance (dispositivo, área u organización para ADMIN y SUPER) que manda `alcance`/`area`;
   con `motivo` de `/agente/estado/` muestra el aviso y deshabilita el campo. Cada respuesta

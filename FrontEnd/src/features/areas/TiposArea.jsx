@@ -3,6 +3,7 @@ import {
   Badge, Button, Icon, IconCircle, Input, ThresholdSlider,
 } from '../../design-system/componentes/index.js'
 import { CONSULTA_MOVIL } from '../../hooks/useMenuMovil'
+import { MenuAcciones } from '../../components/MenuAcciones'
 import { Modal } from '../../components/Modal'
 import { RANGO_FISICO, VARIABLE } from '../../utils/convertir'
 import {
@@ -143,10 +144,12 @@ function DetalleTipo({ tipo, editable, onEditar, onDuplicar, onArchivar, onResta
             <Button variant="secondary" size="sm" icon="copy" onClick={() => onDuplicar(tipo)}>
               Duplicar
             </Button>
+            {/* Archivar es la acción que se lleva el tipo: va en el menú «⋯», en rojo, como en Áreas. */}
             {propio && tipo.activo && (
-              <Button variant="ghost" size="sm" icon="trash-2" className="ui-tipos-md__peligro" onClick={() => onArchivar(tipo)}>
-                Archivar
-              </Button>
+              <MenuAcciones
+                label={`Más opciones de ${tipo.nombre}`}
+                items={[{ label: 'Archivar tipo', icon: 'trash-2', peligro: true, onClick: () => onArchivar(tipo) }]}
+              />
             )}
             {propio && !tipo.activo && (
               <Button variant="secondary" size="sm" icon="archive-restore" onClick={() => onRestaurar(tipo)}>

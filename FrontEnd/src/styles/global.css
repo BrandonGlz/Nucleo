@@ -6887,19 +6887,6 @@ button.ui-link.ui-marca__quitar { color: var(--text-muted); }
   .ui-reportes__barra--movil .ui-reportes__barra-acciones .nc-btn--sm { padding-inline: 7px; }
 }
 
-/* Áreas: la descripción no invade la columna de chips y se corta a dos líneas. */
-.ui-areas__descripcion {
-  display: -webkit-box;
-  max-width: 100%;
-  overflow: hidden;
-  overflow-wrap: anywhere;
-  white-space: normal;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  line-clamp: 2;
-  font-size: 12px;
-  line-height: 16px;
-}
 /* Organización: las pestañas de sección van en la fila superior de la primera tarjeta de cada pestaña
    (como los filtros de Alertas), con el título de la tarjeta debajo; las tarjetas llenan el alto. */
 .ui-org-secciones {
@@ -6921,54 +6908,6 @@ button.ui-link.ui-marca__quitar { color: var(--text-muted); }
 }
 
 .ui-org-empresa { grid-template-columns: minmax(0, 1.25fr) minmax(300px, 1fr); }
-
-/* Datos de la empresa: lista de definición con ícono y, debajo, las áreas como accesos. */
-.ui-org-datos__cuerpo { display: flex; flex-direction: column; gap: 18px; }
-.ui-org-datos__lista { display: flex; flex-direction: column; margin: 0; }
-.ui-org-datos__fila {
-  display: grid;
-  grid-template-columns: minmax(130px, 34%) minmax(0, 1fr);
-  align-items: center;
-  gap: 12px;
-  padding: 12px 4px;
-  border-bottom: 1px solid var(--border);
-}
-.ui-org-datos__fila:last-child { border-bottom: 0; }
-.ui-org-datos__fila dt {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  color: var(--text-muted);
-  font-size: 13px;
-}
-.ui-org-datos__fila dt svg { color: var(--text-secondary); flex: none; }
-.ui-org-datos__fila dd {
-  margin: 0;
-  color: var(--text-primary);
-  font-size: 14px;
-  font-weight: 600;
-  overflow-wrap: anywhere;
-}
-.ui-org-datos__fila dd.ui-muted { font-weight: 500; }
-.ui-org-datos__areas { display: flex; flex-direction: column; gap: 4px; }
-.ui-org-datos__areas-cabeza {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 0 4px 6px;
-}
-.ui-org-datos__area { gap: 12px; padding: 10px 12px; }
-.ui-org-datos__area-texto { display: flex; flex-direction: column; gap: 2px; flex: 1; min-width: 0; }
-.ui-org-datos__area-texto strong { color: var(--text-primary); font-size: 14px; line-height: 18px; }
-.ui-org-datos__area-texto span {
-  overflow: hidden;
-  color: var(--text-muted);
-  font-size: 12px;
-  line-height: 16px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.ui-org-datos__flecha { flex: none; color: var(--text-muted); }
 
 /* Marca en reportes: hoja de muestra centrada y los datos de logo y color al pie. */
 .ui-org-marca { gap: 0; }
@@ -7054,13 +6993,7 @@ button.ui-link.ui-marca__quitar { color: var(--text-muted); }
     display: none;
   }
 }
-.ui-org-marca__datos {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 12px;
-  padding-top: 16px;
-}
-.ui-org-marca__logo { max-width: 160px; max-height: 32px; object-fit: contain; object-position: left; }
+.ui-org-marca__logo { display: block; max-width: 160px; max-height: 32px; object-fit: contain; object-position: left; }
 .ui-org-marca__color { display: flex; align-items: center; gap: 8px; }
 .ui-org-marca__color > span {
   width: 18px;
@@ -7068,58 +7001,6 @@ button.ui-link.ui-marca__quitar { color: var(--text-muted); }
   flex: none;
   border-radius: 6px;
   box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.12);
-}
-
-/* Áreas: tarjetas suaves dentro de la tarjeta, como los elementos de lista del resto de la app. */
-.ui-areas-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
-  gap: 12px;
-  min-width: 0;
-}
-.ui-area-card {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  min-width: 0;
-  padding: 16px;
-  border-radius: 16px;
-  background: var(--surface-muted);
-}
-.ui-area-card__cabeza { display: flex; align-items: flex-start; gap: 12px; min-width: 0; }
-.ui-area-card__titulo { display: flex; flex-direction: column; flex: 1; min-width: 0; gap: 2px; }
-.ui-area-card__titulo strong { color: var(--text-primary); font-size: 15px; line-height: 20px; }
-.ui-area-card__cifras {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 8px;
-}
-.ui-area-card__cifras > div {
-  display: flex;
-  align-items: baseline;
-  gap: 6px;
-  padding: 10px 12px;
-  border-radius: 12px;
-  background: var(--surface);
-}
-.ui-area-card__cifras strong { color: var(--text-primary); font-size: 22px; line-height: 26px; font-weight: 800; letter-spacing: -0.03em; }
-.ui-area-card__cifras span { color: var(--text-muted); font-size: 12px; }
-.ui-area-card__fila {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  min-height: 28px;
-}
-.ui-area-card__fila > strong { font-size: 13px; }
-.ui-area-card__persona { display: flex; align-items: center; gap: 8px; min-width: 0; }
-.ui-area-card__persona strong {
-  overflow: hidden;
-  color: var(--text-primary);
-  font-size: 13px;
-  line-height: 18px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 .ui-org-vacio {
@@ -7134,111 +7015,11 @@ button.ui-link.ui-marca__quitar { color: var(--text-muted); }
 }
 .ui-org-vacio p { margin: 0; }
 
-/* Núcleos */
-.ui-nucleos__tabla { min-width: 0; }
-/* La tarjeta recorta su contenido: la tabla ya tiene scroll interno y no debe sumar su alto al
-   scroll de la página. */
-.nc-card:has(.ui-nucleos__tabla) {
-  overflow: hidden;
-  contain: paint;
-}
-.ui-nucleos__tabla .nc-table { table-layout: fixed; }
-.ui-nucleos__tabla .nc-table th.ui-nucleos-col--dispositivo { width: 22%; }
-.ui-nucleos__tabla .nc-table th.ui-nucleos-col--area { width: 20%; }
-.ui-nucleos__tabla .nc-table th.ui-nucleos-col--operador { width: 23%; }
-.ui-nucleos__tabla .nc-table th.ui-nucleos-col--esp { width: 19%; }
-.ui-nucleos__tabla .nc-table th.ui-nucleos-col--estado { width: 16%; }
-.ui-nucleos__tabla .ui-desplegable,
-.ui-nucleos__tabla .ui-desplegable__caja,
-.ui-nucleos__tabla .ui-desplegable__boton { width: 100%; min-width: 0; }
-.ui-nucleos__tabla .ui-desplegable__boton { gap: 6px; padding-inline: 12px 10px; }
-.ui-nucleos__tabla .ui-desplegable__boton .nc-select__chev { width: 15px; height: 15px; }
-.ui-nucleos__tabla .ui-desplegable__valor { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-/* En la tabla, los dos últimos renglones abren el selector hacia arriba: la fila puede quedar al
-   final de la ventana y la lista se saldría por abajo (el alto de la página no crece con una capa
-   absoluta). Las primeras filas abren hacia abajo, donde sí hay espacio. */
-.ui-nucleos__tabla tbody tr:nth-last-child(-n + 2) .ui-desplegable__lista {
-  top: auto;
-  bottom: calc(100% + 6px);
-  transform-origin: bottom center;
-}
-/* En el celular la tabla es una lista de tarjetas y la primera también puede quedar al final de
-   la ventana: ahí todos los selectores abren hacia abajo, como en el resto de la página, y la
-   página se desplaza para mostrar la lista (no se abre hacia arriba bajo el encabezado). */
-@container contenido (max-width: 528px) {
-  /* En las tarjetas la lista abre hacia abajo y participa del flujo: la tarjeta y la página
-     crecen, así que se puede desplazar hasta verla completa aunque quede al final. */
-  .ui-nucleos__tabla tbody tr .ui-desplegable__lista {
-    position: static;
-    margin-top: 6px;
-    max-height: none;
-    transform-origin: top center;
-  }
-}
-.ui-nucleos__tabla .nc-table td { padding-inline: 6px; }
-.ui-nucleos__tabla .nc-badge { padding-inline: 6px; gap: 3px; font-size: 11px; }
-.ui-nucleos__esp { display: flex; align-items: center; gap: 2px; flex-wrap: nowrap; }
-.ui-nucleos__esp-chip {
-  display: inline-flex;
-  min-width: 0;
-}
-/* 529–1000: los selectores de Núcleos se compactan una sola vez; la X de ESP puede bajar de
-   renglón y «Marcar ESP» queda con su ícono. */
-@container contenido (min-width: 529px) and (max-width: 1000px) {
-  .ui-nucleos__tabla .ui-desplegable__boton {
-    gap: 4px;
-    padding-inline: 8px 6px;
-  }
-  .ui-nucleos__esp {
-    flex-wrap: wrap;
-    row-gap: 2px;
-  }
-  .ui-nucleos__marcar {
-    width: 32px;
-    min-width: 32px;
-    height: 32px;
-    padding: 0;
-    justify-content: center;
-  }
-  .ui-nucleos__marcar > span {
-    display: none;
-  }
-}
-
-/* 529–620 de contenido: la tabla se queda con ESP y Estado en ícono y da ancho a dispositivo,
-   área y operador; el texto completo sigue en title/aria-label y la acción de quitar ESP baja. */
-@container contenido (min-width: 529px) and (max-width: 620px) {
-  .ui-nucleos__tabla .nc-table th.ui-nucleos-col--dispositivo { width: 28%; }
-  .ui-nucleos__tabla .nc-table th.ui-nucleos-col--area { width: 20%; }
-  .ui-nucleos__tabla .nc-table th.ui-nucleos-col--operador { width: 26%; }
-  .ui-nucleos__tabla .nc-table th.ui-nucleos-col--esp { width: 11%; }
-  .ui-nucleos__tabla .nc-table th.ui-nucleos-col--estado { width: 15%; }
-  .ui-nucleos__tabla .nc-table th {
-    white-space: normal;
-  }
-  .ui-nucleos__esp-texto,
-  .ui-nucleos__estado-texto {
-    display: none;
-  }
-}
-
-/* 621–1000 de contenido: reparto de columnas de Núcleos (dispositivo 23 %, área 17 %,
-   operador 23 %, ESP 19 %, estado 18 %) para que área y operador quepan; la X y «Marcar ESP»
-   ya se resuelven en el bloque 529–1000. */
-@container contenido (min-width: 621px) and (max-width: 1000px) {
-  .ui-nucleos__tabla .nc-table th.ui-nucleos-col--dispositivo { width: 23%; }
-  .ui-nucleos__tabla .nc-table th.ui-nucleos-col--area { width: 17%; }
-  .ui-nucleos__tabla .nc-table th.ui-nucleos-col--operador { width: 23%; }
-  .ui-nucleos__tabla .nc-table th.ui-nucleos-col--esp { width: 19%; }
-  .ui-nucleos__tabla .nc-table th.ui-nucleos-col--estado { width: 18%; }
-}
-
 @container contenido (max-width: 1050px) {
   .ui-org-empresa { grid-template-columns: minmax(0, 1fr) minmax(260px, 0.9fr); }
 }
 @media (max-width: 900px) {
   .ui-org-hoja { flex: none; height: 300px; }
-  .ui-org-datos__fila { grid-template-columns: minmax(110px, 40%) minmax(0, 1fr); }
 }
 
 @media (max-width: 900px) {
@@ -7753,10 +7534,10 @@ button.ui-link.ui-marca__quitar { color: var(--text-muted); }
   }
 }
 
-/* Burbuja de Nico AI (solo web chica y PWA instalada, hasta 900 px): la cara de Nico siempre a
-   la mano con el contador de alertas pendientes. Queda arriba de la zona segura y de la barra
-   inferior; no tapa el final de las listas porque la página reserva su espacio. Se esconde con
-   un modal abierto sin tocar el DOM desde React. */
+/* Burbuja de Nico AI (solo web chica y PWA instalada, hasta 900 px): la cara de Nico solo cuando
+   hay motivo (respuesta de Nico, aviso de Nico o alertas pendientes), con el contador de alertas.
+   Queda arriba de la zona segura; mientras se ve, la página reserva su espacio al final. Entra y
+   sale con una escala corta y se esconde con un modal abierto sin tocar el DOM desde React. */
 .ui-nico-burbuja {
   position: fixed;
   z-index: 9;
@@ -7773,6 +7554,7 @@ button.ui-link.ui-marca__quitar { color: var(--text-muted); }
   background: var(--surface-elevated);
   box-shadow: var(--shadow-lg);
   cursor: pointer;
+  animation: ui-nico-entra var(--duration-base) var(--ease-standard) backwards;
   transition:
     transform var(--duration-base) var(--ease-standard),
     opacity var(--duration-base) var(--ease-standard),
@@ -7828,39 +7610,100 @@ button.ui-link.ui-marca__quitar { color: var(--text-muted); }
   line-height: 16px;
   text-align: center;
 }
-.ui-nico-burbuja__pulso {
-  position: absolute;
-  inset: -2px;
-  border: 2px solid var(--accent);
-  border-radius: 999px;
-  opacity: 0;
+/* Globo con el motivo, a la izquierda de la burbuja y centrado con ella. La zona (región viva
+   para el lector de pantalla) no ocupa lugar ni recibe toques; solo el globo. */
+.ui-nico-globo-zona {
+  position: fixed;
+  z-index: 9;
+  right: calc(16px + 48px + 10px + env(safe-area-inset-right));
+  bottom: calc(12px + env(safe-area-inset-bottom));
+  display: none;
+  align-items: center;
+  justify-content: flex-end;
+  width: calc(100vw - 16px - 48px - 10px - 16px - env(safe-area-inset-right) - env(safe-area-inset-left));
+  height: 48px;
   pointer-events: none;
 }
-/* Alerta nueva: un salto corto de la burbuja, sin anillo (el aro verde se leía como un borde fijo). */
-.ui-nico-burbuja__pulso {
-  display: none;
-}
-.ui-nico-burbuja.is-pulso {
-  animation: ui-nico-salto 0.6s var(--ease-standard) 1;
-}
-@keyframes ui-nico-salto {
-  40% {
-    transform: translateY(-6px) scale(1.06);
+@media (max-width: 900px) {
+  .ui-nico-globo-zona {
+    display: flex;
   }
 }
-/* Un modal o una hoja abierta tapa la burbuja: no debe quedar encima del diálogo. */
-body:has(.ui-modal) .ui-nico-burbuja {
+.ui-nico-globo {
+  max-width: 100%;
+  padding: 8px 12px;
+  border: 1px solid var(--border);
+  border-radius: 16px 16px 6px 16px;
+  background: var(--surface-elevated);
+  box-shadow: var(--shadow-lg);
+  color: var(--text-primary);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 18px;
+  text-align: left;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  cursor: pointer;
+  pointer-events: auto;
+  animation: ui-nico-globo-entra var(--duration-base) var(--ease-standard) backwards;
+}
+.ui-nico-globo:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+.ui-nico-burbuja.is-saliendo {
+  animation: ui-nico-sale var(--duration-base) var(--ease-standard) both;
+  pointer-events: none;
+}
+.ui-nico-globo.is-saliendo {
+  animation: ui-nico-globo-sale var(--duration-base) var(--ease-standard) both;
+  pointer-events: none;
+}
+@keyframes ui-nico-entra {
+  from {
+    opacity: 0;
+    transform: scale(0.6);
+  }
+}
+@keyframes ui-nico-sale {
+  to {
+    opacity: 0;
+    transform: scale(0.6);
+  }
+}
+@keyframes ui-nico-globo-entra {
+  from {
+    opacity: 0;
+    transform: translateX(8px);
+  }
+}
+@keyframes ui-nico-globo-sale {
+  to {
+    opacity: 0;
+    transform: translateX(8px);
+  }
+}
+/* Un modal o una hoja abierta tapa la burbuja y su globo: no deben quedar encima del diálogo. */
+body:has(.ui-modal) .ui-nico-burbuja,
+body:has(.ui-modal) .ui-nico-globo {
   opacity: 0;
   visibility: hidden;
   pointer-events: none;
   transform: scale(0.9);
 }
 @media (prefers-reduced-motion: reduce) {
-  .ui-nico-burbuja {
+  .ui-nico-burbuja,
+  .ui-nico-globo {
     transition: none;
-  }
-  .ui-nico-burbuja.is-pulso {
     animation: none;
+  }
+  .ui-nico-burbuja.is-saliendo,
+  .ui-nico-globo.is-saliendo {
+    animation: none;
+    opacity: 0;
   }
 }
 .ui-ia-enlace {

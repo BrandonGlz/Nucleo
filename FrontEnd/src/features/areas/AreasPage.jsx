@@ -147,7 +147,7 @@ function AplicarTipoArea({ alcance, cerrar, aplicar, enviando }) {
           <strong>{personalizados === 0 ? 'ningún personalizado' : plural(personalizados, 'personalizado se conserva', 'personalizados se conservan')}</strong>
         </p>
         {personalizados > 0 && (
-          <label className="ui-aplicar-tipo__casilla">
+          <label className="ui-org-casilla">
             <input type="checkbox" checked={incluir} onChange={(e) => setIncluir(e.target.checked)} />
             <span>
               Aplicar también a los {personalizados} personalizados
@@ -462,18 +462,35 @@ function MarcaReportes({ org, editable, guardada, avisar }) {
   )
 }
 
-// Pestaña Empresa: datos de contacto y resumen de áreas a la izquierda; la marca de los reportes,
-// con una hoja de muestra, a la derecha.
-function DatosEmpresa({ org, datos, irAreas }) {
+// Lo que falta configurar en las áreas. Solo se listan las excepciones; cada una lleva a la pestaña
+// donde se resuelve. No repite la banda de cifras ni la lista de la pestaña Áreas.
+function pendientesDe(areas) {
+  const nombres = (lista) => lista.map((area) => area.nombre).join(' · ')
+  const sinTipo = areas.filter((area) => !area.tipo)
+  const sinSupervisor = areas.filter((area) => !area.supervisor_nombre)
+  const sinEsp = areas.filter((area) => !area.puente_nico)
+  return [
+    { id: 'tipo', icono: 'layout-grid', lista: sinTipo, texto: 'sin tipo de área', pestana: 'areas' },
+    { id: 'supervisor', icono: 'user-x', lista: sinSupervisor, texto: 'sin supervisor', pestana: 'areas' },
+    { id: 'esp', icono: 'sparkles', lista: sinEsp, texto: 'sin ESP de Nico', pestana: 'nucleos' },
+  ]
+    .filter((p) => p.lista.length)
+    .map((p) => ({ ...p, titulo: `${plural(p.lista.length, 'área', 'áreas')} ${p.texto}`, detalle: nombres(p.lista) }))
+}
+
+// Pestaña Empresa: ficha de la empresa en dos columnas y, debajo, lo que falta configurar en las
+// áreas. La marca de los reportes va en su propia tarjeta, a la derecha.
+function DatosEmpresa({ org, areas, irA }) {
   if (!org) return <p className="ui-muted">No hay datos de la organización.</p>
   const calle = [org.dir_calle, org.dir_numero].filter(Boolean).join(' ')
   const filas = [
-    { icono: 'building-2', etiqueta: 'Nombre', valor: org.nombre },
+    { icono: 'building-2', etiqueta: 'Nombre', valor: org.nombre, ancha: true },
     { icono: 'map-pin', etiqueta: 'Calle y número', valor: calle },
     { icono: 'map-pinned', etiqueta: 'Colonia', valor: org.dir_colonia },
     { icono: 'map', etiqueta: 'Ciudad', valor: org.ciudad },
     { icono: 'phone', etiqueta: 'Teléfono', valor: org.telefono },
   ]
+  const pendientes = pendientesDe(areas)
   return (
     <>
       <div className="nc-card__head">
@@ -485,46 +502,43 @@ function DatosEmpresa({ org, datos, irAreas }) {
       <div className="nc-scroll ui-org-datos__cuerpo">
         <dl className="ui-org-datos__lista">
           {filas.map((f) => (
-            <div key={f.etiqueta} className="ui-org-datos__fila">
+            <div key={f.etiqueta} className={f.ancha ? 'ui-org-datos__fila ui-org-datos__fila--ancha' : 'ui-org-datos__fila'}>
               <dt>
-                <Icon name={f.icono} size={16} />
+                <Icon name={f.icono} size={14} />
                 {f.etiqueta}
               </dt>
-              <dd className={f.valor ? undefined : 'ui-muted'}>{f.valor || 'Sin registrar'}</dd>
+              <dd className={f.valor ? undefined : 'ui-muted'} title={f.valor || undefined}>
+                {f.valor || 'Sin registrar'}
+              </dd>
             </div>
           ))}
         </dl>
-        <div className="ui-org-datos__areas">
-          <div className="ui-org-datos__areas-cabeza">
-            <span className="ui-eyebrow">Áreas</span>
-            <button type="button" className="ui-link" onClick={irAreas}>
-              Ver todas
-            </button>
-          </div>
-          {datos.areas.length ? (
-            datos.areas.map((area) => {
-              const n = datos.dispositivos.filter((d) => d.area === area.num).length
-              return (
-                <button key={area.num} type="button" className="ui-item ui-item--boton ui-org-datos__area" onClick={irAreas}>
-                  <IconCircle name="map-pin" size="sm" tone="neutral" />
-                  <span className="ui-org-datos__area-texto">
-                    <strong>{area.nombre}</strong>
-                    <span>
-                      {n} {n === 1 ? 'núcleo' : 'núcleos'}
-                      {area.supervisor_nombre ? ` · ${area.supervisor_nombre}` : ''}
-                    </span>
-                  </span>
-                  {area.puente_nico ? (
-                    <Badge tone="accent" icon="sparkles">Nico</Badge>
-                  ) : null}
-                  <Icon name="chevron-right" size={16} className="ui-org-datos__flecha" />
-                </button>
-              )
-            })
-          ) : (
-            <p className="ui-muted">Aún no hay áreas.</p>
-          )}
-        </div>
+        {areas.length > 0 && (
+          <section className="ui-org-pendientes" aria-labelledby="org-pendientes">
+            <h4 id="org-pendientes" className="ui-org-pendientes__titulo">Configuración de las áreas</h4>
+            {pendientes.length ? (
+              <ul className="ui-org-pendientes__lista">
+                {pendientes.map((p) => (
+                  <li key={p.id}>
+                    <button type="button" className="ui-org-pendientes__item" onClick={() => irA(p.pestana)}>
+                      <Icon name={p.icono} size={16} className="ui-org-pendientes__icono" />
+                      <span className="ui-org-pendientes__texto">
+                        <strong>{p.titulo}</strong>
+                        <span title={p.detalle}>{p.detalle}</span>
+                      </span>
+                      <Icon name="chevron-right" size={16} className="ui-org-pendientes__flecha" />
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="ui-org-pendientes__ok">
+                <Icon name="circle-check" size={16} />
+                Todas las áreas tienen tipo, supervisor y ESP de Nico.
+              </p>
+            )}
+          </section>
+        )}
       </div>
     </>
   )
@@ -546,23 +560,29 @@ function MarcaEmpresa({ org, editable, editar }) {
         )}
       </div>
       <HojaMuestra org={org} />
-      <div className="ui-org-marca__datos">
-        <div className="ui-dato">
-          <span className="ui-eyebrow">Logo</span>
-          {org.logo_url ? (
-            <img className="ui-org-marca__logo" src={logoDe(org)} alt={`Logo de ${org.nombre}`} />
-          ) : (
-            <strong className="ui-muted">Sin logo</strong>
-          )}
+      <dl className="ui-org-datos__lista">
+        <div className="ui-org-datos__fila ui-org-datos__fila--pie">
+          <dt>
+            <Icon name="image" size={14} />
+            Logo
+          </dt>
+          <dd className={org.logo_url ? undefined : 'ui-muted'}>
+            {org.logo_url ? <img className="ui-org-marca__logo" src={logoDe(org)} alt={`Logo de ${org.nombre}`} /> : 'Sin logo'}
+          </dd>
         </div>
-        <div className="ui-dato">
-          <span className="ui-eyebrow">Color</span>
-          <strong className="ui-org-marca__color">
-            <span style={{ background: org.color_reporte || VERDE_MARCA }} aria-hidden />
-            {org.color_reporte || 'Verde de Núcleo'}
-          </strong>
+        <div className="ui-org-datos__fila ui-org-datos__fila--pie">
+          <dt>
+            <Icon name="palette" size={14} />
+            Color
+          </dt>
+          <dd>
+            <span className="ui-org-marca__color">
+              <span style={{ background: org.color_reporte || VERDE_MARCA }} aria-hidden />
+              {org.color_reporte || 'Verde de Núcleo'}
+            </span>
+          </dd>
         </div>
-      </div>
+      </dl>
     </Card>
   )
 }
@@ -606,7 +626,8 @@ function HojaMuestra({ org }) {
   )
 }
 
-// Pestaña Áreas: una tarjeta por área con supervisión, conteos y estado del ESP de Nico.
+// Pestaña Áreas: una tarjeta por área. Arriba el nombre con tipo y conteos en una línea; abajo, con
+// separadores, quién la supervisa y qué ESP de Nico la atiende.
 function TarjetasAreas({ datos, editable, editar, eliminar, rol }) {
   const cuentaDispositivos = (area) => {
     if (['ADMIN', 'SUPER', 'ANALISTA'].includes(rol)) {
@@ -620,7 +641,7 @@ function TarjetasAreas({ datos, editable, editar, eliminar, rol }) {
         <div>
           <h3 className="nc-card__title">Áreas</h3>
           <p className="nc-card__sub">
-            {datos.areas.length} {datos.areas.length === 1 ? 'área' : 'áreas'} · sus supervisores reciben las alertas por correo
+            Sus supervisores reciben las alertas de sus núcleos por correo
           </p>
         </div>
       </div>
@@ -637,28 +658,25 @@ function TarjetasAreas({ datos, editable, editar, eliminar, rol }) {
               const puenteNombre = area.puente_nico_nombre || puente?.nombre || ''
               const estadoPuente = area.puente_nico_estado || puente?.estado_dispositivo
               const estado = estadoPuente ? estadoDeDispositivo(estadoPuente) : null
+              const tipo = area.tipo_area_nombre
+                ? `${area.tipo_area_nombre}${area.tipo_area_global ? ' · Núcleo' : ''}`
+                : 'Sin tipo'
               return (
                 <article key={area.num} className="ui-area-card">
                   <div className="ui-area-card__cabeza">
-                    <IconCircle name="map-pin" size="sm" tone="neutral" />
                     <div className="ui-area-card__titulo">
-                      <strong>{area.nombre}</strong>
-                      <span
-                        className="ui-area-card__tipo"
-                        title={
-                          area.tipo_area_nombre
-                            ? `Tipo de área: ${area.tipo_area_nombre}${area.tipo_area_global ? ' (Núcleo)' : ''}`
-                            : 'Sin tipo de área'
-                        }
-                      >
-                        <Icon name="layout-grid" size={14} />
-                        <span>
-                          {area.tipo_area_nombre
-                            ? `${area.tipo_area_nombre}${area.tipo_area_global ? ' · Núcleo' : ''}`
-                            : 'Sin tipo'}
+                      <strong title={area.nombre}>{area.nombre}</strong>
+                      <span className="ui-area-card__meta">
+                        <span
+                          className={area.tipo_area_nombre ? 'ui-area-card__tipo' : 'ui-area-card__tipo ui-muted'}
+                          title={area.tipo_area_nombre ? `Tipo de área: ${tipo}` : 'Sin tipo de área'}
+                        >
+                          <Icon name="layout-grid" size={14} />
+                          <span>{tipo}</span>
                         </span>
+                        <span className="ui-num">{plural(dispositivos, 'núcleo', 'núcleos')}</span>
+                        <span className="ui-num">{plural(usuarios, 'usuario', 'usuarios')}</span>
                       </span>
-                      <span className="ui-areas__descripcion">{area.descripcion || 'Sin descripción'}</span>
                     </div>
                     {editable && (
                       <MenuAcciones
@@ -677,34 +695,37 @@ function TarjetasAreas({ datos, editable, editar, eliminar, rol }) {
                       />
                     )}
                   </div>
-                  <div className="ui-area-card__cifras">
-                    <div>
-                      <strong className="ui-num">{dispositivos}</strong>
-                      <span>{dispositivos === 1 ? 'Núcleo' : 'Núcleos'}</span>
+                  {area.descripcion && (
+                    <p className="ui-areas__descripcion" title={area.descripcion}>{area.descripcion}</p>
+                  )}
+                  <dl className="ui-area-card__datos">
+                    <div className="ui-area-card__fila">
+                      <dt>Supervisor</dt>
+                      <dd>
+                        {supervisorNombre ? (
+                          <span className="ui-area-card__persona">
+                            <Avatar name={supervisorNombre} src={supervisor ? fotoDe(supervisor) : undefined} size={24} />
+                            <strong title={supervisorNombre}>{supervisorNombre}</strong>
+                          </span>
+                        ) : (
+                          <span className="ui-muted">Sin supervisor</span>
+                        )}
+                      </dd>
                     </div>
-                    <div>
-                      <strong className="ui-num">{usuarios}</strong>
-                      <span>{usuarios === 1 ? 'Usuario' : 'Usuarios'}</span>
+                    <div className="ui-area-card__fila">
+                      <dt>ESP de Nico</dt>
+                      <dd>
+                        {puenteNombre ? (
+                          <span className="ui-area-card__persona">
+                            <strong title={puenteNombre}>{puenteNombre}</strong>
+                            {estado ? <StatusBadge status={estado.status} label={estado.label} /> : null}
+                          </span>
+                        ) : (
+                          <span className="ui-muted">Sin asignar</span>
+                        )}
+                      </dd>
                     </div>
-                  </div>
-                  <div className="ui-area-card__fila">
-                    <span className="ui-eyebrow">Supervisor</span>
-                    {supervisorNombre ? (
-                      <span className="ui-area-card__persona">
-                        <Avatar name={supervisorNombre} src={supervisor ? fotoDe(supervisor) : undefined} size={24} />
-                        <strong>{supervisorNombre}</strong>
-                      </span>
-                    ) : (
-                      <strong className="ui-muted">Sin supervisor</strong>
-                    )}
-                  </div>
-                  <div className="ui-area-card__fila">
-                    <span className="ui-eyebrow">ESP de Nico</span>
-                    <span className="ui-area-card__persona">
-                      <strong className={puenteNombre ? undefined : 'ui-muted'}>{puenteNombre || 'Sin asignar'}</strong>
-                      {estado ? <StatusBadge status={estado.status} label={estado.label} /> : null}
-                    </span>
-                  </div>
+                  </dl>
                 </article>
               )
             })}
@@ -720,18 +741,132 @@ function TarjetasAreas({ datos, editable, editar, eliminar, rol }) {
   )
 }
 
-// Pestaña Núcleos: dispositivos con su área, operador y ESP de Nico. Los filtros van en el encabezado
-// de la tarjeta, a la derecha del título.
+const operadoresActivos = (usuarios, area) =>
+  usuarios.filter((u) => u.rol === 'OPER' && u.estado_usuario === 'ACT' && u.area === area)
+
+// Edición de un núcleo desde su fila. El ADMIN cambia área, operador y ESP de Nico; el SUPER solo el
+// ESP de Nico de sus áreas (área y operador se muestran como texto).
+function AsignarNucleo({ dispositivo, datos, editable, puedePuente, cerrar, guardar }) {
+  const operadorOriginal = dispositivo.operador ?? null
+  const [f, setF] = useState(() => {
+    const area = datos.areas.find((a) => a.num === dispositivo.area)
+    return { area: dispositivo.area, operador: operadorOriginal ?? '', esp: area?.puente_nico === dispositivo.num }
+  })
+  const [enviando, setEnviando] = useState(false)
+  const area = datos.areas.find((a) => a.num === f.area)
+  const activos = operadoresActivos(datos.usuarios, f.area)
+  const nombreOperador = nombreDeOperador(dispositivo, datos.usuarios)
+  const opcionesOperador = [
+    { value: '', label: activos.length ? 'Sin operador' : 'Sin operadores activos' },
+    ...activos.map((u) => ({ value: u.num, label: nombreCompleto(u) })),
+  ]
+  // El operador actual puede estar inactivo: se muestra para no quitarlo sin querer.
+  if (f.area === dispositivo.area && operadorOriginal && !activos.some((u) => u.num === operadorOriginal)) {
+    opcionesOperador.push({ value: operadorOriginal, label: `${nombreOperador || 'Operador'} (no activo)` })
+  }
+  const espActual = area?.puente_nico === dispositivo.num
+  const puedeEsp = Boolean(dispositivo.puente_ia && area && puedePuente(area))
+  const otroEsp = area?.puente_nico && !espActual ? area.puente_nico_nombre : ''
+
+  const cambiarArea = (valor) => {
+    const num = Number(valor)
+    const sigue = operadoresActivos(datos.usuarios, num).some((u) => u.num === Number(f.operador))
+    const destino = datos.areas.find((a) => a.num === num)
+    setF({
+      area: num,
+      operador: num === dispositivo.area ? (operadorOriginal ?? '') : sigue ? f.operador : '',
+      esp: destino?.puente_nico === dispositivo.num,
+    })
+  }
+
+  const cambios = {}
+  if (editable && f.area !== dispositivo.area) cambios.area = f.area
+  const operadorNuevo = f.operador === '' ? null : Number(f.operador)
+  if (editable && operadorNuevo !== operadorOriginal) cambios.operador = operadorNuevo
+  if (puedeEsp && f.esp !== espActual) cambios.esp = f.esp
+  const hayCambios = Object.keys(cambios).length > 0
+
+  const enviar = async () => {
+    setEnviando(true)
+    await guardar(dispositivo, cambios)
+  }
+
+  return (
+    <Modal
+      titulo={`Asignar ${dispositivo.nombre}`}
+      sub={`${dispositivo.codigo_mqtt} · ${editable ? 'Área, operador y ESP de Nico' : 'ESP de Nico de tu área'}`}
+      cerrar={cerrar}
+      tamano="mediano"
+      acciones={
+        <Button icon="circle-check" disabled={!hayCambios || enviando} onClick={enviar}>
+          {enviando ? 'Guardando…' : 'Guardar'}
+        </Button>
+      }
+    >
+      <div className="ui-asignar">
+        {editable ? (
+          <div className="ui-grid-2">
+            <Desplegable
+              label="Área"
+              icon="map-pin"
+              value={f.area}
+              onChange={cambiarArea}
+              options={datos.areas.map((a) => ({ value: a.num, label: a.nombre }))}
+            />
+            <Desplegable
+              label="Operador"
+              icon="user"
+              value={f.operador}
+              onChange={(valor) => setF({ ...f, operador: valor === '' ? '' : Number(valor) })}
+              options={opcionesOperador}
+            />
+          </div>
+        ) : (
+          <dl className="ui-asignar__datos">
+            <div>
+              <dt>Área</dt>
+              <dd>{area?.nombre || '—'}</dd>
+            </div>
+            <div>
+              <dt>Operador</dt>
+              <dd className={nombreOperador ? undefined : 'ui-muted'}>{nombreOperador || 'Sin operador'}</dd>
+            </div>
+          </dl>
+        )}
+        {editable && cambios.area !== undefined && dispositivo.operador && operadorNuevo === null && (
+          <p className="ui-asignar__nota">El operador actual es de otra área: el núcleo queda sin operador.</p>
+        )}
+        {puedeEsp ? (
+          <label className="ui-org-casilla">
+            <input type="checkbox" checked={f.esp} onChange={(e) => setF({ ...f, esp: e.target.checked })} />
+            <span>
+              ESP de Nico de {area.nombre}
+              <small>
+                {otroEsp
+                  ? `Hoy lo es ${otroEsp}; este núcleo lo reemplaza.`
+                  : 'Nico AI responde sobre esta área a través de este núcleo.'}
+              </small>
+            </span>
+          </label>
+        ) : (
+          <p className="ui-asignar__nota">
+            {dispositivo.puente_ia ? 'Solo el administrador o el supervisor del área eligen su ESP de Nico.' : 'Este núcleo no puede ser ESP de Nico.'}
+          </p>
+        )}
+      </div>
+    </Modal>
+  )
+}
+
+// Pestaña Núcleos: lista en texto plano (dispositivo, área, operador y estado) con un botón de
+// edición por fila que abre «Asignar». Los filtros van en el encabezado de la tarjeta.
 function NucleosTab({
-  datos, filtrados, areaFiltro, setAreaFiltro, busqueda, setBusqueda,
-  editable, puedePuente, mover, cambiarOperador, marcarEsp, guardando, guardandoEsp,
+  datos, filtrados, areaFiltro, setAreaFiltro, busqueda, setBusqueda, puedeEditar, editar, guardando,
 }) {
   const areasPorNum = new Map(datos.areas.map((area) => [area.num, area]))
-  const operadoresDe = (area) =>
-    datos.usuarios.filter(
-      (u) => u.rol === 'OPER' && u.estado_usuario === 'ACT' && u.area === area,
-    )
   const nombreArea = areaFiltro ? areasPorNum.get(Number(areaFiltro))?.nombre : 'Todas las áreas'
+  // Sin nada que la cuenta pueda cambiar (ANALISTA, OPER, SUPER sin ESP posible) no hay columna de acción.
+  const conAccion = datos.dispositivos.some(puedeEditar)
   return (
     <>
       <div className="nc-card__head ui-org-tabla__cabeza">
@@ -766,27 +901,16 @@ function NucleosTab({
                 <th className="ui-nucleos-col--dispositivo">Dispositivo</th>
                 <th className="ui-nucleos-col--area">Área</th>
                 <th className="ui-nucleos-col--operador">Operador</th>
-                <th className="ui-nucleos-col--esp">ESP de Nico</th>
                 <th className="ui-nucleos-col--estado">Estado</th>
+                {conAccion && <th className="ui-nucleos-col--accion" aria-label="Acciones" />}
               </tr>
             </thead>
             <tbody>
               {filtrados.map((dispositivo) => {
                 const area = areasPorNum.get(dispositivo.area)
                 const estado = estadoDeDispositivo(dispositivo.estado_dispositivo)
-                const activos = operadoresDe(dispositivo.area)
-                const opcionesOperador = [
-                  { value: '', label: activos.length ? 'Sin operador' : 'Sin operadores activos' },
-                  ...activos.map((u) => ({ value: u.num, label: nombreCompleto(u) })),
-                ]
-                if (dispositivo.operador && !activos.some((u) => u.num === dispositivo.operador)) {
-                  opcionesOperador.push({
-                    value: dispositivo.operador,
-                    label: `${nombreDeOperador(dispositivo, datos.usuarios) || 'Operador'} (no activo)`,
-                  })
-                }
+                const operador = nombreDeOperador(dispositivo, datos.usuarios)
                 const esEsp = area?.puente_nico === dispositivo.num
-                const puedeEsp = Boolean(dispositivo.puente_ia && area && puedePuente(area))
                 return (
                   <tr key={dispositivo.num}>
                     <td className="ui-nucleos-col--dispositivo">
@@ -798,77 +922,29 @@ function NucleosTab({
                         </div>
                       </div>
                     </td>
-                    <td className="ui-nucleos-col--area" data-etiqueta="Área">
-                      {editable ? (
-                        <Desplegable
-                          size="sm"
-                          value={dispositivo.area}
-                          title={area?.nombre || 'Área'}
-                          disabled={guardando === dispositivo.num}
-                          onChange={(valor) => Number(valor) !== dispositivo.area && mover(dispositivo, Number(valor))}
-                          options={datos.areas.map((a) => ({ value: a.num, label: a.nombre }))}
-                        />
-                      ) : (
-                        <span title={area?.nombre || '—'}>{area?.nombre || '—'}</span>
-                      )}
-                    </td>
-                    <td className="ui-nucleos-col--operador" data-etiqueta="Operador">
-                      {editable ? (
-                        <Desplegable
-                          size="sm"
-                          value={dispositivo.operador ?? ''}
-                          title={nombreDeOperador(dispositivo, datos.usuarios) || 'Sin operador'}
-                          disabled={guardando === dispositivo.num}
-                          onChange={(valor) => {
-                            const numero = valor === '' ? null : Number(valor)
-                            if (numero !== dispositivo.operador) cambiarOperador(dispositivo, numero)
-                          }}
-                          options={opcionesOperador}
-                        />
-                      ) : (
-                        <span title={nombreDeOperador(dispositivo, datos.usuarios) || 'Sin operador'}>
-                          {nombreDeOperador(dispositivo, datos.usuarios) || 'Sin operador'}
-                        </span>
-                      )}
-                    </td>
-                    <td className="ui-nucleos-col--esp" data-etiqueta="ESP de Nico">
-                      {esEsp ? (
-                        <div className="ui-nucleos__esp">
-                          <span className="ui-nucleos__esp-chip" title="ESP de Nico">
+                    <td className="ui-nucleos-col--area">
+                      {/* El ESP de Nico es del área: la marca «Nico» va junto a su nombre, solo en ese núcleo. */}
+                      <span className="ui-nucleos__area">
+                        <span className="ui-nucleos__texto" title={area?.nombre || undefined}>{area?.nombre || '—'}</span>
+                        {esEsp && (
+                          <span className="ui-nucleos__esp" title={`ESP de Nico de ${area.nombre}`}>
                             <Badge tone="accent" icon="sparkles">
-                              <span className="ui-nucleos__esp-texto" aria-hidden="true">ESP de Nico</span>
+                              <span aria-hidden="true">Nico</span>
                             </Badge>
                             <span className="ui-sr-only">ESP de Nico</span>
                           </span>
-                          {puedeEsp && (
-                            <IconButton
-                              variant="ghost"
-                              size="sm"
-                              icon="x"
-                              label={`Quitar ESP de Nico de ${area.nombre}`}
-                              disabled={guardandoEsp === area.num}
-                              onClick={() => marcarEsp(dispositivo)}
-                            />
-                          )}
-                        </div>
-                      ) : puedeEsp ? (
-                        <Button
-                          variant="secondary"
-                          size="sm"
-                          icon="sparkles"
-                          className="ui-nucleos__marcar"
-                          title="Marcar ESP"
-                          aria-label="Marcar ESP"
-                          disabled={guardandoEsp === area.num}
-                          onClick={() => marcarEsp(dispositivo)}
-                        >
-                          Marcar ESP
-                        </Button>
-                      ) : (
-                        <span className="ui-muted">—</span>
-                      )}
+                        )}
+                      </span>
                     </td>
-                    <td className="ui-nucleos-col--estado" data-etiqueta="Estado">
+                    <td className="ui-nucleos-col--operador">
+                      <span
+                        className={operador ? 'ui-nucleos__texto' : 'ui-nucleos__texto ui-muted'}
+                        title={operador || 'Sin operador'}
+                      >
+                        {operador || 'Sin operador'}
+                      </span>
+                    </td>
+                    <td className="ui-nucleos-col--estado">
                       <span className="ui-nucleos__estado" title={estado.label}>
                         <StatusBadge
                           status={estado.status}
@@ -877,6 +953,20 @@ function NucleosTab({
                         <span className="ui-sr-only">{estado.label}</span>
                       </span>
                     </td>
+                    {conAccion && (
+                      <td className="ui-nucleos-col--accion">
+                        {puedeEditar(dispositivo) && (
+                          <IconButton
+                            variant="ghost"
+                            size="sm"
+                            icon="pencil"
+                            label={`Asignar ${dispositivo.nombre}`}
+                            disabled={guardando === dispositivo.num}
+                            onClick={() => editar(dispositivo)}
+                          />
+                        )}
+                      </td>
+                    )}
                   </tr>
                 )
               })}
@@ -906,9 +996,9 @@ function EsqueletoOrganizacion({ pestana }) {
           </span>
         </div>
         <EsqueletoTabla
-          etiquetas={['Dispositivo', 'Área', 'Operador', 'ESP de Nico', 'Estado']}
+          etiquetas={['Dispositivo', 'Área', 'Operador', 'Estado']}
           filas={6}
-          anchos={['54%', '62%', '58%', '52%', '44%']}
+          anchos={['54%', '62%', '58%', '44%']}
           primera="doble"
         />
       </>
@@ -926,14 +1016,10 @@ function EsqueletoOrganizacion({ pestana }) {
         <div className="ui-areas-grid">
           {[0, 1, 2].map((n) => (
             <div key={n} className="ui-area-card">
-              <div className="ui-area-card__cabeza">
-                <Skeleton variant="circle" width={32} />
-                <span className="ui-esqueleto-lineas">
-                  <Skeleton width="56%" height={14} />
-                  <Skeleton width="82%" height={11} />
-                </span>
-              </div>
-              <Skeleton width="100%" height={58} />
+              <span className="ui-esqueleto-lineas">
+                <Skeleton width="56%" height={15} />
+                <Skeleton width="82%" height={12} />
+              </span>
               <Skeleton width="70%" height={13} />
               <Skeleton width="60%" height={13} />
             </div>
@@ -951,19 +1037,18 @@ function EsqueletoOrganizacion({ pestana }) {
             <Skeleton width={290} height={12} />
           </span>
         </div>
-        <div className="ui-tipos__rejilla">
-          {[0, 1, 2].map((n) => (
-            <div key={n} className="ui-tipo-card">
-              <div className="ui-tipo-card__cabeza">
-                <Skeleton variant="circle" width={32} />
-                <span className="ui-esqueleto-lineas">
-                  <Skeleton width="55%" height={14} />
-                  <Skeleton width="70%" height={11} />
-                </span>
-              </div>
-              <Skeleton width="100%" height={76} />
-            </div>
-          ))}
+        <div className="ui-tipos-md">
+          <div className="ui-tipos-md__lista">
+            {[0, 1, 2, 3].map((n) => (
+              <span key={n} className="ui-esqueleto-lineas">
+                <Skeleton width="70%" height={14} />
+                <Skeleton width="45%" height={11} />
+              </span>
+            ))}
+          </div>
+          <div className="ui-tipos-md__detalle">
+            <Skeleton width="100%" height={140} />
+          </div>
         </div>
       </>
     )
@@ -978,9 +1063,9 @@ function EsqueletoOrganizacion({ pestana }) {
       </div>
       <div className="ui-org-datos__lista">
         {[0, 1, 2, 3, 4].map((n) => (
-          <div key={n} className="ui-org-datos__fila">
-            <Skeleton width={110} height={13} />
-            <Skeleton width="60%" height={13} />
+          <div key={n} className={n === 0 ? 'ui-org-datos__fila ui-org-datos__fila--ancha' : 'ui-org-datos__fila'}>
+            <Skeleton width={90} height={11} />
+            <Skeleton width="60%" height={14} />
           </div>
         ))}
       </div>
@@ -1032,10 +1117,16 @@ export function AreasPage() {
   const { estado, datos, reintentar, actualizar } = useDatos(() => cargar(conUsuarios), [conUsuarios], { clave: 'org-areas' })
   const [modal, setModal] = useState(null)
   const [guardando, setGuardando] = useState(null)
-  const [guardandoEsp, setGuardandoEsp] = useState(null)
   const [busqueda, setBusqueda] = useState('')
   const [areaFiltro, setAreaFiltro] = useState('')
   const org = datos?.organizacion
+  // La fila lleva «Asignar» si hay algo que la cuenta pueda cambiar: todo para el ADMIN; para el
+  // SUPER, solo el ESP de Nico de los núcleos de su área que pueden serlo.
+  const puedeEditarNucleo = (dispositivo) => {
+    if (editable) return true
+    const area = datos?.areas.find((a) => a.num === dispositivo.area)
+    return Boolean(dispositivo.puente_ia && area && puedePuente(area))
+  }
 
   // El aviso flota (Toast) para que la pantalla no cambie de alto al guardar.
   const avisar = (texto, tono = 'neutral') => aviso(texto, tono === 'danger' ? { tipo: 'error' } : undefined)
@@ -1048,90 +1139,60 @@ export function AreasPage() {
     setSearchParams(params, { replace: true })
   }
 
-  const mover = async (dispositivo, area) => {
-    const teniaOperador = Boolean(dispositivo.operador)
-    const areaAnterior = datos.areas.find((a) => a.num === dispositivo.area)
-    const eraEsp = areaAnterior?.puente_nico === dispositivo.num
+  // Guarda lo elegido en «Asignar»: primero el área (si el núcleo era el ESP de Nico de la anterior,
+  // esa área queda sin ESP), luego el operador y al final el ESP de Nico de su área. Un solo aviso
+  // cuenta todo; si un paso falla, lo ya guardado se conserva en pantalla.
+  const guardarNucleo = async (dispositivo, cambios) => {
     setGuardando(dispositivo.num)
+    let actual = dispositivo
+    let areasNuevas = datos.areas
+    const cambiadas = new Map()
+    const reemplazar = (nueva) => {
+      cambiadas.set(nueva.num, nueva)
+      areasNuevas = areasNuevas.map((a) => (a.num === nueva.num ? nueva : a))
+    }
+    const partes = []
+    let fallo = null
     try {
-      const nuevo = await dispositivosApi.cambiarArea(dispositivo.num, area)
-      let areaLimpia = null
-      if (eraEsp) {
-        try {
-          areaLimpia = await organizacionesApi.actualizarArea(areaAnterior.num, { puente_nico: null })
-        } catch {
-          // El dispositivo ya se movió; el aviso de abajo lo deja claro.
+      if (cambios.area !== undefined && cambios.area !== actual.area) {
+        const anterior = areasNuevas.find((a) => a.num === actual.area)
+        const eraEsp = anterior?.puente_nico === actual.num
+        const teniaOperador = Boolean(actual.operador)
+        actual = await dispositivosApi.cambiarArea(actual.num, cambios.area)
+        partes.push(`ahora está en ${areasNuevas.find((a) => a.num === cambios.area)?.nombre}`)
+        if (teniaOperador && !actual.operador) partes.push('se quitó el operador de otra área')
+        if (eraEsp) {
+          try {
+            reemplazar(await organizacionesApi.actualizarArea(anterior.num, { puente_nico: null }))
+            partes.push(`${anterior.nombre} quedó sin ESP de Nico`)
+          } catch {
+            fallo = `no se pudo quitar el ESP de Nico de ${anterior.nombre}`
+          }
         }
       }
+      if (cambios.operador !== undefined && cambios.operador !== (actual.operador ?? null)) {
+        actual = await dispositivosApi.cambiarOperador(actual.num, cambios.operador)
+        partes.push(cambios.operador ? `${actual.operador_nombre || 'el operador'} quedó asignado` : 'se quitó el operador')
+      }
+      const area = areasNuevas.find((a) => a.num === actual.area)
+      if (cambios.esp !== undefined && area && puedePuente(area) && cambios.esp !== (area.puente_nico === actual.num)) {
+        reemplazar(await organizacionesApi.actualizarArea(area.num, { puente_nico: cambios.esp ? actual.num : null }))
+        partes.push(cambios.esp ? `es el ESP de Nico de ${area.nombre}` : `${area.nombre} quedó sin ESP de Nico`)
+      }
+    } catch (e) {
+      fallo = e.datos?.area?.[0] ?? e.datos?.operador?.[0] ?? e.datos?.puente_nico?.[0] ?? 'no se pudo guardar todo; intenta de nuevo'
+    } finally {
+      const final = actual
       actualizar((x) => ({
         ...x,
-        dispositivos: x.dispositivos.map((d) => (d.num === nuevo.num ? nuevo : d)),
-        areas: areaLimpia
-          ? x.areas.map((a) => (a.num === areaLimpia.num ? areaLimpia : a))
-          : x.areas,
+        dispositivos: x.dispositivos.map((d) => (d.num === final.num ? final : d)),
+        areas: x.areas.map((a) => cambiadas.get(a.num) ?? a),
       }))
-      const destino = datos.areas.find((a) => a.num === area)?.nombre
-      const avisoOperador =
-        teniaOperador && !nuevo.operador ? '; se quitó el operador de otra área' : ''
-      const avisoEsp = eraEsp
-        ? areaLimpia
-          ? `; ${areaAnterior.nombre} quedó sin ESP de Nico`
-          : `; no se pudo quitar el ESP de Nico de ${areaAnterior.nombre}`
-        : ''
-      avisar(
-        `${dispositivo.nombre} ahora está en ${destino}${avisoOperador}${avisoEsp}.`,
-        eraEsp && !areaLimpia ? 'danger' : 'success',
-      )
-    } catch (e) {
-      avisar(e.datos?.area?.[0] ?? `No se pudo mover ${dispositivo.nombre}. Intenta de nuevo.`, 'danger')
-    } finally {
       setGuardando(null)
+      setModal(null)
     }
-  }
-
-  const cambiarOperador = async (dispositivo, operador) => {
-    setGuardando(dispositivo.num)
-    try {
-      const nuevo = await dispositivosApi.cambiarOperador(dispositivo.num, operador)
-      actualizar((x) => ({
-        ...x,
-        dispositivos: x.dispositivos.map((d) => (d.num === nuevo.num ? nuevo : d)),
-      }))
-      avisar(
-        operador
-          ? `${nuevo.operador_nombre || 'El operador'} quedó asignado a ${dispositivo.nombre}.`
-          : `Se quitó el operador de ${dispositivo.nombre}.`,
-      )
-    } catch (e) {
-      avisar(e.datos?.operador?.[0] ?? 'No se pudo asignar el operador.', 'danger')
-    } finally {
-      setGuardando(null)
-    }
-  }
-
-  const marcarEsp = async (dispositivo) => {
-    const area = datos.areas.find((a) => a.num === dispositivo.area)
-    if (!area || !puedePuente(area)) return
-    const yaEs = area.puente_nico === dispositivo.num
-    setGuardandoEsp(area.num)
-    try {
-      const nueva = await organizacionesApi.actualizarArea(area.num, {
-        puente_nico: yaEs ? null : dispositivo.num,
-      })
-      actualizar((x) => ({
-        ...x,
-        areas: x.areas.map((a) => (a.num === nueva.num ? nueva : a)),
-      }))
-      avisar(
-        yaEs
-          ? `${area.nombre} quedó sin ESP de Nico.`
-          : `${dispositivo.nombre} es el ESP de Nico de ${area.nombre}.`,
-      )
-    } catch (e) {
-      avisar(e.datos?.puente_nico?.[0] ?? 'No se pudo guardar el ESP de Nico.', 'danger')
-    } finally {
-      setGuardandoEsp(null)
-    }
+    const texto = [...partes, fallo].filter(Boolean).join('; ')
+    if (texto) avisar(`${dispositivo.nombre}: ${texto}.`, fallo ? 'danger' : 'success')
   }
 
   // Guarda un tipo propio; antes avisa cuántos umbrales cambiarían si se editan sus rangos.
@@ -1329,7 +1390,7 @@ export function AreasPage() {
         >
           {!listo && <EsqueletoOrganizacion pestana={pestana} />}
           {listo && pestana === 'empresa' && (
-            <DatosEmpresa org={org} datos={datos} irAreas={() => cambiarPestana('areas')} />
+            <DatosEmpresa org={org} areas={datos.areas} irA={cambiarPestana} />
           )}
           {listo && pestana === 'areas' && (
             <TarjetasAreas
@@ -1348,13 +1409,9 @@ export function AreasPage() {
               setAreaFiltro={setAreaFiltro}
               busqueda={busqueda}
               setBusqueda={setBusqueda}
-              editable={editable}
-              puedePuente={puedePuente}
-              mover={mover}
-              cambiarOperador={cambiarOperador}
-              marcarEsp={marcarEsp}
+              puedeEditar={puedeEditarNucleo}
+              editar={(dispositivo) => setModal({ tipo: 'nucleo', dispositivo })}
               guardando={guardando}
-              guardandoEsp={guardandoEsp}
             />
           )}
           {listo && pestana === 'tipos' && (
@@ -1417,6 +1474,16 @@ export function AreasPage() {
                 .catch(() => {})
             }
           }}
+        />
+      )}
+      {modal?.tipo === 'nucleo' && (
+        <AsignarNucleo
+          dispositivo={modal.dispositivo}
+          datos={datos}
+          editable={editable}
+          puedePuente={puedePuente}
+          cerrar={() => setModal(null)}
+          guardar={guardarNucleo}
         />
       )}
       {modal?.tipo === 'eliminar' && (
