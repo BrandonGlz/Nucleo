@@ -320,17 +320,6 @@ export function TableroScreen({ navigation, route }) {
       <T size={12} lh={17} color={colors.dark.textSecondary} numberOfLines={2}>
         {tablero.descripcion || 'Tablero de Analítica · solo consulta'}
       </T>
-      {/* Las páginas son pestañas de sección: cada una cambia todas las tarjetas, así que van en su
-          barra propia arriba (fuera de las tarjetas) y con ícono. Se desliza si no caben. */}
-      {paginas.length > 1 ? (
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={s.paginas} contentContainerStyle={s.paginasContenido}>
-          <Tabs
-            items={paginas.map((pagina) => ({ id: pagina.id, label: pagina.nombre }))}
-            value={paginaActual?.id}
-            onChange={cambiarPagina}
-          />
-        </ScrollView>
-      ) : null}
     </>
   )
 
@@ -373,6 +362,16 @@ export function TableroScreen({ navigation, route }) {
         <View style={s.filtros}>
           <ChipCruzado etiqueta={`${NOMBRE_DIMENSION[cruzado.dimension] || 'Filtro'}: ${etiquetaCruzado}`} onQuitar={() => setCruzado(null)} />
         </View>
+      ) : null}
+
+      {paginas.length > 1 ? (
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.filtrosHorizontal}>
+          {paginas.map((pagina) => (
+            <Chip key={pagina.id} selected={pagina.id === paginaActual?.id} onPress={() => cambiarPagina(pagina.id)}>
+              {pagina.nombre}
+            </Chip>
+          ))}
+        </ScrollView>
       ) : null}
 
       {consulta.error && consulta.datos ? (
@@ -420,9 +419,7 @@ export function TableroScreen({ navigation, route }) {
 
 const s = StyleSheet.create({
   filtros: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, paddingVertical: 1 },
-  // La barra de páginas llega a los bordes de la zona (que tiene 20 de margen) al deslizarse.
-  paginas: { marginHorizontal: -20, flexGrow: 0 },
-  paginasContenido: { paddingHorizontal: 20 },
+  filtrosHorizontal: { flexDirection: 'row', gap: 8, paddingVertical: 1 },
   periodoFila: { flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' },
   barra: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   chipCruzado: { flexDirection: 'row', alignItems: 'center', gap: 6, height: 32, paddingHorizontal: 12, borderRadius: 999, borderWidth: 1, maxWidth: '100%' },

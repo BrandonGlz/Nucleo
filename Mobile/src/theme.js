@@ -16,7 +16,7 @@ export const colors = {
     chartSeries: ['#1E9A5E', '#2F6DB3', '#B36A00', '#7B4DA8', '#0E7C86', '#A33C5C'],
     logoColor: '#2BC47A',
     // Modo claro 60-30-10: las selecciones, las gráficas y los íconos neutros llevan el verde.
-    seleccion: '#0F7A45', seleccionTexto: '#FFFFFF',
+    seleccion: '#0F7A45', seleccionTexto: '#FFFFFF', cuentaSeleccion: '#FFFFFF', cuentaSeleccionTexto: '#0F7A45',
     grafica: '#1E9A5E', iconoNeutro: '#DFF5EA', iconoNeutroTexto: '#0F7A45',
   },
   dark: {
@@ -31,7 +31,7 @@ export const colors = {
     chartOk: '#3DD68C', chartWarn: '#F5B53D', chartDanger: '#FF6B5E',
     chartSeries: ['#2BC47A', '#6BA8F0', '#F5B53D', '#C79BF2', '#45C7D1', '#F18FA8'],
     logoColor: '#2BC47A',
-    seleccion: '#F3F5F2', seleccionTexto: '#1A1C1C',
+    seleccion: '#F3F5F2', seleccionTexto: '#1A1C1C', cuentaSeleccion: '#2BC47A', cuentaSeleccionTexto: '#0B4128',
     grafica: '#2BC47A', iconoNeutro: '#202323', iconoNeutroTexto: '#B4BAB6',
   },
 }

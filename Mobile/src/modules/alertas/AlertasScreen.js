@@ -146,8 +146,6 @@ export function AlertasScreen({ navigation }) {
   const criticas = alertas.filter((a) => a.estado === 'PENDIENTE' && a.nivel === 'PELIGRO').length
   const advertencias = alertas.filter((a) => a.estado === 'PENDIENTE' && a.nivel === 'ADVERTENCIA').length
   const pendientes = pendientesDe(op).length
-  // Las mismas que muestra el filtro «Pendientes» (todas las del alcance, sin la búsqueda).
-  const enEspera = alertas.filter((a) => a.estado === 'PENDIENTE').length
   const atendidas = alertas.filter((a) => a.estado === 'ATENDIDA').length
   const descartadas = alertas.filter((a) => a.estado === 'DESCARTADA').length
   const vacio = estado === 'listo' && alertas.length === 0
@@ -287,16 +285,8 @@ export function AlertasScreen({ navigation }) {
             <Input icon="search" placeholder="Buscar alertas…" value={buscar} onChangeText={setBuscar} accessibilityLabel="Buscar alertas" />
           )}
           <View style={s.chips}>
-            {/* Pestañas de filtro de la lista: sin ícono y junto a su búsqueda. Todas llevan su número
-                (neutro); «Pendientes» se pinta de verde solo si hay alguna por atender. */}
             {FILTROS.map(([k, etiqueta]) => (
-              <Chip
-                key={k}
-                selected={filtro === k}
-                count={estado === 'listo' && !vacio ? { todas: alertas.length, pendientes: enEspera, atendidas, descartadas }[k] : undefined}
-                atencion={k === 'pendientes' && enEspera > 0}
-                onPress={() => setFiltro(k)}
-              >
+              <Chip key={k} selected={filtro === k} count={k === 'todas' && estado === 'listo' && !vacio ? alertas.length : undefined} onPress={() => setFiltro(k)}>
                 {etiqueta}
               </Chip>
             ))}

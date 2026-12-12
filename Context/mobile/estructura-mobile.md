@@ -161,17 +161,16 @@ perfil de la web. «¿Olvidaste tu contraseña?» pide el enlace por correo
   SUPER, los operadores de su área (`/usuarios/` responde 403 a OPER y ANALISTA).
 - **Reportes** (`modules/reportes/ReportesScreen.js`, ADMIN, SUPER y ANALISTA; se abre desde Mi
   perfil y los avisos): tarjetas con periodo, origen, cifras y extracto; el PDF se descarga y se
-  abre con el menú de compartir. Buscador y chips de origen y de periodo (Todos, Este mes, Mes pasado,
-  Últimos 7 días → `?desde=&hasta=`) van en la hoja, con la lista; «Envíos» abre una hoja con el historial de correos del
+  abre con el menú de compartir. Chips de origen y de periodo (Todos, Este mes, Mes pasado,
+  Últimos 7 días → `?desde=&hasta=`) y «Envíos» abre una hoja con el historial de correos del
   reporte (`envios`: fecha, origen, quién, destinatarios, resultado y error). Arriba tiene las
-  pestañas de sección **Reportes | Tableros** (con ícono, en la zona oscura); un aviso de reporte siempre entra por «Reportes».
+  pestañas **Reportes | Tableros**; un aviso de reporte siempre entra por «Reportes».
 - **Tableros de Analítica** (pestaña «Tableros» y pantalla `TableroAnalitica`, solo consulta):
   - La lista muestra primero los tableros de la organización (★ en el predeterminado) y después
     las plantillas del sistema, con nombre y descripción; el buscador filtra por ambos.
   - La vista de un tablero (`modules/reportes/tableros/TableroScreen.js`) tiene periodo (los mismos
     de la web, sin personalizado), «Filtros» con áreas, dispositivos y
-    variable (contador de activos), pestañas de sección de las páginas (en la zona oscura, con
-    ícono y deslizables si no caben) y las tarjetas apiladas en
+    variable (contador de activos), pestañas deslizables de páginas y las tarjetas apiladas en
     orden `y`, luego `x`. Los KPI de ancho ≤ 3 van dos por renglón.
   - Las gráficas son SVG propio con `react-native-svg`: tendencia, medidor, barras horizontales,
     barras apiladas, dona, histograma, mapa de calor y dispersión. Ranking, matriz, tiempo de
@@ -187,25 +186,6 @@ perfil de la web. «¿Olvidaste tu contraseña?» pide el enlace por correo
     En mocks, `services/mock/analitica.js` genera las cinco plantillas/tablero de ejemplo y los
     datos de las 15 tarjetas; con `EXPO_PUBLIC_MOCK_ESTADO=vacio` todas quedan sin datos y con
     `sinConexion` la consulta del tablero falla como una API sin red.
-
-## Pestañas: sección vs. filtro
-
-Regla compartida con la web (componentes `Tabs` y `Chip` de `components/ui/Basicos.js`):
-
-- **De sección (separadas):** cambian la pantalla o la sección entera. Van en una barra propia,
-  arriba, fuera de las tarjetas (en la zona oscura) y cada pestaña lleva ícono (`icon` en el ítem
-  de `Tabs`). Usos: Reportes | Tableros y las páginas de un tablero (estas sin ícono: los nombres
-  los pone el usuario y un ícono repetido no distingue nada).
-- **De filtro (unificadas):** filtran una sola lista. Van dentro del bloque de esa lista, junto a
-  su búsqueda o sus acciones, y **sin ícono** (`Chip`). Usos: estado de Alertas, tipo de
-  Notificaciones, origen y periodo de Reportes.
-- **Contador:** las dos formas usan el mismo `Contador` (burbuja discreta, `count`). Solo se pinta
-  con el verde de acento cuando el número pide atención, con la prop explícita `atencion`
-  (cada filtro de Alertas lleva su número; Pendientes > 0 en verde, Sin leer > 0 en Notificaciones); con 0 queda neutro.
-- **No aplica** a los selectores que no navegan ni filtran una lista: tema de Mi perfil, periodo
-  24 h/7 días del Panel, rango y variable del Histórico, periodo de un tablero y los chips de áreas y
-  dispositivos de la hoja de filtros del tablero. Siguen con su cápsula y sin ícono.
-- La barra inferior (`TabBar`) es la navegación principal: conserva su punto rojo de alertas.
 
 ## Nico AI en la app
 

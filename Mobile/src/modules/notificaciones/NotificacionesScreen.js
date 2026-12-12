@@ -154,8 +154,7 @@ export function NotificacionesScreen({ navigation }) {
           ['alertas', 'Alertas'],
           ['sistema', 'Sistema'],
         ].map(([k, etiqueta]) => (
-          // Filtro de la lista (sin ícono): «Sin leer» siempre muestra su número y solo es verde si hay alguno.
-          <Chip key={k} selected={filtro === k} count={k === 'sinleer' ? sinLeer : undefined} atencion={k === 'sinleer' && sinLeer > 0} onPress={() => setFiltro(k)}>
+          <Chip key={k} selected={filtro === k} count={k === 'sinleer' && sinLeer ? sinLeer : undefined} onPress={() => setFiltro(k)}>
             {etiqueta}
           </Chip>
         ))}
