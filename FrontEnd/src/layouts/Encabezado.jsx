@@ -96,7 +96,9 @@ export function Encabezado({ eyebrow, titulo, acciones, volver }) {
             aria-expanded={menu === 'usuario'}
             onClick={() => setMenu(menu === 'usuario' ? null : 'usuario')}
           >
-            <Avatar name={nombre} src={fotoDe(usuario)} size={44} />
+            {/* En la web principal mide lo mismo que la campana y el resto de la fila (controles.css);
+                las consolas conservan los 44 px. */}
+            <Avatar name={nombre} src={fotoDe(usuario)} size={document.documentElement.dataset.sitio === 'principal' ? 'var(--control-alto)' : 44} />
           </button>
         </div>
       </header>

@@ -156,7 +156,8 @@
     flex: none;
     gap: 8px;
   }
-  .ui-avatar-btn .nc-avatar {
+  /* En la web principal el avatar sigue a --control-alto (controles.css); aquí, las consolas. */
+  html:not([data-sitio='principal']) .ui-avatar-btn .nc-avatar {
     width: 40px !important;
     height: 40px !important;
   }
@@ -823,7 +824,6 @@
     flex: 1 1 100%;
     width: 100%;
     margin-left: 0;
-    padding-bottom: 0;
   }
   .ui-filtros.ui-filtros--dispositivos .ui-filtros__derecha > .ui-buscador {
     flex: 1 1 auto;
@@ -839,12 +839,10 @@
   .ui-filtros__vista-tabs.nc-tabs {
     width: auto;
     flex-wrap: nowrap;
-    overflow: hidden;
     border-radius: var(--radius-full);
   }
   .ui-filtros__vista-tabs.nc-tabs .nc-tab {
     flex: 0 0 auto;
-    height: 34px;
     padding: 0 10px;
   }
 }

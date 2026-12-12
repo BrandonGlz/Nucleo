@@ -244,6 +244,7 @@ export function DispositivosPage() {
             <Buscador size="sm" valor={busqueda} cambiar={setBusqueda} placeholder="Nombre o código…" ancho={280} />
             <div className="ui-filtros__vista" role="group" aria-label="Vista de dispositivos">
               <Tabs
+                size="sm"
                 className="ui-filtros__vista-tabs"
                 items={VISTAS.map((v) => ({
                   ...v,

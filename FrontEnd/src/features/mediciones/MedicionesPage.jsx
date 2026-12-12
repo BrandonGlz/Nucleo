@@ -236,7 +236,6 @@ export function MedicionesPage() {
     <div className="ui-panel-filtros">
       {(dispositivos.length > 1 || cat.estado === 'cargando') && (
         <Select
-          size="sm"
           icon="cpu"
           value={disp}
           disabled={!dispositivos.length}

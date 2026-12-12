@@ -14,6 +14,8 @@ import './styles/global.css'
 import './styles/analitica.css'
 import './styles/movil.css'
 import './styles/menu-lateral.css'
+import './styles/controles.css'
+import './styles/bordes.css'
 
 // Vite avisa aquí cuando un trozo diferido ya no existe (deploy: `rsync --delete`). Se recarga
 // una sola vez para pedir el index nuevo; si el trozo sigue faltando, el error boundary de la ruta
@@ -73,6 +75,9 @@ const CONSOLAS = {
 }
 const consola = Object.entries(CONSOLAS).find(([prefijo]) => HOST.startsWith(prefijo))?.[1]
 if (consola) document.title = consola.titulo
+// La web principal marca la raíz: los controles de barra (styles/controles.css) y los bordes
+// (styles/bordes.css) solo aplican aquí; las consolas conservan su aspecto.
+else document.documentElement.dataset.sitio = 'principal'
 
 // Al abrir directo el Panel, su trozo se pide ya (antes esperaba a que el marco terminara de pintar:
 // ~270 ms con CPU lenta). Si falla, la ruta lo vuelve a intentar con su propio manejo de errores.

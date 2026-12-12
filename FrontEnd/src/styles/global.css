@@ -1263,14 +1263,8 @@ html:has(.ui-modal--bloqueo) {
 /* En la celda de 2 columnas con contenido angosto (529–620) las tres pestañas de la vista previa
    necesitan menos relleno para caber completas; el texto no cambia. */
 @container contenido (min-width: 529px) and (max-width: 620px) {
-  .ui-umbrales-vista__tabs {
-    gap: 2px;
-    padding: 2px;
-  }
   .ui-umbrales-vista__tabs .nc-tab {
-    height: 32px;
     padding: 0 8px;
-    font-size: 12px;
   }
 }
 .ui-umbrales-vista.nc-card {
@@ -1400,12 +1394,6 @@ html:has(.ui-modal--bloqueo) {
   }
   .ui-umbrales-vista__cabeza {
     gap: 6px 12px;
-  }
-  .ui-umbrales-vista__tabs {
-    padding: 2px;
-  }
-  .ui-umbrales-vista__tabs .nc-tab {
-    height: 32px;
   }
   .ui-umbrales-vista__pie {
     min-height: 0;
@@ -1636,14 +1624,6 @@ html:has(.ui-modal--bloqueo) {
   width: 280px;
   max-width: 100%;
   min-width: min(240px, 100%);
-}
-/* Las pastillas de periodo miden 36 px útiles, como el selector del dispositivo (y como Analítica). */
-.ui-panel-filtros .nc-period {
-  padding: 2px;
-  gap: 2px;
-}
-.ui-panel-filtros .nc-period .nc-chip {
-  height: 36px;
 }
 
 /* Menú lateral en ventanas bajas: sin barra de scroll propia; si con todos los grupos (SUPER,
@@ -6740,6 +6720,10 @@ button.ui-link.ui-marca__quitar { color: var(--text-muted); }
     flex-direction: column;
     align-items: stretch;
   }
+  /* En columna, flex: 1 le quitaba el alto al buscador (medía ~28 px): conserva el de los controles. */
+  .ui-reportes__buscador > .ui-buscador {
+    flex: none;
+  }
   .ui-reportes__buscador > .nc-btn {
     align-self: flex-start;
   }
@@ -9289,13 +9273,13 @@ body:has(.ui-modal) .ui-nico-burbuja {
   }
 }
 
-/* 3.1 · Barra de Dispositivos: Área, estados, buscador y vista en una sola barra.
-   El control de vista conserva la píldora y el contorno de 36 px; si el ancho se aprieta,
-   se queda solo con sus íconos (con aria-label) y busca su hueco a la derecha. */
+/* 3.1 · Barra de Dispositivos: Área, estados, buscador y vista en una sola barra, todos con el alto y
+   la cápsula de los controles de barra. Si el ancho se aprieta, la vista se queda solo con sus íconos
+   (con aria-label) y busca su hueco a la derecha. */
 .ui-filtros--dispositivos {
   display: flex;
   flex-wrap: wrap;
-  align-items: flex-end;
+  align-items: center;
   gap: 12px 16px;
 }
 /* La barra de controles vive dentro de la tarjeta de su tabla (estándar 2026-12-02). */
@@ -9307,9 +9291,6 @@ body:has(.ui-modal) .ui-nico-burbuja {
   width: 280px;
   min-width: min(240px, 100%);
 }
-.ui-filtros--dispositivos .ui-filtros__estado {
-  padding-bottom: 2px;
-}
 .ui-filtros--dispositivos .ui-filtros__derecha {
   display: flex;
   flex: 1 1 320px;
@@ -9317,7 +9298,6 @@ body:has(.ui-modal) .ui-nico-burbuja {
   gap: 8px;
   min-width: 0;
   margin-left: auto;
-  padding-bottom: 2px;
 }
 .ui-filtros--dispositivos .ui-filtros__derecha > .ui-buscador {
   flex: 1 1 220px;
@@ -9328,27 +9308,10 @@ body:has(.ui-modal) .ui-nico-burbuja {
   flex: none;
 }
 .ui-filtros__vista-tabs.nc-tabs {
-  height: 36px;
-  padding: 0;
-  gap: 0;
-  overflow: hidden;
-  border: 1px solid var(--border-strong);
-  border-radius: var(--radius-full);
-  background: var(--surface);
-  box-sizing: border-box;
   flex-wrap: nowrap;
 }
 .ui-filtros__vista-tabs .nc-tab {
-  height: 34px;
   padding: 0 12px;
-  border-radius: 0;
-  font-size: 13px;
-}
-.ui-filtros__vista-tabs .nc-tab:first-child {
-  border-radius: calc(var(--radius-full) - 1px) 0 0 calc(var(--radius-full) - 1px);
-}
-.ui-filtros__vista-tabs .nc-tab:last-child {
-  border-radius: 0 calc(var(--radius-full) - 1px) calc(var(--radius-full) - 1px) 0;
 }
 
 /* La vista de tarjetas se reparte según el ancho real del contenido, no el de la ventana:

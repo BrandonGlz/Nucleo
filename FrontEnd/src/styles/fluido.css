@@ -97,7 +97,15 @@
 
   /* Densidad por alto (escritorio): tarjetas, controles, filas de tabla y menú */
   --tarjeta-relleno: min(var(--space-6), clamp(16px, 6px + 1.43vh, 24px));
+  /* Controles de barra (Context/frontend/estructura-frontend.md › «Controles de barra»): todo lo que convive
+     en una fila mide lo mismo. --control-alto: encabezado y formularios; --control-alto-sm: barras dentro de
+     una tarjeta. --control-relleno: hueco entre la cápsula de pestañas/segmentados y su pastilla. */
   --control-alto: clamp(40px, 13.33px + 2.667vh, 44px);
+  --control-alto-sm: 36px;
+  --control-relleno: 3px;
+  --control-letra: 13px;
+  --control-letra-md: 14px;
+  --control-peso: 500;
   --celda-relleno: clamp(8px, -22px + 3vh, 12px);
   --menu-item-alto: clamp(36px, 8px + 3.2vh, 48px);
   --titulo-pagina: min(clamp(22px, 19.69px + 0.641vw, 32px), clamp(26px, 12px + 1.5vh, 32px));

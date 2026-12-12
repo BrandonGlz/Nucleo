@@ -64,19 +64,19 @@
 .ui-analitica__tablero-bar { display: flex; align-items: center; gap: 6px; flex: 0 1 auto; min-width: 120px; }
 .ui-analitica__tablero-bar .ui-desplegable { flex: 0 1 auto; max-width: 280px; }
 .ui-analitica__periodo { display: flex; align-items: center; gap: 6px; min-width: 0; flex: none; }
-.ui-analitica__periodo .nc-period { padding: 2px; gap: 2px; }
-.ui-analitica__periodo .nc-period .nc-chip { height: 36px; padding: 0 10px; font-size: 12px; }
+.ui-analitica__periodo .nc-period .nc-chip { padding: 0 10px; }
 .ui-analitica__personalizado { flex: none; white-space: nowrap; }
 .ui-analitica__personalizado.is-activo {
   border-color: var(--accent-secondary);
   background: var(--accent-soft);
   color: var(--accent-secondary);
 }
-.ui-analitica__barra .ui-desplegable__boton { min-width: 0; height: 36px; min-height: 36px; padding: 0 10px; border-radius: var(--radius-full); }
-.ui-analitica__barra .ui-desplegable__valor { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; }
+/* Alto, borde y letra: los de los controles de barra (styles/controles.css). */
+.ui-analitica__barra .ui-desplegable__boton { min-width: 0; padding: 0 10px; }
+.ui-analitica__barra .ui-desplegable__valor { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ui-analitica__barra .ui-desplegable__boton > svg:first-child { width: 15px; height: 15px; }
-.ui-analitica__barra .nc-btn--sm { height: 36px; padding: 0 10px; font-size: 12px; border-radius: var(--radius-full); }
-.ui-analitica__barra .nc-iconbtn { flex: none; width: 36px; height: 36px; padding: 0; }
+.ui-analitica__barra .nc-btn--sm { padding: 0 10px; }
+.ui-analitica__barra .nc-iconbtn { flex: none; width: var(--control-alto-sm); height: var(--control-alto-sm); padding: 0; }
 .ui-analitica__barra .ui-menu-acciones__boton-texto {
   height: 36px; padding: 0 10px; border: 1px solid var(--border); border-radius: var(--radius-full);
   background: var(--surface); color: var(--text-secondary);
@@ -431,7 +431,7 @@
   .ui-analitica__filtros-movil, .ui-analitica__menu-movil { display: inline-flex; }
   .ui-analitica__filtros-movil { flex: none; order: 1; }
   .ui-analitica__menu-movil { flex: none; margin-left: auto; order: 1; }
-  .ui-analitica__menu-movil .nc-iconbtn { width: 36px; height: 36px; }
+  .ui-analitica__menu-movil .nc-iconbtn { width: var(--control-alto-sm); height: var(--control-alto-sm); }
   .ui-analitica__tablero-bar { order: 1; flex: 1 1 0; min-width: 0; }
   .ui-analitica__tablero-bar .ui-desplegable { max-width: 100%; width: 100%; }
   .ui-analitica__tablero-bar .ui-desplegable__boton { width: 100%; padding: 0 10px; justify-content: flex-start; }

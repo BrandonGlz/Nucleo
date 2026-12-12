@@ -314,6 +314,45 @@ comparativa punteada y bandas), `BarChart` (vertical u horizontal, meta y selecc
 aplican, `seleccion` + `alSeleccionar({dimension, valor})` con atenuado del resto y
 `ChartTooltip` de `charts/comun.js`.
 
+### Controles de barra: misma altura y borde
+
+Todo lo que convive en una fila de herramientas (Desplegable/Select, Buscador, Input, `Tabs` y
+`PestanasAdaptables`, `PeriodFilter`, Lista | Tarjetas, chips y botones secundarios de barra) se lee como
+una familia: mismo alto, borde, fondo, radio (cápsula) y letra. Vive en `styles/controles.css` y solo
+aplica a la web principal (`html[data-sitio="principal"]`, lo pone `main.jsx`); las consolas no cambian.
+
+| Token | Valor | Uso |
+| --- | --- | --- |
+| `--control-alto` | 40–44 px fluido por alto (44 en `movil`) | encabezado (selector, periodo, campana, avatar) y formularios |
+| `--control-alto-sm` | 36 px (40 en `movil`) | barras dentro de una tarjeta (`size="sm"`) |
+| `--control-relleno` | 3 px | hueco entre la cápsula de pestañas/periodo y su pastilla |
+| `--control-borde` | `--borde-fuerte` (#969C91 claro · #575E5A oscuro) | borde de todos los controles |
+| `--control-fondo` | `--superficie-2` (#F3F4F0 · #202323) | fondo de todos los controles |
+| `--control-letra` / `-md` / `--control-peso` | 13 px / 14 px / 500 | letra de `sm` / tamaño normal |
+
+- Una pantalla no fija alturas ni bordes propios a estos controles: usa `size="sm"` en la barra de una
+  tarjeta (también `Tabs`, `PeriodFilter` y `Select`) y el tamaño normal en el encabezado. La cápsula de
+  `Tabs`/`PeriodFilter` mide lo mismo por fuera que el buscador (la opción = alto − 2 × relleno − borde).
+- El borde es sutil (≈2.8:1 en claro, ≈2.6:1 en oscuro) y el fondo `--superficie-2` completa la pista del
+  campo; el realce queda para hover (`--border-strong`), foco (anillo verde) y elegido (pastilla).
+- En el celular los campos de texto conservan 16 px para que iOS no haga zoom.
+
+### Bordes y separadores
+
+Lenguaje del panel de servidores con la paleta de Núcleo (`styles/bordes.css`, solo web principal):
+líneas de 1 px de un solo tono y sin sombras en lo que no flota.
+
+| Token | Valor (claro · oscuro) | Dónde |
+| --- | --- | --- |
+| `--linea` | `--border` (#DEE1D8 · #2C302F) | contorno de `nc-card` y `ui-disp-card`, sub-tarjetas, filas de tabla y lista (`.ui-alerta`), encabezado de tabla, columnas de `CifrasClave`, `hr` y `.ui-divisor`, línea entre cuerpo y pie |
+| `--superficie-2` | #F3F4F0 · #202323 | sub-tarjetas (lecturas de un dispositivo, áreas, cifras del tablero, datos de Nico AI, códigos) y columnas laterales (lista de Reportes, panel de Nico AI) |
+| `--borde-fuerte` | #969C91 · #575E5A | campos y controles (ver «Controles de barra») y hover de una tarjeta clicable |
+
+- La tarjeta se separa del fondo por su filo (`--linea`), no por sombra; al pasar el puntero sobre una
+  tarjeta clicable el filo pasa a `--borde-fuerte`. Las capas flotantes (menús, modales, hojas, burbuja)
+  conservan su sombra.
+- El encabezado de tabla usa la misma línea de 1 px en los dos temas (antes, 2 px verdes en claro).
+
 ## Consolas por dominio
 
 `main.jsx` elige la aplicación por el host; las dos son de la misma web compilada, se descargan

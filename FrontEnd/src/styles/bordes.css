@@ -1,0 +1,77 @@
+/* Bordes y separadores (Context/frontend/estructura-frontend.md › «Bordes y separadores»): el lenguaje del
+   panel de servidores con la paleta de Núcleo. Solo en la web principal (html[data-sitio="principal"], lo pone
+   main.jsx); las consolas conservan su aspecto. El prefijo va en :where() para no sumar especificidad.
+   - --linea (1 px): contorno de tarjetas y sub-tarjetas, filas de tablas y listas, columnas de cifras,
+     línea entre cuerpo y pie. Un solo tono en toda la página, sin sombras: la tarjeta se separa del fondo
+     por su filo, no por una sombra. Las capas flotantes (menús, modales, hojas) conservan la suya.
+   - --superficie-2: fondo de las sub-tarjetas, un paso sobre la tarjeta.
+   - --borde-fuerte: campos y controles (styles/controles.css). */
+
+/* Tarjetas */
+:where(html[data-sitio='principal']) .nc-card,
+:where(html[data-sitio='principal']) .ui-disp-card {
+  border-color: var(--linea);
+  box-shadow: none;
+}
+/* Al pasar el puntero, el filo se marca en lugar de levantar una sombra. */
+:where(html[data-sitio='principal']) .ui-disp-card:hover {
+  border-color: var(--borde-fuerte);
+  box-shadow: none;
+}
+
+/* Sub-tarjetas: bloques dentro de una tarjeta (lecturas de un dispositivo, áreas, cifras del tablero,
+   datos de Nico AI, códigos de recuperación). */
+:where(html[data-sitio='principal']) :is(
+  .ui-mosaico,
+  .ui-dash__cifra,
+  .ui-area-card,
+  .ui-codigos,
+  .ui-ia-resumen__dato,
+  .ui-ia-picos > div,
+  .ui-disp-card__lecturas > div
+) {
+  border: 1px solid var(--linea);
+  background: var(--superficie-2);
+}
+/* Columnas laterales de una tarjeta (lista de reportes, panel de Nico AI): fondo de sub-tarjeta y la
+   misma línea hacia el contenido. */
+:where(html[data-sitio='principal']) :is(.ui-reportes__lista, .ui-ia-panel) {
+  border-right-color: var(--linea);
+  background: var(--superficie-2);
+}
+
+/* Separadores: filas de tabla y encabezado con la misma línea (en claro el encabezado llevaba 2 px verdes). */
+:where(html[data-sitio='principal']) .nc-table th,
+:where(html[data-sitio='principal']) .nc-table td,
+:where(html[data-sitio='principal']) .ui-alerta {
+  border-bottom-color: var(--linea);
+}
+:root:not([data-theme='dark']):where([data-sitio='principal']) .nc-table thead th {
+  border-bottom: 1px solid var(--linea);
+}
+:where(html[data-sitio='principal']) hr,
+:where(html[data-sitio='principal']) .ui-divisor {
+  height: 0;
+  border: 0;
+  border-top: 1px solid var(--linea);
+  background: none;
+}
+
+/* Banda de cifras (CifrasClave): las columnas se separan con la línea del tema oscuro de la banda. */
+:where(html[data-sitio='principal']) .nc-ink__cifra {
+  border-left-color: var(--linea);
+  border-top-color: var(--linea);
+}
+
+/* Compositor de Nico AI: filo en lugar de sombra (el anillo de foco se conserva). */
+:where(html[data-sitio='principal']) .ui-ia-compositor {
+  box-shadow: none;
+}
+:where(html[data-sitio='principal']) .ui-ia-compositor:focus-within {
+  box-shadow: 0 0 0 4px var(--accent-soft);
+}
+
+/* Tarjetas del tablero de Analítica: el borde de color lo elige el usuario; sin la sombra de color. */
+:where(html[data-sitio='principal']) .ui-analitica__tarjeta {
+  box-shadow: none;
+}

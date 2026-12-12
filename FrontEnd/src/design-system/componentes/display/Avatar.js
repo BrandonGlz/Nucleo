@@ -2,6 +2,7 @@ import React from 'react'
 import { cx } from '../core/nc-lib.js'
 const h = React.createElement;
 // `src`: foto (opcional). Si no hay o no carga, se ven las iniciales de `name`.
+// `size`: píxeles o un valor CSS (p. ej. 'var(--control-alto)' en el encabezado, para medir lo mismo que sus vecinos).
 function Avatar(p) {
   var s = p.size || 40;
   var fallida = React.useState(null);
@@ -14,7 +15,7 @@ function Avatar(p) {
     style: {
       width: s,
       height: s,
-      fontSize: Math.round(s * 0.38)
+      fontSize: typeof s === 'number' ? Math.round(s * 0.38) : 'calc(' + s + ' * 0.38)'
     },
     title: p.name
   }, conFoto ? h('img', {

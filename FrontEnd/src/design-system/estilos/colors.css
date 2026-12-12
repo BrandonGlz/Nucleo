@@ -1,9 +1,18 @@
 /* Núcleo — color tokens. Light (Claro) on :root, Oscuro via [data-theme="dark"]. Same names in both. */
+/* Líneas y superficies (como el panel de servidores, con la paleta de Núcleo):
+   --linea: contorno de tarjetas y separadores de filas, columnas y pie (≈1.3:1 sobre la superficie).
+   --borde-fuerte: contorno de campos y controles (≈2.9:1 en claro, ≈2.5:1 en oscuro; el fondo --superficie-2
+   del campo completa la pista). --border-strong queda para el realce al pasar el puntero.
+   --superficie-2: sub-tarjetas y fondo de los controles, un paso sobre --surface.
+   --control-borde / --control-fondo: los de los controles de barra (styles/controles.css). Se repiten en el
+   bloque oscuro para que una zona con data-theme="dark" (la banda de cifras) los resuelva en oscuro. */
 /* --accent-contrast: texto e íconos sobre --accent y --accent-hover (verde oscuro, ≥4.5:1; el blanco daba 2.3:1).
    --success-contrast: lo mismo sobre --success. --accent-thumb: la perilla del interruptor encendido (no es texto). */
 :root{
 --background:#EAECE6;--surface:#FFFFFF;--surface-elevated:#FFFFFF;--surface-muted:#F3F4F0;
 --border:#DEE1D8;--border-strong:#7D8279;
+--superficie-2:#F3F4F0;--linea:var(--border);--borde-fuerte:#969C91;
+--control-borde:var(--borde-fuerte);--control-fondo:var(--superficie-2);
 --text-primary:#121413;--text-secondary:#4A4F4B;--text-muted:#62675F;
 --accent:#2BC47A;--accent-hover:#4BD08F;--accent-soft:#D3F1E1;--accent-contrast:#0B4128;--accent-contrast-muted:#0B4128;--accent-contrast-soft:rgba(11,65,40,0.94);--accent-thumb:#FFFFFF;
 --accent-secondary:#1FA463;
@@ -30,6 +39,8 @@
 [data-theme="dark"]{
 --background:#0E0F0F;--surface:#1A1C1C;--surface-elevated:#232626;--surface-muted:#202323;
 --border:#2C302F;--border-strong:#6B716E;
+--superficie-2:#202323;--linea:var(--border);--borde-fuerte:#575E5A;
+--control-borde:var(--borde-fuerte);--control-fondo:var(--superficie-2);
 --text-primary:#F3F5F2;--text-secondary:#B4BAB6;--text-muted:#8C928E;
 --accent:#2BC47A;--accent-hover:#4BD08F;--accent-soft:#10291D;--accent-contrast:#0B4128;--accent-contrast-muted:#0B4128;--accent-contrast-soft:rgba(11,65,40,0.94);--accent-thumb:#FFFFFF;
 --accent-secondary:#4BD08F;

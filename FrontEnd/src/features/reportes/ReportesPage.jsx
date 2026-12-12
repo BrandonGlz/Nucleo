@@ -96,7 +96,7 @@ function EsqueletoReportes() {
           <Skeleton width="48%" height={36} />
         </div>
         <div className="ui-reportes__buscador">
-          <Skeleton height={44} />
+          <Skeleton height={36} />
           <Skeleton width={92} height={36} />
         </div>
         <div className="ui-reportes__items">
@@ -758,7 +758,7 @@ export function ReportesPage() {
             ) : (
               <>
                 <div className="ui-reportes__tabs-fila">
-                  <Tabs className="ui-reportes__tabs" items={PESTANAS} value={pestana} onChange={setPestana} />
+                  <Tabs size="sm" className="ui-reportes__tabs" items={PESTANAS} value={pestana} onChange={setPestana} />
                   <span className={`ui-reportes__actualizando${actualizando ? ' is-visible' : ''}`} role="status">
                     <span className="ui-reportes__spinner" aria-hidden />
                     <span className="ui-sr-only">{actualizando ? 'Actualizando reportes' : ''}</span>
@@ -779,6 +779,7 @@ export function ReportesPage() {
                     <div className="ui-reportes__filtros">
                       <div className="ui-reportes__buscador">
                         <Buscador
+                          size="sm"
                           valor={filtros.q}
                           cambiar={(q) => setFiltros({ ...filtros, q })}
                           placeholder="Buscar…"

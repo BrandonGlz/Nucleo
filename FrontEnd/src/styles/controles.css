@@ -1,0 +1,146 @@
+/* Controles de barra: misma altura, borde, fondo, radio y letra (Context/frontend/estructura-frontend.md ›
+   «Controles de barra: misma altura y borde»). Solo en la web principal: main.jsx pone
+   html[data-sitio="principal"]; las consolas (admin., nicoai.) conservan su aspecto.
+   El prefijo va en :where() (no suma especificidad) y la hoja se carga al final, así que gana a las
+   reglas base con el mismo selector sin pelear con los ajustes propios de cada pantalla.
+   Familia: Desplegable/Select, Buscador, Input, Tabs (PestanasAdaptables), PeriodFilter, chips,
+   botón secundario y botón de ícono secundario.
+   - Alto: --control-alto (encabezado, formularios) y --control-alto-sm (barras dentro de una tarjeta).
+     Las cápsulas (Tabs, PeriodFilter) miden lo mismo por fuera: la opción es alto − 2 × relleno − borde.
+   - Borde --control-borde (= --borde-fuerte) y fondo --control-fondo (= --superficie-2): el borde es sutil
+     y el fondo del campo completa la pista. El realce queda para hover, foco (anillo verde) y elegido. */
+
+/* movil: las dos alturas suben juntas a tamaño táctil, así cada fila sigue pareja. */
+@media (max-width: 900px) {
+  html[data-sitio='principal'] {
+    --control-alto: 44px;
+    --control-alto-sm: 40px;
+  }
+}
+
+/* Campos (Input, Select, Desplegable) */
+:where(html[data-sitio='principal']) .nc-input {
+  --campo-borde: var(--control-borde);
+  background: var(--control-fondo);
+}
+:where(html[data-sitio='principal']) .nc-input input:-webkit-autofill {
+  box-shadow: 0 0 0 40px var(--control-fondo) inset;
+}
+:where(html[data-sitio='principal']) .nc-input.nc-input--sm {
+  height: var(--control-alto-sm);
+}
+
+/* Selector de alcance de Nico AI: su regla de global.css (compartida con la consola) fija borde y letra;
+   en la web principal sigue a la familia. */
+:where(html[data-sitio='principal']) .ui-ia-agente .nc-input {
+  height: var(--control-alto-sm);
+  border-color: var(--campo-borde);
+  font-weight: var(--control-peso);
+}
+
+/* Buscador */
+:where(html[data-sitio='principal']) .nc-search {
+  background: var(--control-fondo);
+  border-color: var(--control-borde);
+}
+:where(html[data-sitio='principal']) .nc-search:hover {
+  border-color: var(--border-strong);
+}
+:where(html[data-sitio='principal']) .nc-search:focus-within {
+  border-color: var(--accent-secondary);
+}
+:where(html[data-sitio='principal']) .nc-search.nc-search--sm {
+  height: var(--control-alto-sm);
+}
+
+/* Botones de barra: el secundario y el de ícono secundario usan la misma caja que los campos. */
+:where(html[data-sitio='principal']) .nc-btn--sm {
+  height: var(--control-alto-sm);
+}
+:where(html[data-sitio='principal']) .nc-btn--secondary,
+:where(html[data-sitio='principal']) .nc-iconbtn--secondary {
+  background: var(--control-fondo);
+  border-color: var(--control-borde);
+}
+:where(html[data-sitio='principal']) .nc-btn--secondary:not(:disabled):hover,
+:where(html[data-sitio='principal']) .nc-iconbtn--secondary:not(:disabled):hover {
+  background: var(--control-fondo);
+  border-color: var(--border-strong);
+}
+:where(html[data-sitio='principal']) .nc-iconbtn[aria-expanded='true'],
+:where(html[data-sitio='principal']) .nc-iconbtn.is-abierto {
+  border-color: var(--border-strong);
+}
+
+/* Chip suelto */
+:where(html[data-sitio='principal']) .nc-chip {
+  height: var(--control-alto-sm);
+  border-color: var(--control-borde);
+  background: var(--control-fondo);
+}
+
+/* Cápsulas: Tabs (de filtro y de sección) y PeriodFilter. Mismo contenedor que el buscador. */
+:where(html[data-sitio='principal']) .nc-tabs:not(.nc-tabs--underline),
+:where(html[data-sitio='principal']) .nc-period {
+  --grupo-alto: var(--control-alto);
+  box-sizing: border-box;
+  align-items: center;
+  min-height: var(--grupo-alto);
+  padding: var(--control-relleno);
+  gap: 2px;
+  border: 1px solid var(--control-borde);
+  background: var(--control-fondo);
+}
+:where(html[data-sitio='principal']) .nc-tabs.nc-tabs--sm:not(.nc-tabs--underline),
+:where(html[data-sitio='principal']) .nc-period.nc-period--sm {
+  --grupo-alto: var(--control-alto-sm);
+  padding: var(--control-relleno);
+  gap: 2px;
+}
+:where(html[data-sitio='principal']) .nc-period {
+  height: var(--grupo-alto);
+}
+/* El segundo selector iguala al de movil.css (Tabs sm) para ganarle por orden. */
+:where(html[data-sitio='principal']) .nc-tabs:not(.nc-tabs--underline) .nc-tab,
+:where(html[data-sitio='principal']) .nc-tabs.nc-tabs--sm:not(.nc-tabs--underline) .nc-tab,
+:where(html[data-sitio='principal']) .nc-period .nc-chip {
+  height: calc(var(--grupo-alto) - 2 * var(--control-relleno) - 2px);
+}
+/* La pastilla del periodo es la misma que la de las pestañas (clara en oscuro, verde en claro). */
+:where(html[data-sitio='principal']) .nc-period__indicador {
+  border-color: var(--text-primary);
+  background: var(--text-primary);
+  box-shadow: none;
+}
+:where(html[data-sitio='principal']) .nc-period .nc-chip.is-selected {
+  color: var(--surface);
+}
+
+/* Letra: la misma en toda la familia. En el celular los campos de texto conservan 16 px (movil.css)
+   para que iOS no haga zoom al enfocarlos. */
+:where(html[data-sitio='principal']) .nc-tabs:not(.nc-tabs--underline) .nc-tab,
+:where(html[data-sitio='principal']) .nc-period .nc-chip,
+:where(html[data-sitio='principal']) .nc-chip,
+:where(html[data-sitio='principal']) .nc-btn--secondary,
+:where(html[data-sitio='principal']) .ui-desplegable__valor {
+  font-size: var(--control-letra-md);
+  font-weight: var(--control-peso);
+}
+:where(html[data-sitio='principal']) .nc-tabs.nc-tabs--sm:not(.nc-tabs--underline) .nc-tab,
+:where(html[data-sitio='principal']) .nc-period.nc-period--sm .nc-chip,
+:where(html[data-sitio='principal']) .nc-chip,
+:where(html[data-sitio='principal']) .nc-btn--sm,
+:where(html[data-sitio='principal']) .nc-input--sm .ui-desplegable__valor {
+  font-size: var(--control-letra);
+}
+@media (min-width: 901px) {
+  :where(html[data-sitio='principal']) .nc-input input,
+  :where(html[data-sitio='principal']) .nc-search input {
+    font-size: var(--control-letra-md);
+    font-weight: var(--control-peso);
+  }
+  :where(html[data-sitio='principal']) .nc-input--sm input,
+  :where(html[data-sitio='principal']) .nc-search--sm input {
+    font-size: var(--control-letra);
+  }
+}

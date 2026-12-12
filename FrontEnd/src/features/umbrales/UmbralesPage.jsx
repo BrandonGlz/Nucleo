@@ -78,7 +78,7 @@ function EsqueletoUmbrales() {
               <Skeleton width="58%" height={12} />
             </p>
           </div>
-          <Skeleton width={250} height={44} className="ui-umbrales-vista__tabs-esqueleto" />
+          <Skeleton width={250} height={36} className="ui-umbrales-vista__tabs-esqueleto" />
         </div>
         <EsqueletoGrafica alto={120} />
         <div className="ui-umbrales-vista__pie">
@@ -455,6 +455,7 @@ export function UmbralesPage() {
                   </p>
                 </div>
                 <Tabs
+                  size="sm"
                   className="ui-umbrales-vista__tabs"
                   value={vista}
                   onChange={setVista}
