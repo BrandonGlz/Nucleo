@@ -1,0 +1,82 @@
+/* Menú lateral (web y consolas): la píldora verde del módulo activo se desliza del ítem anterior al
+   nuevo, también entre grupos (useIndicadorMenu). Solo se anima transform; la píldora queda detrás de
+   los ítems (z-index -1 dentro del <nav> aislado) y el ítem activo deja su fondo transparente. */
+
+/* Especificidad 0: en el cajón móvil (movil.css) el menú sigue siendo position: fixed */
+:where(.app > .nc-sidebar) {
+  position: relative;
+}
+.nc-sidebar {
+  isolation: isolate;
+}
+.ui-menu-indicador {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: -1;
+  pointer-events: none;
+}
+/* La forma va en ::before: su entrada (con los grupos) y el «presionado» usan transform sin pisar la
+   posición, que va en el transform del elemento. */
+.ui-menu-indicador::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: var(--radius-full);
+  background: var(--accent);
+  animation: ui-entra-lado var(--duration-slow) var(--ease-standard) 60ms backwards;
+  transition: transform var(--duration-fast) var(--ease-standard);
+}
+.ui-menu-indicador.is-deslizando {
+  transition:
+    transform 280ms var(--ease-standard),
+    opacity var(--duration-base) var(--ease-standard);
+}
+.ui-menu-indicador.is-oculto {
+  opacity: 0;
+}
+/* Todo el texto del menú (títulos de grupo, ítems y globo) queda por encima de la píldora */
+.nc-sidebar.con-indicador .nc-sidebar__section,
+.nc-sidebar.con-indicador .nc-navitem {
+  position: relative;
+  z-index: 1;
+}
+/* Título de grupo mientras la píldora lo cruza: legible sobre el verde (useIndicadorMenu) */
+.nc-sidebar.con-indicador .nc-sidebar__section.is-cruzado {
+  color: var(--accent-contrast);
+}
+.nc-sidebar.con-indicador:has(.nc-navitem.is-active:active) .ui-menu-indicador::before {
+  transform: scale(0.97);
+}
+
+/* El texto y el ícono pasan a --accent-contrast cuando la píldora llega (retraso + 120 ms = 280 ms) y
+   vuelven al gris en cuanto se va; el fondo y el hover del ítem activo no tapan la píldora. */
+.app > .nc-sidebar.con-indicador .nc-navitem {
+  transition:
+    background var(--duration-base) var(--ease-standard),
+    color 120ms var(--ease-standard),
+    transform var(--duration-fast) var(--ease-standard);
+}
+.app > .nc-sidebar.con-indicador .nc-navitem.is-active {
+  background: transparent;
+  animation: none;
+  transition:
+    background var(--duration-base) var(--ease-standard),
+    color 120ms var(--ease-standard) 160ms,
+    transform var(--duration-fast) var(--ease-standard);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ui-menu-indicador::before {
+    animation: none;
+    transition: none;
+  }
+  .ui-menu-indicador.is-deslizando,
+  .app > .nc-sidebar.con-indicador .nc-navitem,
+  .app > .nc-sidebar.con-indicador .nc-navitem.is-active {
+    transition: none;
+  }
+  .nc-sidebar.con-indicador:has(.nc-navitem.is-active:active) .ui-menu-indicador::before {
+    transform: none;
+  }
+}

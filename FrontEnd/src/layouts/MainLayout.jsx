@@ -6,6 +6,7 @@ import { AvisosProvider, useAvisos } from '../context/AvisosContext'
 import { useSesion } from '../context/SesionContext'
 import { BurbujaNico } from '../components/BurbujaNico'
 import { MenuMovilContext, useEsMovil, useMenuMovil } from '../hooks/useMenuMovil'
+import { useIndicadorMenu } from '../hooks/useIndicadorMenu'
 import { modulos, puedeVer } from '../features'
 import { actualizarVisible } from '../navegacion/historial'
 import { limiteAlerta, nombreCompleto, ROL, tituloAlerta, valorAlerta } from '../utils/convertir'
@@ -77,17 +78,22 @@ function MenuLateral() {
   const [compactoGuardado, setCompacto] = useState(leerCompacto)
   const compacto = compactoGuardado && !movil
   const visibles = modulos.filter((m) => m.seccion && puedeVer(m, rol, usuario))
+  const { pathname } = useLocation()
+  const rutas = visibles.map((m) => m.ruta).join()
+  const { caja: cajaMenu, clase: claseMenu, indicador } = useIndicadorMenu([pathname, compacto, movil, rutas])
   const alternar = () => {
     guardarCompacto(!compacto)
     setCompacto(!compacto)
   }
   return (
     <nav
+      ref={cajaMenu}
       id="menu-principal"
-      className={`nc-sidebar${compacto ? ' is-compacto' : ''}${abierto ? ' is-abierto' : ''}`}
+      className={`nc-sidebar${compacto ? ' is-compacto' : ''}${abierto ? ' is-abierto' : ''}${claseMenu}`}
       aria-label="Navegación principal"
       inert={movil && !abierto}
     >
+      {indicador}
       {movil ? (
         <div className="nc-sidebar__brand ui-menu-logo">
           <Logo size={32} inverse />
