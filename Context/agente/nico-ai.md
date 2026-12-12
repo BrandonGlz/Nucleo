@@ -126,12 +126,16 @@ Para validar cambios: `manage.py evaluar_agente --dispositivo NC-0501` corre el 
 
 La app y la web hasta 900 px muestran una burbuja flotante con la cara de Nico (abajo a la derecha,
 sobre la barra inferior; `Mobile/src/modules/agente/BurbujaNico.js` y
-`FrontEnd/src/components/BurbujaNico.jsx`). Solo la ve quien tiene organización y puede usar a Nico;
-no aparece en el propio chat, con el teclado abierto ni con el menú o un modal abiertos. Lleva el
-mismo contador de alertas pendientes que la campana (99+ desde cien) y un pulso al llegar una
-nueva. Con alertas, al tocarla abre Nico con «Resume mis alertas pendientes» enviada; sin alertas
-abre el chat normal. En la app, `Pantalla` deja espacio al final del contenido para la burbuja solo
-si se ve (`useBurbujaVisible`).
+`FrontEnd/src/components/BurbujaNico.jsx`) **solo cuando hay motivo**: respuesta de Nico lista sin
+ver > respuesta en curso > aviso NICO sin leer > alertas pendientes (ese es el orden de prioridad).
+Al aparecer por un motivo nuevo muestra un globo corto con él que se oculta solo a los 6 s; tocar la
+burbuja o el globo abre el chat con la respuesta, con el aviso (que se marca leído) o con «Resume
+mis alertas pendientes» enviada. Solo la ve quien tiene organización y puede usar a Nico; no aparece
+en el propio chat, con el teclado abierto ni con el menú o un modal abiertos. Lleva el mismo
+contador de alertas pendientes que la campana (99+ desde cien). No usa endpoints nuevos: avisos,
+alertas y el estado de la conversación que ya tiene cada cliente. El detalle está en
+[`mobile/estructura-mobile.md`](../mobile/estructura-mobile.md) y
+[`frontend/estructura-frontend.md`](../frontend/estructura-frontend.md#burbuja-de-nico).
 
 Esa pregunta (y «resumen de las alertas pendientes») la reconoce `interprete` antes que el
 reporte y siempre usa la herramienta `pendientes` con **todo el alcance de la persona**, aunque

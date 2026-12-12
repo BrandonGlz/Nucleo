@@ -19,6 +19,7 @@ import { puedeResolver } from '../alertas/AlertasScreen'
 import { planDe, respuestaRapida, siguientes } from './proceso'
 import { ConversacionesScreen } from './ConversacionesScreen'
 import { ComparativaChat, GraficaChat } from './Piezas'
+import { nicoAlaVista, nicoPensando, olvidarNico } from './estadoNico'
 import { useDictado } from './dictado'
 import { useVozNico } from './voz'
 import { hora, miles, periodo } from '../../utils/formato'
@@ -405,6 +406,15 @@ export function AgenteScreen({ navigation, route }) {
     }
     if (pedidoBurbuja.pregunta) s.preguntar(pedidoBurbuja.pregunta, false)
   }, [pedidoBurbuja, hayEquipo, puenteListo, pensando])
+
+  // La burbuja sabe si Nico responde y si la respuesta llegó con el chat fuera de la vista.
+  useEffect(() => {
+    nicoPensando(pensando)
+  }, [pensando])
+  useEffect(() => {
+    nicoAlaVista(enfocada)
+  }, [enfocada])
+  useEffect(() => olvidarNico, [])
 
   // Lo dictado se envía con la versión actual de `preguntar` (dispositivo y conversación vigentes).
   useEffect(() => {

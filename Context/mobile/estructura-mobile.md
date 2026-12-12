@@ -48,7 +48,8 @@ Mobile/
 │   ├── modules/reportes/tableros/  # pestaña «Tableros» de Reportes (lista, vista y tarjetas)
 │   ├── modules/mantenimiento/      # AvisoMantenimiento: alerta a pantalla completa con «Aceptar»
 │   ├── modules/actualizacion/      # AvisoActualizacion: hoja «Hay una nueva versión»
-│   ├── modules/agente/BurbujaNico.js  # burbuja flotante de Nico y useBurbujaVisible()
+│   ├── modules/agente/BurbujaNico.js  # burbuja flotante de Nico (solo con motivo), useMotivoNico()
+│   ├── modules/agente/estadoNico.js   # respuesta de Nico en curso / lista sin ver, para la burbuja
 │   ├── navigation/AppNavigator.js
 │   ├── services/api/client.js
 │   ├── services/api/health.js
@@ -203,10 +204,31 @@ perfil de la web. «¿Olvidaste tu contraseña?» pide el enlace por correo
 - La voz de Nico tiene Pausar/Reanudar y Detener (`modules/agente/voz.js`); texto a voz y lectura en
   [`Context/agente/nico-ai.md`](../agente/nico-ai.md#voz-de-nico-app).
 - **Burbuja de Nico** (`BurbujaNico.js`): botón flotante de 48 px sobre la barra inferior (12 px sobre
-  la zona segura en los detalles) con el contador de pendientes (99+). Abre Nico con «Resume mis
-  alertas pendientes» si hay alertas. La ve quien tiene organización y acceso a Nico
-  (`useBurbujaVisible`) y se oculta en el chat y con el teclado abierto; `Pantalla` deja el espacio
-  al final del contenido solo cuando se ve.
+  la zona segura en los detalles) que **solo aparece con motivo** (`useMotivoNico`, regla pura en
+  `utils/motivoNico.mjs` con sus pruebas). Motivos, en este orden de prioridad: respuesta de Nico
+  lista sin ver > respuesta en curso > aviso NICO sin leer (`services/avisosEnVivo`, llega en vivo con
+  `aviso.nuevo`) > alertas pendientes del alcance (`useOperador`). El estado de la respuesta lo publica
+  `AgenteScreen` en `modules/agente/estadoNico.js` (sigue montada al cambiar de pestaña, así que la
+  respuesta llega igual; queda «lista» si llega con el chat fuera de la vista, hasta que se abre).
+  Al aparecer por un motivo nuevo muestra un globo corto a su izquierda («Nueva respuesta de Nico
+  lista», «Nico está respondiendo…», «Nico: Núcleo A-01 se quedó sin conexión», «Alerta pendiente:
+  Núcleo T-02 · temperatura», «3 alertas pendientes · 1 crítica») que se oculta solo a los 6 s; cada
+  motivo tiene su globo una vez. Tocar la burbuja o el globo abre el chat: con la respuesta, con el
+  aviso (que se marca leído) o con «Resume mis alertas pendientes». El contador sigue siendo el de
+  alertas pendientes (99+). Entra y sale con escala y opacidad (200 ms; instantáneo con «Reducir
+  animaciones»). El globo es región viva «polite» (Android) y se anuncia con `AccessibilityInfo` en
+  iPhone. Se oculta en el chat, con el teclado abierto y para quien no tiene organización o acceso a
+  Nico; `Pantalla` deja el espacio al final del contenido solo mientras se ve (`useBurbujaVisible`).
+  Mismas reglas y textos que la web.
+- **Panel sin desplazarse** (`PanelScreen.js`): zona oscura (saludo, campana, equipo con su lápiz de
+  renombrar en el mismo renglón, área y tipo en un renglón y la descripción en otro con «…», que se
+  despliega al tocarla, cifra de temperatura y su rango) y en la hoja la franja de estado en un
+  renglón (ícono + valor; el rótulo va en la etiqueta accesible), humedad, aire y la gráfica de
+  temperatura. `useAltoGrafica` mide la zona, el bloque superior y la parte fija de la tarjeta y le
+  da a la gráfica el alto que sobra (44–150 px), y lo que aún sobre a las sparklines (hasta +40),
+  restando el pie de la barra inferior o de la burbuja si se ve. Con menos de 800 px útiles la cifra
+  baja de 88 a 72 y los mosaicos se achican. Solo se desplaza si ni con la gráfica mínima cabe (letra
+  del sistema muy grande o una descripción desplegada).
 - **Tipos de área** (solo lectura): el selector de alcance muestra el tipo y la descripción de cada
   área, y el detalle de umbrales dice «Del tipo «X»» o «Personalizado». Se edita en la web (ADMIN).
 
