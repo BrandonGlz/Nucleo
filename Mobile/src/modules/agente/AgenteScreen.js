@@ -1,7 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useFocusEffect, useIsFocused } from '@react-navigation/native'
-import { ActivityIndicator, Animated, Easing, Image, Keyboard, KeyboardAvoidingView, Linking, Pressable, ScrollView, StyleSheet, TextInput, useWindowDimensions, View } from 'react-native'
+import { ActivityIndicator, Animated, Easing, Image, Keyboard, KeyboardAvoidingView, Linking, Platform, Pressable, ScrollView, StyleSheet, TextInput, useWindowDimensions, View } from 'react-native'
 import { StatusBar } from 'expo-status-bar'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import * as Clipboard from 'expo-clipboard'
@@ -56,8 +56,8 @@ export function AgenteScreen({ navigation, route }) {
   const { c } = useTema()
   const { usuario } = useSesion()
   const { fontScale, width } = useWindowDimensions()
-  // En 320–360 px la cabecera no cabe con la etiqueta: «Conversaciones» queda en ícono + contador.
-  const angosto = width < 390
+  // En 320–390 px la cabecera no cabe con la etiqueta: «Conversaciones» queda en ícono + contador.
+  const angosto = width <= 390
   const inset = useSafeAreaInsets()
   const enfocada = useIsFocused()
   const hilo = useRef(null)
@@ -65,6 +65,7 @@ export function AgenteScreen({ navigation, route }) {
   const [alcance, setAlcance] = useState('DISPOSITIVO')
   const [areaElegida, setAreaElegida] = useState(null)
   const [texto, setTexto] = useState('')
+  const [foco, setFoco] = useState(false)
   // Dictado por voz: `porVoz` indica que el texto del campo salió (al menos en parte) del
   // micrófono; si se envía así, Nico lee su respuesta en voz alta. Al terminar de hablar, el
   // mensaje se envía solo (`enviarDictado`).
@@ -111,6 +112,8 @@ export function AgenteScreen({ navigation, route }) {
   }
   const [mensajes, setMensajes] = useState({})
   const [pensando, setPensando] = useState(false)
+  // La última pregunta terminó en error: la burbuja dice «Nico no pudo responder».
+  const fallo = useRef(false)
   const [sugerenciasInicio, setSugerenciasInicio] = useState(null)
   const [copiado, setCopiado] = useState(null)
   const [verConversaciones, setVerConversaciones] = useState(false)
@@ -149,6 +152,7 @@ export function AgenteScreen({ navigation, route }) {
   const modoPruebas = Boolean(porDispositivo && activo && !enLinea)
   const motivo = puente.motivo || ''
   const nombreAlcance = alcance === 'AREA' ? areaActual?.nombre ?? 'tu área' : alcance === 'ORGANIZACION' ? 'toda la organización' : d?.nombre ?? 'tu dispositivo'
+  const subtitulo = d ? `Responde con los datos de ${nombreAlcance}` : estadoOp === 'error' ? 'Sin datos del dispositivo' : 'Cargando tu dispositivo…'
   const puedeOrganizacion = ['ADMIN', 'SUPER'].includes(usuario.rol)
   const horaActual = new Date().getHours()
   const saludo = `${horaActual < 12 ? 'Buenos días' : horaActual < 19 ? 'Buenas tardes' : 'Buenas noches'}, ${usuario.nombre ?? 'equipo'}`
@@ -260,7 +264,9 @@ export function AgenteScreen({ navigation, route }) {
   }, [plan])
 
   useEffect(() => {
-    hilo.current?.scrollToEnd({ animated: true })
+    // Sin mensajes el inicio (saludo, resumen y sugerencias) se ve desde arriba; con mensajes, hasta el último.
+    if (lista.length === 0 && !pensando) hilo.current?.scrollTo({ y: 0, animated: false })
+    else hilo.current?.scrollToEnd({ animated: true })
   }, [lista.length, pensando, teclado])
 
   useEffect(() => {
@@ -298,6 +304,7 @@ export function AgenteScreen({ navigation, route }) {
     const nuevo = planDe(p, nombreAlcance, anteriores.at(-1)?.texto ?? '')
     setPaso(0)
     setPlan(nuevo)
+    fallo.current = false
     setPensando(true)
     const pausa = new Promise((listo) => setTimeout(listo, nuevo.ms))
     try {
@@ -327,6 +334,7 @@ export function AgenteScreen({ navigation, route }) {
       })
     } catch (e) {
       await pausa
+      fallo.current = true
       if (e.datos?.inactivo)
         setPuente((x) => ({
           ...x,
@@ -407,9 +415,9 @@ export function AgenteScreen({ navigation, route }) {
     if (pedidoBurbuja.pregunta) s.preguntar(pedidoBurbuja.pregunta, false)
   }, [pedidoBurbuja, hayEquipo, puenteListo, pensando])
 
-  // La burbuja sabe si Nico responde y si la respuesta llegó con el chat fuera de la vista.
+  // La burbuja sabe si Nico responde, si la respuesta llegó con el chat fuera de la vista y si fue un error.
   useEffect(() => {
-    nicoPensando(pensando)
+    nicoPensando(pensando, fallo.current)
   }, [pensando])
   useEffect(() => {
     nicoAlaVista(enfocada)
@@ -499,6 +507,7 @@ export function AgenteScreen({ navigation, route }) {
       <StatusBar style="light" />
       <TemaFijo tema="dark">
         <View style={[s.zona, { paddingTop: inset.top + 16 }]}>
+          <View style={{ gap: 6 }}>
           <View style={s.cabezaChat}>
             <View style={s.marca}>
               <Image source={CARA_NICO} style={s.cara} accessibilityIgnoresInvertColors />
@@ -507,9 +516,11 @@ export function AgenteScreen({ navigation, route }) {
               <T peso={700} size={22} lh={28} numberOfLines={1} style={{ letterSpacing: -0.5 }}>
                 Nico AI
               </T>
-              <T size={12} color={marca.tenue} numberOfLines={2}>
-                {d ? `Responde con los datos de ${nombreAlcance}` : estadoOp === 'error' ? 'Sin datos del dispositivo' : 'Cargando tu dispositivo…'}
-              </T>
+              {!angosto && (
+                <T size={12} color={marca.tenue} numberOfLines={2}>
+                  {subtitulo}
+                </T>
+              )}
             </View>
             <Pressable
               onPress={() => setVerConversaciones(true)}
@@ -537,6 +548,12 @@ export function AgenteScreen({ navigation, route }) {
               </Pressable>
             )}
           </View>
+          {angosto && (
+            <T size={12} color={marca.tenue} numberOfLines={1}>
+              {subtitulo}
+            </T>
+          )}
+        </View>
           {usuario.rol !== 'OPER' && !teclado && (dispositivos.length > 1 || areas.length > 0) && (
             <SelectorAlcance
               dispositivos={dispositivos}
@@ -557,7 +574,8 @@ export function AgenteScreen({ navigation, route }) {
               <EstadoError mensaje="No se pudo cargar tu dispositivo. Revisa tu conexión e inténtalo de nuevo." onReintentar={reintentar} />
             </View>
           ) : lista.length === 0 && !pensando ? (
-            <View style={{ flex: 1, justifyContent: 'center', gap: 14 }}>
+            // flexGrow (no flex: 1): centrado cuando cabe y, si no cabe, crece y se desplaza sin recortar lo de arriba.
+            <View style={{ flexGrow: 1, justifyContent: 'center', gap: 14 }}>
               <View style={{ alignItems: 'center', gap: 6 }}>
                 <View style={s.insignia}>
                   <Image source={CARA_NICO} style={s.cara} accessibilityIgnoresInvertColors />
@@ -577,7 +595,7 @@ export function AgenteScreen({ navigation, route }) {
                       onPress={() => preguntar(x.texto)}
                       accessibilityRole="button"
                       accessibilityLabel={x.texto}
-                      style={({ pressed }) => [s.tarjeta, { backgroundColor: x.destacada ? marca.tinta : c.surface, borderColor: x.destacada ? marca.tinta : c.border }, pressed && { opacity: 0.75 }]}
+                      style={({ pressed }) => [s.tarjeta, { backgroundColor: x.destacada ? marca.tinta : c.surface, borderColor: x.destacada ? marca.tinta : c.border }, pressed && { opacity: 0.8, transform: [{ scale: 0.98 }] }]}
                     >
                       <View style={[s.icono, { backgroundColor: x.destacada ? marca.verde : c.accentSoft }]}>
                         <Icon name={x.icono} size={15} color={x.destacada ? marca.tinta : c.success} />
@@ -768,20 +786,22 @@ export function AgenteScreen({ navigation, route }) {
         <View
           style={[
             s.compositor,
-            { backgroundColor: c.surface, borderColor: dictado.escuchando ? c.accent : c.border, marginBottom: teclado ? 10 : 104 + inset.bottom },
+            { backgroundColor: c.surface, borderColor: dictado.escuchando ? c.accent : foco ? c.focusRing : c.border, marginBottom: teclado ? 10 : 104 + inset.bottom },
           ]}
         >
           <TextInput
             value={texto}
             onChangeText={cambiarTexto}
             onFocus={() => {
+              setFoco(true)
               if (leerRef.current) voz.preparar()
             }}
+            onBlur={() => setFoco(false)}
             placeholder={
               !activo ? 'Nico AI no disponible para este alcance' : dictado.escuchando ? 'Te escucho… habla ahora' : angosto ? 'Pregunta a Nico…' : `Pregunta sobre ${nombreAlcance}…`
             }
             placeholderTextColor={c.textMuted}
-            style={[s.entrada, { color: c.textPrimary, fontFamily: font[500] }]}
+            style={[s.entrada, { color: c.textPrimary, fontFamily: font[500] }, Platform.OS === 'web' && { outlineStyle: 'none' }]}
             multiline
             editable={!!d && activo}
             onSubmitEditing={() => preguntar(texto, porVoz.current)}

@@ -1,33 +1,34 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Alert, Platform, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native'
+import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { Alerta } from '../../components/Alerta'
 import { EstadoError, EstadoVacio } from '../../components/EstadoError'
 import { Pantalla } from '../../components/Pantalla'
 import { SelectorDispositivo } from '../../components/SelectorDispositivo'
-import { Card, Icon, Skeleton, SkeletonGrafica, T, Tabs, TrendChart } from '../../components/ui'
+import { coloresGrafica, GraficaVariable, LeyendaGrafica } from '../../components/graficas'
+import { Card, Icon, Skeleton, SkeletonGrafica, T, Tabs } from '../../components/ui'
 import { useTema } from '../../context/TemaContext'
 import { useDatos } from '../../hooks/useDatos'
 import { umbralDe, useOperador } from '../../hooks/useOperador'
 import * as lecturasApi from '../../services/lecturas'
 import { UNIDAD, VARIABLE } from '../../utils/convertir'
-import { cuando, fechaCorta, hora, periodo } from '../../utils/formato'
+import { fechaCorta, periodo } from '../../utils/formato'
 import { CLAVES_DATOS } from '../../utils/claveDatos.mjs'
+import { colorEscala, limitesDe, prepararPuntos, RANGOS, resumenDe, textoResumen } from '../../utils/graficas.mjs'
 import { colors, marca } from '../../theme'
 
 const HORA = 3600 * 1000
-// Rango → desde cuándo y con qué agrupación (como el Histórico de la web).
-const RANGOS = [
-  { id: '24h', label: '24 h', ms: 24 * HORA, intervalo: 'hora' },
-  { id: '7d', label: '7 días', ms: 7 * 24 * HORA, intervalo: 'hora' },
-  { id: '30d', label: '30 días', ms: 30 * 24 * HORA, intervalo: 'dia' },
-]
 const VARIABLES = ['TEMP', 'HUM', 'AIRE']
 
 // Histórico: una variable del dispositivo a la vista en 24 h, 7 o 30 días, con su umbral, el promedio,
 // mínimo, máximo y tiempo en rango (en una fila, sin scroll) y el CSV para compartir.
 export function HistoricoScreen({ navigation, route }) {
-  const { c } = useTema()
-  const { fontScale } = useWindowDimensions()
+  const { c, oscuro } = useTema()
+  const { height, fontScale } = useWindowDimensions()
+  const inset = useSafeAreaInsets()
+  // Alto de la gráfica ajustado a la pantalla: en 360×780 no deja scroll residual y en pantallas
+  // más altas crece hasta 220 px.
+  const altoGrafica = Math.max(120, Math.min(220, height - inset.top - inset.bottom - 656))
   const { estado: estadoOp, datos: op, elegir, reintentar: reintentarOp } = useOperador()
   const fijo = route?.params?.desde && route?.params?.hasta
     ? {
@@ -63,16 +64,19 @@ export function HistoricoScreen({ navigation, route }) {
   // Mientras cambia el periodo no se usa la serie anterior: la tarjeta muestra su esqueleto y
   // conserva el mismo alto que la gráfica.
   const puntos = serie.estado === 'cargando' ? null : serie.datos
-  // Solo números finitos: un promedio vacío no debe dar NaN en las cifras ni en la gráfica.
-  const finitos = (xs) => xs.map(Number).filter(Number.isFinite)
-  const valores = finitos((puntos ?? []).map((p) => p.promedio))
-  const minimos = finitos((puntos ?? []).map((p) => p.minimo ?? p.promedio))
-  const maximos = finitos((puntos ?? []).map((p) => p.maximo ?? p.promedio))
-  const minimo = minimos.length ? Math.min(...minimos) : null
-  const maximo = maximos.length ? Math.max(...maximos) : null
-  const prom = valores.length ? valores.reduce((a, b) => a + b, 0) / valores.length : null
+  // Solo números finitos (un promedio vacío no debe dar NaN en las cifras ni en la gráfica); el
+  // resumen es el mismo del subtítulo: promedio ponderado por muestras, mínimo y máximo reales.
+  const datos = useMemo(() => prepararPuntos(puntos), [puntos])
+  const r = resumenDe(datos)
+  const minimo = r?.min ?? null
+  const maximo = r?.max ?? null
+  const prom = r?.prom ?? null
   const enRango = (v) => (u?.advertencia_min == null || v >= Number(u.advertencia_min)) && (u?.advertencia_max == null || v <= Number(u.advertencia_max))
-  const dentro = valores.length > 0 && u ? Math.round((valores.filter(enRango).length / valores.length) * 100) : null
+  const dentro = datos.length > 0 && u ? Math.round((datos.filter((x) => enRango(x.prom)).length / datos.length) * 100) : null
+  // Un color por variable también en la cifra: la temperatura toma el de la escala en su valor.
+  const col = coloresGrafica(c, oscuro)
+  const lim = limitesDe(u)
+  const colorCifra = prom == null ? c.textPrimary : variable === 'TEMP' ? colorEscala(prom, lim ? lim.pmin : prom - 1, lim ? lim.pmax : prom + 1, col.escala) : col.variable[variable]
   const varios = (op?.dispositivos?.length ?? 0) > 1
 
   const compartir = async () => {
@@ -128,7 +132,7 @@ export function HistoricoScreen({ navigation, route }) {
 
   if (estadoOp === 'error') {
     return (
-      <Pantalla zona={zona}>
+      <Pantalla zona={zona} compacta>
         <EstadoError onReintentar={reintentarOp} />
       </Pantalla>
     )
@@ -136,14 +140,14 @@ export function HistoricoScreen({ navigation, route }) {
 
   if (estadoOp !== 'cargando' && !d) {
     return (
-      <Pantalla zona={zona}>
+      <Pantalla zona={zona} compacta>
         <EstadoVacio titulo="Sin dispositivos" mensaje="Tu cuenta aún no tiene dispositivos a la vista." />
       </Pantalla>
     )
   }
 
   return (
-    <Pantalla zona={zona} onRecargar={serie.reintentar}>
+    <Pantalla zona={zona} onRecargar={serie.reintentar} compacta>
       {aviso ? <Alerta tono="danger" titulo="No se pudo exportar" texto={aviso} /> : null}
       {fijo ? (
         <View style={s.chips}>
@@ -179,7 +183,7 @@ export function HistoricoScreen({ navigation, route }) {
         <>
           <Card padding="sm">
             <View style={[s.entre, { paddingHorizontal: 4, paddingBottom: 8, alignItems: 'baseline' }]}>
-              <T peso={800} size={26} lh={30} num style={{ letterSpacing: -0.8 }}>
+              <T peso={800} size={26} lh={30} num color={colorCifra} style={{ letterSpacing: -0.8 }}>
                 {prom == null ? '—' : prom.toFixed(dec)}
                 <T peso={600} size={13} color={c.textMuted}>{` ${unidad} promedio`}</T>
               </T>
@@ -189,26 +193,22 @@ export function HistoricoScreen({ navigation, route }) {
                 </T>
               ) : null}
             </View>
+            {puntos?.length ? (
+              <View style={{ paddingHorizontal: 4, paddingBottom: 10, gap: 4 }}>
+                <T size={12} color={c.textSecondary} num>{textoResumen(variable, datos, unidad, dec)}</T>
+                <LeyendaGrafica variable={variable} umbral={u} />
+              </View>
+            ) : null}
             {puntos && !puntos.length ? (
-              <View style={{ height: 200, alignItems: 'center', justifyContent: 'center' }}>
+              <View style={{ height: altoGrafica, alignItems: 'center', justifyContent: 'center' }}>
                 <T size={14} color={c.textMuted} style={{ textAlign: 'center' }}>
                   Sin lecturas en este periodo.
                 </T>
               </View>
             ) : puntos ? (
-              <TrendChart
-                data={puntos.map((p, i) => ({
-                  label: i % Math.max(1, Math.ceil(puntos.length / 5)) === 0 ? (rango.intervalo === 'dia' || rangoId === '7d' || fijo?.largo ? fechaCorta(p.periodo) : hora(p.periodo)) : '',
-                  time: cuando(p.periodo),
-                  value: Number(p.promedio),
-                }))}
-                unit={unidad}
-                decimals={dec}
-                threshold={u ? { min: variable === 'AIRE' ? undefined : Number(u.peligro_min), max: Number(u.peligro_max) } : undefined}
-                height={200}
-              />
+              <GraficaVariable variable={variable} puntos={puntos} umbral={u} intervalo={rango.intervalo} alto={altoGrafica} />
             ) : (
-              <SkeletonGrafica height={200} />
+              <SkeletonGrafica height={altoGrafica} />
             )}
           </Card>
           <View style={s.tres}>

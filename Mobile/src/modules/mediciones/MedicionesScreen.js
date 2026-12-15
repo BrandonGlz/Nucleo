@@ -1,23 +1,28 @@
+import { useMemo } from 'react'
 import { StyleSheet, View } from 'react-native'
 import { Cabecera } from '../../components/Cabecera'
 import { EstadoError } from '../../components/EstadoError'
 import { Medidor } from '../../components/Medidor'
 import { Pantalla } from '../../components/Pantalla'
-import { Card, Icon, Skeleton, SkeletonGrafica, T, TrendChart } from '../../components/ui'
+import { TarjetaGrafica, useCursor } from '../../components/graficas'
+import { Icon, Skeleton, T } from '../../components/ui'
 import { useTema } from '../../context/TemaContext'
 import { useDatos } from '../../hooks/useDatos'
 import { lecturaDe, umbralDe, useOperador } from '../../hooks/useOperador'
 import * as lecturasApi from '../../services/lecturas'
 import { enLinea, escala, nivelLectura, posicion, UNIDAD, VARIABLE } from '../../utils/convertir'
-import { cuando, fechaCorta, hora, num } from '../../utils/formato'
+import { fechaCorta, num } from '../../utils/formato'
 import { CLAVES_DATOS } from '../../utils/claveDatos.mjs'
+import { prepararPuntos, resumenDe } from '../../utils/graficas.mjs'
 import { colors, marca } from '../../theme'
 
 const TONO = { normal: marca.verde, warning: colors.dark.warning, critical: colors.dark.danger }
+const VARIABLES = ['TEMP', 'HUM', 'AIRE']
 const TEXTO = { normal: 'en rango', warning: 'cerca del límite', critical: 'fuera de rango' }
 
-// Detalle de una variable del dispositivo a la vista: medidor en vivo y últimas 24 h. Sin lecturas
-// recientes muestra las 24 h que terminan en la última lectura guardada, como en la web.
+// Detalle del dispositivo a la vista, abierto desde una variable: medidor en vivo de esa variable y
+// las últimas 24 h de las tres (la tocada primero) con el cursor sincronizado, como el detalle de la
+// web. Sin lecturas recientes muestra las 24 h que terminan en la última lectura guardada.
 export function MedicionesScreen({ navigation, route }) {
   const variable = route.params?.variable ?? 'TEMP'
   const info = VARIABLE[variable]
@@ -28,18 +33,22 @@ export function MedicionesScreen({ navigation, route }) {
   const l = lecturaDe(op, variable)
   const u = umbralDe(op, variable)
   const serie = useDatos(
-    () => (d ? lecturasApi.serieConDatos(d.num, variable) : new Promise(() => {})),
-    [d?.num, variable],
+    () =>
+      d
+        ? Promise.all(VARIABLES.map((v) => lecturasApi.serieConDatos(d.num, v, { ultima: lecturaDe(op, v)?.fecha_hora })))
+        : new Promise(() => {}),
+    [d?.num, d?.ultima_conexion],
     { clave: CLAVES_DATOS.medicionesSerie },
   )
-  const puntos = serie.datos?.puntos
-  const ultima = serie.datos?.ultima
+  const cursor = useCursor()
+  // La variable tocada va primero; las otras, en el orden de siempre.
+  const orden = useMemo(() => [variable, ...VARIABLES.filter((v) => v !== variable)], [variable])
+  const porVariable = (v) => serie.datos?.[VARIABLES.indexOf(v)]
+  const puntos = porVariable(variable)?.puntos
   const [min, max] = u ? escala(u, variable) : [0, 1]
   const nivel = nivelLectura(l?.valor, u)
   const vivo = d && enLinea(d)
-  const valores = (puntos ?? []).map((p) => Number(p.promedio))
-  const stat = (f) => (valores.length ? f(...valores) : null)
-  const prom = valores.length ? valores.reduce((a, b) => a + b, 0) / valores.length : null
+  const r = useMemo(() => resumenDe(prepararPuntos(puntos)), [puntos])
   const dec = info.decimales
 
   return (
@@ -88,9 +97,9 @@ export function MedicionesScreen({ navigation, route }) {
         <>
           <View style={s.tres}>
             {[
-              ['Mín', stat(Math.min), c.surface, c.textPrimary, c.textMuted],
-              ['Prom', prom, marca.verde, marca.tinta, 'rgba(18,20,19,0.6)'],
-              ['Máx', stat(Math.max), marca.tinta, marca.claro, marca.tenue],
+              ['Mín', r?.min ?? null, c.surface, c.textPrimary, c.textMuted],
+              ['Prom', r?.prom ?? null, marca.verde, marca.tinta, 'rgba(18,20,19,0.6)'],
+              ['Máx', r?.max ?? null, marca.tinta, marca.claro, marca.tenue],
             ].map(([k, v, bg, fg, et]) => (
               <View key={k} style={[s.cifra, { backgroundColor: bg }]}>
                 <T mayus color={et}>
@@ -111,42 +120,20 @@ export function MedicionesScreen({ navigation, route }) {
               </View>
             ))}
           </View>
-          <Card padding="sm">
-            <View style={[s.entre, { paddingHorizontal: 4, paddingBottom: 8, alignItems: 'baseline' }]}>
-              <T peso={700} size={15}>
-                {ultima ? `24 h hasta el ${fechaCorta(ultima)}` : 'Últimas 24 h'}
-              </T>
-              {puntos?.length ? (
-                <T size={12} color={c.textMuted}>
-                  {`${cuando(puntos[0].periodo)} – ${cuando(puntos.at(-1).periodo)}`}
-                </T>
-              ) : null}
-            </View>
-            {ultima && (
-              <T size={12} lh={17} color={c.warning} style={{ paddingHorizontal: 4, paddingBottom: 8 }}>
-                Sin lecturas recientes · se muestran las últimas guardadas
-              </T>
-            )}
-            {puntos && !puntos.length ? (
-              <T size={14} color={c.textMuted} style={{ textAlign: 'center', paddingVertical: 60 }}>
-                Este dispositivo aún no tiene lecturas guardadas.
-              </T>
-            ) : puntos ? (
-              <TrendChart
-                data={puntos.map((p, i) => ({
-                  label: i % 6 === 0 ? hora(p.periodo) : '',
-                  time: cuando(p.periodo),
-                  value: Number(p.promedio),
-                }))}
-                unit={unidad}
-                decimals={dec}
-                threshold={u ? { min: variable === 'AIRE' ? undefined : Number(u.peligro_min), max: Number(u.peligro_max) } : undefined}
-                height={190}
+          {orden.map((v) => {
+            const sv = porVariable(v)
+            return (
+              <TarjetaGrafica
+                key={v}
+                variable={v}
+                puntos={sv?.puntos}
+                umbral={umbralDe(op, v)}
+                cursor={cursor}
+                alto={v === variable ? 190 : 170}
+                aviso={sv?.ultima ? `Sin lecturas recientes · 24 h hasta el ${fechaCorta(sv.ultima)}` : undefined}
               />
-            ) : (
-              <SkeletonGrafica height={190} />
-            )}
-          </Card>
+            )
+          })}
           <View style={[s.fila6, { justifyContent: 'center' }]}>
             <Icon name="sliders-horizontal" size={14} color={c.textMuted} />
             <T size={12} color={c.textMuted}>

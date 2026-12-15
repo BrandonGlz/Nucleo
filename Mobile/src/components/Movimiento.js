@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Animated, Easing, View } from 'react-native'
 import { useAnimaciones } from '../context/PreferenciasContext'
-import { MOV } from './ui/Basicos'
+import { MOV } from './ui'
 
 // Punto «en vivo»: un halo que late alrededor del punto. Sin animaciones queda fijo.
 export function PuntoVivo({ color, size = 8 }) {

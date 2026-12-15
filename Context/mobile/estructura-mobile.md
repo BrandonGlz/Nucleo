@@ -20,13 +20,18 @@ Mobile/
 │   │   ├── Icon.js, icons.js       # íconos de lucide-react-native por nombre
 │   │   ├── Logo.js                 # Logo y LogoMark (react-native-svg)
 │   │   ├── Basicos.js              # Badge, StatusBadge, IconCircle, Avatar, Battery, Card,
-│   │   │                           # Button, IconButton, Input, Chip, Tabs, Toggle,
-│   │   │                           # Skeleton, ActivityFeed
-│   │   ├── Graficas.js             # Sparkline y TrendChart (react-native-svg)
+│   │   │                           # Button, IconButton, Input, Chip, Tabs, Toggle, ActivityFeed
+│   │   ├── mov.js                  # MOV (duraciones y curvas), useSigue, usePresion, reloj del brillo
+│   │   ├── Esqueleto.js            # Skeleton y sus variantes (línea, bloque, fila, tarjeta, gráfica)
+│   │   ├── Hoja.js                 # HojaInferior (components/HojaInferior.js la reexporta)
+│   │   ├── Opciones.js             # CampoSelector, FilaOpcion, BuscadorOpciones y filtrarOpciones
+│   │   ├── Graficas.js             # Sparkline y TrendChart (react-native-svg; Alerta y Nico AI)
 │   │   └── TabBar.js               # barra inferior flotante
+│   ├── components/graficas/        # gráficas de variable (ver «Gráficas»): GraficaVariable,
+│   │                               # TarjetaGrafica, LeyendaGrafica, SparklineVariable, useCursor, colores
 │   ├── components/Pantalla.js      # zona oscura + hoja clara, con scroll y recarga; con la prop
 │   │                               # `lista` el scroll es un FlatList (listas largas)
-│   ├── components/                 # Medidor, BarraRango, Cabecera, Alerta, EstadoError,
+│   ├── components/                 # Medidor, BarraRango, Cabecera, Alerta, EstadoError, FilaChips,
 │   │                               # HealthStatusCard, ModuloBase, Movimiento,
 │   │                               # ReporteChat, SelectorDispositivo
 │   ├── context/SesionContext.js    # sesión: restaura la guardada y la valida con /auth/yo/
@@ -63,7 +68,7 @@ Mobile/
 │   │                               # organizaciones, agente, reportes, analitica, solicitudes,
 │   │                               # notificaciones (push) y tiempoReal (canal en vivo)
 │   ├── utils/                      # convertir.js, formato.js (diaRelativo), formatDate.js,
-│   │                               # claveDatos.mjs y mantenimiento.mjs (+ pruebas)
+│   │                               # claveDatos.mjs, mantenimiento.mjs y graficas.mjs (+ pruebas)
 │   └── theme.js                    # colors.light/dark, marca, space, radius, font
 ├── App.js
 ├── index.js
@@ -90,6 +95,74 @@ Mobile/
 - `utils/formato.js` → `diaRelativo(iso, {largo})` es el único que decide «Hoy» / «Ayer» / fecha
   según el día local de la fecha; `cuando`, `diaCorto` y `haceCuanto` lo usan.
 - `react-native-web` y `react-dom` permiten abrir la app en el navegador con `npm run web`.
+
+## Controles, movimiento y carga
+
+Se llevó a la app, con criterio nativo, lo que la web hizo en «Controles de barra», «Select y Desplegable»,
+«Movimiento y carga» y «Pestañas: sección vs. filtro»
+([`frontend/estructura-frontend.md`](../frontend/estructura-frontend.md)). Solo se mejoraron los componentes que ya
+existían; las props nuevas son opcionales y las pantallas siguen funcionando sin cambios.
+
+**Tokens** (`theme.js`):
+
+| Token | Valor | Uso |
+| --- | --- | --- |
+| `control.alto` / `altoSm` | 44 / 36 | `Input`, `Tabs`, `Button` md y selectores / `Chip`, `Tabs` y `Button` pequeños |
+| `control.toque` | 44 | área táctil mínima: si el control es más bajo se completa con `hitSlop` vertical |
+| `control.relleno`, `borde` | 3, 1 | hueco de la cápsula de `Tabs` y grosor del borde (la opción mide alto − 2 × (relleno + borde)) |
+| `control.letra` / `letraSm` / `peso` | 14 / 13 / 600 | letra de los controles normales y pequeños |
+| `colors.*.controlBorde` | #969C91 · #575E5A | borde de todos los controles (mismo valor que `--control-borde`) |
+| `colors.*.controlFondo` | #F3F4F0 · #202323 | fondo de todos los controles |
+| `colors.*.skelBrillo` | blanco 70 % · 5,5 % | brillo del esqueleto |
+| `mov.rapido` / `base` / `lento` | 140 / 220 / 320 ms | ver «Movimiento» |
+| `sombraFlota` | sombra + `elevation` | hojas y capas que flotan |
+
+`conAlfa(hex, a)` da un color con transparencia. El realce (verde, aro, borde fuerte) solo aparece al presionar,
+al seleccionar y con foco; en reposo todos los controles comparten fondo y borde.
+
+**Controles** (`components/ui/Basicos.js`, todos en cápsula y con la misma letra):
+
+- `Input`: `size` «md» (44, antes 52) o «sm» (36); con foco, borde y aro verdes (`boxShadow`); con `error`, borde de peligro.
+- `Chip`: `size` «sm» (36, por defecto) o «md» (44); `count` y `atencion` (ver Pestañas); color y borde pasan en 140 ms.
+- `Button`: tamaños sm 36 / md 44 / lg 56; el `secondary` usa el fondo y el borde de los controles; `loading`
+  (ver «Carga»).
+- `Tabs`: `size` «sm» (el viejo `compacto` sigue funcionando y equivale a «sm»), `accessibilityLabel`; el borde es una
+  capa aparte para que la pastilla deslizante no se desplace.
+
+**Pestañas: sección vs. filtro.** `Tabs` tiene `tipo`: `"seccion"` (por defecto) muestra el `icon` de cada ítem y va en
+su barra; `"filtro"` ignora los íconos y va dentro del bloque de la lista que filtra (tamaño `sm`). Cada ítem acepta
+`count` y `atencion`; `Chip` acepta `count` y `atencion` igual. El contador es una burbuja neutra y solo se pinta
+verde con `atencion` (p. ej. `atencion: pendientes > 0`). El nombre accesible lo incluye («Pendientes (3)») cuando
+la etiqueta es texto. Las pantallas aún no usan `icon`, `tipo` ni `atencion`: quedan listos para cuando se pida.
+
+**Selectores en hoja** (`SelectorDispositivo`, `SelectorAlcance`, `components/ui/Opciones.js`): el disparador es
+`CampoSelector` (cápsula de 44, borde sutil, valor truncado, chevron); la hoja es `HojaInferior` con superficie del
+tema y `sombraFlota`; cada opción es una `FilaOpcion` con textos de una línea («…»), borde sutil y, la elegida, fondo
+`accentSoft`, borde de acento y check. Con más de 8 opciones (`UMBRAL_BUSQUEDA`) aparece `BuscadorOpciones`, que
+ignora acentos y mayúsculas (`filtrarOpciones`); la hoja sube con el teclado (`evitarTeclado` de `HojaInferior`) y
+dice «Sin resultados» si nada coincide.
+
+**Movimiento** (`components/ui/mov.js`; `MOV` se sigue importando de `components/ui`):
+
+| Token | Valor | Uso |
+| --- | --- | --- |
+| `MOV.rapido` | 140 ms | color de chips, interruptor, presionado |
+| `MOV.base` | 220 ms | pastilla de `Tabs`, entrada de bloques (`Aparece`), salida de hojas |
+| `MOV.lento` | 320 ms | entrada de hojas |
+| `MOV.entrada` / `MOV.salida` | `bezier(.16,1,.3,1)` / `bezier(.4,0,1,1)` | lo que aparece (frena) / lo que se va (acelera) |
+| `MOV.curva` | `bezier(.2,0,0,1)` | lo que solo se mueve (pastilla, interruptor) |
+
+`HojaInferior` sube en 320 ms y baja en 220 ms con su fondo (antes 320/280). `Button` y `Chip` se encogen a 0,97 al
+presionar (`usePresion`), con el driver nativo. Solo se animan `transform` y `opacity`; todo pasa por `useAnimaciones()`,
+así que «Reducir animaciones» o el ajuste del teléfono lo dejan instantáneo. En la app no hay toasts ni menús flotantes:
+no se agregaron.
+
+**Carga** (`components/ui/Esqueleto.js`): `Skeleton` pinta la base del tema con un brillo (`colors.*.skelBrillo`) que la
+cruza en 1,8 s; todos los esqueletos comparten un solo reloj nativo (arranca con el primero y se detiene con el último) y
+con «Reducir animaciones» quedan quietos. Variantes: `SkeletonLinea`, `SkeletonBloque`, `SkeletonFila` (círculo + dos
+líneas, `marca` opcional), `SkeletonTarjeta` (`lineas`, `avatar`, `bloque`) y el ya existente `SkeletonGrafica`.
+`<Button loading>` deja el contenido invisible en el flujo (el ancho no cambia), pone un spinner encima, ignora los
+toques y marca `busy`; no se atenúa como `disabled`.
 
 ## Datos simulados
 
@@ -165,7 +238,9 @@ perfil de la web. «¿Olvidaste tu contraseña?» pide el enlace por correo
   abre con el menú de compartir. Chips de origen y de periodo (Todos, Este mes, Mes pasado,
   Últimos 7 días → `?desde=&hasta=`) y «Envíos» abre una hoja con el historial de correos del
   reporte (`envios`: fecha, origen, quién, destinatarios, resultado y error). Arriba tiene las
-  pestañas **Reportes | Tableros**; un aviso de reporte siempre entra por «Reportes».
+  pestañas **Reportes | Tableros** (de sección, con ícono, en la zona oscura); la búsqueda y los chips de
+  origen y periodo van en la hoja, junto a la lista (`FilaChips`: un renglón que se recorre). Cada tarjeta
+  jerarquiza título, periodo y formato. Un aviso de reporte siempre entra por «Reportes».
 - **Tableros de Analítica** (pestaña «Tableros» y pantalla `TableroAnalitica`, solo consulta):
   - La lista muestra primero los tableros de la organización (★ en el predeterminado) y después
     las plantillas del sistema, con nombre y descripción; el buscador filtra por ambos.
@@ -182,6 +257,8 @@ perfil de la web. «¿Olvidaste tu contraseña?» pide el enlace por correo
   - Los datos son en vivo: WebSocket de la app con espera de 5 s, consulta cada 60 s si el periodo
     incluye «ahora», jalar para refrescar y «Actualizado hace…». Hay estados de carga, sin datos,
     error con «Reintentar» y sin conexión. No hay CSV, PNG, PDF ni editor.
+  - Las tarjetas siguen el tema de la app: en oscuro el fondo es la superficie con un velo del color y la
+    letra y las gráficas usan una versión clara del color (`tableros/colores.js`, `estiloTarjeta(tarjeta, c, oscuro)`).
   - Los íconos y textos de los tipos son los mismos de la web (`ICONOS_TIPO`); las consultas usan
     `services/analitica.js` (`tableros-analitica/`, `analitica/consulta/` y `analitica/hallazgos/`).
     En mocks, `services/mock/analitica.js` genera las cinco plantillas/tablero de ejemplo y los
@@ -231,6 +308,58 @@ perfil de la web. «¿Olvidaste tu contraseña?» pide el enlace por correo
   del sistema muy grande o una descripción desplegada).
 - **Tipos de área** (solo lectura): el selector de alcance muestra el tipo y la descripción de cada
   área, y el detalle de umbrales dice «Del tipo «X»» o «Personalizado». Se edita en la web (ADMIN).
+
+## Gráficas
+
+Las gráficas de variable de la app (Panel, Histórico y detalle de variable) llevan el lenguaje de las
+del Panel de la web ([`frontend/estructura-frontend.md`](../frontend/estructura-frontend.md), «Pantallas
+de monitoreo › Panel»), adaptado a móvil y sin tablas. Se dibujan con `react-native-svg`, sin
+dependencias nuevas. `TrendChart` y `Sparkline` de `components/ui/Graficas.js` siguen solo en el detalle
+de alerta, Nico AI y los tableros.
+
+- **Cálculo** (`utils/graficas.mjs`, puro y con pruebas en `graficas.test.mjs`): limpia los puntos de
+  `/lecturas/serie/` (solo números finitos), los agrupa por tiempo si pasan de 200 (30 días por hora
+  serían 720; promedio ponderado, mínimo de mínimos y máximo de máximos), ajusta el eje y, comprime los
+  huecos, coloca marcas y píldoras y da los textos («Prom 19.8 °C · mín 16.9 · máx 20.9», «Prom 540 ppm ·
+  pico 728», «21.6 °C · normal», descripción para lectores de pantalla).
+- **Dibujo** (`components/graficas/`): `GraficaVariable` (la gráfica, con `variable`, `puntos`,
+  `umbral`, `intervalo` `'hora'|'dia'`, `alto` y `cursor`), `LeyendaGrafica`, `TarjetaGrafica` (título con
+  su color, resumen, leyenda y gráfica o esqueleto), `SparklineVariable` (mosaicos del Panel), `useCursor`
+  y `coloresGrafica` (paleta por tema; celeste y naranja de la escala no son tokens).
+- **Codificación por variable:**
+  - Temperatura: línea y área con degradado vertical anclado a `peligro_min`…`peligro_max` (azul →
+    celeste → verde en el medio → naranja → rojo; un valor tiene el mismo color con cualquier zoom) y una
+    escala fina junto al eje; líneas de peligro.
+  - Humedad: azul, franja de confort (rango de advertencia) y sombra del mín–máx; puntos ámbar o rojos donde
+    un intervalo salió del confort.
+  - Aire: columnas finas del mínimo al pico, una ruta SVG por nivel; normal tenue (45 %), advertencia y
+    peligro en color pleno; líneas de advertencia y peligro (sin el mínimo en 0).
+- **Comunes:** eje y = rango de los datos + 10 % (mínimo 2 °C, 5 %HR o 60 ppm); un umbral fuera de vista va
+  como píldora en el borde («Peligro 28 ↑») y, si cae dentro, como línea con su píldora (las píldoras se
+  ocultan si el área es menor de 50 px, como en el Panel); cada hueco de más de 1.5 intervalos se reduce a
+  un corte con «⋯ 8 días sin lecturas» (o «⋯ 8 días» si no cabe); el último dato lleva su marcador.
+- **Un color por variable:** temperatura = la escala (naranja en íconos), humedad azul, aire verde. Lo usan la
+  cifra promedio del Histórico, el ícono del título de cada tarjeta y las sparklines del Panel (la humedad
+  va en azul hondo sobre su mosaico verde para que se lea).
+- **Cursor:** tocar o arrastrar (`onResponder*`, sin quitar el desplazamiento vertical) muestra una línea,
+  el punto y un recuadro con la hora, el valor y el nivel **en texto** («21.6 °C · normal», «Pico 910 ppm ·
+  advertencia») más el rango del intervalo; se retira 2.5 s después de soltar. En gráficas bajas (menos de
+  150 px, como la del Panel) el recuadro es de un renglón, pegado al borde contrario y sobre la gráfica (en el renglón del resumen) para no taparla. `useCursor()` se pasa a
+  varias gráficas para sincronizarlas (el detalle de variable): cada una marca su intervalo más cercano a la
+  hora. Accesibilidad: cada gráfica es un control `adjustable` con su descripción y acciones
+  «Intervalo siguiente/anterior»; el recuadro es región viva.
+- **Pantallas:**
+  - **Panel:** temperatura 24 h o 7 días **por hora** (antes 7 barras por día) con su resumen en el renglón
+    que ocupaba el pie; la altura la sigue dando `useAltoGrafica` (48–150 px con los ejes incluidos) y el
+    Panel sigue sin desplazarse. Las sparklines de Humedad y Aire usan las 24 h completas, con cortes en los huecos.
+  - **Histórico:** la variable elegida con el estilo nuevo (220 px), cifra promedio con el color de la variable,
+    resumen y leyenda; 24 h/7 días por hora y 30 días por día.
+  - **Detalle de variable** (`mediciones/MedicionesScreen.js`, el único detalle que hay; se abre desde los
+    mosaicos y la tarjeta del Panel): ahora muestra las **tres** variables de las últimas 24 h (la tocada
+    primero, con su medidor arriba) con el cursor sincronizado, en una sola petición por variable
+    (`CLAVES_DATOS.medicionesSerie`). Mín/Prom/Máx son los reales del periodo.
+- **Rendimiento:** el cuerpo de la gráfica es `memo` y el cursor va en un SVG aparte; la geometría se
+  recalcula solo si cambian datos, ancho o alto; con más de 200 intervalos se agrupa.
 
 ## Caché de datos y listas largas
 

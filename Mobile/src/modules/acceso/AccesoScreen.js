@@ -3,7 +3,7 @@ import { Pressable, StyleSheet, View } from 'react-native'
 import { useSesion } from '../../context/SesionContext'
 import { useTema } from '../../context/TemaContext'
 import { Alerta } from '../../components/Alerta'
-import { Avatar, Button, Input, T } from '../../components/ui'
+import { Aparece, Avatar, Button, Input, T } from '../../components/ui'
 import * as auth from '../../services/auth'
 import { cuentasDemo, PASSWORD_DEMO } from '../../services/auth'
 import { USAR_MOCKS } from '../../services/config'
@@ -127,7 +127,8 @@ export function AccesoScreen({ navigation }) {
 
   return (
     <MarcoAcceso camposY={camposY}>
-      <View style={{ gap: 8 }}>
+      {/* Cada paso (entrar, código, recuperar) estrena su encabezado con la entrada suave de siempre. */}
+      <Aparece key={pideCodigo ? 'codigo' : recuperando ? 'recuperar' : 'entrar'} style={{ gap: 8 }}>
         <T peso={700} size={30} lh={36} style={{ letterSpacing: -0.75 }}>
           {pideCodigo ? 'Verificación en dos pasos' : recuperando ? 'Recupera tu contraseña' : 'Inicia sesión'}
         </T>
@@ -138,11 +139,19 @@ export function AccesoScreen({ navigation }) {
               ? 'Te mandaremos un enlace al correo para elegir una contraseña nueva.'
               : 'Entra con la cuenta que te dio el administrador de tu organización.'}
         </T>
-      </View>
-      {errorApi && <Alerta tono="danger" titulo={errorApi} />}
-      {aviso && <Alerta tono="success" titulo="Revisa tu correo" texto={aviso} />}
+      </Aparece>
+      {errorApi && (
+        <Aparece key={errorApi}>
+          <Alerta tono="danger" titulo={errorApi} />
+        </Aparece>
+      )}
+      {aviso && (
+        <Aparece>
+          <Alerta tono="success" titulo="Revisa tu correo" texto={aviso} />
+        </Aparece>
+      )}
       {pideCodigo && (
-        <View style={{ gap: 12 }}>
+        <Aparece style={{ gap: 12 }}>
           <Input
             label="Código"
             icon="lock"
@@ -156,6 +165,7 @@ export function AccesoScreen({ navigation }) {
             error={errores.codigo}
           />
           <Pressable
+            style={({ pressed }) => pressed && { opacity: 0.6 }}
             onPress={() => {
               setPideCodigo(false)
               setCodigo('')
@@ -166,10 +176,10 @@ export function AccesoScreen({ navigation }) {
               Usar otra cuenta
             </T>
           </Pressable>
-        </View>
+        </Aparece>
       )}
       {recuperando && (
-        <View style={{ gap: 16 }}>
+        <Aparece style={{ gap: 16 }}>
           <Input
             label="Correo"
             icon="mail"
@@ -181,15 +191,15 @@ export function AccesoScreen({ navigation }) {
             autoComplete="email"
             error={errores.correo}
           />
-          <Button size="lg" icon="send" block disabled={enviando} onPress={pedirEnlace}>
-            {enviando ? 'Enviando…' : 'Enviar enlace'}
+          <Button size="lg" icon="send" block loading={enviando} onPress={pedirEnlace}>
+            Enviar enlace
           </Button>
-          <Pressable onPress={() => setRecuperando(false)}>
+          <Pressable style={({ pressed }) => pressed && { opacity: 0.6 }} onPress={() => setRecuperando(false)}>
             <T peso={600} size={14}>
               Volver a iniciar sesión
             </T>
           </Pressable>
-        </View>
+        </Aparece>
       )}
       <View
         style={{ gap: 16, display: pideCodigo || recuperando ? 'none' : 'flex' }}
@@ -218,7 +228,7 @@ export function AccesoScreen({ navigation }) {
           error={errores.password}
         />
         <Pressable
-          style={{ alignSelf: 'flex-end', paddingVertical: 12 }}
+          style={({ pressed }) => [{ alignSelf: 'flex-end', paddingVertical: 12 }, pressed && { opacity: 0.6 }]}
           onPress={() => {
             setErrorApi(null)
             setAviso(null)
@@ -231,12 +241,12 @@ export function AccesoScreen({ navigation }) {
         </Pressable>
       </View>
       {!recuperando && (
-        <Button size="lg" icon="log-in" block disabled={enviando} onPress={() => entrar()}>
-          {enviando ? 'Entrando…' : pideCodigo ? 'Verificar y entrar' : 'Iniciar sesión'}
+        <Button size="lg" icon="log-in" block loading={enviando} onPress={() => entrar()}>
+          {pideCodigo ? 'Verificar y entrar' : 'Iniciar sesión'}
         </Button>
       )}
       {!pideCodigo && (
-        <Pressable accessibilityRole="link" hitSlop={8} style={{ paddingVertical: 11 }} onPress={() => navigation.navigate('SolicitarAcceso')}>
+        <Pressable accessibilityRole="link" hitSlop={8} style={({ pressed }) => [{ paddingVertical: 11 }, pressed && { opacity: 0.6 }]} onPress={() => navigation.navigate('SolicitarAcceso')}>
           <T size={14} lh={22} color={c.textMuted}>
             ¿Necesitas acceso?{' '}
             <T peso={600} size={14} lh={22}>

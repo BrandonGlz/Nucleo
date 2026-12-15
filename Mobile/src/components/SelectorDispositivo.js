@@ -1,76 +1,78 @@
 import { useState } from 'react'
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native'
+import { ScrollView, StyleSheet, View } from 'react-native'
 import { useTema } from '../context/TemaContext'
-import { radius } from '../theme'
 import { enLinea } from '../utils/convertir'
 import { haceCuanto } from '../utils/formato'
 import { HojaInferior } from './HojaInferior'
-import { Icon, IconCircle, T } from './ui'
+import { BuscadorOpciones, CampoSelector, FilaOpcion, filtrarOpciones, Icon, SinResultados, T, UMBRAL_BUSQUEDA } from './ui'
 
 // Hoja que sube desde abajo con los dispositivos: nombre, si está en línea, su última conexión y el
-// área con su tipo y descripción. Usa la misma animación de HojaInferior; aquí solo cambian el alto
-// máximo y los rellenos.
+// área con su tipo y descripción. Usa la misma animación de HojaInferior; la elegida lleva check y,
+// con más de 8 dispositivos, aparece un buscador (por nombre o área, sin acentos).
 export function HojaDispositivos({ visible, dispositivos, areas = [], valor, titulo = 'Elige un dispositivo', onElegir, onCerrar }) {
   const { c } = useTema()
+  const [buscar, setBuscar] = useState('')
+  const lista = dispositivos.filter(Boolean)
+  const conBusqueda = lista.length > UMBRAL_BUSQUEDA
+  const areaDe = (d) => areas.find((a) => a?.num === d.area) ?? null
+  const visibles = conBusqueda ? filtrarOpciones(lista, buscar, (d) => [d.nombre, areaDe(d)?.nombre]) : lista
+  const cerrar = () => {
+    setBuscar('')
+    onCerrar()
+  }
   return (
     <HojaInferior
       visible={visible}
       titulo={titulo}
-      onCerrar={onCerrar}
+      onCerrar={cerrar}
       maxHeight="70%"
       paddingHorizontal={0}
       gap={8}
       asaMargin={6}
+      evitarTeclado={conBusqueda}
       tituloStyle={{ paddingHorizontal: 20, paddingBottom: 8 }}
     >
-      <ScrollView contentContainerStyle={{ paddingHorizontal: 16, gap: 8 }}>
-        {dispositivos.filter(Boolean).map((d) => {
+      {conBusqueda ? <BuscadorOpciones valor={buscar} onCambiar={setBuscar} placeholder="Buscar dispositivo…" /> : null}
+      <ScrollView contentContainerStyle={{ paddingHorizontal: 16, gap: 8 }} keyboardShouldPersistTaps="handled">
+        {visibles.length === 0 ? <SinResultados /> : null}
+        {visibles.map((d) => {
           const activo = d.num === valor
           const vivo = enLinea(d)
-          const area = areas.find((a) => a?.num === d.area) ?? null
+          const area = areaDe(d)
           return (
-            <Pressable
+            <FilaOpcion
               key={d.num}
-              accessibilityRole="button"
-              accessibilityState={{ selected: activo }}
+              icono="cpu"
+              activo={activo}
               onPress={() => {
                 onElegir(d.num)
-                onCerrar()
+                cerrar()
               }}
-              style={({ pressed }) => [
-                s.opcion,
-                { backgroundColor: c.surface, borderColor: activo ? c.accent : c.border },
-                pressed && { opacity: 0.8 },
-              ]}
             >
-              <IconCircle name="cpu" size="sm" tone={activo ? 'accent' : 'neutral'} />
-              <View style={{ flex: 1, gap: 2 }}>
-                <T peso={700} size={15}>
-                  {d.nombre}
+              <T peso={700} size={15} numberOfLines={1}>
+                {d.nombre}
+              </T>
+              <View style={s.fila6}>
+                {vivo ? (
+                  <View style={[s.punto, { backgroundColor: c.success }]} />
+                ) : (
+                  <Icon name="wifi-off" size={12} color={c.textMuted} />
+                )}
+                <T size={12} color={c.textMuted} numberOfLines={1} style={{ flex: 1 }}>
+                  {vivo ? 'En línea' : `Sin conexión · ${haceCuanto(d.ultima_conexion).toLowerCase()}`}
                 </T>
-                <View style={s.fila6}>
-                  {vivo ? (
-                    <View style={[s.punto, { backgroundColor: c.success }]} />
-                  ) : (
-                    <Icon name="wifi-off" size={12} color={c.textMuted} />
-                  )}
-                  <T size={12} color={c.textMuted}>
-                    {vivo ? 'En línea' : `Sin conexión · ${haceCuanto(d.ultima_conexion).toLowerCase()}`}
-                  </T>
-                </View>
-                {area ? (
-                  <T size={12} color={c.textMuted}>
-                    {`${area.nombre} · Tipo: ${area.tipo_area_nombre || 'sin tipo'}${area.tipo_area_global ? ' (global)' : ''}`}
-                  </T>
-                ) : null}
-                {area?.descripcion ? (
-                  <T size={11} lh={15} color={c.textMuted}>
-                    {area.descripcion}
-                  </T>
-                ) : null}
               </View>
-              {activo && <Icon name="circle-check" size={20} color={c.accent} />}
-            </Pressable>
+              {area ? (
+                <T size={12} color={c.textMuted} numberOfLines={1}>
+                  {`${area.nombre} · Tipo: ${area.tipo_area_nombre || 'sin tipo'}${area.tipo_area_global ? ' (global)' : ''}`}
+                </T>
+              ) : null}
+              {area?.descripcion ? (
+                <T size={11} lh={15} color={c.textMuted} numberOfLines={2}>
+                  {area.descripcion}
+                </T>
+              ) : null}
+            </FilaOpcion>
           )
         })}
       </ScrollView>
@@ -86,24 +88,16 @@ export function SelectorDispositivo({ dispositivos, areas = [], valor, onElegir,
   const abrir = () => setAbierto(true)
   return (
     <>
-      {children ? children(abrir) : (
-        <Pressable
+      {children ? (
+        children(abrir)
+      ) : (
+        <CampoSelector
+          icono="cpu"
+          etiqueta={etiqueta}
+          valor={actual?.nombre ?? 'Elige un dispositivo'}
           onPress={abrir}
-          accessibilityRole="button"
           accessibilityLabel={`${etiqueta}: ${actual?.nombre ?? 'sin elegir'}. Cambiar`}
-          style={({ pressed }) => [s.campo, pressed && { opacity: 0.85 }]}
-        >
-          <Icon name="cpu" size={18} color="#2BC47A" />
-          <View style={{ flex: 1 }}>
-            <T size={11} color="rgba(243,245,242,0.55)" mayus>
-              {etiqueta}
-            </T>
-            <T peso={700} size={15} numberOfLines={1}>
-              {actual?.nombre ?? 'Elige un dispositivo'}
-            </T>
-          </View>
-          <Icon name="chevron-down" size={20} color="rgba(243,245,242,0.7)" />
-        </Pressable>
+        />
       )}
       <HojaDispositivos visible={abierto} dispositivos={dispositivos} areas={areas} valor={valor} onElegir={onElegir} onCerrar={() => setAbierto(false)} />
     </>
@@ -111,8 +105,6 @@ export function SelectorDispositivo({ dispositivos, areas = [], valor, onElegir,
 }
 
 const s = StyleSheet.create({
-  opcion: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12, borderRadius: 18, borderWidth: 1.5 },
   fila6: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   punto: { width: 7, height: 7, borderRadius: 4 },
-  campo: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 52, paddingVertical: 10, paddingHorizontal: 16, borderRadius: radius.full, backgroundColor: 'rgba(243,245,242,0.08)' },
 })

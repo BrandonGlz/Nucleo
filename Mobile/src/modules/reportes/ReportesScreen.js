@@ -1,8 +1,10 @@
 import { memo, useCallback, useEffect, useRef, useState } from 'react'
-import { Alert, Modal, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native'
+import { Alert, Platform, ScrollView, StyleSheet, View } from 'react-native'
 import { Alerta } from '../../components/Alerta'
 import { Cabecera } from '../../components/Cabecera'
 import { EstadoError, EstadoVacio } from '../../components/EstadoError'
+import { FilaChips } from '../../components/FilaChips'
+import { HojaInferior } from '../../components/HojaInferior'
 import { Pantalla } from '../../components/Pantalla'
 import { Aparece, Badge, Button, Chip, IconCircle, Input, Skeleton, T, Tabs } from '../../components/ui'
 import { useTema } from '../../context/TemaContext'
@@ -96,11 +98,15 @@ const TarjetaReporte = memo(function TarjetaReporte({ r, resaltar, abriendo, onP
       <View style={s.fila}>
         <IconCircle name="file-text" size="sm" tone={resaltar ? 'success' : 'neutral'} />
         <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
-          <T peso={700} size={14} lh={19} numberOfLines={2}>
+          {/* Jerarquía: título, luego el periodo que cubre y al final el formato. */}
+          <T peso={700} size={15} lh={20} numberOfLines={2}>
             {r.tituloCorto || r.titulo || `Reporte R-${String(r.num).padStart(4, '0')}`}
           </T>
-          <T size={12} color={c.textMuted}>
-            {periodo(r.periodo_inicio, r.periodo_fin)} · {r.formato_nombre || 'Predeterminado'}
+          <T peso={600} size={13} lh={18} color={c.textSecondary}>
+            {periodo(r.periodo_inicio, r.periodo_fin)}
+          </T>
+          <T size={12} lh={16} color={c.textMuted} numberOfLines={1}>
+            {`Formato ${r.formato_nombre || 'Predeterminado'}`}
           </T>
         </View>
       </View>
@@ -112,11 +118,8 @@ const TarjetaReporte = memo(function TarjetaReporte({ r, resaltar, abriendo, onP
           {origen.texto}
         </Badge>
       </View>
-      <T size={12} lh={17} color={c.textSecondary}>
-        {`Generado ${cuando(r.fecha_generacion, ', ')} · ${miles(lecturas)} lecturas · ${alertas} ${alertas === 1 ? 'alerta' : 'alertas'}`}
-      </T>
       {r.contenido ? (
-        <T size={13} lh={19} numberOfLines={3}>
+        <T size={13} lh={19} color={c.textSecondary} numberOfLines={3}>
           {r.contenido.replace(/[#*_>`]/g, '').replace(/\s+/g, ' ').trim()}
         </T>
       ) : null}
@@ -125,7 +128,10 @@ const TarjetaReporte = memo(function TarjetaReporte({ r, resaltar, abriendo, onP
           {r.error}
         </T>
       ) : null}
-      <View style={s.acciones}>
+      <T size={12} lh={17} color={c.textMuted}>
+        {`Generado ${cuando(r.fecha_generacion, ', ')} · ${miles(lecturas)} lecturas · ${alertas} ${alertas === 1 ? 'alerta' : 'alertas'}`}
+      </T>
+      <View style={[s.acciones, s.accionesLinea, { borderTopColor: c.border }]}>
         <Button
           variant={resaltar ? 'primary' : 'secondary'}
           size="sm"
@@ -228,65 +234,58 @@ export function ReportesScreen({ navigation, route }) {
       .finally(() => setAbriendo(null))
   }, [datos])
 
+  // La zona oscura solo lleva lo que identifica la pantalla (título y secciones); la búsqueda y los
+  // filtros van en la hoja, junto a la lista que filtran.
   const zona = (
     <>
       <Cabecera titulo="Reportes" onVolver={() => navigation.goBack()} />
       <T size={13} lh={19} color={colors.dark.textSecondary}>
         {pestana === 'reportes'
           ? datos?.length
-            ? `${datos.length} ${datos.length === 1 ? 'reporte' : 'reportes'} a tu alcance. Se piden y programan en la web o con Nico AI.`
-            : 'Los reportes de tu organización o de tu área. Se piden y programan en la web o con Nico AI.'
-          : 'Los tableros de tu organización, con datos en vivo.'}
+            ? `${datos.length} ${datos.length === 1 ? 'reporte' : 'reportes'} a tu alcance`
+            : 'Los reportes de tu organización o de tu área'
+          : 'Los tableros de tu organización, con datos en vivo'}
       </T>
       <Tabs
         items={[
-          { id: 'reportes', label: 'Reportes' },
-          { id: 'tableros', label: 'Tableros' },
+          { id: 'reportes', label: 'Reportes', icon: 'file-text' },
+          { id: 'tableros', label: 'Tableros', icon: 'layout-dashboard' },
         ]}
         value={pestana}
         onChange={cambiarPestana}
         lleno
+        accessibilityLabel="Secciones de reportes"
       />
-      {pestana === 'reportes' ? (
-        <>
-          <Input
-            icon="search"
-            placeholder="Buscar reporte…"
-            value={busqueda}
-            onChangeText={setBusqueda}
-            autoCapitalize="none"
-          />
-          <View style={s.filtros}>
-            {[
-              ['', 'Todos'],
-              ['MANUAL', 'Manual'],
-              ['PROGRAMADO', 'Programado'],
-              ['AGENTE', 'Nico AI'],
-            ].map(([valor, etiqueta]) => (
-              <Chip key={valor || 'todos'} selected={origen === valor} onPress={() => setOrigen(valor)}>
-                {etiqueta}
-              </Chip>
-            ))}
-          </View>
-          <View style={s.filtros}>
-            {PERIODOS.map(([valor, etiqueta]) => (
-              <Chip key={valor} selected={periodo === valor} onPress={() => setPeriodo(valor)}>
-                {etiqueta}
-              </Chip>
-            ))}
-          </View>
-        </>
-      ) : (
-        <Input
-          icon="search"
-          placeholder="Buscar tablero…"
-          value={busquedaTableros}
-          onChangeText={setBusquedaTableros}
-          autoCapitalize="none"
-        />
-      )}
     </>
   )
+
+  const filtros =
+    pestana === 'reportes' ? (
+      <View style={{ gap: 10 }}>
+        <Input icon="search" placeholder="Buscar reporte…" value={busqueda} onChangeText={setBusqueda} autoCapitalize="none" accessibilityLabel="Buscar reporte" />
+        <FilaChips>
+          {[
+            ['', 'Todos'],
+            ['MANUAL', 'Manual'],
+            ['PROGRAMADO', 'Programado'],
+            ['AGENTE', 'Nico AI'],
+          ].map(([valor, etiqueta]) => (
+            <Chip key={valor || 'todos'} selected={origen === valor} onPress={() => setOrigen(valor)}>
+              {etiqueta}
+            </Chip>
+          ))}
+        </FilaChips>
+        <FilaChips>
+          {PERIODOS.map(([valor, etiqueta]) => (
+            <Chip key={valor} selected={periodo === valor} onPress={() => setPeriodo(valor)}>
+              {etiqueta}
+            </Chip>
+          ))}
+        </FilaChips>
+      </View>
+    ) : (
+      <Input icon="search" placeholder="Buscar tablero…" value={busquedaTableros} onChangeText={setBusquedaTableros} autoCapitalize="none" accessibilityLabel="Buscar tablero" />
+    )
 
   return (
     <Pantalla
@@ -316,14 +315,21 @@ export function ReportesScreen({ navigation, route }) {
         },
         pie:
           pestana === 'reportes' && datos && datos.length === 0 && estado !== 'error' && estado !== 'vacio' ? (
-            <T size={13} color={c.textMuted} style={{ paddingVertical: 16 }}>No hay reportes con esos filtros.</T>
+            <Aparece>
+              <EstadoVacio icono="search" titulo="Sin coincidencias" mensaje="No hay reportes con esos filtros." />
+            </Aparece>
           ) : pestana === 'reportes' && resaltado && datos && !datos.some((r) => r.num === resaltado) ? (
             <T size={12} color={c.textMuted} style={{ textAlign: 'center' }}>
               {`El reporte ${resaltado} ya no está a tu alcance.`}
             </T>
+          ) : pestana === 'reportes' && datos?.length ? (
+            <T size={12} lh={18} color={c.textMuted} style={{ textAlign: 'center', paddingHorizontal: 16 }}>
+              Los reportes se piden y programan en la web o con Nico AI.
+            </T>
           ) : null,
       }}
     >
+      {filtros}
       {pestana === 'tableros' ? (
         <ListaTableros
           busqueda={busquedaTableros}
@@ -348,37 +354,37 @@ export function ReportesScreen({ navigation, route }) {
 
 function HojaEnvios({ reporte, onCerrar }) {
   const { c } = useTema()
-  const envios = reporte?.envios ?? []
+  // El último reporte se conserva mientras la hoja baja, para que no se vacíe antes de salir.
+  const [ultimo, setUltimo] = useState(reporte)
+  if (reporte && reporte !== ultimo) setUltimo(reporte)
+  const envios = (reporte ?? ultimo)?.envios ?? []
   return (
-    <Modal visible={!!reporte} transparent animationType="slide" statusBarTranslucent onRequestClose={onCerrar}>
-      <Pressable style={s.fondo} onPress={onCerrar} accessibilityLabel="Cerrar envíos" />
-      <View style={[s.hoja, { backgroundColor: c.background }]}>
-        <View style={[s.asa, { backgroundColor: c.border }]} />
-        <T peso={700} size={18} style={{ paddingHorizontal: 20 }}>Historial de envíos</T>
-        <T size={12} color={c.textMuted} style={{ paddingHorizontal: 20 }} numberOfLines={2}>{reporte?.titulo ?? ''}</T>
-        <ScrollView contentContainerStyle={{ padding: 16, gap: 8 }}>
-          {envios.length === 0 ? (
-            <T size={13} color={c.textMuted}>Este reporte no se ha enviado por correo</T>
-          ) : envios.map((e) => (
-            <View key={e.num} style={[s.envio, { backgroundColor: c.surface, borderColor: c.border }]}>
-              <View style={s.fila}>
-                <View style={{ flex: 1, minWidth: 0 }}>
-                  <T peso={700} size={13}>{`${fechaLarga(e.fecha)} · ${hora(e.fecha)}`}</T>
-                  <T size={11} color={c.textMuted}>{`${ORIGEN[e.origen]?.texto ?? e.origen}${e.enviado_por_nombre ? ` · ${e.enviado_por_nombre}` : ''}`}</T>
-                </View>
-                <Badge tone={e.resultado === 'OK' ? 'success' : 'danger'} icon={e.resultado === 'OK' ? 'circle-check' : 'triangle-alert'}>
-                  {e.resultado === 'OK' ? 'Enviado' : 'Falló'}
-                </Badge>
+    <HojaInferior visible={!!reporte} titulo="Historial de envíos" onCerrar={onCerrar} etiquetaCerrar="Cerrar envíos" maxHeight="78%" gap={8}>
+      <T size={12} color={c.textMuted} numberOfLines={2}>
+        {(reporte ?? ultimo)?.titulo ?? ''}
+      </T>
+      <ScrollView style={{ flexGrow: 0 }} contentContainerStyle={{ paddingVertical: 8, gap: 8 }}>
+        {envios.length === 0 ? (
+          <T size={13} color={c.textMuted}>Este reporte no se ha enviado por correo</T>
+        ) : envios.map((e) => (
+          <View key={e.num} style={[s.envio, { backgroundColor: c.surface, borderColor: c.border }]}>
+            <View style={s.fila}>
+              <View style={{ flex: 1, minWidth: 0 }}>
+                <T peso={700} size={13}>{`${fechaLarga(e.fecha)} · ${hora(e.fecha)}`}</T>
+                <T size={11} color={c.textMuted}>{`${ORIGEN[e.origen]?.texto ?? e.origen}${e.enviado_por_nombre ? ` · ${e.enviado_por_nombre}` : ''}`}</T>
               </View>
-              <T size={12} color={c.textSecondary} numberOfLines={2}>
-                {(e.destinatarios ?? []).map((d) => d.nombre).join(', ') || 'Sin destinatarios'}
-              </T>
-              {e.error ? <T size={11} color={c.danger}>{e.error}</T> : null}
+              <Badge tone={e.resultado === 'OK' ? 'success' : 'danger'} icon={e.resultado === 'OK' ? 'circle-check' : 'triangle-alert'}>
+                {e.resultado === 'OK' ? 'Enviado' : 'Falló'}
+              </Badge>
             </View>
-          ))}
-        </ScrollView>
-      </View>
-    </Modal>
+            <T size={12} color={c.textSecondary} numberOfLines={2}>
+              {(e.destinatarios ?? []).map((d) => d.nombre).join(', ') || 'Sin destinatarios'}
+            </T>
+            {e.error ? <T size={11} color={c.danger}>{e.error}</T> : null}
+          </View>
+        ))}
+      </ScrollView>
+    </HojaInferior>
   )
 }
 
@@ -388,8 +394,6 @@ const s = StyleSheet.create({
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
   filtros: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   acciones: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  fondo: { ...StyleSheet.absoluteFillObject, backgroundColor: 'rgba(0,0,0,0.45)' },
-  hoja: { position: 'absolute', left: 0, right: 0, bottom: 0, maxHeight: '78%', paddingTop: 10, borderTopLeftRadius: 28, borderTopRightRadius: 28, gap: 8 },
-  asa: { alignSelf: 'center', width: 40, height: 4, borderRadius: 2, marginBottom: 6 },
+  accionesLinea: { borderTopWidth: 1, paddingTop: 12, marginTop: 2 },
   envio: { gap: 6, padding: 12, borderRadius: 16, borderWidth: 1 },
 })

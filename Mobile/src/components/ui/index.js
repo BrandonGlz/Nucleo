@@ -5,7 +5,10 @@ export { Icon } from './Icon'
 export { Logo, LogoMark } from './Logo'
 export {
   ActivityFeed, Aparece, Avatar, Badge, Battery, Button, Card, Chip, IconButton, IconCircle, Input,
-  LEVEL, MOV, Skeleton, SkeletonGrafica, STATUS, StatusBadge, Tabs, Toggle, tono,
+  LEVEL, MOV, STATUS, StatusBadge, Tabs, Toggle, tono,
 } from './Basicos'
+export { Skeleton, SkeletonBloque, SkeletonFila, SkeletonGrafica, SkeletonLinea, SkeletonTarjeta } from './Esqueleto'
+export { HojaInferior } from './Hoja'
+export { BuscadorOpciones, CampoSelector, FilaOpcion, filtrarOpciones, SinResultados, UMBRAL_BUSQUEDA } from './Opciones'
 export { Sparkline, TrendChart } from './Graficas'
 export { TabBar } from './TabBar'

@@ -2,9 +2,11 @@ import { useMemo, useState } from 'react'
 import { KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { useAnimaciones } from '../../context/PreferenciasContext'
+import { EstadoVacio } from '../../components/EstadoError'
+import { HojaInferior } from '../../components/HojaInferior'
 import { useTema } from '../../context/TemaContext'
 import { diaRelativo } from '../../utils/formato'
-import { Button, Icon, Input, T } from '../../components/ui'
+import { Aparece, Button, Icon, Input, T } from '../../components/ui'
 
 const grupos = (conversaciones) => {
   const hoy = new Date()
@@ -39,6 +41,13 @@ export function ConversacionesScreen({ visible, conversaciones, onCerrar, onNuev
   const [titulo, setTitulo] = useState('')
   const [menu, setMenu] = useState(null)
   const [confirmar, setConfirmar] = useState(null)
+  // Lo último que mostraron las hojas se conserva mientras bajan, para que no se vacíen antes de salir.
+  const [menuVisto, setMenuVisto] = useState(null)
+  const [confirmarVisto, setConfirmarVisto] = useState(null)
+  if (menu && menu !== menuVisto) setMenuVisto(menu)
+  if (confirmar && confirmar !== confirmarVisto) setConfirmarVisto(confirmar)
+  const m = menu ?? menuVisto
+  const porBorrar = confirmar ?? confirmarVisto
   const filtradas = useMemo(() => {
     const q = busqueda.trim().toLowerCase()
     return conversaciones.filter((x) => !q || `${x.titulo} ${(x.mensajes ?? []).map((m) => m.texto).join(' ')}`.toLowerCase().includes(q))
@@ -70,14 +79,18 @@ export function ConversacionesScreen({ visible, conversaciones, onCerrar, onNuev
           </View>
           <ScrollView contentContainerStyle={{ padding: 16, gap: 8 }}>
             {lista.length === 0 && (
-              <T size={13} color={c.textMuted}>
-                {conversaciones.length ? 'No hay conversaciones que coincidan.' : 'Aún no hay conversaciones. Usa «Nueva conversación» para empezar.'}
-              </T>
+              <Aparece>
+                <EstadoVacio
+                  icono={conversaciones.length ? 'search' : 'message-square'}
+                  titulo={conversaciones.length ? 'Sin coincidencias' : 'Aún no hay conversaciones'}
+                  mensaje={conversaciones.length ? 'No hay conversaciones que coincidan.' : 'Usa «Nueva conversación» para empezar.'}
+                />
+              </Aparece>
             )}
             {lista.map((grupo) => (
               <View key={grupo.id} style={{ gap: 6 }}>
                 <T mayus color={c.textMuted}>{grupo.label}</T>
-                {grupo.items.map((conv) => {
+                {grupo.items.map((conv, indice) => {
                   const editando = renombrando === conv.id
                   const cuerpo = (
                     <>
@@ -93,7 +106,7 @@ export function ConversacionesScreen({ visible, conversaciones, onCerrar, onNuev
                             }}
                             autoFocus
                             maxLength={80}
-                            style={[s.entrada, { color: c.textPrimary, borderColor: c.accent }]}
+                            style={[s.entrada, { color: c.textPrimary, borderColor: c.focusRing }, Platform.OS === 'web' && { outlineStyle: 'none' }]}
                           />
                         ) : (
                           <T peso={700} size={13} numberOfLines={1}>{conv.titulo}</T>
@@ -113,20 +126,21 @@ export function ConversacionesScreen({ visible, conversaciones, onCerrar, onNuev
                       </Pressable>
                     </View>
                   ) : (
-                    <Pressable
-                      key={conv.id}
-                      onPress={() => {
-                        onAbrir(conv)
-                        onCerrar()
-                      }}
-                      onLongPress={() => pulsacion(conv)}
-                      delayLongPress={350}
-                      accessibilityRole="button"
-                      accessibilityLabel={`Abrir ${conv.titulo}. Mantén pulsado para renombrar o borrar.`}
-                      style={({ pressed }) => [s.fila, { backgroundColor: c.surface, borderColor: c.border }, pressed && { opacity: 0.7 }]}
-                    >
-                      {cuerpo}
-                    </Pressable>
+                    <Aparece key={conv.id} indice={indice}>
+                      <Pressable
+                        onPress={() => {
+                          onAbrir(conv)
+                          onCerrar()
+                        }}
+                        onLongPress={() => pulsacion(conv)}
+                        delayLongPress={350}
+                        accessibilityRole="button"
+                        accessibilityLabel={`Abrir ${conv.titulo}. Mantén pulsado para renombrar o borrar.`}
+                        style={({ pressed }) => [s.fila, { backgroundColor: c.surface, borderColor: c.border }, pressed && { opacity: 0.7, transform: [{ scale: 0.99 }] }]}
+                      >
+                        {cuerpo}
+                      </Pressable>
+                    </Aparece>
                   )
                 })}
               </View>
@@ -135,62 +149,54 @@ export function ConversacionesScreen({ visible, conversaciones, onCerrar, onNuev
         </View>
       </KeyboardAvoidingView>
     </Modal>
-    <Modal visible={!!menu} transparent animationType={animar ? 'fade' : 'none'} statusBarTranslucent onRequestClose={() => setMenu(null)}>
-        <Pressable style={s.fondo} onPress={() => setMenu(null)} accessibilityLabel="Cerrar acciones" />
-        <View style={[s.menu, { backgroundColor: c.background, paddingBottom: 16 + inset.bottom }]}>
-          <View style={[s.asa, { backgroundColor: c.border }]} />
-          <T peso={700} size={16} numberOfLines={2}>{menu?.titulo}</T>
-          <Pressable
-            accessibilityRole="button"
-            onPress={() => {
-              setRenombrando(menu.id)
-              setTitulo(menu.titulo)
-              setMenu(null)
-            }}
-            style={[s.opcion, { borderColor: c.border }]}
-          >
-            <Icon name="square-pen" size={18} color={c.textPrimary} />
-            <T peso={600} size={14}>Renombrar</T>
-          </Pressable>
-          <Pressable
-            accessibilityRole="button"
-            onPress={() => {
-              setConfirmar(menu)
-              setMenu(null)
-            }}
-            style={[s.opcion, { borderColor: c.border }]}
-          >
-            <Icon name="trash-2" size={18} color={c.danger} />
-            <T peso={600} size={14} color={c.danger}>Borrar</T>
-          </Pressable>
-          <Pressable accessibilityRole="button" onPress={() => setMenu(null)} style={s.cancelar}>
+      <HojaInferior visible={!!menu} onCerrar={() => setMenu(null)} etiquetaCerrar="Cerrar acciones" paddingHorizontal={16}>
+        <T peso={700} size={16} numberOfLines={2}>{m?.titulo}</T>
+        <Pressable
+          accessibilityRole="button"
+          onPress={() => {
+            setRenombrando(menu.id)
+            setTitulo(menu.titulo)
+            setMenu(null)
+          }}
+          style={({ pressed }) => [s.opcion, { borderColor: c.border }, pressed && { opacity: 0.7 }]}
+        >
+          <Icon name="square-pen" size={18} color={c.textPrimary} />
+          <T peso={600} size={14}>Renombrar</T>
+        </Pressable>
+        <Pressable
+          accessibilityRole="button"
+          onPress={() => {
+            setConfirmar(menu)
+            setMenu(null)
+          }}
+          style={({ pressed }) => [s.opcion, { borderColor: c.border }, pressed && { opacity: 0.7 }]}
+        >
+          <Icon name="trash-2" size={18} color={c.danger} />
+          <T peso={600} size={14} color={c.danger}>Borrar</T>
+        </Pressable>
+        <Pressable accessibilityRole="button" onPress={() => setMenu(null)} style={s.cancelar}>
+          <T peso={700} size={14} color={c.textSecondary}>Cancelar</T>
+        </Pressable>
+      </HojaInferior>
+      <HojaInferior visible={!!confirmar} onCerrar={() => setConfirmar(null)} etiquetaCerrar="Cerrar confirmación" paddingHorizontal={16}>
+        <T peso={800} size={18}>¿Borrar conversación?</T>
+        <T size={13} lh={19} color={c.textSecondary}>{`«${porBorrar?.titulo ?? ''}» se borrará de este teléfono. No se puede deshacer.`}</T>
+        <View style={s.confirmacion}>
+          <Pressable accessibilityRole="button" onPress={() => setConfirmar(null)} style={[s.boton, { borderColor: c.border }]}>
             <T peso={700} size={14} color={c.textSecondary}>Cancelar</T>
           </Pressable>
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => {
+              onBorrar(confirmar.id)
+              setConfirmar(null)
+            }}
+            style={[s.boton, { backgroundColor: c.danger, borderColor: c.danger }]}
+          >
+            <T peso={700} size={14} color={c.onAccent ?? '#fff'}>Borrar</T>
+          </Pressable>
         </View>
-      </Modal>
-      <Modal visible={!!confirmar} transparent animationType={animar ? 'fade' : 'none'} statusBarTranslucent onRequestClose={() => setConfirmar(null)}>
-        <Pressable style={s.fondo} onPress={() => setConfirmar(null)} accessibilityLabel="Cerrar confirmación" />
-        <View style={[s.menu, { backgroundColor: c.background, paddingBottom: 16 + inset.bottom }]}>
-          <View style={[s.asa, { backgroundColor: c.border }]} />
-          <T peso={800} size={18}>¿Borrar conversación?</T>
-          <T size={13} lh={19} color={c.textSecondary}>{`«${confirmar?.titulo ?? ''}» se borrará de este teléfono. No se puede deshacer.`}</T>
-          <View style={s.confirmacion}>
-            <Pressable accessibilityRole="button" onPress={() => setConfirmar(null)} style={[s.boton, { borderColor: c.border }]}>
-              <T peso={700} size={14} color={c.textSecondary}>Cancelar</T>
-            </Pressable>
-            <Pressable
-              accessibilityRole="button"
-              onPress={() => {
-                onBorrar(confirmar.id)
-                setConfirmar(null)
-              }}
-              style={[s.boton, { backgroundColor: c.danger, borderColor: c.danger }]}
-            >
-              <T peso={700} size={14} color={c.onAccent ?? '#fff'}>Borrar</T>
-            </Pressable>
-          </View>
-        </View>
-      </Modal>
+      </HojaInferior>
     </>
   )
 }
@@ -201,9 +207,6 @@ const s = StyleSheet.create({
   cerrar: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   fila: { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 12, borderRadius: 16, borderWidth: 1 },
   entrada: { borderWidth: 1, borderRadius: 8, paddingHorizontal: 8, paddingVertical: 5, fontSize: 13 },
-  fondo: { ...StyleSheet.absoluteFillObject, backgroundColor: 'rgba(0,0,0,0.5)' },
-  menu: { position: 'absolute', left: 0, right: 0, bottom: 0, paddingTop: 10, paddingHorizontal: 16, gap: 8, borderTopLeftRadius: 28, borderTopRightRadius: 28 },
-  asa: { alignSelf: 'center', width: 40, height: 4, borderRadius: 2, marginBottom: 6 },
   opcion: { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 14, borderRadius: 14, borderWidth: 1 },
   cancelar: { alignItems: 'center', paddingVertical: 12 },
   confirmacion: { flexDirection: 'row', gap: 10, marginTop: 4 },

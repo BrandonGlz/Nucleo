@@ -31,18 +31,18 @@ const nombreVariable = (v) => VARIABLE[v]?.etiqueta ?? v
 
 const suscribirAvisos = (f) => escucharAvisos(() => f())
 
-// Por qué se muestra la burbuja: respuesta de Nico lista o en curso, aviso de Nico sin leer o
+// Por qué se muestra la burbuja: respuesta de Nico lista (o error: «Nico no pudo responder») o en curso, aviso de Nico sin leer o
 // alertas pendientes (utils/motivoNico.mjs). Sin motivo, `motivo` es null y la burbuja no sale.
 // `Pantalla` lo usa fuera del proveedor de datos (acceso): ahí no hay motivo.
 export function useMotivoNico() {
   const { usuario } = useSesion()
   const datos = useOperador()?.datos
   const avisos = useSyncExternalStore(suscribirAvisos, avisosActuales)
-  const { respuesta, turno } = useEstadoNico()
+  const { respuesta, turno, fallo } = useEstadoNico()
   const permitida = Boolean(usuario?.organizacion && puedeUsarAgente(usuario))
   const alertas = pendientesDe(datos)
   const avisosNico = avisos.filter((v) => v.tipo === 'NICO' && !v.leido)
-  const motivo = permitida ? motivoNico({ respuesta, turno, avisosNico, alertas, nombreVariable }) : null
+  const motivo = permitida ? motivoNico({ respuesta, turno, fallo, avisosNico, alertas, nombreVariable }) : null
   return { motivo, pendientes: alertas.length, avisosNico }
 }
 
@@ -117,7 +117,9 @@ export function BurbujaNico({ ruta, onAbrir }) {
 
   // Un motivo nuevo (que no había tenido globo) lo muestra mientras la burbuja se ve. Si cambia el
   // motivo o la burbuja se oculta, el globo deja de dibujarse.
-  const clave = visible ? motivo?.clave : null
+  // El globo solo sale en las pestañas: en los detalles suele haber botones de acción (Atender,
+  // Descartar) y no debe quedar encima. Queda sin anunciar y sale al volver a una pestaña.
+  const clave = visible && PESTANAS.includes(ruta) ? motivo?.clave : null
   if (clave && !anunciadas.has(clave)) {
     setAnunciadas(new Set(anunciadas).add(clave))
     setGlobo({ clave, texto: motivo.texto })

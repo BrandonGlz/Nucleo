@@ -37,6 +37,27 @@ function Deco({ tipo }) {
   )
 }
 
+// Jalar para refrescar: la mayoría de las consultas se repiten en segundo plano (sin esqueleto) y
+// terminan en milisegundos, así que el indicador se soltaba antes de verse. Se mantiene un mínimo de
+// `MIN_RECARGA` ms desde que se jala, y más si `onRecargar` devuelve una promesa que tarda.
+const MIN_RECARGA = 700
+function useRecarga(onRecargar) {
+  const [recargando, setRecargando] = useState(false)
+  const timer = useRef(null)
+  useEffect(() => () => clearTimeout(timer.current), [])
+  const alRecargar = () => {
+    clearTimeout(timer.current)
+    setRecargando(true)
+    const inicio = Date.now()
+    Promise.resolve(onRecargar?.())
+      .catch(() => {})
+      .then(() => {
+        timer.current = setTimeout(() => setRecargando(false), Math.max(0, MIN_RECARGA - (Date.now() - inicio)))
+      })
+  }
+  return { recargando, alRecargar }
+}
+
 // Esquema de las pantallas móviles: zona oscura con el dato principal y hoja clara que
 // sube sobre ella con el resto. Todo hace scroll; `pestanas` deja lugar a la barra flotante y
 // `compacta` reduce los márgenes para que la pantalla quepa sin desplazarse.
@@ -48,6 +69,7 @@ function Deco({ tipo }) {
 // Área segura: la zona empieza bajo la barra de estado, el notch o la Dynamic Island (inset.top) y
 // la hoja deja libre la barra de navegación o el indicador de inicio (inset.bottom).
 export function Pantalla({ zona, deco = 'anillos', pestanas = true, compacta, recargando, onRecargar, scrollRef, lista, children }) {
+  const recarga = useRecarga(onRecargar)
   const { c } = useTema()
   const inset = useSafeAreaInsets()
   // Solo la primera vez que se abre una pestaña su contenido entra (corto, en el hilo nativo); al volver
@@ -83,7 +105,14 @@ export function Pantalla({ zona, deco = 'anillos', pestanas = true, compacta, re
   const refresco = onRecargar ? (
     // `progressViewOffset` (Android) baja el indicador bajo la barra de estado; en iPhone el
     // contenido ya empieza bajo el notch o la Dynamic Island por el paddingTop de la zona.
-    <RefreshControl refreshing={!!recargando} onRefresh={onRecargar} tintColor={marca.claro} progressViewOffset={inset.top} />
+    <RefreshControl
+      refreshing={!!recargando || recarga.recargando}
+      onRefresh={recarga.alRecargar}
+      tintColor={marca.claro}
+      colors={[marca.verde]}
+      progressBackgroundColor={marca.tinta}
+      progressViewOffset={inset.top}
+    />
   ) : undefined
   const zonaEl = (
     <TemaFijo tema="dark">

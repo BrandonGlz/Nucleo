@@ -50,7 +50,15 @@ export function DetalleAlertaScreen({ navigation, route }) {
   if (!a) {
     return (
       <Pantalla pestanas={false} deco="alerta" zona={<>{volver}<Skeleton height={180} style={{ opacity: 0.2 }} /></>}>
-        {estado === 'error' ? <EstadoError onReintentar={reintentar} /> : <Skeleton height={170} style={{ borderRadius: 24 }} />}
+        {estado === 'error' ? (
+          <EstadoError onReintentar={reintentar} />
+        ) : (
+          // Misma forma que el detalle: gráfica y línea de tiempo.
+          <>
+            <Skeleton height={190} style={{ borderRadius: 24 }} />
+            <Skeleton height={150} style={{ borderRadius: 24 }} />
+          </>
+        )}
       </Pantalla>
     )
   }

@@ -1,8 +1,10 @@
 import { useState } from 'react'
 import { Pressable, StyleSheet, View } from 'react-native'
 import { Cabecera } from '../../components/Cabecera'
+import { EstadoVacio } from '../../components/EstadoError'
+import { FilaChips } from '../../components/FilaChips'
 import { Pantalla } from '../../components/Pantalla'
-import { Aparece, Chip, IconCircle, T } from '../../components/ui'
+import { Aparece, Chip, IconCircle, Skeleton, T } from '../../components/ui'
 import { useSesion } from '../../context/SesionContext'
 import { useTema } from '../../context/TemaContext'
 import { useAvisos } from '../../hooks/useAvisos'
@@ -33,8 +35,9 @@ const grupo = (iso) => diaRelativo(iso)
 export function NotificacionesScreen({ navigation }) {
   const { c } = useTema()
   const { usuario } = useSesion()
-  const { datos: op, elegir } = useOperador()
+  const { estado, datos: op, elegir } = useOperador()
   const { avisos, sinLeer, marcarLeido, marcarTodo } = useAvisos()
+  const cargando = estado === 'cargando'
   const [filtro, setFiltro] = useState('todas')
   const visibles = avisos.filter(
     (x) => filtro === 'todas' || (filtro === 'sinleer' ? x.nuevo : filtro === 'sistema' ? !!x.aviso : !x.aviso),
@@ -114,7 +117,7 @@ export function NotificacionesScreen({ navigation }) {
           onPress={() => tocar(x)}
           accessibilityRole="button"
           accessibilityHint={ir ? undefined : 'Marca el aviso como leído'}
-          style={({ pressed }) => [s.aviso, { backgroundColor: c.surface }, !x.nuevo && { opacity: 0.78 }, pressed && { opacity: 0.6 }]}
+          style={({ pressed }) => [s.aviso, { backgroundColor: c.surface }, !x.nuevo && { opacity: 0.78 }, pressed && { opacity: 0.7, transform: [{ scale: 0.99 }] }]}
         >
           <IconCircle name={v.icono} size="sm" tone={v.tono} />
           <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
@@ -147,34 +150,55 @@ export function NotificacionesScreen({ navigation }) {
         extraData: c,
       }}
     >
-      <View style={s.chips}>
+      {/* Filtro (no sección): sin ícono y junto a su lista; «Sin leer» es lo que pide actuar y lleva el contador verde. */}
+      <FilaChips>
         {[
           ['todas', 'Todas'],
           ['sinleer', 'Sin leer'],
           ['alertas', 'Alertas'],
           ['sistema', 'Sistema'],
         ].map(([k, etiqueta]) => (
-          <Chip key={k} selected={filtro === k} count={k === 'sinleer' && sinLeer ? sinLeer : undefined} onPress={() => setFiltro(k)}>
+          <Chip key={k} selected={filtro === k} count={k === 'sinleer' && sinLeer ? sinLeer : undefined} atencion={k === 'sinleer'} onPress={() => setFiltro(k)}>
             {etiqueta}
           </Chip>
         ))}
-      </View>
-      {filas.length === 0 && (
-        <View style={[s.vacio, { backgroundColor: c.surface }]}>
-          <IconCircle name="bell" size="sm" />
-          <T size={14} lh={20} color={c.textSecondary} style={{ flex: 1 }}>
-            {filtro === 'sinleer' ? 'No tienes avisos sin leer.' : 'Aún no hay avisos. Aquí verás cada alerta, quién la atendió y los avisos de tus dispositivos, reportes y Nico AI.'}
-          </T>
-        </View>
-      )}
+      </FilaChips>
+      {filas.length === 0 &&
+        (cargando ? (
+          // Mientras llegan los datos: filas con la forma de un aviso, no un vacío falso.
+          <View style={{ gap: 10 }}>
+            {[0, 1, 2, 3].map((i) => (
+              <View key={i} style={[s.aviso, { backgroundColor: c.surface }]} accessibilityLabel="Cargando aviso">
+                <Skeleton width={32} height={32} round />
+                <View style={{ flex: 1, gap: 6 }}>
+                  <Skeleton width="62%" height={13} />
+                  <Skeleton width="88%" height={11} />
+                  <Skeleton width="30%" height={10} />
+                </View>
+              </View>
+            ))}
+          </View>
+        ) : (
+          <Aparece>
+            <EstadoVacio
+              icono={filtro === 'todas' ? 'bell' : 'circle-check'}
+              titulo={filtro === 'sinleer' ? 'Todo leído' : filtro === 'todas' ? 'Aún no hay avisos' : 'Sin avisos'}
+              mensaje={
+                filtro === 'sinleer'
+                  ? 'No tienes avisos sin leer.'
+                  : filtro === 'todas'
+                    ? 'Aquí verás cada alerta, quién la atendió y los avisos de tus dispositivos, reportes y Nico AI.'
+                    : 'No hay avisos de este tipo.'
+              }
+            />
+          </Aparece>
+        ))}
     </Pantalla>
   )
 }
 
 const s = StyleSheet.create({
   entre: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 },
-  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  vacio: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 16, borderRadius: 22 },
   aviso: { flexDirection: 'row', alignItems: 'flex-start', gap: 12, padding: 14, borderRadius: 20 },
   punto: { width: 8, height: 8, borderRadius: 4, marginTop: 6 },
 })

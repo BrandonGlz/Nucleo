@@ -1,6 +1,7 @@
 import { memo, useCallback, useEffect, useRef, useState } from 'react'
 import { Animated, PanResponder, Pressable, StyleSheet, View } from 'react-native'
-import { EstadoError } from '../../components/EstadoError'
+import { EstadoError, EstadoVacio } from '../../components/EstadoError'
+import { FilaChips } from '../../components/FilaChips'
 import { Pantalla } from '../../components/Pantalla'
 import { Aparece, Chip, Icon, IconCircle, Input, Skeleton, T } from '../../components/ui'
 import { useAnimaciones } from '../../context/PreferenciasContext'
@@ -90,7 +91,7 @@ export const TarjetaAlerta = memo(function TarjetaAlerta({ a, onPress }) {
     <Pressable
       onPress={() => onPress(a.num)}
       accessibilityRole="button"
-      style={({ pressed }) => [s.tarjeta, { backgroundColor: c.surface }, !pendiente && { opacity: 0.78 }, pressed && { opacity: 0.6 }]}
+      style={({ pressed }) => [s.tarjeta, { backgroundColor: c.surface }, !pendiente && { opacity: 0.78 }, pressed && { opacity: 0.7, transform: [{ scale: 0.99 }] }]}
     >
       <IconCircle name={icono} size="sm" tone={tono} />
       <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
@@ -262,9 +263,13 @@ export function AlertasScreen({ navigation }) {
           estado === 'listo' && !vacio ? (
             <View style={{ gap: 14 }}>
               {!visibles.length && (
-                <T size={14} color={c.textMuted} style={{ textAlign: 'center', paddingVertical: 24 }}>
-                  {q ? 'Ninguna alerta coincide con la búsqueda.' : 'No hay alertas con este filtro.'}
-                </T>
+                <Aparece>
+                  <EstadoVacio
+                    icono={q ? 'search' : 'circle-check'}
+                    titulo={q ? 'Sin coincidencias' : 'Nada por aquí'}
+                    mensaje={q ? 'Ninguna alerta coincide con la búsqueda.' : 'No hay alertas con este filtro.'}
+                  />
+                </Aparece>
               )}
               <T size={13} lh={20} color={c.textMuted} style={{ textAlign: 'center', paddingHorizontal: 16 }}>
                 {resolver
@@ -284,13 +289,24 @@ export function AlertasScreen({ navigation }) {
           {!vacio && estado !== 'cargando' && (
             <Input icon="search" placeholder="Buscar alertas…" value={buscar} onChangeText={setBuscar} accessibilityLabel="Buscar alertas" />
           )}
-          <View style={s.chips}>
-            {FILTROS.map(([k, etiqueta]) => (
-              <Chip key={k} selected={filtro === k} count={k === 'todas' && estado === 'listo' && !vacio ? alertas.length : undefined} onPress={() => setFiltro(k)}>
-                {etiqueta}
-              </Chip>
-            ))}
-          </View>
+          {/* Filtro (no sección): sin ícono y junto a su lista; el contador es neutro y verde solo en
+              «Pendientes», que es lo que pide actuar. */}
+          <FilaChips>
+            {FILTROS.map(([k, etiqueta]) => {
+              const cuenta = { todas: alertas.length, pendientes, atendidas, descartadas }[k]
+              return (
+                <Chip
+                  key={k}
+                  selected={filtro === k}
+                  count={estado === 'listo' && !vacio ? cuenta : undefined}
+                  atencion={k === 'pendientes' && pendientes > 0}
+                  onPress={() => setFiltro(k)}
+                >
+                  {etiqueta}
+                </Chip>
+              )
+            })}
+          </FilaChips>
           {estado === 'cargando' ? (
             [0, 1, 2, 3].map((i) => <EsqueletoAlerta key={i} />)
           ) : vacio ? (
@@ -313,7 +329,6 @@ const s = StyleSheet.create({
   fila14: { flexDirection: 'row', alignItems: 'center', gap: 14 },
   fila12: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   check: { width: 64, height: 64, borderRadius: 32, backgroundColor: marca.verde, alignItems: 'center', justifyContent: 'center' },
-  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   tarjeta: { flexDirection: 'row', alignItems: 'flex-start', gap: 12, padding: 14, borderRadius: 20 },
   puntoNuevo: { width: 8, height: 8, borderRadius: 4, marginTop: 6 },
   aviso: { padding: 16, borderRadius: 22 },

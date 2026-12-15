@@ -13,12 +13,14 @@ const mayor = (filas) => filas.reduce((m, f) => Math.max(m, Number(f.num) || 0),
 export const sinPrefijoNico = (titulo) => String(titulo ?? '').replace(/^Nico AI( de)?\s+/i, '').trim()
 
 // `respuesta`: 'curso' (Nico responde), 'lista' (llegó y no se ha visto) o 'ninguna'; `turno`
-// distingue una pregunta de la siguiente. `avisosNico`: avisos NICO sin leer. `alertas`: alertas
+// distingue una pregunta de la siguiente y `fallo` dice que lo que llegó fue un error (Nico no
+// pudo contestar). `avisosNico`: avisos NICO sin leer. `alertas`: alertas
 // pendientes en el alcance. `nombreVariable(codigo)`: «Temperatura» para «TEMP».
 // Devuelve null (sin burbuja) o { tipo, clave, texto }: `clave` cambia solo con un motivo nuevo, y
 // es lo que decide si el globo vuelve a salir.
-export function motivoNico({ respuesta = 'ninguna', turno = 0, avisosNico = [], alertas = [], nombreVariable = (v) => v } = {}) {
-  if (respuesta === 'lista') return { tipo: 'lista', clave: `lista:${turno}`, texto: 'Nueva respuesta de Nico lista' }
+export function motivoNico({ respuesta = 'ninguna', turno = 0, fallo = false, avisosNico = [], alertas = [], nombreVariable = (v) => v } = {}) {
+  if (respuesta === 'lista')
+    return { tipo: 'lista', clave: `lista:${turno}`, texto: fallo ? 'Nico no pudo responder' : 'Nueva respuesta de Nico lista' }
   if (respuesta === 'curso') return { tipo: 'curso', clave: `curso:${turno}`, texto: 'Nico está respondiendo…' }
   if (avisosNico.length) {
     const reciente = [...avisosNico].sort((a, b) => (Number(b.num) || 0) - (Number(a.num) || 0))[0]
@@ -52,10 +54,10 @@ export function etiquetaBurbuja(motivo, pendientes) {
 }
 
 // Transición del estado de la respuesta cuando Nico empieza o termina de responder. `visto`: el
-// chat está a la vista (la respuesta no queda pendiente de ver).
-export function siguienteRespuesta(actual, { pensando, visto }) {
-  if (pensando) return { respuesta: 'curso', turno: actual.turno + 1 }
-  if (actual.respuesta === 'curso') return { ...actual, respuesta: visto ? 'ninguna' : 'lista' }
+// chat está a la vista (la respuesta no queda pendiente de ver); `fallo`: terminó con un error.
+export function siguienteRespuesta(actual, { pensando, visto, fallo = false }) {
+  if (pensando) return { respuesta: 'curso', turno: actual.turno + 1, fallo: false }
+  if (actual.respuesta === 'curso') return { ...actual, respuesta: visto ? 'ninguna' : 'lista', fallo }
   if (actual.respuesta === 'lista' && visto) return { ...actual, respuesta: 'ninguna' }
   return actual
 }

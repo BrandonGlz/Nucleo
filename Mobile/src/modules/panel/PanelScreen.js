@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { Alerta } from '../../components/Alerta'
@@ -6,9 +6,10 @@ import { EstadoError, EstadoVacio } from '../../components/EstadoError'
 import { BarraRango } from '../../components/BarraRango'
 import { HojaInferior } from '../../components/HojaInferior'
 import { SelectorDispositivo } from '../../components/SelectorDispositivo'
-import { BarraCrece, PuntoVivo, useCuenta } from '../../components/Movimiento'
+import { PuntoVivo, useCuenta } from '../../components/Movimiento'
 import { Pantalla } from '../../components/Pantalla'
-import { Avatar, Button, Icon, IconButton, Input, Skeleton, Sparkline, T, Tabs } from '../../components/ui'
+import { GraficaVariable, SparklineVariable } from '../../components/graficas'
+import { Avatar, Button, Icon, IconButton, Input, Skeleton, T, Tabs } from '../../components/ui'
 import { useSesion } from '../../context/SesionContext'
 import { espacioBurbuja, useBurbujaVisible } from '../agente/BurbujaNico'
 import { TemaFijo, useTema } from '../../context/TemaContext'
@@ -21,8 +22,9 @@ import { USAR_MOCKS } from '../../services/config'
 import * as dispositivosApi from '../../services/dispositivos'
 import * as lecturasApi from '../../services/lecturas'
 import { enLinea, ESTADO_DISPOSITIVO, escala, nivelLectura, posicion, UNIDAD, VARIABLE } from '../../utils/convertir'
-import { cuando, diaRelativo, esAyer, esHoy, fechaCorta, haceCuanto, hoyTexto, num } from '../../utils/formato'
+import { esAyer, esHoy, fechaCorta, haceCuanto, hoyTexto, num } from '../../utils/formato'
 import { CLAVES_DATOS } from '../../utils/claveDatos.mjs'
+import { prepararPuntos, textoResumen } from '../../utils/graficas.mjs'
 import { colors, marca } from '../../theme'
 
 const TONO_ZONA = { normal: marca.verde, warning: colors.dark.warning, critical: colors.dark.danger }
@@ -106,7 +108,10 @@ function Renombrar({ onPress }) {
 
 function ZonaPanel({ usuario, op, estado, sinConexion, onAvisos, puedeRenombrar, alRenombrar, gigante = 88 }) {
   const { c } = useTema()
+  const { width, fontScale } = useWindowDimensions()
   const { sinLeer } = useAvisos()
+  // A 360 la cabecera con el sufijo no cabe: se queda el nombre del equipo, que es lo importante.
+  const conSufijo = width >= 390 && (fontScale || 1) <= 1.2
   const temp = useCuenta(lecturaDe(op, 'TEMP')?.valor)
   const d = op?.dispositivo
   const l = lecturaDe(op, 'TEMP')
@@ -186,7 +191,7 @@ function ZonaPanel({ usuario, op, estado, sinConexion, onAvisos, puedeRenombrar,
         {/* Recién encendido, el sensor de aire se estabiliza unos 20 min: el punto va en ámbar. */}
         <View style={s.fila6}>
           <View style={{ flex: 1, minWidth: 0 }}>
-            <Equipo punto={calentando ? colors.dark.warning : marca.verde}>{`${d.nombre} · temperatura en vivo`}</Equipo>
+            <Equipo punto={calentando ? colors.dark.warning : marca.verde}>{`${d.nombre}${conSufijo ? ' · temperatura en vivo' : ''}`}</Equipo>
           </View>
           {puedeRenombrar && <Renombrar onPress={alRenombrar} />}
         </View>
@@ -216,7 +221,7 @@ function ZonaPanel({ usuario, op, estado, sinConexion, onAvisos, puedeRenombrar,
 
 // Mosaico de una variable: verde (humedad), tinta (aire) o apagado sin conexión. En pantallas bajas
 // (`bajo`) la cifra y la sparkline se achican; `extra` agranda la sparkline cuando sobra alto.
-function Mosaico({ variable, lectura, serie, tipo, sinConexion, desde, cargando, onPress, bajo, extra = 0 }) {
+function Mosaico({ variable, lectura, puntos, umbral, tipo, sinConexion, desde, cargando, onPress, bajo, extra = 0 }) {
   const { c, oscuro } = useTema()
   const { width } = useWindowDimensions()
   // En 320 px la cifra de humedad con su unidad no cabe en la tarjeta y la unidad brinca de renglón.
@@ -268,7 +273,9 @@ function Mosaico({ variable, lectura, serie, tipo, sinConexion, desde, cargando,
           // tarjeta de temperatura; así las tres gráficas se ven desde el primer momento.
           <Skeleton width={anchoSerie} height={altoSerie} style={{ borderRadius: 8 }} />
         ) : (
-          <Sparkline data={serie} width={anchoSerie} height={altoSerie} color={verde ? marca.tinta : marca.verde} />
+          // Cada variable con su color: la humedad en tinta sobre el mosaico verde (contraste legible)
+          // y el aire en verde sobre la tinta.
+          <SparklineVariable variable={variable} puntos={puntos} umbral={umbral} width={anchoSerie} height={altoSerie} color={verde ? marca.tinta : undefined} />
         )}
       </View>
     </Pressable>
@@ -278,37 +285,32 @@ function Mosaico({ variable, lectura, serie, tipo, sinConexion, desde, cargando,
   return contenido
 }
 
-// Barras de temperatura: últimas 24 h (por hora) o últimos 7 días (por día). Sin datos recientes,
-// las 24 h que terminan en la última lectura guardada (ultima), como en la web. `alto` es el de la
-// gráfica: el Panel le da el que sobra en la pantalla para que todo quepa sin desplazarse.
-function BarrasTemp({ serie, ultima, dispositivo, cargando = false, onPress, alto = 52, onLayout }) {
+// Gráfica de temperatura: últimas 24 h o 7 días, por hora, con el degradado anclado al umbral. Sin
+// datos recientes, las 24 h que terminan en la última lectura guardada (ultima), como en la web.
+// `alto` es el de la gráfica: el Panel le da el que sobra en la pantalla para que todo quepa sin
+// desplazarse.
+const SIN_PUNTOS = []
+function GraficaTemp({ serie, ultima, dispositivo, umbral, cargando = false, onPress, alto = 90, onLayout }) {
   const { c } = useTema()
   const { width } = useWindowDimensions()
   const [rango, setRango] = useState('24h')
   const semana = useDatos(
-    () => (rango === '7d' ? lecturasApi.serie(dispositivo, 'TEMP', { intervalo: 'dia', desde: new Date(Date.now() - 7 * 864e5).toISOString() }) : Promise.resolve(null)),
+    () => (rango === '7d' ? lecturasApi.serie(dispositivo, 'TEMP', { intervalo: 'hora', desde: new Date(Date.now() - 7 * 864e5).toISOString() }) : Promise.resolve(null)),
     [rango, dispositivo],
     { clave: CLAVES_DATOS.panelSemana },
   )
   // La serie de 24 h la trae el Panel; la de 7 días se pide al cambiar de pestaña.
   const cargandoVista = rango === '24h' ? cargando : !semana.datos && semana.estado !== 'error'
-  // Solo promedios numéricos: un NaN deja la barra sin altura (o cierra la app en Android).
-  const puntos = (rango === '7d' ? (semana.datos ?? []) : serie).filter((p) => Number.isFinite(Number(p?.promedio)))
-  const valores = puntos.map((p) => Number(p.promedio))
-  // Con pocos puntos las barras no se estiran a todo el ancho (un bloque claro enorme): se dejan
-  // huecos tenues a la izquierda hasta completar las 24 horas o los 7 días.
-  const ranuras = rango === '7d' ? 7 : 24
-  const huecos = Math.max(0, ranuras - valores.length)
-  const pocos = valores.length < 2
-  const mn = valores.length ? Math.min(...valores) : 0
-  const mx = valores.length ? Math.max(...valores) : 1
-  // «hasta ayer» u «hasta el 21 nov», igual que el eje (que ya dice «Ayer 17:00»)
-  const hasta = !ultima ? '' : esHoy(ultima) ? ' hasta hoy' : esAyer(ultima) ? ' hasta ayer' : ` hasta el ${fechaCorta(ultima)}`
-  const titulo = rango === '7d' ? 'Temperatura · 7 días' : `Temperatura · 24 h${hasta}`
+  const puntos = rango === '7d' ? semana.datos ?? SIN_PUNTOS : serie
+  const resumen = useMemo(() => textoResumen('TEMP', prepararPuntos(puntos), UNIDAD.TEMP, 1), [puntos])
+  // «hasta ayer» u «hasta el 21 nov», como segunda línea discreta para que el título no se corte.
+  const hasta = !ultima ? '' : esHoy(ultima) ? 'hasta hoy' : esAyer(ultima) ? 'hasta ayer' : `hasta el ${fechaCorta(ultima)}`
+  const fecha = rango === '24h' ? hasta : ''
+  const titulo = rango === '7d' ? 'Temperatura · 7 días' : 'Temperatura · 24 h'
   return (
-    <View onLayout={onLayout} style={[s.tarjeta, { backgroundColor: c.surface, gap: 8 }]}>
+    <View onLayout={onLayout} style={[s.tarjeta, { backgroundColor: c.surface, gap: 6 }]}>
       <View style={s.entre}>
-        <Pressable onPress={onPress} hitSlop={{ top: 3, bottom: 3 }} accessibilityRole="button" accessibilityLabel={`${titulo}: ver detalle`} style={[s.fila6, s.toqueTitulo, { flexShrink: 1 }]}>
+        <Pressable onPress={onPress} hitSlop={{ top: 3, bottom: 3 }} accessibilityRole="button" accessibilityLabel={`${titulo}${fecha ? `, ${fecha}` : ''}: ver detalle`} style={[s.fila6, s.toqueTitulo, { flexShrink: 1 }]}>
           <T peso={700} size={width < 360 ? 13 : 15} numberOfLines={1} style={{ flexShrink: 1 }}>
             {width < 360 ? 'Temperatura' : titulo}
           </T>
@@ -324,54 +326,20 @@ function BarrasTemp({ serie, ultima, dispositivo, cargando = false, onPress, alt
           compacto
         />
       </View>
-      <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: rango === '7d' ? 8 : 3, height: alto }}>
-        {cargandoVista ? (
-          <Skeleton height={alto} style={{ borderRadius: 8 }} />
-        ) : pocos ? (
-          <View style={[s.vacioGrafica, { borderColor: c.border, height: alto }]}>
-            <Icon name="chart-line" size={16} color={c.textMuted} />
-            <T size={12} color={c.textSecondary} style={{ flexShrink: 1 }}>
-              {valores.length
-                ? `Solo una lectura (${num(valores[0], 1)} °C): aún no hay tendencia.`
-                : 'Sin lecturas en este periodo.'}
-            </T>
-          </View>
-        ) : (
-          <>
-            {Array.from({ length: huecos }, (_, i) => (
-              <View key={`h${i}`} style={{ flex: 1, height: 8, borderRadius: 4, backgroundColor: c.chartGrid }} />
-            ))}
-            {/* Sin escalón: el esqueleto ya reservó el espacio y las barras deben aparecer a la
-                vez que las sparklines de humedad y aire, no una tras otra. */}
-            {valores.map((v, i) => (
-              <BarraCrece
-                key={`${rango}-${i}`}
-                style={{
-                  flex: 1, borderRadius: 4, backgroundColor: c.grafica,
-                  height: Math.round(8 + ((v - mn) / (mx - mn || 1)) * (alto - 8)),
-                  // Rampa por posición relativa: igual con 3 barras que con 24; la última, opaca.
-                  opacity: i === valores.length - 1 ? 1 : 0.2 + 0.55 * (i / (valores.length - 1)),
-                }}
-              />
-            ))}
-          </>
-        )}
+      <View style={s.resumen}>
+        <T size={11} color={c.textSecondary} numberOfLines={1} num style={{ flexShrink: 1 }}>
+          {cargandoVista ? 'Cargando lecturas…' : resumen}
+        </T>
+        {!cargandoVista && fecha ? (
+          <T size={11} color={c.textMuted} numberOfLines={1}>
+            {fecha}
+          </T>
+        ) : null}
       </View>
       {cargandoVista ? (
-        <View style={s.entre}>
-          <Skeleton width={44} height={10} />
-          <Skeleton width={86} height={10} />
-          <Skeleton width={44} height={10} />
-        </View>
-      ) : !pocos && (
-        <View style={s.entre}>
-          <T size={11} color={c.textMuted}>{rango === '7d' ? diaRelativo(puntos[0].periodo) : cuando(puntos[0].periodo)}</T>
-          <T size={11} num color={c.textMuted}>{`Mín ${mn.toFixed(1)} · Máx ${mx.toFixed(1)} °C`}</T>
-          {/* El extremo derecho es la última barra: su día real («Hoy», «Ayer» o la fecha), no siempre «Hoy». */}
-          <T size={11} color={c.textMuted}>
-            {rango === '7d' ? diaRelativo(puntos.at(-1).periodo) : cuando(puntos.at(-1).periodo)}
-          </T>
-        </View>
+        <Skeleton height={alto} style={{ borderRadius: 8 }} />
+      ) : (
+        <GraficaVariable key={rango} variable="TEMP" puntos={puntos} umbral={umbral} intervalo="hora" alto={alto} />
       )}
     </View>
   )
@@ -486,13 +454,13 @@ function HojaRenombrar({ visible, nombre, alCambiarNombre, error, guardando, onC
 }
 
 // Alto mínimo y máximo de la gráfica de temperatura y lo más que crece la sparkline de los mosaicos.
-const GRAFICA_MIN = 44
+const GRAFICA_MIN = 48
 const GRAFICA_MAX = 150
 const SPARK_EXTRA_MAX = 40
 
 // El Panel cabe en la pantalla sin desplazarse: se miden la zona oscura, el bloque de arriba de la
 // hoja (aviso, franja de estado y mosaicos) y la parte fija de la tarjeta de temperatura, y la
-// gráfica toma el alto que sobra (entre 44 y 150 px); lo que aún sobre agranda las sparklines
+// gráfica toma el alto que sobra (entre 48 y 150 px); lo que aún sobre agranda las sparklines
 // hasta 40 px, para que en pantallas altas no queden huecos. Si ni con el mínimo cabe (letra del
 // sistema muy grande), la página se desplaza como siempre. Los márgenes repiten los de `Pantalla`
 // compacta (zona: inset superior + 8 arriba y 22 abajo; hoja: -4 + 16 arriba, 12 entre bloques y
@@ -617,11 +585,11 @@ export function PanelScreen({ navigation }) {
               {avisoNombre && <Alerta tono="success" titulo="Nombre guardado." />}
               <EstadoEquipo d={d} />
               <View style={s.dos}>
-                <Mosaico variable="HUM" tipo="verde" lectura={lecturaDe(op, 'HUM')} serie={(sH?.puntos ?? []).slice(-6).map((p) => Number(p.promedio))} sinConexion={sinConexion} desde={d.ultima_conexion} cargando={seriesCargando} onPress={() => ver('HUM')} bajo={alto.bajo} extra={alto.extra} />
-                <Mosaico variable="AIRE" tipo="tinta" lectura={lecturaDe(op, 'AIRE')} serie={(sA?.puntos ?? []).slice(-6).map((p) => Number(p.promedio))} sinConexion={sinConexion} desde={d.ultima_conexion} cargando={seriesCargando} onPress={() => ver('AIRE')} bajo={alto.bajo} extra={alto.extra} />
+                <Mosaico variable="HUM" tipo="verde" lectura={lecturaDe(op, 'HUM')} puntos={sH?.puntos} umbral={umbralDe(op, 'HUM')} sinConexion={sinConexion} desde={d.ultima_conexion} cargando={seriesCargando} onPress={() => ver('HUM')} bajo={alto.bajo} extra={alto.extra} />
+                <Mosaico variable="AIRE" tipo="tinta" lectura={lecturaDe(op, 'AIRE')} puntos={sA?.puntos} umbral={umbralDe(op, 'AIRE')} sinConexion={sinConexion} desde={d.ultima_conexion} cargando={seriesCargando} onPress={() => ver('AIRE')} bajo={alto.bajo} extra={alto.extra} />
               </View>
             </View>
-            <BarrasTemp serie={sT?.puntos ?? []} ultima={sT?.ultima} dispositivo={d.num} cargando={seriesCargando} onPress={() => ver('TEMP')} alto={alto.grafica} onLayout={alto.medirTarjeta} />
+            <GraficaTemp serie={sT?.puntos ?? SIN_PUNTOS} ultima={sT?.ultima} dispositivo={d.num} umbral={umbralDe(op, 'TEMP')} cargando={seriesCargando} onPress={() => ver('TEMP')} alto={alto.grafica} onLayout={alto.medirTarjeta} />
           </>
         )}
       </Pantalla>
@@ -652,15 +620,14 @@ const s = StyleSheet.create({
   toqueTitulo: { minHeight: 38, justifyContent: 'center' },
   lapiz: { width: 16, height: 16, alignItems: 'center', justifyContent: 'center' },
   entre: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 },
+  resumen: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginTop: -2 },
   gigante: { letterSpacing: -4.6, includeFontPadding: false },
   dos: { flexDirection: 'row', gap: 12 },
   mosaico: { flex: 1, gap: 4, padding: 14, borderRadius: 28, overflow: 'hidden' },
   anilloMini: { position: 'absolute', right: -70, top: -70, width: 160, height: 160, borderRadius: 80, borderWidth: 2 },
   tarjeta: { paddingVertical: 12, paddingHorizontal: 18, borderRadius: 28 },
   equipo: { flexDirection: 'row', gap: 12, paddingVertical: 10 },
-  celda: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 6 },
-  vacioGrafica: {
-    flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8,
-    paddingHorizontal: 12, borderRadius: 12, borderWidth: 1, borderStyle: 'dashed',
-  },
+  // Cada celda parte del ancho de su dato y se reparte lo que sobra: con partes iguales, «cada 120 s»
+  // se cortaba a 360 mientras «En línea» y «71 %» tenían aire de más.
+  celda: { flexGrow: 1, flexShrink: 1, flexBasis: 'auto', minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 6 },
 })

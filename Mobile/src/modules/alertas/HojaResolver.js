@@ -1,12 +1,11 @@
 import { useState } from 'react'
-import { KeyboardAvoidingView, Modal, Platform, Pressable, StyleSheet, TextInput, useWindowDimensions, View } from 'react-native'
-import { useSafeAreaInsets } from 'react-native-safe-area-context'
+import { Platform, StyleSheet, TextInput, useWindowDimensions, View } from 'react-native'
+import { HojaInferior } from '../../components/HojaInferior'
 import { Button, Icon, T } from '../../components/ui'
-import { useAnimaciones } from '../../context/PreferenciasContext'
 import { useTema } from '../../context/TemaContext'
 import * as alertasApi from '../../services/alertas'
 import { tituloAlerta } from '../../utils/convertir'
-import { font, radius } from '../../theme'
+import { conAlfa, control, font, radius } from '../../theme'
 
 // Nota obligatoria al atender o descartar (mismo mínimo y máximo que la API y la web).
 export const NOTA_MIN = 5
@@ -47,22 +46,29 @@ function mensajeError(e) {
   return primero(d?.observaciones) || primero(d?.detail) || 'No se pudo guardar. Revisa tu conexión e inténtalo de nuevo.'
 }
 
-// Hoja que sube desde abajo con la nota de la resolución. `pedido`: {a, accion} o null.
-function HojaResolver({ pedido, alCerrar, alTerminar }) {
+// Hoja que sube desde abajo con la nota de la resolución (HojaInferior: entra y sale con el fondo).
+// `solicitud`: {a, accion} o null; mientras la hoja baja se conserva la última para que el
+// contenido no desaparezca antes de tiempo.
+function HojaResolver({ solicitud, alCerrar, alTerminar }) {
   const { c } = useTema()
-  const inset = useSafeAreaInsets()
-  const animar = useAnimaciones()
   const { width, fontScale } = useWindowDimensions()
+  const [recordada, setRecordada] = useState(solicitud)
+  if (solicitud && solicitud !== recordada) setRecordada(solicitud)
+  const pedido = solicitud ?? recordada
   const [nota, setNota] = useState('')
   const [enviando, setEnviando] = useState(false)
   const [error, setError] = useState(null)
+  const [foco, setFoco] = useState(false)
   const [abierto, setAbierto] = useState(null)
   // Cada vez que se abre para otra alerta o acción, la nota empieza vacía.
-  const clave = pedido ? `${pedido.a.num}-${pedido.accion}` : null
+  const clave = solicitud ? `${solicitud.a.num}-${solicitud.accion}` : null
   if (clave !== abierto) {
     setAbierto(clave)
-    setNota('')
-    setError(null)
+    // Al cerrar no se vacía: la hoja baja con su nota todavía a la vista.
+    if (clave) {
+      setNota('')
+      setError(null)
+    }
   }
   const form = pedido ? RESOLVER[pedido.accion] : null
   const escala = Math.max(1, fontScale || 1)
@@ -79,6 +85,7 @@ function HojaResolver({ pedido, alCerrar, alTerminar }) {
   const corta = limpia.length < NOTA_MIN
 
   const cerrar = () => !enviando && alCerrar()
+  const abierta = !!solicitud
   const guardar = async () => {
     if (corta || enviando) return
     setEnviando(true)
@@ -97,12 +104,9 @@ function HojaResolver({ pedido, alCerrar, alTerminar }) {
   }
 
   return (
-    <Modal visible={!!pedido} transparent animationType={animar ? 'slide' : 'none'} statusBarTranslucent onRequestClose={cerrar}>
-      <Pressable style={s.fondo} onPress={cerrar} accessibilityLabel="Cerrar" />
-      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} style={s.abajo} pointerEvents="box-none">
-        {form && (
-          <View style={[s.hoja, { backgroundColor: c.background, paddingBottom: 16 + inset.bottom }]}>
-            <View style={[s.asa, { backgroundColor: c.border }]} />
+    <HojaInferior visible={abierta} onCerrar={cerrar} etiquetaCerrar="Cerrar" gap={16} evitarTeclado>
+      {form && (
+        <>
             <View style={{ gap: 2 }}>
               <T peso={700} size={18}>
                 {form.titulo}
@@ -127,11 +131,15 @@ function HojaResolver({ pedido, alCerrar, alTerminar }) {
                 maxLength={NOTA_MAX}
                 autoFocus
                 editable={!enviando}
+                onFocus={() => setFoco(true)}
+                onBlur={() => setFoco(false)}
                 accessibilityLabel={form.etiqueta}
                 textAlignVertical="top"
                 style={[
                   s.campo,
-                  { color: c.textPrimary, fontFamily: font[500], backgroundColor: c.surfaceMuted, borderColor: error ? c.danger : c.borderStrong },
+                  { color: c.textPrimary, fontFamily: font[500], backgroundColor: c.controlFondo, borderColor: error ? c.danger : foco ? c.focusRing : c.controlBorde },
+                  foco && !error && { boxShadow: `0 0 0 3px ${conAlfa(c.focusRing, 0.3)}` },
+                  Platform.OS === 'web' && { outlineStyle: 'none' },
                 ]}
               />
               <View style={s.entre}>
@@ -171,17 +179,17 @@ function HojaResolver({ pedido, alCerrar, alTerminar }) {
                   icon={form.icono}
                   block
                   paddingHorizontal={paddingBotones}
-                  disabled={corta || enviando}
+                  disabled={corta}
+                  loading={enviando}
                   onPress={guardar}
                 >
-                  {enviando ? 'Guardando…' : form.boton}
+                  {form.boton}
                 </Button>
               </View>
             </View>
-          </View>
-        )}
-      </KeyboardAvoidingView>
-    </Modal>
+        </>
+      )}
+    </HojaInferior>
   )
 }
 
@@ -190,16 +198,12 @@ function HojaResolver({ pedido, alCerrar, alTerminar }) {
 export function useResolver(alTerminar) {
   const [pedido, setPedido] = useState(null)
   const abrir = (a, accion) => setPedido({ a, accion })
-  const hoja = <HojaResolver pedido={pedido} alCerrar={() => setPedido(null)} alTerminar={alTerminar} />
+  const hoja = <HojaResolver solicitud={pedido} alCerrar={() => setPedido(null)} alTerminar={alTerminar} />
   return { abrir, hoja }
 }
 
 const s = StyleSheet.create({
-  fondo: { ...StyleSheet.absoluteFillObject, backgroundColor: 'rgba(0,0,0,0.5)' },
-  abajo: { flex: 1, justifyContent: 'flex-end' },
-  hoja: { gap: 16, paddingTop: 10, paddingHorizontal: 20, borderTopLeftRadius: 28, borderTopRightRadius: 28 },
-  asa: { alignSelf: 'center', width: 40, height: 4, borderRadius: 2 },
-  campo: { minHeight: 112, maxHeight: 200, paddingHorizontal: 16, paddingTop: 12, paddingBottom: 12, borderRadius: radius.sm, borderWidth: 1.5, fontSize: 15 },
+  campo: { minHeight: 112, maxHeight: 200, paddingHorizontal: 16, paddingTop: 12, paddingBottom: 12, borderRadius: radius.md, borderWidth: control.borde, fontSize: control.letra },
   entre: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   fila6: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   botones: { flexDirection: 'row', gap: 10 },

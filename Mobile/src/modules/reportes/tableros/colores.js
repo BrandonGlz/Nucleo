@@ -42,20 +42,45 @@ export function colorPorOmision(tarjeta) {
   return POR_TIPO[tarjeta?.tipo] || 'verde'
 }
 
-// Estilo final de una tarjeta: { borde, fondo, texto } con los colores ya resueltos.
-export function estiloTarjeta(tarjeta) {
+// Mezcla dos #RRGGBB: `k` es la parte de `b` (0 a 1).
+function mezclar(a, b, k) {
+  const x = parseInt(a.slice(1), 16)
+  const y = parseInt(b.slice(1), 16)
+  const canal = (d) => Math.round(((x >> d) & 255) * (1 - k) + ((y >> d) & 255) * k)
+  return `#${[16, 8, 0].map((d) => canal(d).toString(16).padStart(2, '0')).join('')}`
+}
+
+// La paleta está pensada para fondo claro. En el tema oscuro la tarjeta sigue al tema: el fondo es la
+// superficie con un velo del color, la letra una versión clara del color y el tono fuerte (borde y
+// gráficas) se aclara para no perderse sobre el fondo oscuro. La exportación a PDF/imagen no pasa por aquí.
+function enTema(color, c, oscuro) {
+  if (!color || !oscuro) return color
+  return {
+    ...color,
+    fuerte: mezclar(color.fuerte, '#FFFFFF', 0.3),
+    suave: mezclar(c.surface, color.fuerte, 0.22),
+    tinta: mezclar(color.fuerte, '#FFFFFF', 0.78),
+    velo: mezclar(c.surface, color.fuerte, 0.12),
+  }
+}
+
+// Estilo final de una tarjeta: { borde, fondo, texto } con los colores ya resueltos para el tema
+// (`c` son los colores del tema y `oscuro` si es el oscuro).
+export function estiloTarjeta(tarjeta, c, oscuro) {
   const e = tarjeta?.colores || {}
-  const borde = PALETA[e.borde] || PALETA[colorPorOmision(tarjeta)]
+  const borde = enTema(PALETA[e.borde] || PALETA[colorPorOmision(tarjeta)], c, oscuro)
+  const fondo = enTema(PALETA[e.fondo], c, oscuro)
+  const texto = enTema(PALETA[e.texto], c, oscuro)
   return {
     borde,
-    fondo: PALETA[e.fondo]?.suave || null,
-    texto: PALETA[e.texto]?.tinta || null,
+    fondo: fondo ? (oscuro ? fondo.velo : fondo.suave) : null,
+    texto: texto?.tinta || null,
   }
 }
 
 // Colores del tema que cambian dentro de la tarjeta: sus gráficas toman el color representativo.
-export function coloresTema(tarjeta, c) {
-  const { borde, texto } = estiloTarjeta(tarjeta)
+export function coloresTema(tarjeta, c, oscuro) {
+  const { borde, texto } = estiloTarjeta(tarjeta, c, oscuro)
   const cambios = {
     chartLine: borde.fuerte,
     chartArea: borde.fuerte,

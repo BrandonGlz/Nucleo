@@ -15,6 +15,9 @@ export const colors = {
     chartOk: '#2FA96B', chartWarn: '#E8A33A', chartDanger: '#E0605A',
     chartSeries: ['#1E9A5E', '#2F6DB3', '#B36A00', '#7B4DA8', '#0E7C86', '#A33C5C'],
     logoColor: '#2BC47A',
+    // Controles (Input, selectores, Chip, Tabs, botones secundarios): borde y fondo comunes, como
+    // --control-borde / --control-fondo de la web. skelBrillo: el brillo que cruza los esqueletos.
+    controlBorde: '#969C91', controlFondo: '#F3F4F0', skelBrillo: 'rgba(255,255,255,0.7)',
     // Modo claro 60-30-10: las selecciones, las gráficas y los íconos neutros llevan el verde.
     seleccion: '#0F7A45', seleccionTexto: '#FFFFFF', cuentaSeleccion: '#FFFFFF', cuentaSeleccionTexto: '#0F7A45',
     grafica: '#1E9A5E', iconoNeutro: '#DFF5EA', iconoNeutroTexto: '#0F7A45',
@@ -31,6 +34,7 @@ export const colors = {
     chartOk: '#3DD68C', chartWarn: '#F5B53D', chartDanger: '#FF6B5E',
     chartSeries: ['#2BC47A', '#6BA8F0', '#F5B53D', '#C79BF2', '#45C7D1', '#F18FA8'],
     logoColor: '#2BC47A',
+    controlBorde: '#575E5A', controlFondo: '#202323', skelBrillo: 'rgba(255,255,255,0.055)',
     seleccion: '#F3F5F2', seleccionTexto: '#1A1C1C', cuentaSeleccion: '#2BC47A', cuentaSeleccionTexto: '#0B4128',
     grafica: '#2BC47A', iconoNeutro: '#202323', iconoNeutroTexto: '#B4BAB6',
   },
@@ -41,6 +45,24 @@ export const marca = { tinta: '#121413', verde: '#2BC47A', claro: '#F3F5F2', ten
 
 export const space = [4, 8, 12, 16, 20, 24, 32, 40, 48, 64]
 export const radius = { xs: 8, sm: 12, md: 16, lg: 24, xl: 28, full: 999 }
+
+// Controles de formulario y de barra: una sola altura, borde y letra para todos (cápsula).
+// alto: campos, selectores, pestañas y botones normales; altoSm: chips, pestañas compactas y botones
+// pequeños. El área táctil siempre llega a `toque` (hitSlop cuando el control es más bajo).
+export const control = { alto: 44, altoSm: 36, toque: 44, relleno: 3, borde: 1, letra: 14, letraSm: 13, peso: 600 }
+
+// Duraciones de movimiento en ms (las mismas de la web: --mov-rapido / base / lento). Las curvas
+// viven en components/ui/mov.js porque dependen de react-native.
+export const mov = { rapido: 140, base: 220, lento: 320 }
+
+// Sombra de lo que flota (hojas, menús): igual en claro y oscuro, con elevation en Android.
+export const sombraFlota = { shadowColor: '#000', shadowOpacity: 0.18, shadowRadius: 24, shadowOffset: { width: 0, height: -6 }, elevation: 16 }
+
+// Color con transparencia a partir de un #RRGGBB.
+export const conAlfa = (hex, a) => {
+  const n = parseInt(hex.slice(1), 16)
+  return `rgba(${n >> 16}, ${(n >> 8) & 255}, ${n & 255}, ${a})`
+}
 
 // Plus Jakarta Sans por peso (los nombres de familia de @expo-google-fonts/plus-jakarta-sans).
 export const font = {

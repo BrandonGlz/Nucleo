@@ -3,6 +3,7 @@ import { Pressable, StyleSheet, View } from 'react-native'
 import { Button, Card, Icon, Skeleton, Sparkline, T } from '../../../components/ui'
 import { ColoresLocales, useTema } from '../../../context/TemaContext'
 import { fechaCorta } from '../../../utils/formato'
+import { conAlfa } from '../../../theme'
 import { coloresTema, estiloTarjeta } from './colores'
 import { Dona, Dispersion, Histograma, Lineas, MapaCalor, MedidorAro } from './Graficas'
 import {
@@ -488,9 +489,9 @@ function Contenido({ tarjeta, datos, seleccion, alSeleccionar, hallazgos, genera
 
 // Tarjeta apilada: encabezado con el ícono del tipo, estados propios y el contenido de la consulta.
 export function TarjetaTablero(props) {
-  const { c } = useTema()
+  const { c, oscuro } = useTema()
   // El color representativo (o el elegido en la web) llega a las gráficas de la tarjeta.
-  const cambios = useMemo(() => coloresTema(props.tarjeta, c), [props.tarjeta, c])
+  const cambios = useMemo(() => coloresTema(props.tarjeta, c, oscuro), [props.tarjeta, c, oscuro])
   return (
     <ColoresLocales cambios={cambios}>
       <CuerpoTarjeta {...props} />
@@ -499,8 +500,8 @@ export function TarjetaTablero(props) {
 }
 
 function CuerpoTarjeta({ tarjeta, datos, cargando, seleccion, alSeleccionar, alGenerarHallazgos, generando, hallazgos, errorHallazgos, alReintentar }) {
-  const { c } = useTema()
-  const { borde, fondo } = estiloTarjeta(tarjeta)
+  const { c, oscuro } = useTema()
+  const { borde, fondo } = estiloTarjeta(tarjeta, c, oscuro)
   // Apariencia elegida en la web (borde, esquinas, título); el lienzo no aplica a la lista de la app.
   const ap = tarjeta.apariencia || {}
   const anchoBorde = { sin: 0, fino: 1, grueso: 2.5 }[ap.borde] ?? 1.5
@@ -514,7 +515,7 @@ function CuerpoTarjeta({ tarjeta, datos, cargando, seleccion, alSeleccionar, alG
           borderRadius: radio,
           gap: 9,
           borderWidth: anchoBorde,
-          borderColor: ap.borde === 'grueso' ? borde.fuerte : borde.fuerte + 'B3',
+          borderColor: ap.borde === 'grueso' ? borde.fuerte : conAlfa(borde.fuerte, 0.7),
           backgroundColor: fondo || c.surface,
         }}
       >

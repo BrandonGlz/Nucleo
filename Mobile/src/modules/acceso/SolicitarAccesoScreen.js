@@ -1,12 +1,10 @@
 import { useEffect, useState } from 'react'
-import { Animated, Dimensions, Easing, Modal, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native'
-import { useSafeAreaInsets } from 'react-native-safe-area-context'
-import { useAnimaciones } from '../../context/PreferenciasContext'
+import { Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native'
 import { useTema } from '../../context/TemaContext'
 import { Alerta } from '../../components/Alerta'
-import { Button, Icon, Input, T } from '../../components/ui'
+import { HojaInferior } from '../../components/HojaInferior'
+import { Aparece, BuscadorOpciones, Button, CampoSelector, FilaOpcion, filtrarOpciones, Icon, Input, SinResultados, T, UMBRAL_BUSQUEDA } from '../../components/ui'
 import * as solicitudes from '../../services/solicitudes'
-import { radius } from '../../theme'
 import { MarcoAcceso } from './MarcoAcceso'
 
 const VACIO = { organizacion: '', area: '', nombre: '', primer_apellido: '', segundo_apellido: '', correo: '', sitio: '' }
@@ -19,7 +17,13 @@ export function SolicitarAccesoScreen({ navigation }) {
   const [errores, setErrores] = useState({})
   const [estado, setEstado] = useState('inicio')
   const [aviso, setAviso] = useState(null)
-  const [hoja, setHoja] = useState(null)
+  // Qué lista muestra la hoja y si está abierta: al cerrar se conserva la lista mientras la hoja baja.
+  const [hoja, setHoja] = useState('organizacion')
+  const [hojaAbierta, setHojaAbierta] = useState(false)
+  const abrirHoja = (cual) => {
+    setHoja(cual)
+    setHojaAbierta(true)
+  }
 
   useEffect(() => {
     solicitudes
@@ -90,7 +94,11 @@ export function SolicitarAccesoScreen({ navigation }) {
         titulo="Solicita tu acceso"
         texto="Elige tu organización y tu área y escribe tus datos. El administrador revisará tu solicitud."
       />
-      {aviso && <Alerta tono="danger" titulo={aviso} />}
+      {aviso && (
+        <Aparece key={aviso}>
+          <Alerta tono="danger" titulo={aviso} />
+        </Aparece>
+      )}
       <View style={{ gap: 16 }}>
         <Selector
           label="Organización"
@@ -99,7 +107,7 @@ export function SolicitarAccesoScreen({ navigation }) {
           vacio={orgs ? 'Elige una organización' : 'Cargando…'}
           disabled={!orgs?.length}
           error={errores.organizacion}
-          onPress={() => setHoja('organizacion')}
+          onPress={() => abrirHoja('organizacion')}
         />
         <Selector
           label="Área"
@@ -108,7 +116,7 @@ export function SolicitarAccesoScreen({ navigation }) {
           vacio={org ? 'Elige un área' : 'Primero la organización'}
           disabled={!org}
           error={errores.area}
-          onPress={() => setHoja('area')}
+          onPress={() => abrirHoja('area')}
         />
         <Input label="Nombre" value={f.nombre} onChangeText={campo('nombre')} autoComplete="given-name" autoCapitalize="words" error={errores.nombre} />
         <Input
@@ -148,22 +156,22 @@ export function SolicitarAccesoScreen({ navigation }) {
           style={s.trampa}
         />
       </View>
-      <Button size="lg" icon="send" block disabled={estado === 'enviando' || !orgs} onPress={enviar}>
-        {estado === 'enviando' ? 'Enviando…' : 'Enviar solicitud'}
+      <Button size="lg" icon="send" block disabled={!orgs} loading={estado === 'enviando'} onPress={enviar}>
+        Enviar solicitud
       </Button>
-      <Pressable accessibilityRole="link" hitSlop={8} style={{ paddingVertical: 13 }} onPress={volver}>
+      <Pressable accessibilityRole="link" hitSlop={8} style={({ pressed }) => [{ paddingVertical: 13 }, pressed && { opacity: 0.6 }]} onPress={volver}>
         <T peso={600} size={14}>
           Volver a iniciar sesión
         </T>
       </Pressable>
       <HojaOpciones
-        visible={hoja != null}
+        visible={hojaAbierta}
         titulo={hoja === 'area' ? 'Elige tu área' : 'Elige tu organización'}
         opciones={(hoja === 'area' ? org?.areas : orgs) ?? []}
         valor={hoja === 'area' ? f.area : f.organizacion}
         icono={hoja === 'area' ? 'map-pin' : 'building-2'}
         onElegir={(num) => campo(hoja)(String(num))}
-        onCerrar={() => setHoja(null)}
+        onCerrar={() => setHojaAbierta(false)}
       />
     </MarcoAcceso>
   )
@@ -172,18 +180,19 @@ export function SolicitarAccesoScreen({ navigation }) {
 function Encabezado({ titulo, texto }) {
   const { c } = useTema()
   return (
-    <View style={{ gap: 8 }}>
+    <Aparece style={{ gap: 8 }}>
       <T peso={700} size={30} lh={36} style={{ letterSpacing: -0.75 }}>
         {titulo}
       </T>
       <T size={15} lh={24} color={c.textSecondary}>
         {texto}
       </T>
-    </View>
+    </Aparece>
   )
 }
 
-// Campo tipo «select» con el mismo aspecto que Input: muestra lo elegido y abre la hoja de opciones.
+// Campo tipo «select» con el mismo aspecto que Input: etiqueta arriba, CampoSelector con los tokens
+// de control y el error debajo, como los campos de texto de esta pantalla.
 function Selector({ label, icon, valor, vacio, disabled, error, onPress }) {
   const { c } = useTema()
   return (
@@ -191,23 +200,16 @@ function Selector({ label, icon, valor, vacio, disabled, error, onPress }) {
       <T peso={600} size={13} lh={18} color={c.textSecondary}>
         {label}
       </T>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={`${label}: ${valor ?? vacio}`}
-        accessibilityState={{ disabled }}
+      <CampoSelector
+        tono="hoja"
+        icono={icon}
+        valor={valor ?? vacio}
+        vacio={!valor}
         disabled={disabled}
+        error={error}
         onPress={onPress}
-        style={({ pressed }) => [
-          s.selector,
-          { backgroundColor: c.surfaceMuted, borderColor: error ? c.danger : c.borderStrong, opacity: disabled ? 0.6 : pressed ? 0.85 : 1 },
-        ]}
-      >
-        <Icon name={icon} size={18} color={c.textMuted} />
-        <T size={15} color={valor ? c.textPrimary : c.textMuted} numberOfLines={1} style={{ flex: 1 }}>
-          {valor ?? vacio}
-        </T>
-        <Icon name="chevron-down" size={18} color={c.textMuted} />
-      </Pressable>
+        accessibilityLabel={`${label}: ${valor ?? vacio}`}
+      />
       {error ? (
         <View style={s.fila6}>
           <Icon name="circle-x" size={14} color={c.danger} />
@@ -220,77 +222,52 @@ function Selector({ label, icon, valor, vacio, disabled, error, onPress }) {
   )
 }
 
-// Hoja que sube desde abajo con las opciones (como la de dispositivos); respeta «Reducir animaciones».
+// Hoja con las opciones (HojaInferior + FilaOpcion, como los selectores de dispositivo y alcance): la
+// elegida lleva check y, con más de 8 opciones, aparece un buscador sin acentos.
 function HojaOpciones({ visible, titulo, opciones, valor, icono, onElegir, onCerrar }) {
-  const { c } = useTema()
-  const inset = useSafeAreaInsets()
-  const animar = useAnimaciones()
-  const [montada, setMontada] = useState(visible)
-  const [p] = useState(() => new Animated.Value(0))
-  if (visible && !montada) setMontada(true)
-  useEffect(() => {
-    if (!montada) return
-    Animated.timing(p, {
-      toValue: visible ? 1 : 0,
-      duration: animar ? (visible ? 320 : 280) : 0,
-      easing: visible ? Easing.bezier(0.2, 0, 0, 1) : Easing.bezier(0.4, 0, 1, 1),
-      useNativeDriver: true,
-    }).start(({ finished }) => finished && !visible && setMontada(false))
-  }, [visible, montada, animar, p])
-  const subida = p.interpolate({ inputRange: [0, 1], outputRange: [Dimensions.get('window').height * 0.6, 0] })
+  const [buscar, setBuscar] = useState('')
+  const conBusqueda = opciones.length > UMBRAL_BUSQUEDA
+  const visibles = conBusqueda ? filtrarOpciones(opciones, buscar, (o) => [o.nombre]) : opciones
+  const cerrar = () => {
+    setBuscar('')
+    onCerrar()
+  }
   return (
-    <Modal visible={montada} transparent animationType="none" statusBarTranslucent onRequestClose={onCerrar}>
-      <Animated.View style={[StyleSheet.absoluteFill, { opacity: p }]}>
-        <Pressable style={s.fondo} onPress={onCerrar} accessibilityLabel="Cerrar" />
-      </Animated.View>
-      <Animated.View style={[s.hoja, { backgroundColor: c.background, paddingBottom: 16 + inset.bottom, transform: [{ translateY: subida }] }]}>
-        <View style={[s.asa, { backgroundColor: c.border }]} />
-        <T peso={700} size={18} style={{ paddingHorizontal: 20, paddingBottom: 8 }}>
-          {titulo}
-        </T>
-        <ScrollView contentContainerStyle={{ paddingHorizontal: 16, gap: 8 }}>
-          {opciones.map((o) => {
-            const activa = String(o.num) === valor
-            return (
-              <Pressable
-                key={o.num}
-                accessibilityRole="button"
-                accessibilityState={{ selected: activa }}
-                onPress={() => {
-                  onElegir(o.num)
-                  onCerrar()
-                }}
-                style={({ pressed }) => [
-                  s.opcion,
-                  { backgroundColor: c.surface, borderColor: activa ? c.accent : c.border },
-                  pressed && { opacity: 0.8 },
-                ]}
-              >
-                <Icon name={icono} size={18} color={activa ? c.accent : c.textMuted} />
-                <T peso={activa ? 700 : 500} size={15} style={{ flex: 1 }}>
-                  {o.nombre}
-                </T>
-                {activa && <Icon name="check" size={18} color={c.accent} />}
-              </Pressable>
-            )
-          })}
-          {!opciones.length && (
-            <T size={14} color={c.textMuted} style={{ paddingHorizontal: 4, paddingVertical: 12 }}>
-              No hay opciones disponibles.
+    <HojaInferior
+      visible={visible}
+      titulo={titulo}
+      onCerrar={cerrar}
+      maxHeight="70%"
+      paddingHorizontal={0}
+      gap={8}
+      asaMargin={6}
+      evitarTeclado={conBusqueda}
+      tituloStyle={{ paddingHorizontal: 20, paddingBottom: 8 }}
+    >
+      {conBusqueda ? <BuscadorOpciones valor={buscar} onCambiar={setBuscar} placeholder="Buscar…" /> : null}
+      <ScrollView contentContainerStyle={{ paddingHorizontal: 16, gap: 8 }} keyboardShouldPersistTaps="handled">
+        {visibles.map((o) => (
+          <FilaOpcion
+            key={o.num}
+            icono={icono}
+            activo={String(o.num) === valor}
+            onPress={() => {
+              onElegir(o.num)
+              cerrar()
+            }}
+          >
+            <T peso={700} size={15} numberOfLines={1}>
+              {o.nombre}
             </T>
-          )}
-        </ScrollView>
-      </Animated.View>
-    </Modal>
+          </FilaOpcion>
+        ))}
+        {!visibles.length ? <SinResultados texto={opciones.length ? 'Sin resultados' : 'No hay opciones disponibles.'} /> : null}
+      </ScrollView>
+    </HojaInferior>
   )
 }
 
 const s = StyleSheet.create({
-  selector: { flexDirection: 'row', alignItems: 'center', gap: 8, height: 52, paddingLeft: 16, paddingRight: 12, borderRadius: radius.full, borderWidth: 1.5 },
   fila6: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   trampa: { position: 'absolute', left: -9999, width: 1, height: 1, opacity: 0 },
-  fondo: { flex: 1, backgroundColor: 'rgba(0,0,0,0.45)' },
-  hoja: { position: 'absolute', left: 0, right: 0, bottom: 0, maxHeight: '70%', paddingTop: 10, borderTopLeftRadius: 28, borderTopRightRadius: 28, gap: 8 },
-  asa: { alignSelf: 'center', width: 40, height: 4, borderRadius: 2, marginBottom: 6 },
-  opcion: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, borderRadius: 18, borderWidth: 1.5 },
 })

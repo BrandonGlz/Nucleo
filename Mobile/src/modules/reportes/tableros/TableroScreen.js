@@ -1,13 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { AppState, Modal, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native'
+import { AppState, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native'
 import { useIsFocused } from '@react-navigation/native'
-import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { Cabecera } from '../../../components/Cabecera'
 import { EstadoError } from '../../../components/EstadoError'
+import { HojaInferior } from '../../../components/HojaInferior'
 import { Pantalla } from '../../../components/Pantalla'
 import { Aparece, Button, Card, Chip, Icon, IconButton, Skeleton, T, Tabs } from '../../../components/ui'
-import { useAnimaciones } from '../../../context/PreferenciasContext'
-import { TemaFijo, useTema } from '../../../context/TemaContext'
+import { useTema } from '../../../context/TemaContext'
 import { useDatos } from '../../../hooks/useDatos'
 import { colors } from '../../../theme'
 import * as analiticaApi from '../../../services/analitica'
@@ -72,29 +71,23 @@ function OrdenFilas({ tarjetas, datos, propiedades }) {
     }
     filas.push([actual])
   }
-  // El tablero es un documento, como en la web: tarjetas, gráficas y KPIs siempre en claro.
-  return (
-    <TemaFijo tema="light">
-      {filas.map((fila, indice) => (
-        <Aparece key={fila[0].id} indice={indice}>
-          <View style={s.filaTarjetas}>
-            {fila.map((tarjeta) => (
-              <View key={tarjeta.id} style={{ flex: 1 }}>
-                <TarjetaTablero tarjeta={tarjeta} datos={datos?.tarjetas?.[tarjeta.id]} {...propiedades(tarjeta)} />
-              </View>
-            ))}
+  // Las tarjetas siguen el tema de la app (claro u oscuro); el color de cada una se adapta en Tarjetas.
+  return filas.map((fila, indice) => (
+    <Aparece key={fila[0].id} indice={indice}>
+      <View style={s.filaTarjetas}>
+        {fila.map((tarjeta) => (
+          <View key={tarjeta.id} style={{ flex: 1 }}>
+            <TarjetaTablero tarjeta={tarjeta} datos={datos?.tarjetas?.[tarjeta.id]} {...propiedades(tarjeta)} />
           </View>
-        </Aparece>
-      ))}
-    </TemaFijo>
-  )
+        ))}
+      </View>
+    </Aparece>
+  ))
 }
 
 // Hoja de filtros: áreas y dispositivos (acotados por las áreas). Se aplica con «Listo».
 function HojaFiltros({ abierto, areas, dispositivos, filtros, alCerrar, alAplicar }) {
   const { c } = useTema()
-  const animar = useAnimaciones()
-  const inset = useSafeAreaInsets()
   const [borrador, setBorrador] = useState(filtros)
   useEffect(() => {
     if (abierto) setBorrador({ ...filtros, areas: [...filtros.areas], dispositivos: [...filtros.dispositivos] })
@@ -114,45 +107,41 @@ function HojaFiltros({ abierto, areas, dispositivos, filtros, alCerrar, alAplica
     setBorrador((b) => ({ ...b, dispositivos: b.dispositivos.includes(num) ? b.dispositivos.filter((x) => x !== num) : [...b.dispositivos, num] }))
   }
   return (
-    <Modal visible={abierto} transparent animationType={animar ? 'slide' : 'none'} statusBarTranslucent onRequestClose={alCerrar}>
-      <Pressable style={s.fondo} onPress={alCerrar} accessibilityLabel="Cerrar filtros" />
-      <View style={[s.hoja, { backgroundColor: c.background }]}>
-        <View style={[s.asa, { backgroundColor: c.border }]} />
-        <View style={s.hojaCabeza}>
-          <T peso={700} size={18}>Filtros</T>
-          <IconButton icon="x" label="Cerrar filtros" variant="ghost" size="sm" onPress={alCerrar} />
-        </View>
-        <ScrollView contentContainerStyle={{ padding: 16, gap: 18 }}>
-          <View style={{ gap: 8 }}>
-            <T mayus color={c.textMuted}>Áreas</T>
-            <View style={s.filtros}>
-              <Chip selected={!borrador.areas.length} onPress={() => setBorrador((b) => ({ ...b, areas: [], dispositivos: [] }))}>Todas</Chip>
-              {areas.map((area) => (
-                <Chip key={area.num} selected={borrador.areas.includes(area.num)} onPress={() => alternarArea(area.num)}>
-                  {area.nombre}
-                </Chip>
-              ))}
-            </View>
-          </View>
-          <View style={{ gap: 8 }}>
-            <T mayus color={c.textMuted}>Dispositivos</T>
-            <View style={s.filtros}>
-              <Chip selected={!borrador.dispositivos.length} onPress={() => setBorrador((b) => ({ ...b, dispositivos: [] }))}>Todos</Chip>
-              {dispositivosVisibles.map((dispositivo) => (
-                <Chip key={dispositivo.num} selected={borrador.dispositivos.includes(dispositivo.num)} onPress={() => alternarDispositivo(dispositivo.num)}>
-                  {dispositivo.nombre}
-                </Chip>
-              ))}
-            </View>
-          </View>
-        </ScrollView>
-        <View style={[s.hojaAcciones, { borderTopColor: c.border, paddingBottom: 16 + inset.bottom }]}>
-          <Button variant="secondary" size="md" block onPress={() => { alAplicar(borrador); alCerrar() }}>
-            Listo
-          </Button>
-        </View>
+    <HojaInferior visible={abierto} onCerrar={alCerrar} etiquetaCerrar="Cerrar filtros" maxHeight="85%" paddingHorizontal={0} gap={8}>
+      <View style={s.hojaCabeza}>
+        <T peso={700} size={18}>Filtros</T>
+        <IconButton icon="x" label="Cerrar filtros" variant="ghost" size="sm" onPress={alCerrar} />
       </View>
-    </Modal>
+      <ScrollView style={{ flexGrow: 0 }} contentContainerStyle={{ padding: 16, gap: 18 }}>
+        <View style={{ gap: 8 }}>
+          <T mayus color={c.textMuted}>Áreas</T>
+          <View style={s.filtros}>
+            <Chip selected={!borrador.areas.length} onPress={() => setBorrador((b) => ({ ...b, areas: [], dispositivos: [] }))}>Todas</Chip>
+            {areas.map((area) => (
+              <Chip key={area.num} selected={borrador.areas.includes(area.num)} onPress={() => alternarArea(area.num)}>
+                {area.nombre}
+              </Chip>
+            ))}
+          </View>
+        </View>
+        <View style={{ gap: 8 }}>
+          <T mayus color={c.textMuted}>Dispositivos</T>
+          <View style={s.filtros}>
+            <Chip selected={!borrador.dispositivos.length} onPress={() => setBorrador((b) => ({ ...b, dispositivos: [] }))}>Todos</Chip>
+            {dispositivosVisibles.map((dispositivo) => (
+              <Chip key={dispositivo.num} selected={borrador.dispositivos.includes(dispositivo.num)} onPress={() => alternarDispositivo(dispositivo.num)}>
+                {dispositivo.nombre}
+              </Chip>
+            ))}
+          </View>
+        </View>
+      </ScrollView>
+      <View style={[s.hojaAcciones, { borderTopColor: c.border }]}>
+        <Button variant="secondary" size="md" block onPress={() => { alAplicar(borrador); alCerrar() }}>
+          Listo
+        </Button>
+      </View>
+    </HojaInferior>
   )
 }
 
@@ -333,6 +322,8 @@ export function TableroScreen({ navigation, route }) {
             items={PERIODOS_BARRA.map(([id, label]) => ({ id, label }))}
             value={etiquetaPeriodo ? filtros.periodo : ''}
             onChange={cambiarPeriodo}
+            tipo="filtro"
+            accessibilityLabel="Periodo"
           />
           {/* El periodo personalizado está retirado por ahora (igual que en la web): solo se muestra
               el rango si el tablero ya trae uno guardado. */}
@@ -360,7 +351,9 @@ export function TableroScreen({ navigation, route }) {
 
       {cruzado ? (
         <View style={s.filtros}>
-          <ChipCruzado etiqueta={`${NOMBRE_DIMENSION[cruzado.dimension] || 'Filtro'}: ${etiquetaCruzado}`} onQuitar={() => setCruzado(null)} />
+          <Aparece>
+            <ChipCruzado etiqueta={`${NOMBRE_DIMENSION[cruzado.dimension] || 'Filtro'}: ${etiquetaCruzado}`} onQuitar={() => setCruzado(null)} />
+          </Aparece>
         </View>
       ) : null}
 
@@ -426,9 +419,6 @@ const s = StyleSheet.create({
   filaTarjetas: { flexDirection: 'row', gap: 12 },
   cabezaCarga: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   aviso: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: 8, paddingHorizontal: 12, borderRadius: 12 },
-  fondo: { ...StyleSheet.absoluteFillObject, backgroundColor: 'rgba(0,0,0,0.45)' },
-  hoja: { position: 'absolute', left: 0, right: 0, bottom: 0, maxHeight: '85%', paddingTop: 10, borderTopLeftRadius: 28, borderTopRightRadius: 28 },
-  asa: { alignSelf: 'center', width: 40, height: 4, borderRadius: 2, marginBottom: 6 },
   hojaCabeza: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 20 },
   hojaAcciones: { padding: 16, borderTopWidth: 1 },
 })

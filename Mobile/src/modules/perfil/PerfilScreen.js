@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Pressable, StyleSheet, View } from 'react-native'
 import { Pantalla } from '../../components/Pantalla'
-import { Button, Icon, IconCircle, T, Tabs, Toggle } from '../../components/ui'
+import { Button, Icon, IconCircle, Skeleton, T, Tabs, Toggle } from '../../components/ui'
 import { usePreferencias } from '../../context/PreferenciasContext'
 import { useSesion } from '../../context/SesionContext'
 import { useTema } from '../../context/TemaContext'
@@ -24,7 +24,7 @@ function Enlace({ icono, titulo, texto, borde, onPress }) {
     <Pressable
       onPress={onPress}
       accessibilityRole="button"
-      style={({ pressed }) => [s.enlace, borde && { borderTopWidth: 1, borderTopColor: c.border }, pressed && { opacity: 0.7 }]}
+      style={({ pressed }) => [s.enlace, borde && { borderTopWidth: 1, borderTopColor: c.border }, pressed && { backgroundColor: c.surfaceMuted }]}
     >
       <IconCircle name={icono} size="sm" />
       <View style={{ flex: 1 }}>
@@ -120,6 +120,7 @@ export function PerfilScreen({ navigation }) {
     { clave: CLAVES_DATOS.perfilExtra },
   )
   const [org, areaPropia, gente = []] = extra.datos ?? []
+  const cargandoExtra = !extra.datos && extra.estado === 'cargando'
   const delArea = (rol) => gente.filter((x) => x.rol === rol && x.area === usuario.area && x.num !== usuario.num && (x.estado_usuario ?? 'ACT') === 'ACT')
   const area = areaPropia?.nombre ?? (usuario.area && op?.area?.num === usuario.area ? op.area.nombre : null) ?? (usuario.rol === 'ADMIN' ? 'Toda la organización' : '—')
   const d = op?.dispositivo
@@ -173,6 +174,11 @@ export function PerfilScreen({ navigation }) {
               </T>
               {f.k === 'Correo' ? (
                 <CorreoPerfil correo={usuario.correo} />
+              ) : cargandoExtra && f.v === '—' ? (
+                // Mientras llegan el área y el dispositivo: línea con la forma del dato, no un guion.
+                <View style={{ flex: 1, alignItems: 'flex-end' }}>
+                  <Skeleton width={110} height={13} />
+                </View>
               ) : (
                 <T peso={600} size={13} lh={18} style={{ flex: 1, textAlign: 'right' }} color={f.verde ? c.success : undefined}>
                   {f.v}
@@ -211,6 +217,8 @@ export function PerfilScreen({ navigation }) {
               value={prefs.tema ?? 'sistema'}
               onChange={(id) => (id === 'sistema' ? cambiar({ tema: null }) : setTema(id))}
               compacto
+              tipo="filtro"
+              accessibilityLabel="Tema"
             />
           </View>
         </View>

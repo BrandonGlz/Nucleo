@@ -1,27 +1,19 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Animated, Easing, Image, Platform, Pressable, StyleSheet, TextInput, View } from 'react-native'
+import { ActivityIndicator, Animated, Image, Platform, Pressable, StyleSheet, TextInput, View } from 'react-native'
 import { useAnimaciones } from '../../context/PreferenciasContext'
 import { useTema } from '../../context/TemaContext'
-import { font, radius } from '../../theme'
+import { conAlfa, control, font, radius } from '../../theme'
 import { Icon } from './Icon'
+import { MOV, usePresion, useSigue } from './mov'
 import { T } from './Texto'
 
-// Curva y duraciones de movimiento, las mismas que la web (--ease-standard, --duration-base / slow).
-export const MOV = { curva: Easing.bezier(0.2, 0, 0, 1), base: 200, lento: 320 }
+// Los tokens de movimiento viven en mov.js; se reexportan porque las pantallas los importan de aquí.
+export { MOV }
 
-// Valor animado que sigue a `destino`; sin animaciones salta directo.
-function useSigue(destino, duracion = MOV.base, nativo = false) {
-  const animar = useAnimaciones()
-  const [v] = useState(() => new Animated.Value(destino))
-  useEffect(() => {
-    if (!animar) {
-      v.setValue(destino)
-      return
-    }
-    Animated.timing(v, { toValue: destino, duration: duracion, easing: MOV.curva, useNativeDriver: nativo }).start()
-  }, [destino, animar, duracion, nativo, v])
-  return v
-}
+const BotonAnimado = Animated.createAnimatedComponent(Pressable)
+
+// Padding vertical de toque para que un control de `alto` llegue a los 44 px (hitSlop, sin agrandarlo).
+const toqueVertical = (alto) => Math.max(0, Math.ceil((control.toque - alto) / 2))
 
 // Entrada de un bloque o fila: aparece y sube un poco, escalonado por `indice` (como ui-sube en la web).
 export function Aparece({ indice = 0, style, children }) {
@@ -29,7 +21,7 @@ export function Aparece({ indice = 0, style, children }) {
   const [p] = useState(() => new Animated.Value(animar ? 0 : 1))
   useEffect(() => {
     if (!animar) return
-    Animated.timing(p, { toValue: 1, duration: 220, delay: Math.min(indice, 6) * 30, easing: MOV.curva, useNativeDriver: true }).start()
+    Animated.timing(p, { toValue: 1, duration: MOV.base, delay: Math.min(indice, 6) * 30, easing: MOV.entrada, useNativeDriver: true }).start()
   }, [animar, indice, p])
   const sube = p.interpolate({ inputRange: [0, 1], outputRange: [8, 0] })
   return <Animated.View style={[style, { opacity: p, transform: [{ translateY: sube }] }]}>{children}</Animated.View>
@@ -184,45 +176,54 @@ export function Card({ padding = 'md', style, children }) {
   return <View style={[{ backgroundColor: c.surface, borderRadius: radius.lg, padding: p }, style]}>{children}</View>
 }
 
-const ALTO_BOTON = { sm: 36, md: 44, lg: 56 }
-export function Button({ variant = 'primary', size = 'md', icon, block, disabled, onPress, paddingHorizontal, accessibilityLabel, children }) {
+const ALTO_BOTON = { sm: control.altoSm, md: control.alto, lg: 56 }
+// `loading`: el contenido queda en su sitio, invisible (el ancho no cambia), con un spinner encima; ignora
+// los toques y marca «ocupado», pero no se atenúa como `disabled`. Al presionar se encoge a 0,97.
+export function Button({ variant = 'primary', size = 'md', icon, block, disabled, loading, onPress, paddingHorizontal, accessibilityLabel, children }) {
   const { c } = useTema()
+  const { manejadores, estilo } = usePresion(0.97)
   const colores = {
     primary: [c.accent, c.accentContrast, 'transparent'],
-    secondary: [c.surface, c.textPrimary, c.borderStrong],
+    secondary: [c.controlFondo, c.textPrimary, c.controlBorde],
     ghost: ['transparent', c.textPrimary, 'transparent'],
     destructive: [c.danger, c.dangerContrast, 'transparent'],
     danger: [c.dangerSoft, c.danger, 'transparent'],
   }[variant]
   const [bg, fg, borde] = disabled ? [c.surfaceMuted, c.textMuted, 'transparent'] : colores
+  const letra = size === 'lg' ? 16 : size === 'md' ? control.letra : control.letraSm
   return (
-    <Pressable
+    <BotonAnimado
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel}
+      accessibilityState={{ disabled: !!disabled, busy: !!loading }}
       disabled={disabled}
-      onPress={onPress}
+      onPress={loading ? undefined : onPress}
+      {...manejadores}
       // El botón pequeño mide 36: el hitSlop vertical le da los 44 de toque sin agrandarlo.
-      hitSlop={size === 'sm' ? { top: 4, bottom: 4 } : undefined}
-      style={({ pressed }) => [
+      hitSlop={toqueVertical(ALTO_BOTON[size]) ? { top: toqueVertical(ALTO_BOTON[size]), bottom: toqueVertical(ALTO_BOTON[size]) } : undefined}
+      style={[
         s.boton,
         { height: ALTO_BOTON[size], paddingHorizontal: paddingHorizontal ?? (size === 'lg' ? 32 : size === 'md' ? 20 : 16), backgroundColor: bg, borderColor: borde },
         block && { alignSelf: 'stretch' },
-        pressed && { transform: [{ scale: 0.97 }], opacity: 0.92 },
+        estilo,
       ]}
     >
-      {icon && <Icon name={icon} size={size === 'lg' ? 20 : 18} color={fg} />}
-      <T peso={600} size={size === 'lg' ? 16 : size === 'md' ? 14 : 13} color={fg}>
-        {children}
-      </T>
-    </Pressable>
+      <View style={[s.contenidoBoton, loading && { opacity: 0 }]}>
+        {icon && <Icon name={icon} size={size === 'lg' ? 20 : 18} color={fg} />}
+        <T peso={control.peso} size={letra} color={fg}>
+          {children}
+        </T>
+      </View>
+      {loading ? <ActivityIndicator size="small" color={fg} style={[s.spinner, { transform: [{ scale: size === 'sm' ? 0.7 : 0.8 }] }]} /> : null}
+    </BotonAnimado>
   )
 }
 
 // IconButton: variante oscura `inverse` para la zona oscura de las pantallas.
 export function IconButton({ icon, label, badge, size = 'md', variant = 'secondary', inverse, onPress }) {
   const { c } = useTema()
-  const lado = size === 'lg' ? 48 : size === 'sm' ? 32 : 44
-  const bg = inverse ? 'rgba(243,245,242,0.08)' : variant === 'primary' ? c.accent : variant === 'ghost' ? 'transparent' : c.surface
+  const lado = size === 'lg' ? 48 : size === 'sm' ? control.altoSm : 44
+  const bg = inverse ? 'rgba(243,245,242,0.08)' : variant === 'primary' ? c.accent : variant === 'ghost' ? 'transparent' : c.controlFondo
   const fg = inverse ? '#F3F5F2' : variant === 'primary' ? c.accentContrast : c.textPrimary
   return (
     <Pressable
@@ -232,7 +233,7 @@ export function IconButton({ icon, label, badge, size = 'md', variant = 'seconda
       hitSlop={6}
       style={({ pressed }) => [
         s.circulo,
-        { width: lado, height: lado, backgroundColor: bg, borderWidth: inverse ? 0 : 1, borderColor: variant === 'secondary' ? c.border : 'transparent' },
+        { width: lado, height: lado, backgroundColor: bg, borderWidth: inverse ? 0 : 1, borderColor: variant === 'secondary' ? c.controlBorde : 'transparent' },
         pressed && { opacity: 0.8, transform: [{ scale: 0.92 }] },
       ]}
     >
@@ -248,11 +249,16 @@ export function IconButton({ icon, label, badge, size = 'md', variant = 'seconda
   )
 }
 
-// Con secureTextEntry agrega al final el botón para mostrar u ocultar la contraseña (como la web).
-export function Input({ label, icon, suffix, error, secureTextEntry, ...rest }) {
+// Campo de texto en cápsula con la altura (`size`: «md» 44, «sm» 36) y el borde de todos los controles;
+// el realce (borde verde y aro) solo aparece con foco o error. Con secureTextEntry agrega al final el
+// botón para mostrar u ocultar la contraseña (como la web).
+export function Input({ label, icon, suffix, error, secureTextEntry, size = 'md', onFocus, onBlur, ...rest }) {
   const { c } = useTema()
   const [visible, setVisible] = useState(false)
+  const [foco, setFoco] = useState(false)
   const textoVer = visible ? 'Ocultar contraseña' : 'Mostrar contraseña'
+  const alto = size === 'sm' ? control.altoSm : control.alto
+  const borde = error ? c.danger : foco ? c.focusRing : c.controlBorde
   return (
     <View style={{ gap: 6 }}>
       {label && (
@@ -260,13 +266,27 @@ export function Input({ label, icon, suffix, error, secureTextEntry, ...rest }) 
           {label}
         </T>
       )}
-      <View style={[s.input, { backgroundColor: c.surfaceMuted, borderColor: error ? c.danger : c.borderStrong }]}>
+      <View
+        style={[
+          s.input,
+          { height: alto, paddingLeft: size === 'sm' ? 14 : 16, backgroundColor: c.controlFondo, borderColor: borde },
+          foco && !error && { boxShadow: `0 0 0 3px ${conAlfa(c.focusRing, 0.3)}` },
+        ]}
+      >
         {icon && <Icon name={icon} size={18} color={c.textMuted} />}
         <TextInput
           {...rest}
           secureTextEntry={secureTextEntry && !visible}
           placeholderTextColor={c.textMuted}
-          style={[s.campo, { color: c.textPrimary, fontFamily: font[500] }]}
+          onFocus={(e) => {
+            setFoco(true)
+            onFocus?.(e)
+          }}
+          onBlur={(e) => {
+            setFoco(false)
+            onBlur?.(e)
+          }}
+          style={[s.campo, { color: c.textPrimary, fontFamily: font[500] }, Platform.OS === 'web' && { outlineStyle: 'none' }]}
         />
         {suffix && (
           <T peso={600} size={13} color={c.textMuted}>
@@ -299,44 +319,65 @@ export function Input({ label, icon, suffix, error, secureTextEntry, ...rest }) 
   )
 }
 
-export function Chip({ selected, count, onPress, children }) {
+// Burbuja del contador de Chip y Tabs: neutra; verde solo cuando `atencion` (el número pide actuar).
+function Cuenta({ n, seleccionado, atencion }) {
   const { c } = useTema()
-  // El fondo y el borde pasan de un color a otro en lugar de cambiar de golpe.
-  const p = useSigue(selected ? 1 : 0)
-  const fondo = p.interpolate({ inputRange: [0, 1], outputRange: [c.surface, c.seleccion] })
-  const borde = p.interpolate({ inputRange: [0, 1], outputRange: [c.border, c.seleccion] })
+  const [bg, fg] = atencion
+    ? [c.accent, c.accentContrast]
+    : seleccionado
+      ? [conAlfa(c.seleccionTexto, 0.2), c.seleccionTexto]
+      : [c.border, c.textSecondary]
   return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityState={{ selected: !!selected }}
-      onPress={onPress}
-      // El chip mide 40 de alto: el hitSlop vertical completa los 44 de toque.
-      hitSlop={{ top: 2, bottom: 2 }}
-      style={({ pressed }) => pressed && { transform: [{ scale: 0.95 }] }}
-    >
-      <Animated.View style={[s.chip, { backgroundColor: fondo, borderColor: borde }]}>
-        <T peso={600} size={13} color={selected ? c.seleccionTexto : c.textSecondary}>
-          {children}
-        </T>
-        {count != null && (
-          <View style={[s.cuenta, { backgroundColor: selected ? c.cuentaSeleccion : c.surfaceMuted }]}>
-            <T peso={600} size={11} lh={20} color={selected ? c.cuentaSeleccionTexto : c.textSecondary}>
-              {count}
-            </T>
-          </View>
-        )}
-      </Animated.View>
-    </Pressable>
+    <View style={[s.cuenta, { backgroundColor: bg }]}>
+      <T peso={600} size={11} lh={20} color={fg}>
+        {n}
+      </T>
+    </View>
   )
 }
 
-// La pastilla oscura se desliza hasta la pestaña elegida (posición y ancho medidos de cada pestaña).
-// `compacto`: más bajo y con letra menor, para ponerlo dentro de una tarjeta.
-// `lleno`: las pestañas se reparten todo el ancho (la pastilla llega hasta el borde).
-export function Tabs({ items, value, onChange, compacto, lleno }) {
+// Chip de filtro en cápsula: «sm» 36 por defecto, «md» 44. Color y borde pasan de uno a otro en
+// `MOV.rapido`, al presionar se encoge a 0,97. `count` lleva la burbuja neutra y `atencion` la pinta
+// verde (p. ej. `atencion={pendientes > 0}`).
+export function Chip({ selected, count, atencion, size = 'sm', onPress, children }) {
+  const { c } = useTema()
+  const { manejadores, estilo } = usePresion(0.97)
+  const p = useSigue(selected ? 1 : 0, MOV.rapido)
+  const fondo = p.interpolate({ inputRange: [0, 1], outputRange: [c.controlFondo, c.seleccion] })
+  const borde = p.interpolate({ inputRange: [0, 1], outputRange: [c.controlBorde, c.seleccion] })
+  const alto = size === 'md' ? control.alto : control.altoSm
+  const slop = toqueVertical(alto)
+  return (
+    <BotonAnimado
+      accessibilityRole="button"
+      accessibilityState={{ selected: !!selected }}
+      accessibilityLabel={typeof children === 'string' && count != null ? `${children} (${count})` : undefined}
+      onPress={onPress}
+      {...manejadores}
+      hitSlop={slop ? { top: slop, bottom: slop } : undefined}
+      style={estilo}
+    >
+      <Animated.View style={[s.chip, { height: alto, backgroundColor: fondo, borderColor: borde }]}>
+        <T peso={control.peso} size={size === 'md' ? control.letra : control.letraSm} color={selected ? c.seleccionTexto : c.textSecondary}>
+          {children}
+        </T>
+        {count != null && <Cuenta n={count} seleccionado={selected} atencion={atencion} />}
+      </Animated.View>
+    </BotonAnimado>
+  )
+}
+
+// Pestañas en cápsula con una pastilla que se desliza hasta la elegida (posición y ancho medidos de
+// cada una). `size`: «md» (44 por fuera) o «sm» (36); `compacto` es lo mismo que size="sm".
+// `lleno`: las pestañas se reparten todo el ancho. Cada ítem: { id, label, icon?, count?, atencion? }.
+// Dos formas, como en la web: de **sección** (`tipo="seccion"`, por defecto; llevan `icon` y van en su
+// barra) y de **filtro** (`tipo="filtro"`; sin ícono, dentro del bloque de la lista que filtran).
+// `count` pone la burbuja neutra y `atencion` la pinta verde; el nombre accesible la incluye.
+export function Tabs({ items, value, onChange, compacto, size, tipo = 'seccion', lleno, accessibilityLabel }) {
   const { c } = useTema()
   const [medidas, setMedidas] = useState({})
   const animar = useAnimaciones()
+  const chico = compacto || size === 'sm'
   const m = medidas[value]
   // Bordes izquierdo y derecho de la pastilla, animados en el hilo nativo (no se traban mientras se
   // dibuja la pantalla). Son dos tapas redondas y un centro que se estira entre ellas, como la barra
@@ -352,7 +393,7 @@ export function Tabs({ items, value, onChange, compacto, lleno }) {
       colocada.current = true
       return
     }
-    const ir = (v, a) => Animated.timing(v, { toValue: a, duration: 260, easing: MOV.curva, useNativeDriver: true })
+    const ir = (v, a) => Animated.timing(v, { toValue: a, duration: MOV.base, easing: MOV.curva, useNativeDriver: true })
     Animated.parallel([ir(izq, m.x), ir(der, m.x + m.w)]).start()
   }, [m, animar, izq, der])
   const alto = m?.h ?? 0
@@ -364,8 +405,12 @@ export function Tabs({ items, value, onChange, compacto, lleno }) {
   })
   const centro = Animated.add(Animated.multiply(Animated.add(izq, der), 0.5), -BASE / 2)
   const pieza = [s.tabPieza, { top: m?.y ?? 0, height: alto, backgroundColor: c.seleccion }]
+  // Alto de la opción = alto del control − 2 × (relleno + borde), así la cápsula mide lo mismo que un Input.
+  const altoOpcion = (chico ? control.altoSm : control.alto) - 2 * (control.relleno + control.borde)
+  const slop = toqueVertical(altoOpcion)
   return (
-    <View style={[s.tabs, compacto && { padding: 3, gap: 2 }, { backgroundColor: c.surfaceMuted }]}>
+    <View accessibilityRole="tablist" accessibilityLabel={accessibilityLabel} style={[s.tabs, { backgroundColor: c.controlFondo }]}>
+      <View pointerEvents="none" style={[s.tabsBorde, { borderColor: c.controlBorde }]} />
       {m ? (
         <>
           <Animated.View pointerEvents="none" style={[pieza, { width: alto, borderRadius: alto / 2, transform: [{ translateX: izq }] }]} />
@@ -375,25 +420,36 @@ export function Tabs({ items, value, onChange, compacto, lleno }) {
       ) : null}
       {items.map((it) => {
         const activo = it.id === value
+        const color = activo ? c.seleccionTexto : c.textSecondary
+        const conCuenta = it.count != null
         return (
           <Pressable
             key={it.id}
             accessibilityRole="tab"
             accessibilityState={{ selected: activo }}
+            accessibilityLabel={typeof it.label === 'string' && conCuenta ? `${it.label} (${it.count})` : undefined}
             onPress={() => onChange?.(it.id)}
-            // La pestaña mide 36 (32 compacta): el hitSlop solo es vertical, para no invadir la vecina.
-            hitSlop={compacto ? { top: 6, bottom: 6 } : { top: 4, bottom: 4 }}
+            // La opción mide 36 (28 la pequeña): el hitSlop solo es vertical, para no invadir la vecina.
+            hitSlop={slop ? { top: slop, bottom: slop } : undefined}
             onLayout={(e) => {
               const { x: px, y: py, width, height } = e.nativeEvent.layout
               const a = medidas[it.id]
               if (a?.x === px && a?.w === width && a?.h === height && a?.y === py) return
               setMedidas((ant) => ({ ...ant, [it.id]: { x: px, y: py, w: width, h: height } }))
             }}
-            style={({ pressed }) => [s.tab, compacto && s.tabCompacto, lleno && { flex: 1, paddingHorizontal: 8 }, !m && activo && { backgroundColor: c.seleccion }, pressed && { transform: [{ scale: 0.96 }] }]}
+            style={({ pressed }) => [
+              s.tab,
+              { height: altoOpcion, paddingHorizontal: chico ? 12 : 16 },
+              lleno && { flex: 1, paddingHorizontal: 8 },
+              !m && activo && { backgroundColor: c.seleccion },
+              pressed && { transform: [{ scale: 0.96 }] },
+            ]}
           >
-            <T peso={600} size={compacto ? 12 : 14} color={activo ? c.seleccionTexto : c.textSecondary}>
+            {tipo === 'seccion' && it.icon ? <Icon name={it.icon} size={chico ? 14 : 16} color={color} /> : null}
+            <T peso={control.peso} size={chico ? control.letraSm : control.letra} color={color}>
               {it.label}
             </T>
+            {conCuenta ? <Cuenta n={it.count} seleccionado={activo} atencion={it.atencion} /> : null}
           </Pressable>
         )
       })}
@@ -403,7 +459,7 @@ export function Tabs({ items, value, onChange, compacto, lleno }) {
 
 export function Toggle({ label, value, onChange }) {
   const { c } = useTema()
-  const x = useSigue(value ? 20 : 0, 180, true)
+  const x = useSigue(value ? 20 : 0, MOV.rapido, true)
   return (
     <Pressable
       accessibilityRole="switch"
@@ -419,54 +475,6 @@ export function Toggle({ label, value, onChange }) {
         <Animated.View style={[s.pulgar, { backgroundColor: value ? c.accentThumb : c.surface, transform: [{ translateX: x }] }]} />
       </View>
     </Pressable>
-  )
-}
-
-// Bloque gris animado mientras cargan los datos.
-export function Skeleton({ width = '100%', height = 16, round, style }) {
-  const { c } = useTema()
-  const animar = useAnimaciones()
-  const [o] = useState(() => new Animated.Value(0.5))
-  useEffect(() => {
-    if (!animar) {
-      o.setValue(0.6)
-      return undefined
-    }
-    const anim = Animated.loop(
-      Animated.sequence([
-        Animated.timing(o, { toValue: 1, duration: 700, useNativeDriver: true }),
-        Animated.timing(o, { toValue: 0.5, duration: 700, useNativeDriver: true }),
-      ]),
-    )
-    anim.start()
-    return () => anim.stop()
-  }, [animar, o])
-  return (
-    <Animated.View
-      style={[{ width, height, borderRadius: round ? 999 : radius.xs, backgroundColor: c.border, opacity: o }, style]}
-    />
-  )
-}
-
-// Gráfica de carga: mismas líneas de guía y área baja que las gráficas de línea del sistema.
-export function SkeletonGrafica({ height = 190, style }) {
-  const { c } = useTema()
-  return (
-    <View
-      style={[{ height, borderRadius: radius.md, overflow: 'hidden', backgroundColor: c.surfaceMuted, padding: 12, justifyContent: 'flex-end' }, style]}
-      accessibilityLabel="Cargando gráfica"
-    >
-      {[1, 2, 3].map((i) => (
-        <View
-          key={i}
-          style={{ position: 'absolute', left: 10, right: 10, top: Math.round((height / 4) * i), height: 1, backgroundColor: c.border, opacity: 0.8 }}
-        />
-      ))}
-      <Skeleton
-        height={Math.round(height * 0.4)}
-        style={{ borderTopLeftRadius: radius.md, borderTopRightRadius: radius.md }}
-      />
-    </View>
   )
 }
 
@@ -509,16 +517,19 @@ const s = StyleSheet.create({
   fila6: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   bateria: { width: 24, height: 12, borderRadius: 4, borderWidth: 1.5, padding: 1.5 },
   borne: { position: 'absolute', right: -4.5, top: 2.5, width: 2, height: 4, borderTopRightRadius: 1, borderBottomRightRadius: 1 },
-  boton: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, borderRadius: 999, borderWidth: 1 },
+  boton: { alignItems: 'center', justifyContent: 'center', borderRadius: 999, borderWidth: 1 },
+  contenidoBoton: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
+  spinner: { position: 'absolute' },
   insignia: { position: 'absolute', top: -2, right: -2, minWidth: 18, height: 18, paddingHorizontal: 5, borderRadius: 9, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
-  input: { flexDirection: 'row', alignItems: 'center', gap: 8, height: 52, paddingLeft: 16, paddingRight: 12, borderRadius: radius.sm, borderWidth: 1.5 },
-  campo: { flex: 1, minWidth: 0, height: '100%', fontSize: 15, padding: 0 },
-  chip: { flexDirection: 'row', alignItems: 'center', gap: 6, height: 40, paddingHorizontal: 16, borderRadius: 999, borderWidth: 1 },
+  input: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingRight: 12, borderRadius: radius.full, borderWidth: control.borde },
+  campo: { flex: 1, minWidth: 0, height: '100%', fontSize: control.letra, padding: 0 },
+  chip: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 16, borderRadius: 999, borderWidth: control.borde },
   cuenta: { minWidth: 20, height: 20, paddingHorizontal: 6, borderRadius: 10, alignItems: 'center' },
-  tabs: { flexDirection: 'row', gap: 4, padding: 4, borderRadius: 999 },
+  // El borde es una capa aparte para que las posiciones medidas de las opciones no se desplacen.
+  tabs: { flexDirection: 'row', gap: 2, padding: control.relleno + control.borde, borderRadius: 999 },
+  tabsBorde: { ...StyleSheet.absoluteFillObject, borderRadius: 999, borderWidth: control.borde },
   tabPieza: { position: 'absolute', left: 0 },
-  tabCompacto: { height: 32, paddingHorizontal: 10 },
-  tab: { height: 36, paddingHorizontal: 16, borderRadius: 999, alignItems: 'center', justifyContent: 'center' },
+  tab: { flexDirection: 'row', gap: 6, borderRadius: 999, alignItems: 'center', justifyContent: 'center' },
   toggleFila: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 28 },
   toggle: { width: 48, height: 28, borderRadius: 14 },
   pulgar: { position: 'absolute', top: 3, left: 3, width: 22, height: 22, borderRadius: 11 },

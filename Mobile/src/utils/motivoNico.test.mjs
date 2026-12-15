@@ -24,6 +24,7 @@ test('prioridad: respuesta lista > en curso > aviso de Nico > alertas', () => {
 test('textos cortos y específicos', () => {
   assert.equal(motivoNico({ respuesta: 'lista' }).texto, 'Nueva respuesta de Nico lista')
   assert.equal(motivoNico({ respuesta: 'curso' }).texto, 'Nico está respondiendo…')
+  assert.equal(motivoNico({ respuesta: 'lista', fallo: true }).texto, 'Nico no pudo responder')
   assert.equal(motivoNico({ alertas: [alerta(1)], nombreVariable }).texto, 'Alerta pendiente: Núcleo T-02 · temperatura')
   assert.equal(
     motivoNico({ alertas: [alerta(1, { nivel: 'PELIGRO' }), alerta(2), alerta(3)], nombreVariable }).texto,
@@ -58,7 +59,7 @@ test('etiqueta del lector de pantalla con lo pendiente', () => {
 test('estado de la respuesta: en curso, lista sin ver y vista', () => {
   const inicio = { respuesta: 'ninguna', turno: 0 }
   const curso = siguienteRespuesta(inicio, { pensando: true, visto: true })
-  assert.deepEqual(curso, { respuesta: 'curso', turno: 1 })
+  assert.deepEqual(curso, { respuesta: 'curso', turno: 1, fallo: false })
   // Llega con el chat a la vista: no queda nada pendiente.
   assert.equal(siguienteRespuesta(curso, { pensando: false, visto: true }).respuesta, 'ninguna')
   // Llega fuera del chat: queda lista hasta que se ve.
@@ -67,4 +68,17 @@ test('estado de la respuesta: en curso, lista sin ver y vista', () => {
   assert.equal(siguienteRespuesta(lista, { pensando: false, visto: false }).respuesta, 'lista')
   assert.equal(siguienteRespuesta(lista, { pensando: false, visto: true }).respuesta, 'ninguna')
   assert.equal(siguienteRespuesta(inicio, { pensando: false, visto: false }), inicio)
+})
+
+test('respuesta con error: el globo dice que Nico no pudo responder y abre el chat igual', () => {
+  const curso = siguienteRespuesta({ respuesta: 'ninguna', turno: 3 }, { pensando: true, visto: false })
+  const error = siguienteRespuesta(curso, { pensando: false, visto: false, fallo: true })
+  assert.deepEqual(error, { respuesta: 'lista', turno: 4, fallo: true })
+  const m = motivoNico({ ...error, alertas: [alerta(1)], nombreVariable })
+  assert.equal(m.tipo, 'lista')
+  assert.equal(m.texto, 'Nico no pudo responder')
+  assert.equal(etiquetaBurbuja(m, 1), 'Nico AI: Nico no pudo responder. 1 alerta pendiente')
+  // Con el chat a la vista no queda nada pendiente, y la siguiente pregunta borra el error.
+  assert.equal(siguienteRespuesta(curso, { pensando: false, visto: true, fallo: true }).respuesta, 'ninguna')
+  assert.equal(siguienteRespuesta(error, { pensando: true, visto: false }).fallo, false)
 })
