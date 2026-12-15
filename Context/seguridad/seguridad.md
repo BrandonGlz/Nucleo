@@ -92,6 +92,11 @@ documento de su componente, enlazado en cada sección.
   área y el dispositivo del usuario (`common/scoping.py`). El canal en vivo aplica el mismo
   alcance. Detalle en [estructura del backend](../backend/estructura-backend.md) y en el
   [contrato de la API](../api/contrato-api.md).
+- **Cargar firmware en la web** (`/dispositivos/flasheo/…`, `apps/dispositivos/flasheo.py`): solo el rol
+  ADMIN (`PermisoPorRol`); reutiliza la lógica de la consola, pero la contraseña MQTT nueva solo se genera
+  para dispositivos de su organización (`dispositivos_visibles`; uno ajeno es 404 y no deja rastro en
+  Mosquitto ni en la auditoría). Las imágenes de MicroPython y el código son comunes a la plataforma. Cada
+  carga queda en la bitácora de la organización.
 - **Integraciones** (solo el administrador de plataforma, desde la consola): tokens de API de solo lectura (`Authorization: ApiKey …`, se guarda solo su
   SHA-256, con caducidad opcional y revocables) y webhooks de alertas firmados con HMAC-SHA256,
   solo hacia direcciones HTTPS públicas (sin redirecciones; protección contra SSRF), que se

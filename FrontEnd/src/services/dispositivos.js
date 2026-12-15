@@ -32,6 +32,16 @@ export async function cambiarNombre(num, nombre) {
   if (USAR_MOCKS) return mock.actualizarDispositivo(num, { nombre })
   return pedir(DISPOSITIVO(num), { metodo: 'PATCH', cuerpo: { nombre } })
 }
+// Mantenimiento (MANT) o de vuelta a la vigilancia (SINCONEX: queda sin conexión hasta su siguiente lectura). Solo ADMIN.
+export async function cambiarEstado(num, estado_dispositivo) {
+  if (USAR_MOCKS) return mock.actualizarDispositivo(num, { estado_dispositivo })
+  return pedir(DISPOSITIVO(num), { metodo: 'PATCH', cuerpo: { estado_dispositivo } })
+}
+// La baja conserva el historial; se revierte con cambiarEstado(num, 'SINCONEX'). Solo ADMIN.
+export async function darDeBaja(num) {
+  if (USAR_MOCKS) return mock.actualizarDispositivo(num, { estado_dispositivo: 'BAJA' })
+  return pedir(DISPOSITIVO(num), { metodo: 'DELETE' })
+}
 export async function cambiarArea(num, area) {
   if (USAR_MOCKS) return mock.actualizarDispositivo(num, { area })
   return pedir(DISPOSITIVO(num), { metodo: 'PATCH', cuerpo: { area } })

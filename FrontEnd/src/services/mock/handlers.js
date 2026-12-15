@@ -574,6 +574,7 @@ export async function actualizarDispositivo(num, cambios) {
     }
     d.intervalo_muestreo_seg = s
   }
+  if (cambios.estado_dispositivo != null) d.estado_dispositivo = cambios.estado_dispositivo
   if (cambios.nombre != null) {
     const nombre = String(cambios.nombre).trim()
     if (!nombre) throw new ApiError('La API respondió con el estado 400.', 400, { nombre: ['Este campo no puede estar vacío.'] })

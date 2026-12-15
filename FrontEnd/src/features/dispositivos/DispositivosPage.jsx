@@ -5,14 +5,18 @@ import {
   Battery, Card, DeviceTable, Icon, IconButton, IconCircle, SignalBars, Skeleton, StatusBadge, Tabs,
 } from '../../design-system/componentes/index.js'
 import { Buscador } from '../../components/Buscador'
+import { aviso, confirmar } from '../../components/confirmacion'
 import { Select } from '../../components/Desplegable'
 import { EsqueletoTabla } from '../../components/Esqueleto'
 import { EstadoError } from '../../components/EstadoError'
+import { MenuAcciones } from '../../components/MenuAcciones'
 import { PestanasAdaptables } from '../../components/PestanasAdaptables'
 import { Pantalla } from '../../components/Pantalla'
 import { useMonitoreo } from '../../hooks/useMonitoreo'
+import * as dispositivosApi from '../../services/dispositivos'
 import { enLinea, nivelLectura, statusDispositivo, VARIABLE } from '../../utils/convertir'
 import { haceCuanto } from '../../utils/formato'
+import './dispositivosAdmin.css'
 
 const VISTAS = [
   { id: 'lista', label: 'Lista', icon: 'list', ariaLabel: 'Vista de lista' },
@@ -40,6 +44,16 @@ const FILTROS = [
 const ESTADOS_ATENCION = new Set(['warning', 'critical', 'offline'])
 // El contrato no trae la intensidad de la señal: se estima con la última conexión.
 const senal = (d) => (!enLinea(d) ? 0 : (d.nivel_bateria ?? 100) > 60 ? 4 : 3)
+
+// Firmware del equipo contra el publicado para la actualización remota (solo lo ve el ADMIN).
+function firmwareDe(d) {
+  if (!d.version_firmware) return { texto: 'Sin informar', tono: 'neutro' }
+  const publicada = d.version_firmware_publicada
+  if (publicada && publicada !== d.version_firmware) {
+    return { version: `v${d.version_firmware}`, texto: `Actualizar a v${publicada}`, tono: 'aviso' }
+  }
+  return { version: `v${d.version_firmware}`, texto: 'Al día', tono: 'ok' }
+}
 
 // Misma silueta que la tarjeta real: cabecera, tres lecturas y pie de batería y señal.
 function TarjetaDispositivoEsqueleto() {
@@ -114,8 +128,20 @@ function TarjetaDispositivo({ d, area, umbrales, abrir }) {
   )
 }
 
+function Firmware({ d }) {
+  const f = firmwareDe(d)
+  if (f.tono === 'neutro') return <span className="ui-muted">{f.texto}</span>
+  return (
+    <div className="ui-titulo-fila" title={`Firmware ${f.version} · ${f.texto}`}>
+      <strong>{f.version}</strong>
+      <span className={`ui-disp-firmware is-${f.tono}`}>{f.texto}</span>
+    </div>
+  )
+}
+
 export function DispositivosPage() {
-  const { organizacion } = useSesion()
+  const { organizacion, rol } = useSesion()
+  const esAdmin = rol === 'ADMIN'
   const navegar = useNavigate()
   // Filtros en la URL (?estado=&area=&q=): al volver del detalle de un dispositivo la lista queda igual.
   const [params, setParams] = useSearchParams()
@@ -144,7 +170,66 @@ export function DispositivosPage() {
       // Sin almacenamiento se recuerda solo en esta visita.
     }
   }
-  const { estado, datos, reintentar } = useMonitoreo({ esVacio: (d) => d.dispositivos.length === 0 })
+  const { estado, datos, reintentar, recargar } = useMonitoreo({ esVacio: (d) => d.dispositivos.length === 0 })
+
+  // Acciones del administrador sobre un equipo de su organización (la consola ofrece las mismas a
+  // plataforma; la OTA masiva y quitarle o darle la actualización remota son de plataforma).
+  const cambiarEstado = async (d, estadoNuevo, { titulo, mensaje, confirmarTexto, peligro, listo }) => {
+    const ok = await confirmar({ titulo, mensaje, confirmar: confirmarTexto, peligro })
+    if (!ok) return
+    try {
+      if (estadoNuevo === 'BAJA') await dispositivosApi.darDeBaja(d.num)
+      else await dispositivosApi.cambiarEstado(d.num, estadoNuevo)
+      aviso(listo)
+      recargar()
+    } catch {
+      aviso(`No se pudo cambiar el estado de ${d.nombre}. Intenta de nuevo.`, { tipo: 'error' })
+    }
+  }
+  const acciones = (d) => {
+    const fuera = d.estado_dispositivo === 'MANT' || d.estado_dispositivo === 'BAJA'
+    return [
+      { label: 'Ver detalle', icon: 'chevron-right', onClick: () => navegar(`/dispositivos/${d.num}`) },
+      !fuera && {
+        label: 'Poner en mantenimiento',
+        icon: 'wrench',
+        nota: 'Deja de generar alertas',
+        onClick: () =>
+          cambiarEstado(d, 'MANT', {
+            titulo: 'Poner en mantenimiento',
+            mensaje: `${d.nombre} deja de generar alertas y de contar como sin conexión hasta que lo reactives.`,
+            confirmarTexto: 'Poner en mantenimiento',
+            listo: `${d.nombre} está en mantenimiento.`,
+          }),
+      },
+      fuera && {
+        label: 'Reactivar',
+        icon: 'power',
+        nota: 'Vuelve a monitorearse con su última conexión',
+        onClick: () =>
+          cambiarEstado(d, 'SINCONEX', {
+            titulo: 'Reactivar dispositivo',
+            mensaje: `${d.nombre} vuelve a monitorearse; queda sin conexión hasta su siguiente lectura.`,
+            confirmarTexto: 'Reactivar',
+            listo: `${d.nombre} reactivado.`,
+          }),
+      },
+      { label: 'Cargar firmware', icon: 'usb', nota: 'Graba una placa por USB', onClick: () => navegar('/firmware') },
+      d.estado_dispositivo !== 'BAJA' && {
+        label: 'Dar de baja',
+        icon: 'trash-2',
+        peligro: true,
+        onClick: () =>
+          cambiarEstado(d, 'BAJA', {
+            titulo: 'Dar de baja el dispositivo',
+            mensaje: `${d.nombre} (${d.codigo_mqtt}) deja de monitorearse y sus lecturas nuevas se ignoran. Su historial se conserva y puedes reactivarlo después.`,
+            confirmarTexto: 'Dar de baja',
+            peligro: true,
+            listo: `${d.nombre} quedó dado de baja.`,
+          }),
+      },
+    ]
+  }
 
   if (estado === 'error') {
     return (
@@ -189,7 +274,7 @@ export function DispositivosPage() {
       cifras={
         datos
           ? {
-              principal: { etiqueta: 'Dispositivos', valor: todos.length, unidad: `en ${areas.length} áreas`, sub: organizacion },
+              principal: { etiqueta: 'Dispositivos', valor: todos.length, unidad: `en ${areas.length} ${areas.length === 1 ? 'área' : 'áreas'}`, sub: organizacion },
               cifras: [
                 { etiqueta: 'En línea', valor: activos, sub: 'Enviando lecturas', tono: 'verde' },
                 { etiqueta: 'Advertencia', valor: cuenta('warning'), sub: 'Cerca del umbral' },
@@ -301,6 +386,7 @@ export function DispositivosPage() {
                   <th className="ui-disp-tabla__senal">Señal</th>
                   <th className="ui-disp-tabla__ultima">Última lectura</th>
                   <th className="ui-disp-tabla__muestreo">Muestreo</th>
+                  {esAdmin && <th className="ui-disp-tabla__firmware">Firmware</th>}
                   <th className="ui-disp-tabla__accion" />
                 </tr>
               </thead>
@@ -328,8 +414,17 @@ export function DispositivosPage() {
                     </td>
                     <td className="ui-disp-tabla__ultima">{haceCuanto(d.ultima_conexion)}</td>
                     <td className="ui-num ui-disp-tabla__muestreo">Cada {d.intervalo_muestreo_seg} s</td>
+                    {esAdmin && (
+                      <td className="ui-disp-tabla__firmware">
+                        <Firmware d={d} />
+                      </td>
+                    )}
                     <td className="ui-disp-tabla__accion" style={{ textAlign: 'right' }}>
-                      <IconButton icon="chevron-right" label="Ver detalle" variant="ghost" size="sm" />
+                      {esAdmin ? (
+                        <MenuAcciones label={`Opciones de ${d.nombre}`} items={acciones(d)} />
+                      ) : (
+                        <IconButton icon="chevron-right" label="Ver detalle" variant="ghost" size="sm" />
+                      )}
                     </td>
                   </tr>
                 ))}

@@ -237,6 +237,23 @@ Dispositivos
 │                                           intervalo_reportado_seg (del mensaje del ESP, firmware
 │                                           1.1.5+) y configuracion_pendiente (el ESP mide con otro
 │                                           intervalo: su configuración se le reenvía sola)
+│                                           PATCH del estado_dispositivo a MANT (mantenimiento) o
+│                                           SINCONEX (reactivar): solo ADMIN (lo usa el menú «…» de
+│                                           Dispositivos); DELETE lo deja en BAJA
+├── Carga de firmware por USB (página «Cargar firmware» de la web, solo ADMIN; los demás roles y el
+│   administrador de plataforma reciben 403; la consola tiene las suyas en /consola/flasheo/):
+│   ├── GET /dispositivos/flasheo/                    {version, micropython: [{chip, archivo,
+│   │                                                 direccion, tamano}], archivos, puente_ia}
+│   ├── GET /dispositivos/flasheo/micropython/{chip}/ Imagen binaria de MicroPython (ESP32 o ESP32-S3;
+│   │                                                 404 con otro chip)
+│   ├── GET /dispositivos/flasheo/archivos/           {version, archivos: [{ruta, contenido (base64)}]},
+│   │                                                 sin secrets.py (imágenes y código son comunes)
+│   └── POST /dispositivos/flasheo/configuracion/     {dispositivo, redes: [{ssid, password}] (1–5),
+│                                                     puente} → {codigo_mqtt, secrets, aviso}. Crea una
+│                                                     contraseña MQTT nueva, la da de alta en Mosquitto
+│                                                     y queda en la auditoría de la organización. Solo
+│                                                     dispositivos de su organización: uno ajeno o
+│                                                     inexistente es 404; uno de baja, 400
 ├── GET /dispositivos/{num}/ultimas-lecturas/    Última lectura de cada variable
 ├── GET /dispositivos/ultimas-lecturas/     Última lectura estabilizada de cada variable de todos
 │                                           los equipos del alcance, en una sola consulta (para el

@@ -115,6 +115,10 @@ Los valores de temperatura y humedad del DHT22 se envían al CCS811 con
 
 ## Carga desde la consola de administración (recomendado)
 
+El administrador de una organización tiene la misma carga en la web (`/firmware`, menú Configuración ›
+Cargar firmware) y solo puede configurar dispositivos de su organización; el resto de esta sección
+aplica igual a las dos.
+
 `admin.bynucleo.com` → **Cargar firmware** graba la placa desde el navegador por USB (Web Serial,
 con `esptool-js` para MicroPython y el REPL «raw» para copiar archivos). Sirve en Chrome, Edge y
 Brave (en Brave hay que activar «Web Serial» en `brave://flags`); no en Firefox, Safari ni celular.

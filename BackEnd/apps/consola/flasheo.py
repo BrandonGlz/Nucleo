@@ -135,12 +135,12 @@ def alta_mqtt(codigo, clave):
 # --- secrets.py ------------------------------------------------------------------------------
 
 
-def texto_secrets(dispositivo, clave_mqtt, redes, puente):
+def texto_secrets(dispositivo, clave_mqtt, redes, puente, origen="la consola de administración"):
     host = settings.NUCLEO_ESP_HOST
     ssid, contrasena = redes[0]
     lineas = [
-        f'"""Configuración de {dispositivo.nombre} ({dispositivo.codigo_mqtt}). La generó la '
-        f'consola de administración el {timezone.localtime():%d/%m/%Y %H:%M}."""',
+        f'"""Configuración de {dispositivo.nombre} ({dispositivo.codigo_mqtt}). La generó '
+        f'{origen} el {timezone.localtime():%d/%m/%Y %H:%M}."""',
         "",
         f"WIFI_SSID = {ssid!r}",
         f"WIFI_PASSWORD = {contrasena!r}",
@@ -221,47 +221,60 @@ class _Red(serializers.Serializer):
     password = serializers.CharField(max_length=64, allow_blank=True)
 
 
-class _Configuracion(serializers.Serializer):
+class ConfiguracionSerializer(serializers.Serializer):
     dispositivo = serializers.IntegerField()
     redes = _Red(many=True, min_length=1, max_length=5)
     puente = serializers.BooleanField(default=False)
 
 
+def dispositivo_activo(consulta, num):
+    """El dispositivo ``num`` dentro de ``consulta``; sin él, 400 si no existe o está de baja."""
+    dispositivo = (
+        consulta.select_related("area")
+        .exclude(estado_dispositivo_id=roles.DISPOSITIVO_BAJA)
+        .filter(pk=num)
+        .first()
+    )
+    if dispositivo is None:
+        raise ValidationError({"dispositivo": ["Ese dispositivo no existe o está de baja."]})
+    return dispositivo
+
+
+def armar_configuracion(request, dispositivo, datos, origen="la consola de administración"):
+    """Contraseña MQTT nueva, alta en Mosquitto, auditoría y ``secrets.py`` del dispositivo.
+
+    Lo comparten la consola (cualquier dispositivo) y la web de cada organización (solo los
+    suyos): quien llama ya comprobó que ``request.user`` puede usar ese dispositivo.
+    """
+    clave = aleatorio.token_urlsafe(18)
+    try:
+        aviso = alta_mqtt(dispositivo.codigo_mqtt, clave)
+    except (FlasheoError, OSError) as error:
+        raise ValidationError({"detail": str(error)}) from None
+    if settings.IA_PUENTE_CLAVE and not dispositivo.puente_ia:
+        dispositivo.puente_ia = True
+        dispositivo.save(update_fields=["puente_ia"])
+    registrar(
+        RegistroAuditoria.Accion.MODIFICAR,
+        organizacion_id=dispositivo.area.organizacion_id,
+        recurso="dispositivo",
+        recurso_num=dispositivo.pk,
+        descripcion=f"Cargó firmware y generó credenciales MQTT nuevas de "
+        f"{dispositivo.nombre} ({dispositivo.codigo_mqtt}).",
+        request=request,
+    )
+    redes = [(r["ssid"], r["password"]) for r in datos["redes"]]
+    return {
+        "codigo_mqtt": dispositivo.codigo_mqtt,
+        "secrets": texto_secrets(dispositivo, clave, redes, datos["puente"], origen),
+        "aviso": aviso,
+    }
+
+
 class ConfiguracionView(ConsolaMixin, APIView):
     def post(self, request):
-        datos = _Configuracion(data=request.data)
+        datos = ConfiguracionSerializer(data=request.data)
         datos.is_valid(raise_exception=True)
         d = datos.validated_data
-        dispositivo = (
-            Dispositivo.objects.select_related("area")
-            .exclude(estado_dispositivo_id=roles.DISPOSITIVO_BAJA)
-            .filter(pk=d["dispositivo"])
-            .first()
-        )
-        if dispositivo is None:
-            raise ValidationError({"dispositivo": ["Ese dispositivo no existe o está de baja."]})
-        clave = aleatorio.token_urlsafe(18)
-        try:
-            aviso = alta_mqtt(dispositivo.codigo_mqtt, clave)
-        except (FlasheoError, OSError) as error:
-            raise ValidationError({"detail": str(error)}) from None
-        if settings.IA_PUENTE_CLAVE and not dispositivo.puente_ia:
-            dispositivo.puente_ia = True
-            dispositivo.save(update_fields=["puente_ia"])
-        registrar(
-            RegistroAuditoria.Accion.MODIFICAR,
-            organizacion_id=dispositivo.area.organizacion_id,
-            recurso="dispositivo",
-            recurso_num=dispositivo.pk,
-            descripcion=f"Cargó firmware y generó credenciales MQTT nuevas de "
-            f"{dispositivo.nombre} ({dispositivo.codigo_mqtt}).",
-            request=request,
-        )
-        redes = [(r["ssid"], r["password"]) for r in d["redes"]]
-        return Response(
-            {
-                "codigo_mqtt": dispositivo.codigo_mqtt,
-                "secrets": texto_secrets(dispositivo, clave, redes, d["puente"]),
-                "aviso": aviso,
-            }
-        )
+        dispositivo = dispositivo_activo(Dispositivo.objects.all(), d["dispositivo"])
+        return Response(armar_configuracion(request, dispositivo, d))

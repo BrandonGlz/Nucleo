@@ -13,6 +13,7 @@ const AlertasPage = diferir(() => import('./alertas/AlertasPage').then((m) => ({
 const AreasPage = diferir(() => import('./areas/AreasPage').then((m) => ({ default: m.AreasPage })))
 const DetalleDispositivo = diferir(() => import('./dispositivos/DetalleDispositivo').then((m) => ({ default: m.DetalleDispositivo })))
 const DispositivosPage = diferir(() => import('./dispositivos/DispositivosPage').then((m) => ({ default: m.DispositivosPage })))
+const FirmwarePage = diferir(() => import('./firmware/FirmwarePage').then((m) => ({ default: m.FirmwarePage })))
 const MedicionesPage = diferir(() => import('./mediciones/MedicionesPage').then((m) => ({ default: m.MedicionesPage })))
 const OrganizacionesPage = diferir(() => import('./organizaciones/OrganizacionesPage').then((m) => ({ default: m.OrganizacionesPage })))
 const NotificacionesPage = diferir(() => import('./notificaciones/NotificacionesPage').then((m) => ({ default: m.NotificacionesPage })))
@@ -47,6 +48,7 @@ export const modulos = [
   { ruta: '/umbrales', titulo: 'Umbrales', Pagina: UmbralesPage, seccion: 'Configuración', icono: 'sliders-horizontal' },
   { ruta: '/umbrales/:nombre', titulo: 'Umbrales', Pagina: ResolverEnlace },
   { ruta: '/usuarios', titulo: 'Usuarios', Pagina: UsuariosPage, seccion: 'Configuración', icono: 'users', roles: ['ADMIN', 'SUPER'] },
+  { ruta: '/firmware', titulo: 'Cargar firmware', Pagina: FirmwarePage, seccion: 'Configuración', icono: 'usb', roles: ['ADMIN'] },
   { ruta: '/organizacion', titulo: 'Organización', Pagina: AreasPage, seccion: 'Organización', icono: 'building-2', roles: ['ADMIN', 'SUPER', 'ANALISTA', 'OPER'] },
   // Dirección anterior del módulo («Empresa y áreas»): enlaces guardados siguen funcionando.
   { ruta: '/areas', titulo: 'Organización', Pagina: redirigirA('/organizacion'), roles: ['ADMIN', 'SUPER', 'ANALISTA', 'OPER'] },

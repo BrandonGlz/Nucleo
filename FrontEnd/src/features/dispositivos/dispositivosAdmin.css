@@ -1,0 +1,18 @@
+/* Dispositivos para el ADMIN: columna «Firmware» (versión del equipo contra la publicada para la OTA)
+   y menú «…» de acciones. Los demás roles no ven ninguna de las dos. */
+.ui-disp-tabla__firmware {
+  white-space: nowrap;
+}
+.ui-disp-firmware.is-ok {
+  color: var(--success);
+}
+.ui-disp-firmware.is-aviso {
+  color: var(--warning);
+}
+/* Con el contenido angosto (529–870 px) la tabla usa porcentajes fijos y oculta «Muestreo»: «Firmware»
+   se oculta igual (la versión sigue en el detalle del dispositivo) para no mover las demás columnas. */
+@container contenido (min-width: 529px) and (max-width: 870px) {
+  .ui-disp-tabla__firmware {
+    display: none;
+  }
+}

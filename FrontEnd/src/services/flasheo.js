@@ -3,13 +3,18 @@ import {
   CONSOLA_FLASHEO_ARCHIVOS,
   CONSOLA_FLASHEO_CONFIGURACION,
   CONSOLA_FLASHEO_MICROPYTHON,
+  FLASHEO,
+  FLASHEO_ARCHIVOS,
+  FLASHEO_CONFIGURACION,
+  FLASHEO_MICROPYTHON,
 } from '../api'
 import { API_BASE_URL, OPCIONES_SESION } from './api/client'
 import { fetchApi } from '../utils/mantenimiento'
 import { USAR_MOCKS, pedir } from './config'
 
-// Carga de firmware por USB desde la consola de administración. Con VITE_USE_MOCKS=true solo
-// responde el inventario (sin backend no hay imágenes que grabar).
+// Carga de firmware por USB. La consola de administración (todas las organizaciones) y la web
+// principal (ADMIN, solo sus dispositivos) usan las mismas llamadas con rutas distintas.
+// Con VITE_USE_MOCKS=true solo responde el inventario (sin backend no hay imágenes que grabar).
 const MOCK = {
   version: '1.0.0',
   micropython: [
@@ -20,15 +25,33 @@ const MOCK = {
   puente_ia: true,
 }
 
-export const inventario = () => (USAR_MOCKS ? Promise.resolve(MOCK) : pedir(CONSOLA_FLASHEO, { params: {} }))
-export const archivos = () => pedir(CONSOLA_FLASHEO_ARCHIVOS, { params: {} })
-export const configuracion = (datos) => pedir(CONSOLA_FLASHEO_CONFIGURACION, { metodo: 'POST', cuerpo: datos })
+const servicio = (rutas) => ({
+  inventario: () => (USAR_MOCKS ? Promise.resolve(MOCK) : pedir(rutas.inventario, { params: {} })),
+  archivos: () => pedir(rutas.archivos, { params: {} }),
+  configuracion: (datos) => pedir(rutas.configuracion, { metodo: 'POST', cuerpo: datos }),
+  async micropython(chip) {
+    const r = await fetchApi(`${API_BASE_URL}${rutas.micropython(chip)}`, {
+      credentials: OPCIONES_SESION.credentials,
+      headers: OPCIONES_SESION.headers,
+    })
+    if (!r.ok) throw new Error(`No se pudo descargar MicroPython para ${chip} (${r.status}).`)
+    return new Uint8Array(await r.arrayBuffer())
+  },
+})
 
-export async function micropython(chip) {
-  const r = await fetchApi(`${API_BASE_URL}${CONSOLA_FLASHEO_MICROPYTHON(chip)}`, {
-    credentials: OPCIONES_SESION.credentials,
-    headers: OPCIONES_SESION.headers,
-  })
-  if (!r.ok) throw new Error(`No se pudo descargar MicroPython para ${chip} (${r.status}).`)
-  return new Uint8Array(await r.arrayBuffer())
-}
+const consola = servicio({
+  inventario: CONSOLA_FLASHEO,
+  archivos: CONSOLA_FLASHEO_ARCHIVOS,
+  configuracion: CONSOLA_FLASHEO_CONFIGURACION,
+  micropython: CONSOLA_FLASHEO_MICROPYTHON,
+})
+
+// Consola de administración (superusuario).
+export const { inventario, archivos, configuracion, micropython } = consola
+// Web principal: ADMIN de una organización.
+export const organizacion = servicio({
+  inventario: FLASHEO,
+  archivos: FLASHEO_ARCHIVOS,
+  configuracion: FLASHEO_CONFIGURACION,
+  micropython: FLASHEO_MICROPYTHON,
+})

@@ -1,0 +1,210 @@
+/* Cargar firmware (/firmware, solo ADMIN): a la izquierda la placa y el registro, a la derecha la carga.
+   Escritorio sin scroll: la columna izquierda reparte el alto (el registro hace scroll por dentro) y la
+   tarjeta de carga conserva el suyo. En móvil se apila (y solo se muestra el aviso de usar una computadora). */
+.ui-firmware {
+  grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+  align-items: stretch;
+}
+.ui-firmware > .nc-card {
+  min-width: 0;
+  overflow: auto;
+}
+.ui-firmware .nc-card .nc-alert {
+  margin-top: 12px;
+}
+.ui-firmware__nota {
+  margin: 0;
+  font-size: var(--control-letra-md, 14px);
+  color: var(--text-muted);
+}
+
+/* Datos de la placa detectada */
+.ui-firmware__placa {
+  display: grid;
+  margin: 0;
+}
+.ui-firmware__placa > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--linea);
+}
+.ui-firmware__placa > div:last-child {
+  border-bottom: 0;
+}
+.ui-firmware__placa dt {
+  color: var(--text-muted);
+}
+.ui-firmware__placa dd {
+  margin: 0;
+  font-weight: 600;
+  text-align: right;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Registro */
+.ui-firmware__registro {
+  margin: 0;
+  padding: 12px;
+  border: 1px solid var(--linea);
+  border-radius: var(--radius-md, 12px);
+  background: var(--superficie-2);
+  font: 12px/1.5 var(--font-mono, ui-monospace, monospace);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.ui-firmware__vacio {
+  margin: auto;
+  max-width: 28ch;
+  text-align: center;
+  color: var(--text-muted);
+}
+
+/* Formulario de carga */
+.ui-firmware__form {
+  display: grid;
+  gap: 14px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.ui-firmware__form:disabled .nc-field__label,
+.ui-firmware__form:disabled .nc-field__msg,
+.ui-firmware__form:disabled .nc-togglefield {
+  color: var(--text-muted);
+}
+.ui-firmware__modos {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.ui-firmware__modo {
+  display: grid;
+  gap: 4px;
+  align-content: start;
+  padding: 12px 14px;
+  border: 1px solid var(--linea);
+  border-radius: var(--radius-md, 12px);
+  background: var(--superficie-2);
+  color: var(--text-primary);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color var(--duration-base) var(--ease-standard), background var(--duration-base) var(--ease-standard);
+}
+.ui-firmware__modo span {
+  font-size: 13px;
+  color: var(--text-muted);
+}
+.ui-firmware__modo:not(:disabled):hover {
+  border-color: var(--borde-fuerte);
+}
+.ui-firmware__modo:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 28%, transparent);
+}
+.ui-firmware__modo.is-activo {
+  border-color: var(--accent-secondary);
+  background: var(--accent-soft);
+  box-shadow: inset 0 0 0 1px var(--accent-secondary);
+}
+.ui-firmware__modo:disabled {
+  cursor: not-allowed;
+  color: var(--text-muted);
+}
+.ui-firmware__modo.is-activo:disabled {
+  box-shadow: none;
+}
+.ui-firmware__campos {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px 14px;
+  align-items: start;
+}
+.ui-firmware__puente {
+  align-self: center;
+  padding-top: 20px;
+}
+.ui-firmware__acciones {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+
+/* Avance: la barra solo se escala o se desplaza (transform), no cambia de ancho. */
+.ui-firmware__avance {
+  display: grid;
+  gap: 6px;
+  margin-top: 14px;
+}
+.ui-firmware__avance-texto {
+  display: flex;
+  justify-content: space-between;
+  font-size: 14px;
+  font-weight: 600;
+}
+.ui-firmware__barra {
+  height: 8px;
+  overflow: hidden;
+  border-radius: 99px;
+  background: var(--linea);
+}
+.ui-firmware__barra span {
+  display: block;
+  width: 100%;
+  height: 100%;
+  background: var(--accent);
+  transform-origin: left;
+  transition: transform var(--duration-base) var(--ease-standard);
+}
+.ui-firmware__barra span.is-indeterminada {
+  width: 35%;
+  animation: ui-firmware-ir 1.2s ease-in-out infinite;
+}
+@keyframes ui-firmware-ir {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(300%);
+  }
+}
+
+/* Bloques que aparecen y se van (avisos, campos de configuración, avance) */
+.ui-presencia {
+  min-width: 0;
+  animation: ui-sube var(--duration-base) var(--ease-standard) backwards;
+}
+.ui-presencia.is-saliendo {
+  animation: ui-baja var(--duration-base) var(--ease-standard) forwards;
+  pointer-events: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .ui-presencia,
+  .ui-presencia.is-saliendo,
+  .ui-firmware__modo,
+  .ui-firmware__barra span {
+    animation: none;
+    transition: none;
+  }
+  .ui-firmware__barra span.is-indeterminada {
+    width: 100%;
+    opacity: 0.5;
+  }
+}
+
+@media (max-width: 900px) {
+  .ui-firmware {
+    grid-template-columns: 1fr;
+  }
+  .ui-firmware__modos,
+  .ui-firmware__campos {
+    grid-template-columns: 1fr;
+  }
+}
