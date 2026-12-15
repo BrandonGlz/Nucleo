@@ -137,33 +137,55 @@
   color: var(--warning);
 }
 
-/* --- Pie: © · App para Android · versión ---------------------------------------------------------------- */
+/* --- Pie: enlaces a la izquierda (Privacidad, Soporte, App Android) y marca con versión a la derecha;
+   separado del formulario por un filo fino. Si no cabe en una fila, cada grupo baja entero. ---------------- */
 .acceso__pie--enlaces {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  margin: 0;
-}
-/* Dos renglones fijos (© · Privacidad · Soporte / App · versión): así ningún punto queda suelto al partirse */
-.acceso__pie-fila {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
+  justify-content: space-between;
+  gap: 10px 20px;
+  margin: 0;
+  padding-top: 16px;
+  border-top: 1px solid var(--linea, var(--border));
+  font-size: 12.5px;
+  color: var(--text-muted);
 }
-.acceso__pie-fila > [aria-hidden] {
-  margin-inline: 8px;
+.acceso__pie-enlaces {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 18px;
 }
 .acceso__pie--enlaces a {
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  color: var(--text-muted);
+  color: var(--text-secondary, var(--text-muted));
   text-decoration: none;
+  border-radius: 4px;
   transition: color var(--mov-rapido) var(--ease-standard);
 }
 .acceso__pie--enlaces a:hover {
   color: var(--text-primary);
-  text-decoration: underline;
+}
+.acceso__pie--enlaces a:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+.acceso__pie-marca {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  white-space: nowrap;
+}
+.acceso__pie-version {
+  padding: 1px 7px;
+  border: 1px solid var(--linea, var(--border));
+  border-radius: 999px;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  line-height: 16px;
 }
 
 /* --- Entrada: Nico primero (fundido + subida corta), luego el lema y el formulario, escalonado ---------- */

@@ -285,31 +285,26 @@ export function AccesoPage() {
           </p>
           <CuentasDemo entrar={entrarDemo} enviando={enviando} />
         </form>
-        <p className="acceso__pie acceso__pie--enlaces acceso__paso" style={{ '--i': 4 }}>
-          <span className="acceso__pie-fila">
-            <span>© {ANIO} Núcleo</span>
-            <span aria-hidden="true">·</span>
+        <footer className="acceso__pie acceso__pie--enlaces acceso__paso" style={{ '--i': 4 }}>
+          <nav className="acceso__pie-enlaces" aria-label="Información de Núcleo">
             <a href={`${INFO}/privacidad`} target="_blank" rel="noopener">
               Privacidad
             </a>
-            <span aria-hidden="true">·</span>
             <a href={`${INFO}/soporte`} target="_blank" rel="noopener">
               Soporte
             </a>
-          </span>
-          <span className="acceso__pie-fila">
             <a href={DESCARGA_APP} rel="noopener" title="Descargar la app de Núcleo para Android">
-              <Icon name="smartphone" size={14} />
-              App para Android
+              <Icon name="smartphone" size={13} />
+              App Android
             </a>
+          </nav>
+          <span className="acceso__pie-marca">
+            © {ANIO} Núcleo
             {version && (
-              <>
-                <span aria-hidden="true">·</span>
-                <span title={build ? `build ${build}` : undefined}>{`v${version}`}</span>
-              </>
+              <span className="acceso__pie-version" title={build ? `build ${build}` : undefined}>{`v${version}`}</span>
             )}
           </span>
-        </p>
+        </footer>
       </main>
     </div>
   )
