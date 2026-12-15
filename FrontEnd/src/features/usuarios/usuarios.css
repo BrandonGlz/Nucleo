@@ -1,0 +1,14 @@
+/* Usuarios: retoques propios de la página (el resto de sus reglas vive en styles/global.css). */
+
+/* Escritorio ancho: un correo muy largo ensanchaba la tabla y el «⋯» y «Último acceso» quedaban fuera de
+   la tarjeta. El nombre y el correo se cortan con «…» (el texto completo está en su `title`). */
+@container contenido (min-width: 1051px) {
+  .ui-usuarios__tabla td.ui-usuarios__tabla__nombre {
+    max-width: 380px;
+  }
+  .ui-usuarios__tabla .nc-table__device strong,
+  .ui-usuarios__tabla .nc-table__device span:not(.nc-avatar) {
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+}

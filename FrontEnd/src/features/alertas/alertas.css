@@ -1,0 +1,93 @@
+/* Alertas: movimiento de la lista y del detalle. Solo transform y opacity, con las curvas y duraciones del
+   resto de la web (keyframe `ui-aparece-fila` de global.css); «reducir movimiento» lo deja instantáneo. */
+
+/* Las filas de la lista entran escalonadas (25 ms entre una y otra, tope en la octava). */
+button.ui-alerta {
+  animation: ui-aparece-fila var(--duration-slow) var(--ease-standard) backwards;
+}
+button.ui-alerta:nth-child(2) { animation-delay: 25ms; }
+button.ui-alerta:nth-child(3) { animation-delay: 50ms; }
+button.ui-alerta:nth-child(4) { animation-delay: 75ms; }
+button.ui-alerta:nth-child(5) { animation-delay: 100ms; }
+button.ui-alerta:nth-child(6) { animation-delay: 125ms; }
+button.ui-alerta:nth-child(7) { animation-delay: 150ms; }
+button.ui-alerta:nth-child(n + 8) { animation-delay: 175ms; }
+
+/* Al pasar el puntero la fila se marca más suave que la elegida. */
+button.ui-alerta:not(.is-selected):hover {
+  background: color-mix(in srgb, var(--surface-muted) 55%, transparent);
+}
+
+/* El detalle se vuelve a montar al elegir otra alerta (`key`): entra con un desplazamiento corto, y el formulario
+   de atender o descartar entra igual al abrirse. */
+.ui-detalle-alerta > .ui-panel,
+form.ui-resolucion {
+  animation: ui-aparece-fila var(--duration-base) var(--ease-standard) backwards;
+}
+
+/* Detalle: el resumen y la barra de acciones quedan fijos; en escritorio solo el contenido central
+   hace scroll. En 1440×900 todo cabe y se conserva el ritmo original (mismos huecos y posiciones). */
+.ui-panel.ui-detalle-alerta__panel {
+  --detalle-gap: clamp(14px, -16px + 3vh, 20px);
+  gap: var(--detalle-gap);
+}
+.ui-detalle-alerta__resumen,
+.ui-detalle-alerta__contenido,
+.ui-detalle-alerta__cuerpo {
+  display: flex;
+  flex-direction: column;
+  gap: var(--detalle-gap);
+  min-width: 0;
+}
+.ui-detalle-alerta__cuerpo--form {
+  gap: 8px;
+}
+.ui-detalle-alerta__scroll {
+  min-width: 0;
+}
+.ui-detalle-alerta__pie {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  background: var(--surface);
+}
+@media (min-width: 901px) {
+  .ui-panel.ui-detalle-alerta__panel {
+    overflow: hidden;
+  }
+  .ui-detalle-alerta__resumen {
+    flex: none;
+  }
+  .ui-detalle-alerta__cuerpo {
+    flex: 1 1 auto;
+    min-height: 0;
+  }
+  .ui-detalle-alerta__scroll {
+    flex: 0 1 auto;
+    min-height: 0;
+    overflow: visible;
+  }
+  /* El scroll interno solo existe cuando el contenido de verdad desborda; así el formulario puede
+     entrar con su animación sin parpadeo de barra en las pantallas donde todo cabe. */
+  .ui-panel.ui-detalle-alerta__panel.is-con-scroll .ui-detalle-alerta__scroll {
+    overflow-y: auto;
+    overflow-x: hidden;
+  }
+  .ui-detalle-alerta__pie {
+    flex: none;
+  }
+  /* Con contenido desbordado la barra se ancla al pie con fondo y separador; sin desborde se ve igual que antes. */
+  .ui-panel.ui-detalle-alerta__panel.is-con-scroll .ui-detalle-alerta__pie {
+    padding-top: 10px;
+    border-top: 1px solid var(--linea);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  button.ui-alerta,
+  .ui-detalle-alerta > .ui-panel,
+  form.ui-resolucion {
+    animation: none;
+  }
+}

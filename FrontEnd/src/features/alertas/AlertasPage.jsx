@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react'
+import { useLayoutEffect, useMemo, useRef, useState } from 'react'
 import {
   ActivityFeed, Badge, Button, Card, Icon, IconCircle, Skeleton, StatusBadge,
 } from '../../design-system/componentes/index.js'
@@ -17,6 +17,7 @@ import {
 } from '../../utils/convertir'
 import { esHoy, fechaCorta, hora, horaSeg } from '../../utils/formato'
 import { aviso } from '../../components/confirmacion'
+import './alertas.css'
 
 const PESTANAS = [
   ['PENDIENTE', 'Pendientes'],
@@ -109,107 +110,151 @@ function Detalle({ a, editable, alResolver }) {
     }
   }
   const form = accion ? RESOLVER[accion] : null
+  const scrollRef = useRef(null)
+  const contenidoRef = useRef(null)
+  const notaRef = useRef(null)
+  const [conScroll, setConScroll] = useState(false)
+  // La barra de acciones solo se separa del contenido cuando el detalle no cabe en pantalla.
+  useLayoutEffect(() => {
+    const caja = scrollRef.current
+    const contenido = contenidoRef.current
+    if (!caja || !contenido) return undefined
+    const medir = () => {
+      // offsetHeight ignora el transform de la animación de entrada del formulario.
+      setConScroll(contenido.offsetHeight > caja.clientHeight + 1)
+    }
+    medir()
+    const observador = new ResizeObserver(medir)
+    observador.observe(caja)
+    observador.observe(contenido)
+    return () => observador.disconnect()
+  }, [accion, error, avisoCorta])
+  // Al abrir el formulario en una pantalla baja se lleva la nota a la vista sin tocar el resumen ni la barra.
+  useLayoutEffect(() => {
+    if (!form || !conScroll) return
+    const caja = scrollRef.current
+    const nota = notaRef.current
+    if (!caja || !nota) return
+    const c = caja.getBoundingClientRect()
+    const r = nota.getBoundingClientRect()
+    const margen = 8
+    if (r.bottom > c.bottom - margen) caja.scrollTop += r.bottom - (c.bottom - margen)
+    else if (r.top < c.top + margen) caja.scrollTop -= (c.top + margen) - r.top
+  }, [form, conScroll])
+  const idForm = `resolver-alerta-${a.num}`
   return (
-    <div className="ui-panel">
-      <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-        <IconCircle name={n.icon} tone={n.tone} size="md" />
-        <div className="ui-titulo-fila">
-          <strong style={{ fontSize: 17, lineHeight: '24px' }}>{tituloAlerta(a)}</strong>
-          <span>{a.dispositivo_nombre}</span>
+    <div className={`ui-panel ui-detalle-alerta__panel${conScroll ? ' is-con-scroll' : ''}`}>
+      <div className="ui-detalle-alerta__resumen">
+        <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+          <IconCircle name={n.icon} tone={n.tone} size="md" />
+          <div className="ui-titulo-fila">
+            <strong style={{ fontSize: 17, lineHeight: '24px' }}>{tituloAlerta(a)}</strong>
+            <span>{a.dispositivo_nombre}</span>
+          </div>
         </div>
-      </div>
-      <div style={{ display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between', gap: 12 }}>
-        <div style={{ fontSize: 48, lineHeight: '52px', fontWeight: 700, letterSpacing: '-0.03em' }} className="ui-num">
-          {Number(a.lectura_valor).toFixed(VARIABLE[a.variable].decimales)}
-          <span style={{ fontSize: 20, fontWeight: 600, color: 'var(--text-muted)' }}> {a.unidad}</span>
-        </div>
-        <span style={{ fontSize: 13, fontWeight: 600, color: 'var(--text-secondary)', paddingBottom: 6 }}>
-          {limiteAlerta(a).replace(/^m/, 'M')}
-        </span>
-      </div>
-      <div style={{ display: 'flex', gap: 8 }}>
-        <StatusBadge status={n.status} />
-        <Badge tone={est.tone} icon={est.icon}>
-          {est.label}
-        </Badge>
-      </div>
-      {a.estado !== 'PENDIENTE' && (
-        <div className="ui-separado ui-resolucion" style={{ paddingTop: 16 }}>
-          <span className="ui-eyebrow">{descartada ? 'Motivo del descarte' : 'Qué se hizo'}</span>
-          <p className={`ui-resolucion__texto${a.observaciones ? '' : ' is-vacio'}`}>
-            {a.observaciones || 'No se registró una nota.'}
-          </p>
-          <span className="ui-muted ui-num" style={{ fontSize: 12 }}>
-            {descartada ? 'Descartada' : 'Atendida'}
-            {quien ? ` por ${quien}` : ''}
-            {a.fecha_atencion ? ` · ${fechaCorta(a.fecha_atencion)}, ${hora(a.fecha_atencion)}` : ''}
+        <div style={{ display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between', gap: 12 }}>
+          <div style={{ fontSize: 48, lineHeight: '52px', fontWeight: 700, letterSpacing: '-0.03em' }} className="ui-num">
+            {Number(a.lectura_valor).toFixed(VARIABLE[a.variable].decimales)}
+            <span style={{ fontSize: 20, fontWeight: 600, color: 'var(--text-muted)' }}> {a.unidad}</span>
+          </div>
+          <span style={{ fontSize: 13, fontWeight: 600, color: 'var(--text-secondary)', paddingBottom: 6 }}>
+            {limiteAlerta(a).replace(/^m/, 'M')}
           </span>
         </div>
-      )}
-      <div className="ui-separado" style={{ display: 'flex', flexDirection: 'column', gap: 8, paddingTop: 16 }}>
-        <span className="ui-eyebrow">Línea de tiempo</span>
-        <ActivityFeed items={linea} />
-      </div>
-      {a.estado === 'PENDIENTE' && editable && !form && (
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-          <Button variant="secondary" icon="circle-x" className="ui-flex" onClick={() => elegir('descartar')}>
-            Descartar
-          </Button>
-          <Button icon="circle-check" className="ui-flex ui-flex--2" onClick={() => elegir('atender')}>
-            Marcar como atendida
-          </Button>
+        <div style={{ display: 'flex', gap: 8 }}>
+          <StatusBadge status={n.status} />
+          <Badge tone={est.tone} icon={est.icon}>
+            {est.label}
+          </Badge>
         </div>
-      )}
-      {a.estado === 'PENDIENTE' && editable && form && (
-        <form
-          className="ui-resolucion"
-          onSubmit={(e) => {
-            e.preventDefault()
-            resolver()
-          }}
-        >
-          <div className={`nc-field${error || avisoCorta ? ' is-error' : ''}`}>
-            <label className="nc-field__label" htmlFor={`nota-alerta-${a.num}`}>
-              {form.etiqueta}
-            </label>
-            <span className={`nc-input ui-nota-alerta${error || avisoCorta ? ' is-error' : ''}`}>
-              <textarea
-                id={`nota-alerta-${a.num}`}
-                rows={3}
-                autoFocus
-                required
-                minLength={NOTA_MIN}
-                maxLength={NOTA_MAX}
-                placeholder={form.ejemplo}
-                value={nota}
-                disabled={enviando}
-                aria-invalid={error || avisoCorta ? true : undefined}
-                onChange={(e) => {
-                  setNota(e.target.value)
-                  setError(null)
+      </div>
+      <div className={`ui-detalle-alerta__cuerpo${form ? ' ui-detalle-alerta__cuerpo--form' : ''}`}>
+        <div className="ui-detalle-alerta__scroll" ref={scrollRef}>
+          <div className="ui-detalle-alerta__contenido" ref={contenidoRef}>
+            {a.estado !== 'PENDIENTE' && (
+              <div className="ui-separado ui-resolucion" style={{ paddingTop: 16 }}>
+                <span className="ui-eyebrow">{descartada ? 'Motivo del descarte' : 'Qué se hizo'}</span>
+                <p className={`ui-resolucion__texto${a.observaciones ? '' : ' is-vacio'}`}>
+                  {a.observaciones || 'No se registró una nota.'}
+                </p>
+                <span className="ui-muted ui-num" style={{ fontSize: 12 }}>
+                  {descartada ? 'Descartada' : 'Atendida'}
+                  {quien ? ` por ${quien}` : ''}
+                  {a.fecha_atencion ? ` · ${fechaCorta(a.fecha_atencion)}, ${hora(a.fecha_atencion)}` : ''}
+                </span>
+              </div>
+            )}
+            <div className="ui-separado" style={{ display: 'flex', flexDirection: 'column', gap: 8, paddingTop: 16 }}>
+              <span className="ui-eyebrow">Línea de tiempo</span>
+              <ActivityFeed items={linea} />
+            </div>
+            {a.estado === 'PENDIENTE' && editable && form && (
+              <form
+                id={idForm}
+                className="ui-resolucion"
+                onSubmit={(e) => {
+                  e.preventDefault()
+                  resolver()
                 }}
-                onBlur={() => setTocada(true)}
-              />
-            </span>
-            <span className={`nc-field__msg${error || avisoCorta ? ' nc-field__msg--error' : ''}`}>
-              {error || avisoCorta || `Obligatorio · ${limpia.length}/${NOTA_MAX}`}
-            </span>
+              >
+                <div className={`nc-field${error || avisoCorta ? ' is-error' : ''}`}>
+                  <label className="nc-field__label" htmlFor={`nota-alerta-${a.num}`}>
+                    {form.etiqueta}
+                  </label>
+                  <span className={`nc-input ui-nota-alerta${error || avisoCorta ? ' is-error' : ''}`}>
+                    <textarea
+                      ref={notaRef}
+                      id={`nota-alerta-${a.num}`}
+                      rows={3}
+                      autoFocus
+                      required
+                      minLength={NOTA_MIN}
+                      maxLength={NOTA_MAX}
+                      placeholder={form.ejemplo}
+                      value={nota}
+                      disabled={enviando}
+                      aria-invalid={error || avisoCorta ? true : undefined}
+                      onChange={(e) => {
+                        setNota(e.target.value)
+                        setError(null)
+                      }}
+                      onBlur={() => setTocada(true)}
+                    />
+                  </span>
+                  <span className={`nc-field__msg${error || avisoCorta ? ' nc-field__msg--error' : ''}`}>
+                    {error || avisoCorta || `Obligatorio · ${limpia.length}/${NOTA_MAX}`}
+                  </span>
+                </div>
+              </form>
+            )}
+            {a.estado === 'PENDIENTE' && !editable && (
+              <p className="ui-muted" style={{ margin: 0, fontSize: 13 }}>
+                Solo administradores y supervisores pueden atender o descartar alertas.
+              </p>
+            )}
           </div>
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+        </div>
+        {a.estado === 'PENDIENTE' && editable && !form && (
+          <div className="ui-detalle-alerta__pie">
+            <Button variant="secondary" icon="circle-x" className="ui-flex" onClick={() => elegir('descartar')}>
+              Descartar
+            </Button>
+            <Button icon="circle-check" className="ui-flex ui-flex--2" onClick={() => elegir('atender')}>
+              Marcar como atendida
+            </Button>
+          </div>
+        )}
+        {a.estado === 'PENDIENTE' && editable && form && (
+          <div className="ui-detalle-alerta__pie">
             <Button type="button" variant="secondary" className="ui-flex" disabled={enviando} onClick={() => elegir(null)}>
               Cancelar
             </Button>
-            <Button type="submit" icon={form.icono} className="ui-flex ui-flex--2" disabled={enviando || corta}>
+            <Button type="submit" form={idForm} icon={form.icono} className="ui-flex ui-flex--2" disabled={enviando || corta}>
               {enviando ? 'Guardando…' : form.boton}
             </Button>
           </div>
-        </form>
-      )}
-      {a.estado === 'PENDIENTE' && !editable && (
-        <p className="ui-muted" style={{ margin: 0, fontSize: 13 }}>
-          Solo administradores y supervisores pueden atender o descartar alertas.
-        </p>
-      )}
+        )}
+      </div>
     </div>
   )
 }

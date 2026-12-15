@@ -114,7 +114,7 @@ FrontEnd/
 
 El menú lateral se agrupa en Monitoreo (Panel, Dispositivos, Histórico, Alertas),
 Análisis (Reportes y Analítica para ADMIN, SUPER y ANALISTA; Nico AI), Configuración (Umbrales;
-Usuarios para ADMIN y SUPER) y Organización (`/organizacion`, pestañas Empresa | Áreas | Núcleos | Tipos con
+Usuarios para ADMIN y SUPER; **Cargar firmware** solo para ADMIN) y Organización (`/organizacion`, pestañas Empresa | Áreas | Núcleos | Tipos con
 la asignación de dispositivos, operador y ESP de Nico, y los tipos de área; `/areas` redirige con `navegacion/Redirigir.jsx`). El administrador de plataforma solo ve
 Plataforma › Organizaciones (`puedeVer` / `inicioDe`). Auditoría e Integraciones se mudaron a la
 consola de administración. Histórico y Alertas tienen **Exportar CSV** con los filtros de la
@@ -124,10 +124,32 @@ notificaciones se abren desde los menús del encabezado. `/solicitar-acceso` es 
 marco del acceso; el acceso la enlaza con «¿Necesitas acceso? Solicita una cuenta» (igual que la app).
 
 Las páginas públicas (acceso, recuperar, solicitar acceso) comparten `features/acceso/NicoAsoma.jsx`:
-el anillo con Nico asomado detrás del panel usa `<picture>` con `srcSet` de cinco anchos
-(240–724 px), `sizes` según el alto de la ventana y `fetchPriority="high"`; en móvil (≤900 px) el
-anillo está oculto y la fuente es un GIF vacío, así que Nico no se descarga. El panel del formulario
-es el `<main>` de la página (también `/estado`).
+Nico asomado a propósito desde el borde del panel, que lo tapa por la derecha (la imagen ya viene recortada
+ahí, por el ojo), centrado en vertical y con un desvanecido abajo. Mide el 70 % del alto de la ventana
+(`clamp(300px, 70vh, 730px)`, o menos si el lema no deja lugar). `<picture>` con `srcSet` de cinco anchos
+(240–724 px), `sizes` según el alto de la ventana y `fetchPriority="high"`; con ≤1000 px de ancho Nico se
+oculta y la fuente es un GIF vacío, así que no se descarga. El panel del formulario es el `<main>` de la
+página (también `/estado`). Los estilos propios de la web principal están en `styles/acceso.css`
+(`html[data-sitio="principal"]`); el marco base y las consolas siguen en `global.css`.
+
+**Acceso (`/acceso`, `features/acceso/AccesoPage.jsx`):**
+- Lado izquierdo: logo, «PLATAFORMA IOT» y la frase forman un solo bloque centrado junto a Nico.
+- Formulario: el botón mide `--control-alto`, igual que los campos; Correo con ejemplo «nombre@empresa.com».
+  Errores junto a su campo (correo vacío o mal formado, contraseña vacía, código vacío; se quitan al corregir y
+  el foco va al primero) y el del servidor sobre el formulario, en una región `aria-live`. Aviso «Bloq Mayús
+  activado» bajo la contraseña (`getModifierState('CapsLock')`, en la fila de «¿Olvidaste tu contraseña?»,
+  sin mover nada). Enviando, el botón dice «Entrando…» con un spinner, sin cambiar de ancho ni de color.
+  No hay «Mantener sesión iniciada»: la API no recibe ese dato (la cookie y el token duran lo que fija la
+  política, `NUCLEO_TOKEN_DIAS_SIN_USO`).
+- Pie, en dos renglones fijos (`.acceso__pie-fila`, así ningún punto separador queda suelto): «© año Núcleo · Privacidad ·
+  Soporte» y «App para Android (a `https://app.bynucleo.com`) · v<versión>» (`VITE_VERSION`, la misma del menú; el build va en el
+  `title`). Privacidad y Soporte abren en pestaña nueva (`rel="noopener"`) `https://info.bynucleo.com/privacidad` y `/soporte`,
+  páginas de la landing estática (`Landing/`). No genera scroll en escritorio (1280×720, 1440×900, 1920×1080) ni en 390 px.
+  Ya no hay bloque de descarga ni botón negro.
+- Movimiento: entra primero Nico (fundido + subida de 36 px, 640 ms), luego el lema y después el formulario,
+  escalonado (`--i`, 70 ms entre pasos). Al iniciar sesión el formulario se desvanece (`is-saliendo`, 220 ms)
+  y recién entonces navega: por eso `App.jsx` ya no redirige `/acceso` (lo hace `AccesoPage`, que sale de
+  inmediato si ya había sesión al abrirla). Solo `transform` y `opacity`; con `prefers-reduced-motion` no hay animación.
 
 ## Pantallas de monitoreo
 
@@ -139,10 +161,76 @@ es el `<main>` de la página (también `/estado`).
   críticas). El rótulo de la temperatura usa los mismos textos y tonos que la app según el nivel:
   «En rango» (`verde`), «Cerca del límite» (`advertencia`, ámbar) o «Fuera de rango» (`peligro`),
   seguido del rango de advertencia (`advertencia_min – advertencia_max`), no del de peligro.
-  `CifrasClave` acepta los tonos `verde`, `advertencia`, `peligro`, `tenue`, `apagado` y `claro`. Se actualiza cada 30 s y con el canal en vivo (`useMonitoreo`). En escritorio franja y
-  gráficas se reparten el alto sin scroll; en `baja` humedad y aire ceden el subtítulo y las
-  gráficas quedan compactas. Abre sin peticiones repetidas: las alertas vienen de `AvisosProvider`,
+  `CifrasClave` acepta los tonos `verde`, `advertencia`, `peligro`, `tenue`, `apagado` y `claro` (el Panel agrega `azul` para la humedad en `graficasPanel.css`). Se actualiza cada 30 s y con el canal en vivo (`useMonitoreo`). En escritorio franja y
+  gráficas se reparten el alto sin scroll; las tres conservan su subtítulo de resumen. Abre sin peticiones repetidas: las alertas vienen de `AvisosProvider`,
   los umbrales de `useMonitoreo` y `AgenteContext` solo pide el estado de Nico dentro de `/agente`.
+  Las tres gráficas son propias del Panel (`features/panel/GraficaPanel.jsx`, `graficasPanel.css`
+  y `utilidadesGraficas.js`; el Detalle de dispositivo las reutiliza (ver abajo) y Umbrales sigue con
+  `GraficaAjustable`/`TrendChart`). La tarjeta completa (título, resumen, leyenda y gráfica) es
+  `TarjetaGrafica`, exportada de `GraficaPanel.jsx` para las dos pantallas. Temperatura va arriba a todo el ancho y humedad y aire abajo, lado a lado (filas
+  de igual alto, sin scroll en escritorio); en ≤900 px se apilan. Usan los puntos de
+  `/lecturas/serie/` tal cual (promedio, mínimo y máximo por hora; por día en 30 días: a lo más
+  168 puntos, sin muestreo). Lo común a las tres:
+  - **Subtítulo** con el resumen del periodo (promedio ponderado por muestras, mínimo y máximo
+    reales): «Prom 19.8 °C · mín 16.9 · máx 20.9», «Prom 54.2 %HR · mín 45.3 · máx 65.3» y
+    «Prom 540 ppm · pico 728». El umbral está en la leyenda y en el tooltip.
+  - **Eje y** = rango de los datos + 10 % de margen (rango mínimo 2 °C, 5 %HR o 60 ppm para que una
+    serie plana no se exagere), con marcas redondas dentro de él y 44 px de margen en las tres.
+    Una línea de umbral solo se dibuja si cae en la vista; si no, el umbral más cercano de cada lado
+    va como píldora en el borde («Peligro 28 ↑», «Peligro 10 ↓»). Vocabulario de las píldoras:
+    «Advertencia N» y «Peligro N».
+  - **Eje x de tiempo con huecos comprimidos:** cada tramo continuo ocupa su parte proporcional y un
+    hueco de más de 1.5 intervalos se reduce a un corte fijo (línea punteada, dos rayitas sobre el
+    eje y la píldora «⋯ 8 días sin lecturas», o solo «⋯ 8 días» si no cabe). Las fechas se calculan
+    por tramo y no caen sobre los cortes; el último dato queda al final de la serie con el mismo
+    marcador «actual» en las tres (punto de 4 px con aro de la superficie).
+  - **Cursor sincronizado** (`useCursorPanel`): pasar el mouse o tocar una gráfica marca la hora en
+    las tres (cada una toma su intervalo más cercano) con línea vertical, punto y tooltip: hora,
+    valor y nivel en texto («21.6 °C · normal», «Pico 910 ppm · advertencia»), rango del intervalo y
+    umbral. Se quita al salir o 2.5 s después de soltar; sin transición con `prefers-reduced-motion`.
+  - **Un color por variable** en todo el Panel: temperatura la escala azul→rojo, humedad azul
+    (`--chart-series-2`), aire verde (`--chart-ok`) con ámbar y rojo por nivel. La banda de cifras usa
+    los mismos: humedad `tono-azul` en rango, aire `verde`, y `advertencia`/`peligro` por nivel.
+  Codificación de cada una:
+  - **Temperatura:** línea del promedio con un degradado vertical anclado a los valores del umbral
+    (`gradientUnits="userSpaceOnUse"`, 0 % en `peligro_min`, 50 % en el medio, 100 % en
+    `peligro_max`): azul → celeste → verde → naranja (72 %) → rojo, así un valor tiene el mismo color
+    con cualquier zoom. Los tonos sin token están en `graficasPanel.css` (`--gp-*`, uno por tema).
+    Área desvanecida desde la línea (máscara por área), escala de 2 px junto al eje y leyenda
+    `▬ mín–máx °C`. Líneas de peligro.
+  - **Humedad:** franja de confort (rango de advertencia, velo leve con borde punteado, recortada a la
+    vista; la leyenda dice «Confort 40–65»), sombra del mínimo–máximo de cada intervalo, línea del
+    promedio y puntos ámbar/rojos donde un intervalo salió del confort o del peligro. Líneas de peligro.
+  - **Calidad del aire:** columna fina flotante por intervalo (la mitad del espacio, máx. 10 px) del
+    mínimo al pico, con una marca discreta en el promedio, coloreada por el nivel del pico (normal
+    `--chart-ok` al 45 %, advertencia `--chart-warn`, peligro `--chart-danger`). Líneas de
+    advertencia y peligro (sin los mínimos en 0).
+  Si el título y la leyenda no caben en un renglón (tarjeta de media columna con la ventana
+  angosta, ~900 px) la leyenda baja bajo el resumen en vez de encimarse al título, y en `baja` el
+  resumen de esas tarjetas angostas cede su renglón (`@container gcabecera`) para no dejar la
+  gráfica sin alto.
+  Con poco alto el tooltip va en un renglón; el estado sin lecturas y el aviso «Sin lecturas
+  recientes · se muestran hasta…» no cambian.
+- **Detalle de dispositivo** (`/dispositivos/:num`, `features/dispositivos/DetalleDispositivo.jsx`,
+  `TarjetaSensores.jsx`, `detalleDispositivo.css`): la franja de cifras (variable en peor estado grande,
+  las demás a la derecha), la ficha del equipo (renombrar solo ADMIN) y el cuerpo en dos columnas:
+  - **Gráficas (2/3):** las mismas tarjetas del Panel (`TarjetaGrafica`: color por variable, eje
+    ajustado, píldoras de umbral, huecos comprimidos, resumen «Prom · mín · máx» y leyenda) con **un solo
+    filtro Hoy / 7 días / 30 días** en el encabezado (junto a «Editar umbrales») y el cursor
+    sincronizado de las tres (`useCursorPanel`). Solo se dibujan las variables que el equipo mide (las que
+    traen sus últimas lecturas): con 3, temperatura a todo el ancho y humedad y aire debajo; con 2,
+    lado a lado; con 1, a todo el ancho; sin lecturas, un estado vacío. Las series se piden juntas con la
+    clave de caché `dispositivo-series`. En la tarjeta de media columna el título no se parte y la
+    leyenda baja bajo el resumen si no cabe.
+  - **Derecha (1/3):** Sensores (cuadrícula por sensor: ícono, nombre y función, estado; sus fechas de
+    calibración, acondicionamiento y puesta en servicio en renglones completos debajo, así nada se monta;
+    firmware al pie) e Intervalo de muestreo (solo con permiso y conexión). En `baja` (≤820 px de alto) se
+    compactan para que todo se vea sin scroll: Sensores cede el resumen y la función, Intervalo la
+    etiqueta (queda para lectores de pantalla) y humedad y aire ceden el resumen (regla de `graficasPanel.css`, la misma del Panel).
+    El resumen de Intervalo («Cada 120 s», ya en la ficha) solo se ve con el aviso «Intervalo guardado».
+  - Con la columna de contenido de 529 a 850 px (ventana de 901 a ~1150) las gráficas pasan arriba y
+    Sensores/Intervalo debajo, y la página puede desplazarse (rango del Perfil); en ≤900 px todo se apila.
+  Se conservan el aviso «Sin conexión», los estados vacíos y de error y guardar el intervalo.
 - **Histórico** (`/mediciones`): sin gráfica. La franja de cifras da máximo, mínimo y promedio del
   periodo; la tabla ocupa todo el ancho con el histórico real del periodo por páginas («Cargar
   más») y el CSV exporta dispositivo, variable y periodo elegidos. Con el contenido ≤528 px la tabla
@@ -233,22 +321,35 @@ los tipos que la cuenta recibió. El administrador ve como notificación cada al
 
 ## Burbuja de Nico
 
-`components/BurbujaNico.jsx` (en `MainLayout`, solo ≤ 900 px y PWA) muestra la cara de Nico abajo a
-la derecha **solo cuando hay motivo**, con esta prioridad: respuesta de Nico lista sin ver >
-respuesta en curso > aviso NICO sin leer > alertas pendientes. Usa lo que ya hay, sin endpoints
-nuevos: `pensando` de `AgenteContext` (la conversación vive en el marco, así que la respuesta llega
-aunque se cambie de pantalla; si llega fuera de `/agente` queda «lista» hasta abrirlo), los avisos
-NICO sin leer de `AvisosContext` (`/avisos/` y `aviso.nuevo` en vivo) y sus alertas `pendientes`.
-Al aparecer por un motivo nuevo muestra un globo corto a su izquierda («Nueva respuesta de Nico
-lista», «Nico está respondiendo…», «Nico: Núcleo A-01 se quedó sin conexión», «Alerta pendiente:
-Núcleo T-02 · temperatura», «3 alertas pendientes · 1 crítica»), una vez por motivo, que se oculta
-solo a los 6 s. Tocar la burbuja o el globo abre `/agente`: con la respuesta, con el aviso (que se
-marca leído) o con «Resume mis alertas pendientes» enviada. El contador es el de alertas pendientes
-del menú. Burbuja y globo entran y salen con escala/desplazamiento corto (`useSalida`, clase
-`is-saliendo`; sin animación con «reducir movimiento»). El globo vive en una región `aria-live="polite"`
-siempre presente y la burbuja lleva el motivo en su `aria-label`. Se oculta en `/agente`, con el
-cajón del menú o un modal abiertos y para quien no tiene organización o acceso a Nico. Mismas reglas
-y textos que la app (`Mobile/src/utils/motivoNico.mjs`).
+El estado de Nico fuera de su pantalla lo lleva `context/NicoContext.jsx` (`NicoProvider` en
+`MainLayout`, dentro de `AgenteProvider`, que está por encima del `<Outlet />`): respuesta pendiente,
+motivo vigente y globo corto. Se pinta distinto según el ancho y **solo cuando hay motivo**:
+
+- **Escritorio (> 900 px): ícono en el encabezado** (`components/NicoEncabezado.jsx`, dentro de
+  `layouts/Encabezado.jsx`, a la izquierda de la campana; sin motivo no se pinta ni deja hueco). Es el
+  círculo con la cara de Nico de la medida de la campana (`.nc-iconbtn`, `--control-alto`, mismo borde
+  y fondo). Motivos únicos, y solo fuera de `/agente`: «Nico está respondiendo…» (anillo verde que
+  respira), «Nueva respuesta de Nico lista» (punto verde) y «Nico no pudo responder» (punto ámbar). Los
+  avisos NICO y las alertas **no** son motivo: se quedan en la campana y el menú lateral. El texto sale
+  en un globo **debajo** del ícono, una vez por motivo, y se oculta a los 6 s; también va en
+  `aria-label`/`title`. Tocarlo abre `/agente` con la conversación. Entra y sale con escala y fundido
+  (`useSalida`, clase `is-saliendo`; solo `transform`/`opacity`; sin animación con «reducir
+  movimiento»). No hay burbuja flotante en escritorio. Las consolas (`ConsolaLayout`, `AdminLayout`) no
+  montan `NicoProvider`: `useNico()` es `null` y no se pinta nada.
+- **Web chica (≤ 900 px, también PWA): burbuja flotante** (`components/BurbujaNico.jsx`, 48 px,
+  abajo a la derecha, sin cambios) con prioridad respuesta lista sin ver > respuesta en curso > aviso
+  NICO sin leer > alertas pendientes, con el contador de alertas pendientes del menú y el globo a su
+  izquierda. Se oculta con el cajón del menú o un modal abierto.
+
+Usa lo que ya hay, sin endpoints nuevos: `pensando` y `conv` de `AgenteContext` (la petición vive en el
+marco y no en la página, así que sigue viva y la respuesta llega aunque se cambie de módulo; si llega
+fuera de `/agente` queda «lista» hasta abrirlo), los avisos NICO sin leer de `AvisosContext` (`/avisos/`
+y `aviso.nuevo` en vivo) y sus alertas `pendientes`. Textos del globo: «Nueva respuesta de Nico lista»,
+«Nico está respondiendo…», «Nico no pudo responder», «Nico: Núcleo A-01 se quedó sin conexión»,
+«Alerta pendiente: Núcleo T-02 · temperatura», «3 alertas pendientes · 1 crítica» (los tres últimos solo
+en web chica). Tocar abre `/agente`, y con aviso lo marca leído o con alertas envía «Resume mis alertas
+pendientes». El globo vive en una región `aria-live="polite"`. Mismas reglas y textos que la app
+(`Mobile/src/utils/motivoNico.mjs`) en la web chica.
 
 ## Web instalable (PWA)
 
@@ -331,6 +432,7 @@ oscuro salvo donde se dice):
 
 **Movimiento:** las salidas usan `useSalida` (menús y listas) y `useCierre` (modales) con la clase
 `is-saliendo`; `Tabs` tiene indicador deslizante. Todo respeta `prefers-reduced-motion`.
+Tokens, patrones y esqueletos en «Movimiento y carga» (más abajo).
 
 Cada pantalla ocupa la altura de la ventana: las tarjetas que llenan el resto llevan
 `nc-grow` y solo las listas y tablas largas hacen scroll dentro de `nc-scroll`, con el
@@ -351,6 +453,26 @@ comparativa punteada y bandas), `BarChart` (vertical u horizontal, meta y selecc
 `RankingList`. Todas usan tokens, `useWidth` (`ResizeObserver`), `role="img"` con resumen y, cuando
 aplican, `seleccion` + `alSeleccionar({dimension, valor})` con atenuado del resto y
 `ChartTooltip` de `charts/comun.js`.
+
+### Cargar firmware (`/firmware`, solo ADMIN)
+
+`features/firmware/` (`FirmwarePage.jsx`, `useCargaFirmware.js`, `firmware.css`): graba un ESP32 por USB
+con Web Serial, con la misma lógica de la consola de administración (`admin/esp/placa.js`, que no cambia)
+y `services/flasheo.js` → `flasheo.organizacion` (rutas `/dispositivos/flasheo/…`, `api/firmware.js`); la
+consola sigue con `flasheo.*` y sus rutas `/consola/flasheo/…`. La lista del selector «Dispositivo» son los
+dispositivos de su organización que no están de baja. Banda de cifras (firmware, MicroPython ESP32 y
+ESP32-S3, placa), tarjeta «ESP32» con «Conectar ESP32», tarjeta «Cargar firmware» (modo como opción de
+tarjeta: «Instalación completa» o «Solo actualizar Núcleo», Wi-Fi, respaldo, «Solo llave de Nico AI»),
+barra de avance y registro (que se pega al último paso). Avisos y campos entran y salen con
+`useSalida` (`Presencia`). Estados vacíos: navegador sin Web Serial y celular («usa una computadora con
+Chrome o Edge»). Escritorio sin scroll de la página; el registro y la tarjeta hacen scroll por dentro.
+
+**Dispositivos para ADMIN** (`features/dispositivos/DispositivosPage.jsx`, `dispositivosAdmin.css`): la
+tabla agrega la columna «Firmware» (versión del equipo y «Al día» / «Actualizar a vX», oculta con el
+contenido angosto) y la acción pasa a un menú «…» con Ver detalle, Poner en mantenimiento / Reactivar,
+Cargar firmware y Dar de baja (con confirmación). El código MQTT ya se veía bajo el nombre. No se trae de
+la consola lo exclusivo de plataforma: todas las organizaciones, publicar firmware, activar o quitar la
+OTA por equipo y la OTA masiva (política). Los demás roles ven lo mismo de siempre.
 
 ### Controles de barra: misma altura y borde
 
@@ -374,6 +496,47 @@ aplica a la web principal (`html[data-sitio="principal"]`, lo pone `main.jsx`); 
 - El borde es sutil (≈2.8:1 en claro, ≈2.6:1 en oscuro) y el fondo `--superficie-2` completa la pista del
   campo; el realce queda para hover (`--border-strong`), foco (anillo verde) y elegido (pastilla).
 - En el celular los campos de texto conservan 16 px para que iOS no haga zoom.
+
+**Select y Desplegable** (`components/Desplegable.jsx`; `Select` es el mismo con la forma de evento del sistema de
+diseño): el botón es un `nc-input` (misma altura y borde que el resto de la barra, `size="sm"` para barras de tarjeta),
+texto con «…» y chevron que rota al abrir. La lista flota con superficie del tema, filo `--linea` y `--sombra-flota`,
+scroll interno (máx. 280 px, o menos si la ventana no da), y se abre hacia arriba si abajo no cabe y alineada a la
+derecha si se saldría de la pantalla (en el celular nunca pasa del ancho). Opciones: hover suave, anillo de foco solo
+con teclado (`is-teclado`), la elegida en `--accent-soft` con check. Teclado: flechas, Inicio, Fin, Enter, Escape (devuelve
+el foco al botón) y Tab. Props nuevas, todas opcionales: `buscar` (caja de búsqueda sin acentos dentro de la lista; sola
+con más de 8 opciones en la web principal, `buscar={false}` la quita), `placeholderBusqueda` y, en cada opción, `grupo`
+(encabezado cuando cambia entre opciones consecutivas). `MenuAcciones` también abre hacia arriba si no cabe y se recorre
+con flechas.
+
+### Movimiento y carga
+
+Tokens (`design-system/estilos/spacing.css` y `colors.css`); las reglas viven en `styles/controles.css` › «Movimiento»
+y solo aplican a la web principal. Ahí `--duration-fast/base/slow` valen lo mismo que `--mov-*`, así lo que ya usaba
+los viejos sigue el mismo ritmo; las consolas conservan 120/200/320.
+
+| Token | Valor | Uso |
+| --- | --- | --- |
+| `--mov-rapido` | 140 ms | hover, color/fondo, presionado, salida de menús, tooltip |
+| `--mov-base` | 220 ms | entrada de menús, listas y popovers; salidas de modal y aviso; pastilla de pestañas |
+| `--mov-lento` | 320 ms | entrada de modales, hojas y avisos |
+| `--ease-entrada` | `cubic-bezier(.16,1,.3,1)` | todo lo que aparece (desacelera, sin rebote) |
+| `--ease-salida` | `cubic-bezier(.4,0,1,1)` | todo lo que se va (acelera) |
+| `--sombra-flota` | claro y oscuro | menús, listas, modales, tooltips y avisos (única sombra de capa flotante) |
+| `--skel-brillo` | blanco 70 % claro · 5,5 % oscuro | brillo del esqueleto |
+
+- Solo `transform` y `opacity` se animan; color y fondo, con transición corta. `useSalida.DURACION_SALIDA` = 220 ms
+  (= `--mov-base`). Con `prefers-reduced-motion` no hay animaciones, transiciones ni espera de salida.
+- Entradas: lista/menú/popover/aviso breve = fundido + desplazamiento de 6 px y escala 0,98 desde el botón
+  (`mov-lista-entra`, o `-arriba` con `is-arriba`); modal = fundido del fondo + subida de 12 px y escala 0,97 (hoja de 32 px
+  en ≤900); toast = subida de 12 px. La salida es la misma figura invertida y más corta (`is-saliendo`).
+  `aviso()` anima también su salida (`Confirmar.jsx` espera `DURACION_SALIDA` antes de quitarlo).
+- Botones: presionado `scale(0.97)`. Pestañas: la pastilla se desliza en 220 ms sin rebote. Chips y pestañas: color
+  y fondo en 140 ms. Filas de tabla y lista: fondo en 140 ms.
+- Esqueleto: `Skeleton` (`.nc-skel`) pinta una base `--superficie-2` y un brillo `--skel-brillo` que la cruza (1,8 s,
+  solo `transform`; en oscuro es apenas un velo). En `components/Esqueleto.jsx`: `EsqueletoLinea`, `EsqueletoBloque`,
+  `EsqueletoTarjeta` (`lineas`, `avatar`, `bloque`), `EsqueletoFilaTabla` (`<tr>`), `EsqueletoTabla` y `EsqueletoGrafica`.
+- Botón cargando: `<Button loading>` deja su contenido oculto en el flujo (mismo ancho), muestra un spinner de 16 px
+  (14 en `sm`), ignora los clics y marca `aria-busy`; no se deshabilita, así conserva su color.
 
 ### Bordes y separadores
 
@@ -402,7 +565,8 @@ aparte (lazy) y solo deja entrar al administrador de plataforma (superusuario):
   Documento, Notificaciones). El Chat usa cualquier dispositivo, aun sin ESP (modo de pruebas).
 - `admin.<dominio>` → `src/admin/` (consola de administración): Seguridad (Panel, Alertas de
   seguridad con lista, detalle y **Exportar CSV** con los filtros de la lista, Auditoría, Políticas), Accesos (Usuarios, Sesiones
-  abiertas) y Dispositivos (Dispositivos ESP32, Cargar firmware por USB, Integraciones); la bandeja
+  abiertas) y Dispositivos (Dispositivos ESP32, Cargar firmware por USB, Integraciones; la web principal
+tiene su propia versión de Cargar firmware para el ADMIN de cada organización, ver arriba); la bandeja
   de la campana (`/notificaciones`) va fuera del menú. Rutas de la API en `src/api/consola.js`,
   llamadas en `src/services/admin.js` y `src/services/seguridad.js`.
 
@@ -469,10 +633,24 @@ componentes con `utils/convertir.js`.
   calificar) y, si trae `alertas`, permite atenderlas o descartarlas. Las conversaciones se
   guardan en `localStorage` con su `etiqueta` de alcance (historial con buscador; en `movil` es un
   panel con fondo que se cierra con su X, el fondo o Escape). En escritorio las cuatro sugerencias
-  del inicio van completas en una rejilla, sin scroll; en columnas angostas y altas, en 2×2.
+  del inicio van completas en una rejilla, sin scroll; en columnas angostas y altas, en 2×2. El diseño de la web
+  principal (estado vacío con Nico grande, compositor y fila de controles) está en «Chat de Nico AI en la web principal».
 - El PDF de un reporte lo genera el servidor con la versión de formato del reporte; la web
   solo lo descarga con `descargarArchivo`, igual que la app y los correos. La vista previa
   de `DashboardReporte` sigue siendo la previsualización en pantalla.
+- **Reportes (`features/reportes/ReportesPage.jsx`, `VisorHoja.jsx`, `reportes.css`):** una sola tarjeta con la
+  lista a la izquierda y la barra + hoja a la derecha. La lista es un `ul/li`; la selección es un
+  indicador deslizante (`useIndicadorDeslizante`) y los ítems entran escalonados solo la primera vez. El «⋯»
+  de cada fila se ve al pasar el mouse, con el foco o en la fila elegida (siempre visible en táctil y en
+  ≤900 px). «Filtros» va junto al buscador, con un punto cuando hay filtros activos, y abre un panel con
+  «Limpiar» y cerrar (los activos quedan como chips). La barra lleva la píldora «Formato» + select,
+  «Plantilla» con candado (o «Versión N») y PDF/CSV/⋯ en una sola pieza; con poco ancho se compacta por
+  niveles. La hoja va centrada en `VisorHoja`, con margen de 24 px (`margen`) y una sombra suave; el zoom
+  es una píldora flotante (`ControlZoom flotante`). «Ajustar» llena el ancho sin pasar de 100 %
+  (`ajusteMaximo={1}` en `ProveedorZoom`; en celular abre a 100 %). Al cambiar de reporte la hoja anterior
+  sale y la nueva entra con una animación corta (`.ui-reportes__escena`, solo opacidad en `movil`). Mientras
+  carga se ve un esqueleto con la forma de la página (lista + barra + hoja) y los estados vacíos
+  (sin reportes, sin resultados, reporte no disponible, elegir uno) usan `EmptyState`.
 - `useDatos.recargar()` vuelve a pedir los datos sin mostrar el esqueleto; se usa después de
   acciones de formatos para no reemplazar la pantalla mientras llega la respuesta.
 - **Caché de `useDatos`:** al volver a una pantalla se pinta al instante lo último que respondió y se

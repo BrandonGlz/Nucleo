@@ -15,8 +15,16 @@ const MARGEN = 16
 const ZoomContext = createContext(null)
 
 // Estado compartido por la barra de acciones y el visor. El visor mide su caja y la hoja; la
-// barra usa `ControlZoom`, que lee el mismo contexto.
-export function ProveedorZoom({ children, zoomInicial = null, alAjustar, ajusteAncho = true }) {
+// barra usa `ControlZoom`, que lee el mismo contexto. `ajusteMaximo` cambia «Ajustar» a «llenar el ancho
+// sin pasar de ese zoom» (1 = nunca más grande que la hoja real) y `margen` es el aire del visor, en px.
+export function ProveedorZoom({
+  children,
+  zoomInicial = null,
+  alAjustar,
+  ajusteAncho = true,
+  ajusteMaximo = Infinity,
+  margen = MARGEN,
+}) {
   const [manual, setManual] = useState(zoomInicial)
   const [ajuste, setAjuste] = useState(1)
   const [medida, setMedida] = useState({ ancho: 816, alto: 1056 })
@@ -28,8 +36,8 @@ export function ProveedorZoom({ children, zoomInicial = null, alAjustar, ajusteA
   const calcular = useCallback(() => {
     const visor = visorRef.current
     if (!visor) return
-    const ancho = Math.max(1, visor.clientWidth - MARGEN * 2)
-    const alto = Math.max(1, visor.clientHeight - MARGEN * 2)
+    const ancho = Math.max(1, visor.clientWidth - margen * 2)
+    const alto = Math.max(1, visor.clientHeight - margen * 2)
     const completo = Math.min(ancho / medida.ancho, alto / medida.alto)
     let siguiente = completo
     if (ajusteAncho) {
@@ -40,9 +48,11 @@ export function ProveedorZoom({ children, zoomInicial = null, alAjustar, ajusteA
       const objetivo = Math.min(anchoAjustePagina + margenLateral, ancho)
       siguiente = objetivo / medida.ancho
     }
+    // Con tope (`ajusteMaximo`) «Ajustar» es llenar el ancho del visor sin pasar de ese tamaño.
+    if (Number.isFinite(ajusteMaximo)) siguiente = Math.min(ancho / medida.ancho, ajusteMaximo)
     const valor = Math.max(0.01, Number(siguiente.toFixed(4)))
     setAjuste((previo) => (Math.abs(previo - valor) < 0.0001 ? previo : valor))
-  }, [ajusteAncho, medida])
+  }, [ajusteAncho, ajusteMaximo, margen, medida])
 
   useLayoutEffect(() => {
     calcular()
@@ -125,11 +135,12 @@ export function ProveedorZoom({ children, zoomInicial = null, alAjustar, ajusteA
       ajuste,
       manual,
       porcentaje: Math.round(zoom * 100),
+      margen,
       cambiarPaso,
       ajustar,
       setDimensiones,
     }),
-    [ajuste, cambiarPaso, ajustar, manual, registrarVisor, setDimensiones, zoom],
+    [ajuste, cambiarPaso, ajustar, manual, margen, registrarVisor, setDimensiones, zoom],
   )
   return <ZoomContext.Provider value={valor}>{children}</ZoomContext.Provider>
 }
@@ -143,7 +154,7 @@ export function VisorHoja({ children, editando = false, className = '', controlZ
   const contexto = useZoomHoja()
   if (!contexto) return null
   const visor = (
-    <div ref={contexto.visorRef} className={`ui-visor-hoja ${className}`.trim()}>
+    <div ref={contexto.visorRef} className={`ui-visor-hoja ${className}`.trim()} style={{ padding: contexto.margen }}>
       <div
         className={`ui-paginas${editando ? ' is-editando' : ''}`}
         style={{ zoom: contexto.zoom }}

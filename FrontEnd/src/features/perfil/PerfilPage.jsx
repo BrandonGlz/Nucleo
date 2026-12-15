@@ -10,9 +10,29 @@ import * as dispositivosApi from '../../services/dispositivos'
 import * as organizacionesApi from '../../services/organizaciones'
 import * as reportesApi from '../../services/reportes'
 import { nombreCompleto, pagina, ROL, ROL_TONO } from '../../utils/convertir'
-import { accesoCorto } from '../../utils/formato'
+import { fechaLarga, hora } from '../../utils/formato'
 import { FotoPerfil } from './FotoPerfil'
 import { SegundoFactor } from './SegundoFactor'
+import './perfil.css'
+
+// «Último acceso» de la banda de cifras: relativo y corto («Ahora», «hace 3 h», «hace 2 días») para que la
+// cifra no ensanche la banda; la fecha completa queda en el title. `hace` va aparte para escribirlo chico.
+function accesoRelativo(iso) {
+  if (!iso) return { hace: false, texto: 'Nunca', completo: 'Sin accesos registrados' }
+  const seg = Math.max(0, Math.round((Date.now() - new Date(iso).getTime()) / 1000))
+  const completo = `${fechaLarga(iso)}, ${hora(iso)}`
+  if (seg < 60) return { hace: false, texto: 'Ahora', completo }
+  const min = Math.round(seg / 60)
+  if (min < 60) return { hace: true, texto: `${min} min`, completo }
+  const h = Math.round(seg / 3600)
+  if (h < 24) return { hace: true, texto: `${h} h`, completo }
+  const dias = Math.floor(seg / 86400)
+  if (dias < 30) return { hace: true, texto: `${dias} ${dias === 1 ? 'día' : 'días'}`, completo }
+  const meses = Math.floor(dias / 30)
+  if (meses < 12) return { hace: true, texto: `${meses} ${meses === 1 ? 'mes' : 'meses'}`, completo }
+  const anios = Math.floor(dias / 365)
+  return { hace: true, texto: `${anios} ${anios === 1 ? 'año' : 'años'}`, completo }
+}
 
 const TEMAS = [
   { id: 'light', label: 'Claro' },
@@ -62,6 +82,7 @@ export function PerfilPage() {
   const nombre = nombreCompleto(usuario)
   const atendidas = alertas.filter((a) => a.atendida_por === usuario.num).length
   const area = datos?.area?.nombre ?? 'Todas las áreas'
+  const acceso = accesoRelativo(usuario.ultimo_acceso)
 
   const cambiarPref = (k, v) => {
     const nuevo = { ...prefs, [k]: v }
@@ -111,7 +132,12 @@ export function PerfilPage() {
           { etiqueta: 'Dispositivos', valor: datos ? datos.dispositivos.length : '—', sub: usuario.area ? 'En tu área' : 'En la organización', tono: 'verde' },
           { etiqueta: 'Atendidas', valor: atendidas, sub: 'Alertas resueltas' },
           { etiqueta: 'Reportes', valor: datos ? datos.programados : '—', sub: 'Programados por correo' },
-          { etiqueta: 'Último acceso', valor: accesoCorto(usuario.ultimo_acceso), sub: 'Este navegador' },
+          { etiqueta: 'Último acceso', valor: (
+              <span title={acceso.completo}>
+                {acceso.hace && <span className="ui-perfil__hace">hace </span>}
+                {acceso.texto}
+              </span>
+            ), sub: 'Este navegador' },
         ],
       }}
     >
@@ -207,7 +233,7 @@ export function PerfilPage() {
               </div>
               <div className="ui-separado ui-perfil__sesion">
                 <span className="ui-eyebrow">Sesión</span>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '14px 16px', borderRadius: 16, background: 'var(--surface-muted)' }}>
+                <div className="ui-perfil__caja">
                   <IconCircle name="smartphone" size="sm" />
                   <div className="ui-titulo-fila" style={{ flex: 1 }}>
                     <strong style={{ fontSize: 14 }}>Este navegador</strong>

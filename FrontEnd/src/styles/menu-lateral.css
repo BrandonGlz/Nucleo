@@ -80,3 +80,55 @@
     transform: none;
   }
 }
+
+/* Nombre del usuario en un renglón (el completo está en el title de la tarjeta), a cualquier alto */
+@media (min-width: 901px) {
+  :where(html[data-sitio='principal']) .app > .nc-sidebar.is-denso .nc-sidebar__user > div {
+    min-width: 0;
+  }
+  :where(html[data-sitio='principal']) .app > .nc-sidebar.is-denso .nc-sidebar__user > div > * {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}
+/* Menú «denso» (ADMIN: 11 módulos con «Cargar firmware») en escritorio de poco alto. A 1024 × 768 y
+   901 × 720 la lista, el aviso de alertas y la tarjeta del usuario no caben con las medidas normales:
+   se compactan ítems, títulos de grupo, separaciones, el aviso y la tarjeta del usuario (el nombre en un
+   renglón; el completo queda en su title). Solo la web principal; las consolas no cambian. */
+@media (min-width: 901px) and (max-height: 860px) {
+  :where(html[data-sitio='principal']) .app > .nc-sidebar.is-denso:not(.is-compacto) {
+    --menu-item-alto: clamp(32px, 32px + (100vh - 800px) * 0.0667, 36px);
+    padding-top: 12px;
+    padding-bottom: 10px;
+  }
+  :where(html[data-sitio='principal']) .app > .nc-sidebar.is-denso .app__nav-group {
+    margin-bottom: 6px;
+  }
+  :where(html[data-sitio='principal']) .app > .nc-sidebar.is-denso .nc-sidebar__section {
+    margin-bottom: 2px;
+    line-height: 14px;
+  }
+  :where(html[data-sitio='principal']) .app > .nc-sidebar.is-denso .nc-sidebar__foot {
+    padding-top: 4px;
+    gap: 6px;
+  }
+  :where(html[data-sitio='principal']) .app > .nc-sidebar.is-denso .ui-critica {
+    padding-top: 6px;
+    padding-bottom: 6px;
+  }
+  :where(html[data-sitio='principal']) .app > .nc-sidebar.is-denso .nc-sidebar__user {
+    padding-top: 8px;
+    padding-bottom: 8px;
+  }
+}
+@media (min-width: 901px) and (max-height: 760px) {
+  :where(html[data-sitio='principal']) .app > .nc-sidebar.is-denso:not(.is-compacto) {
+    --menu-item-alto: 30px;
+    padding-top: 8px;
+    padding-bottom: 8px;
+  }
+  :where(html[data-sitio='principal']) .app > .nc-sidebar.is-denso .app__nav-group {
+    margin-bottom: 4px;
+  }
+}

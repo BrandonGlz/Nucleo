@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Badge, Icon, IconButton } from '../../design-system/componentes/index.js'
+import { Badge, Icon, IconButton, Toggle } from '../../design-system/componentes/index.js'
+import { estiloIndicador, useIndicadorDeslizante } from '../../design-system/componentes/core/useIndicadorDeslizante.js'
 import { Buscador } from '../../components/Buscador'
 import { MenuAcciones } from '../../components/MenuAcciones'
 import { useEsMovil } from '../../hooks/useMenuMovil'
@@ -66,6 +67,9 @@ export function ListaTableros({
     return tableros.filter((t) => !q || normalizar(`${t.nombre} ${t.descripcion}`).includes(q))
   }, [tableros, busqueda])
 
+  // La marca del tablero abierto se desliza de uno a otro (mismo indicador que las pestañas).
+  const { caja, medida, deslizar } = useIndicadorDeslizante('.ui-analitica__item.is-selected', '.ui-analitica__item', [actual?.num, filtrados, archivados])
+
   // El panel se cierra con Escape; en el celular no se muestra (la barra ya elige el tablero).
   useEffect(() => {
     if (!abierta || !alCerrar) return undefined
@@ -92,11 +96,17 @@ export function ListaTableros({
       <div className="ui-analitica__lista-filtros">
         <Buscador valor={busqueda} cambiar={setBusqueda} placeholder="Buscar…" ancho="100%" />
       </div>
-      <label className="ui-editor__casilla ui-analitica__archivados">
-        <input type="checkbox" checked={archivados} onChange={alAlternarArchivados} />
-        <span>Ver archivados</span>
-      </label>
-      <div className="ui-analitica__lista-items nc-scroll">
+      <div className="ui-analitica__archivados">
+        <Toggle label="Ver archivados" checked={archivados} onChange={() => alAlternarArchivados()} />
+      </div>
+      <div className="ui-analitica__lista-items nc-scroll" ref={caja}>
+        {medida && (
+          <span
+            className={`ui-analitica__indicador${deslizar ? ' is-deslizando' : ''}`}
+            aria-hidden="true"
+            style={estiloIndicador(medida)}
+          />
+        )}
         {!filtrados.length && (
           <p className="ui-muted ui-analitica__lista-vacia">
             {tableros.length ? 'No hay tableros con ese nombre.' : 'Aún no hay tableros.'}

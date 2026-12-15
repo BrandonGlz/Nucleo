@@ -70,7 +70,8 @@ function FiltroMultiple({ label, icon, options, value, onChange, todos = 'Todas'
         onClick={() => setAbierto((v) => !v)}
       >
         <Icon name={icon || 'sliders-horizontal'} size={16} />
-        <span className="ui-analitica__filtro-texto">{label}{value.length ? ` · ${value.length}` : ''}</span>
+        <span className="ui-analitica__filtro-texto">{label}</span>
+        {value.length ? <span className="ui-analitica__filtro-cuenta">{value.length}</span> : null}
         <Icon className="ui-analitica__filtro-chevron" name="chevron-down" size={14} />
       </button>
       {salida.montado && (
@@ -243,7 +244,6 @@ export function BarraFiltros({
     document.addEventListener('keydown', alEscape)
     return () => document.removeEventListener('keydown', alEscape)
   }, [hojaAbierta])
-  const areasSeleccionadas = filtros.areas.map((num) => areas.find((a) => a.num === num)?.nombre).filter(Boolean)
   const dispositivosFiltrados = dispositivos.filter((d) => !filtros.areas.length || filtros.areas.includes(d.area))
   const filtrosActivos = (filtros.areas.length ? 1 : 0) + (filtros.dispositivos.length ? 1 : 0) + (cruzado ? 1 : 0)
   const nombreDimension = { area: 'Área', dispositivo: 'Dispositivo', variable: 'Variable', nivel: 'Nivel', estado: 'Estado', tipo: 'Tipo' }[cruzado?.dimension] || 'Filtro'
@@ -317,7 +317,19 @@ export function BarraFiltros({
                 options={tableros.filter((t) => t.activo || t.num === tablero.num).map((t) => ({ value: t.num, label: t.nombre }))}
                 placeholder="Tablero"
               />
-              {tablero.version ? <Badge tone="neutral" className="ui-analitica__version-badge">Versión {tablero.version}</Badge> : null}
+              {tablero.version ? (
+                <button
+                  type="button"
+                  className="ui-analitica__version-badge"
+                  title={`Versión ${tablero.version} · Ver versiones`}
+                  aria-label={`Versión ${tablero.version}. Ver versiones del tablero`}
+                  onClick={alVerVersiones}
+                >
+                  <Icon name="history" size={14} />
+                  <span className="ui-analitica__version-largo">Versión {tablero.version}</span>
+                  <span className="ui-analitica__version-corto">v{tablero.version}</span>
+                </button>
+              ) : null}
             </div>
           ) : null}
           <div className="ui-analitica__periodo">
@@ -346,9 +358,6 @@ export function BarraFiltros({
             value={filtros.dispositivos}
             onChange={(valor) => alCambiarFiltros({ dispositivos: valor })}
           />
-          {areasSeleccionadas.length > 0 && (
-            <Badge tone="neutral" className="ui-analitica__resumen-filtros">Áreas: {areasSeleccionadas.length}</Badge>
-          )}
           {cruzado && (
             <Chip className="ui-analitica__chip-cruzado" onClick={alQuitarCruzado} aria-label={`Quitar filtro ${textoCruzado}`}>
               <span>{textoCruzado}</span>
@@ -376,29 +385,31 @@ export function BarraFiltros({
         {!editando && (
           <div className="ui-analitica__barra-grupo ui-analitica__barra-acciones">
             <span className="ui-analitica__actualizado">{actualizando ? 'Actualizando…' : generado ? `Actualizado ${haceCuanto(generado).toLowerCase()}` : 'Cargando…'}</span>
-            <Button
-              className="ui-analitica__descarga"
-              variant="secondary"
-              size="sm"
-              icon="image"
-              aria-label="Descargar PNG de esta página"
-              title="Descargar PNG de esta página"
-              onClick={() => alExportar('png')}
-            >
-              <span className="ui-analitica__descarga-texto">PNG</span>
-            </Button>
-            <Button
-              className="ui-analitica__descarga"
-              variant="secondary"
-              size="sm"
-              icon="file-text"
-              aria-label="Descargar PDF de todas las páginas"
-              title="Descargar PDF de todas las páginas"
-              onClick={() => alExportar('pdf')}
-            >
-              <span className="ui-analitica__descarga-texto">PDF</span>
-            </Button>
-            <MenuAcciones label="Opciones del tablero" items={accionesMenu} />
+            <div className="ui-analitica__grupo-descargas" role="group" aria-label="Descargas y opciones del tablero">
+              <Button
+                className="ui-analitica__descarga"
+                variant="ghost"
+                size="sm"
+                icon="image"
+                aria-label="Descargar PNG de esta página"
+                title="Descargar PNG de esta página"
+                onClick={() => alExportar('png')}
+              >
+                <span className="ui-analitica__descarga-texto">PNG</span>
+              </Button>
+              <Button
+                className="ui-analitica__descarga"
+                variant="ghost"
+                size="sm"
+                icon="file-text"
+                aria-label="Descargar PDF de todas las páginas"
+                title="Descargar PDF de todas las páginas"
+                onClick={() => alExportar('pdf')}
+              >
+                <span className="ui-analitica__descarga-texto">PDF</span>
+              </Button>
+              <MenuAcciones label="Opciones del tablero" items={accionesMenu} />
+            </div>
           </div>
         )}
       </div>

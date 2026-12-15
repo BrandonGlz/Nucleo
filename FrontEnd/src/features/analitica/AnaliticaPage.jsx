@@ -27,6 +27,7 @@ import { ListaTableros } from './ListaTableros'
 import { PaginasTablero } from './PaginasTablero'
 import { ModalCorreoTablero, ModalEnviosTablero } from './Envios'
 import { Impresion } from './Impresion'
+import { useEscena } from './useEscena'
 import { acomodar, clonar, nuevoIdPagina, nuevoIdTarjeta, opcionesIniciales, primerHueco } from './editorRejilla'
 import { generarPng, imprimirImagenes, nombrePng } from './exportar'
 import { PERIODOS_BARRA, filtrosDelTablero, leerUrl, parametrosUrl, rangoDePeriodo, variableElegida } from './datos'
@@ -190,6 +191,7 @@ export function AnaliticaPage() {
   const esMovil = useEsMovil()
   // Zoom del lienzo, el mismo al ver y al personalizar.
   const [zoom, setZoom] = useState(1)
+  const escena = useEscena()
   const [searchParams, setSearchParams] = useSearchParams()
   const [inicial] = useState(() => leerUrl(searchParams))
   const [tableroNum, setTableroNum] = useState(inicial.tablero)
@@ -568,17 +570,26 @@ export function AnaliticaPage() {
       if (!ok) return
       salirEdicion()
     }
-    setTableroNum(siguiente.num)
-    setPaginaId(siguiente.conf?.paginas?.[0]?.id || null)
-    setFiltros(filtrosDelTablero(siguiente))
-    setCruzado(null)
+    const aplicar = () => {
+      setTableroNum(siguiente.num)
+      setPaginaId(siguiente.conf?.paginas?.[0]?.id || null)
+      setFiltros(filtrosDelTablero(siguiente))
+      setCruzado(null)
+    }
     // En tabletas angostas y el celular la lista es una vista: al elegir se vuelve al lienzo.
     if (window.innerWidth < 1024) setListaAbierta(false)
+    // El lienzo sale y entra el nuevo; si ya es el tablero abierto no hay nada que animar.
+    if (siguiente.num === tableroNum) aplicar()
+    else escena.cambiar(aplicar)
   }
   const cambiarPagina = (id) => {
-    setPaginaId(id)
-    setCruzado(null)
-    setSeleccion(null)
+    const aplicar = () => {
+      setPaginaId(id)
+      setCruzado(null)
+      setSeleccion(null)
+    }
+    if (editando || id === paginaId) aplicar()
+    else escena.cambiar(aplicar)
   }
 
   const agregarPagina = () => {
@@ -1279,6 +1290,9 @@ export function AnaliticaPage() {
               zoom={esMovil ? 1 : zoom}
               lienzo={tablero?.conf?.lienzo || null}
               alCambiarZoom={esMovil ? undefined : setZoom}
+              escena={`${tablero?.num}:${paginaActual?.id}`}
+              saliendoEscena={escena.saliendo}
+              alPersonalizar={puedeEditar && !esMovil && tablero?.activo ? () => iniciarEdicion() : undefined}
             />
           )}
           </div>

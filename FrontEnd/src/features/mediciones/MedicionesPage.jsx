@@ -17,6 +17,7 @@ import { nivelLectura, pagina, rangoUmbral, UNIDAD, VARIABLE } from '../../utils
 import { avisoUltima, fechaCorta, horaSeg, miles, num, puntoSerie } from '../../utils/formato'
 import { useSesion } from '../../context/SesionContext'
 import { aviso } from '../../components/confirmacion'
+import './mediciones.css'
 
 // El estado usa los códigos de la API; el selector del encabezado habla con sus etiquetas.
 const PERIODO = { Hoy: 'hoy', '7 días': '7', '30 días': '30' }
@@ -238,6 +239,7 @@ export function MedicionesPage() {
         <Select
           icon="cpu"
           value={disp}
+          title={actual ? etiquetaDispositivo(actual) : undefined}
           disabled={!dispositivos.length}
           onChange={cambiarDispositivo}
           options={

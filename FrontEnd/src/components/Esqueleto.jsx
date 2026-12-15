@@ -1,6 +1,9 @@
 import { Skeleton } from '../design-system/componentes/index.js'
 
-// Piezas de carga con la misma silueta que el contenido real.
+// Piezas de carga con la misma silueta que el contenido real. Todas comparten el brillo sutil de `.nc-skel`
+// (se apaga con «reducir movimiento»). Variantes sueltas para armar la silueta de una pantalla:
+//   EsqueletoLinea (texto), EsqueletoBloque (imagen, gráfica, cifra), EsqueletoTarjeta (tarjeta completa) y
+//   EsqueletoFilaTabla (una fila `<tr>` dentro de una tabla propia; EsqueletoTabla arma la tabla entera).
 // `primera`: 'simple' | 'avatar' | 'icono' | 'doble' cambia la primera celda
 // (texto, persona, dispositivo con ícono o nombre + detalle).
 export function EsqueletoTabla({
@@ -47,6 +50,48 @@ export function EsqueletoTabla({
         </tbody>
       </table>
     </div>
+  )
+}
+
+// Una línea de texto: `ancho` en px o porcentaje, `alto` en px.
+export function EsqueletoLinea({ ancho = '100%', alto = 12, className = '' }) {
+  return <Skeleton width={ancho} height={alto} className={className} />
+}
+
+// Un bloque con las esquinas de una tarjeta pequeña (imagen, gráfica, cifra grande).
+export function EsqueletoBloque({ ancho = '100%', alto = 120, className = '' }) {
+  return <Skeleton width={ancho} height={alto} className={`ui-esqueleto-bloque ${className}`.trim()} />
+}
+
+// Tarjeta de carga: encabezado (círculo opcional + título), `lineas` renglones de texto y un bloque opcional.
+export function EsqueletoTarjeta({ lineas = 3, avatar = false, bloque = 0, className = '' }) {
+  return (
+    <div className={`nc-card ui-esqueleto-tarjeta ${className}`.trim()} aria-busy="true" aria-label="Cargando">
+      <div className="ui-esqueleto-tarjeta__cabeza">
+        {avatar && <Skeleton variant="circle" width={40} />}
+        <span className="ui-esqueleto-lineas">
+          <Skeleton width="42%" height={15} />
+          <Skeleton width="26%" height={10} />
+        </span>
+      </div>
+      {bloque > 0 && <EsqueletoBloque alto={bloque} />}
+      {Array.from({ length: lineas }, (_, i) => (
+        <Skeleton key={i} width={`${92 - ((i * 17) % 40)}%`} height={12} />
+      ))}
+    </div>
+  )
+}
+
+// Fila `<tr>` de carga para una tabla propia: `columnas` celdas (o `anchos`, un ancho por celda).
+export function EsqueletoFilaTabla({ columnas = 4, anchos = [], className = '' }) {
+  return (
+    <tr className={`ui-esqueleto-fila-tabla ${className}`.trim()} aria-hidden="true">
+      {Array.from({ length: columnas }, (_, i) => (
+        <td key={i}>
+          <Skeleton width={anchos[i] ?? `${55 + ((i * 13) % 35)}%`} height={12} />
+        </td>
+      ))}
+    </tr>
   )
 }
 

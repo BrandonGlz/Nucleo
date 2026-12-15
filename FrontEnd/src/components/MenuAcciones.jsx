@@ -20,13 +20,17 @@ export function MenuAcciones({ items, label = 'Más opciones', icon = 'ellipsis'
     const r = boton.current.getBoundingClientRect()
     const alto = lista.current?.offsetHeight ?? 0
     const abajo = r.bottom + 6 + alto < window.innerHeight
-    setPos({ left: Math.max(8, r.right - ANCHO), top: abajo ? r.bottom + 6 : r.top - 6 - alto })
+    setPos({ left: Math.max(8, r.right - ANCHO), top: abajo ? r.bottom + 6 : r.top - 6 - alto, arriba: !abajo })
   }, [abierto])
 
   useEffect(() => {
     if (!abierto) return undefined
     const fuera = (e) => !boton.current?.contains(e.target) && !lista.current?.contains(e.target) && setAbierto(false)
-    const tecla = (e) => e.key === 'Escape' && setAbierto(false)
+    const tecla = (e) => {
+      if (e.key !== 'Escape') return
+      setAbierto(false)
+      boton.current?.querySelector('button')?.focus({ preventScroll: true })
+    }
     const cerrar = () => setAbierto(false)
     document.addEventListener('mousedown', fuera)
     document.addEventListener('keydown', tecla)
@@ -39,6 +43,19 @@ export function MenuAcciones({ items, label = 'Más opciones', icon = 'ellipsis'
       document.removeEventListener('scroll', cerrar, true)
     }
   }, [abierto])
+
+  // Flechas, Inicio y Fin recorren las acciones habilitadas (el foco viaja de una a otra).
+  const moverFoco = (e) => {
+    const teclas = { ArrowDown: 1, ArrowUp: -1, Home: 'inicio', End: 'fin' }
+    if (!(e.key in teclas)) return
+    const items = [...lista.current.querySelectorAll('[role="menuitem"]:not(:disabled)')]
+    if (!items.length) return
+    e.preventDefault()
+    const i = items.indexOf(document.activeElement)
+    const paso = teclas[e.key]
+    const siguiente = paso === 'inicio' ? 0 : paso === 'fin' ? items.length - 1 : (i + paso + items.length) % items.length
+    items[siguiente].focus({ preventScroll: true })
+  }
 
   return (
     <span ref={boton} className={`ui-menu-acciones${className ? ` ${className}` : ''}`} onClick={(e) => e.stopPropagation()}>
@@ -76,8 +93,9 @@ export function MenuAcciones({ items, label = 'Más opciones', icon = 'ellipsis'
         <div
           ref={lista}
           role="menu"
-          className={`ui-menu-acciones__lista${salida.saliendo ? ' is-saliendo' : ''}`}
-          style={{ width: ANCHO, ...(pos ?? { visibility: 'hidden' }) }}
+          className={`ui-menu-acciones__lista${salida.saliendo ? ' is-saliendo' : ''}${pos?.arriba ? ' is-arriba' : ''}`}
+          onKeyDown={moverFoco}
+          style={{ width: ANCHO, ...(pos ? { left: pos.left, top: pos.top } : { visibility: 'hidden' }) }}
         >
           {items.filter(Boolean).map((it) => it.seccion ? (
             <div key={`seccion-${it.seccion}`} role="presentation" className="ui-menu-acciones__seccion">

@@ -1,0 +1,592 @@
+/* Nico AI (web principal): la barra del chat sigue la familia de controles de barra. «Archivos», el estado y el
+   selector de alcance miden lo mismo (--control-alto-sm), con el mismo borde, fondo y letra. La consola
+   `nicoai.` comparte la página y no cambia: todo va limitado a html[data-sitio='principal']. */
+:where(html[data-sitio='principal']) .ui-ia-barra .ui-ia-icono {
+  width: var(--control-alto-sm);
+  height: var(--control-alto-sm);
+}
+:where(html[data-sitio='principal']) .ui-ia-barra .ui-ia-archivos__boton,
+:where(html[data-sitio='principal']) .ui-ia-barra .ui-ia-estado {
+  box-sizing: border-box;
+  height: var(--control-alto-sm);
+  border: 1px solid var(--control-borde);
+  background: var(--control-fondo);
+  font-size: var(--control-letra);
+  font-weight: var(--control-peso);
+}
+:where(html[data-sitio='principal']) .ui-ia-barra .ui-ia-estado {
+  padding-block: 0;
+}
+:where(html[data-sitio='principal']) .ui-ia-barra .ui-ia-archivos__boton:hover:not(:disabled),
+:where(html[data-sitio='principal']) .ui-ia-barra .ui-ia-archivos__boton[aria-expanded='true'] {
+  border-color: var(--border-strong);
+}
+/* Barra angosta: el estado queda en su punto, dentro de una cápsula cuadrada del mismo alto. */
+@container chat (max-width: 420px) {
+  :where(html[data-sitio='principal']) .ui-ia-barra .ui-ia-estado {
+    width: var(--control-alto-sm);
+    padding-inline: 0;
+    justify-content: center;
+  }
+}
+
+/* ============================================================================================
+   Chat de Nico AI en la web principal: distribución calmada (inspirada en los chats actuales, con la
+   identidad de Núcleo). Todo cuelga de .ui-ia--principal, que solo pone la web principal: la consola
+   `nicoai.` usa la misma página y conserva su diseño. Solo transform y opacity se animan.
+   ============================================================================================ */
+
+/* Columna de conversaciones: «Nueva conversación» y buscador arriba, grupos por fecha y el activo con un
+   tinte suave (sin la barra verde ni íconos). */
+:where(html[data-sitio='principal']) .ui-ia--principal .ui-ia-principal {
+  position: relative;
+}
+:where(html[data-sitio='principal']) .ui-ia--principal .ui-ia-panel {
+  gap: 4px;
+  padding: 14px 10px;
+  background: var(--superficie-2);
+  border-right-color: var(--linea);
+}
+:where(html[data-sitio='principal']) .ui-ia--principal .ui-ia-panel__titulo {
+  display: none;
+}
+:where(html[data-sitio='principal']) .ui-ia--principal .ui-ia-nueva {
+  height: 38px;
+  padding: 0 10px;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--text-primary);
+  font-weight: 600;
+  transition: background var(--mov-rapido) var(--ease-standard);
+}
+:where(html[data-sitio='principal']) .ui-ia--principal .ui-ia-nueva:hover {
+  background: color-mix(in srgb, var(--text-primary) 6%, transparent);
+}
+:where(html[data-sitio='principal']) .ui-ia--principal .ui-ia-nueva svg {
+  color: var(--accent-secondary);
+}
+:where(html[data-sitio='principal']) .ui-ia--principal .ui-ia-buscador {
+  margin: 0 0 8px;
+  padding: 7px 10px;
+  border-color: transparent;
+  border-radius: 10px;
+  background: transparent;
+  transition: background var(--mov-rapido) var(--ease-standard), border-color var(--mov-rapido) var(--ease-standard);
+}
+:where(html[data-sitio='principal']) .ui-ia--principal .ui-ia-buscador:hover {
+  background: color-mix(in srgb, var(--text-primary) 6%, transparent);
+}
+:where(html[data-sitio='principal']) .ui-ia--principal .ui-ia-buscador:focus-within {
+  border-color: var(--accent-secondary);
+  background: var(--surface);
+}
+:where(html[data-sitio='principal']) .ui-ia--principal .ui-ia-buscador input {
+  font-size: 13px;
+}
+:where(html[data-sitio='principal']) .ui-ia--principal .ui-ia-grupo {
+  margin-bottom: 10px;
+}
+:where(html[data-sitio='principal']) .ui-ia--principal .ui-ia-grupo > .ui-eyebrow {
+  padding: 6px 10px 4px;
+  color: var(--text-muted);
+}
+:where(html[data-sitio='principal']) .ui-ia--principal .ui-ia-conv {
+  border-radius: 10px;
+  transition: background var(--mov-rapido) var(--ease-standard);
+}
+:where(html[data-sitio='principal']) .ui-ia--principal .ui-ia-conv:hover {
+  background: color-mix(in srgb, var(--text-primary) 5%, transparent);
+}
+:where(html[data-sitio='principal']) .ui-ia--principal .ui-ia-conv.is-actual {
+  background: color-mix(in srgb, var(--text-primary) 9%, transparent);
+  box-shadow: none;
+}
+:where(html[data-sitio='principal']) .ui-ia--principal .ui-ia-conv > button:first-child {
+  padding: 8px 10px;
+}
+:where(html[data-sitio='principal']) .ui-ia--principal .ui-ia-conv > button:first-child > svg {
+  display: none;
+}
+
+/* Barra superior: solo el botón del panel y el título; el alcance y el estado bajaron al compositor. */
+:where(html[data-sitio='principal']) .ui-ia--principal .ui-ia-barra {
+  height: 52px;
+  border-bottom: 0;
+}
+:where(html[data-sitio='principal']) .ui-ia--principal .ui-ia-barra__titulo {
+  color: var(--text-secondary);
+  font-weight: 500;
+}
+:where(html[data-sitio='principal']) .ui-ia--principal.is-vacio .ui-ia-barra__titulo {
+  display: none;
+}
+:where(html[data-sitio='principal']) .ui-ia--principal .ui-ia-aviso-puente {
+  width: min(720px, calc(100% - 32px));
+  margin: 0 auto 4px;
+  padding: 8px 12px;
+  border: 1px solid color-mix(in srgb, var(--warning) 30%, var(--linea));
+  border-radius: 12px;
+}
+
+/* Compositor amplio y redondeado: crece al escribir, archivos (o la pista del teclado) a la izquierda y
+   enviar a la derecha. */
+:where(html[data-sitio='principal']) .ui-ia--principal .ui-ia-compositor--principal {
+  gap: 8px;
+  padding: 14px 12px 10px 20px;
+  border-color: color-mix(in srgb, var(--borde-fuerte) 45%, var(--linea));
+  border-radius: 24px;
+  background: var(--superficie-2);
+  transition: border-color var(--mov-rapido) var(--ease-standard), box-shadow var(--mov-rapido) var(--ease-standard);
+}
+:where(html[data-sitio='principal']) .ui-ia--principal .ui-ia-compositor--principal:focus-within {
+  border-color: var(--accent-secondary);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+:where(html[data-sitio='principal']) .ui-ia--principal .ui-ia-compositor--principal textarea {
+  line-height: 1.55;
+}
+:where(html[data-sitio='principal']) .ui-ia--principal .ui-ia-compositor--grande {
+  padding-top: 20px;
+}
+:where(html[data-sitio='principal']) .ui-ia--principal .ui-ia-compositor--grande textarea {
+  min-height: 64px;
+  font-size: 16px;
+}
+:where(html[data-sitio='principal']) .ui-ia--principal .ui-ia-compositor--principal .ui-ia-compositor__barra {
+  min-height: 38px;
+}
+:where(html[data-sitio='principal']) .ui-ia--principal .ui-ia-compositor__izquierda {
+  min-width: 0;
+  display: inline-flex;
+  align-items: center;
+}
+:where(html[data-sitio='principal']) .ui-ia--principal .ui-ia-compositor__pista {
+  color: var(--text-muted);
+  font-size: 12px;
+}
+:where(html[data-sitio='principal']) .ui-ia--principal .ui-ia-compositor--principal .ui-ia-enviar:disabled {
+  background: color-mix(in srgb, var(--text-primary) 8%, transparent);
+}
+:where(html[data-sitio='principal']) .ui-ia--principal .ui-ia-compositor--principal .ui-ia-archivos__boton {
+  height: 32px;
+  padding: 0 10px 0 8px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: 13px;
+  font-weight: 500;
+  transition: background var(--mov-rapido) var(--ease-standard), color var(--mov-rapido) var(--ease-standard);
+}
+:where(html[data-sitio='principal']) .ui-ia--principal .ui-ia-compositor--principal .ui-ia-archivos__boton:hover:not(:disabled),
+:where(html[data-sitio='principal']) .ui-ia--principal .ui-ia-compositor--principal .ui-ia-archivos__boton[aria-expanded='true'] {
+  background: color-mix(in srgb, var(--text-primary) 7%, transparent);
+  color: var(--text-primary);
+}
+/* La lista de archivos se abre hacia arriba y desde la esquina izquierda del compositor. */
+:where(html[data-sitio='principal']) .ui-ia--principal .ui-ia-compositor--principal .ui-ia-archivos__lista {
+  top: auto;
+  right: auto;
+  bottom: calc(100% + 8px);
+  left: 0;
+  transform-origin: bottom left;
+}
+
+/* Con el compositor grande (estado vacío) las sugerencias al teclear se abren hacia abajo, para no tapar a Nico ni el saludo. */
+:where(html[data-sitio='principal']) .ui-ia--principal .ui-ia-compositor--grande .ui-ia-sugiere {
+  top: calc(100% + 8px);
+  bottom: auto;
+  max-height: 240px;
+  transform-origin: top center;
+}
+
+/* Fila bajo el compositor: alcance a la izquierda y estado del ESP puente (o modo de pruebas) a la derecha,
+   como texto, sin cápsulas. */
+:where(html[data-sitio='principal']) .ui-ia--principal .ui-ia-controles {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 0 4px;
+}
+:where(html[data-sitio='principal']) .ui-ia--principal .ui-ia-controles__alcance {
+  min-width: 0;
+  flex: 0 1 auto;
+}
+:where(html[data-sitio='principal']) .ui-ia--principal .ui-ia-controles__alcance .ui-desplegable__boton {
+  height: 32px;
+  gap: 6px;
+  padding: 0 8px;
+  border-width: 0;
+  border-radius: 10px;
+  background: transparent;
+  box-shadow: none;
+  color: var(--text-secondary);
+  transition: background var(--mov-rapido) var(--ease-standard);
+}
+:where(html[data-sitio='principal']) .ui-ia--principal .ui-ia-controles__alcance .ui-desplegable__boton:not(:disabled):hover,
+:where(html[data-sitio='principal']) .ui-ia--principal .ui-ia-controles__alcance .ui-desplegable__boton[aria-expanded='true'] {
+  background: color-mix(in srgb, var(--text-primary) 7%, transparent);
+}
+:where(html[data-sitio='principal']) .ui-ia--principal .ui-ia-controles__alcance .ui-desplegable__boton:focus-visible {
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+:where(html[data-sitio='principal']) .ui-ia--principal .ui-ia-controles__alcance .ui-desplegable__boton > svg:first-child {
+  width: 15px;
+  height: 15px;
+}
+:where(html[data-sitio='principal']) .ui-ia--principal .ui-ia-controles__alcance .ui-desplegable__valor {
+  color: var(--text-secondary);
+}
+:where(html[data-sitio='principal']) .ui-ia--principal .ui-ia-controles__alcance .ui-desplegable__lista {
+  right: auto;
+  width: max-content;
+  min-width: 100%;
+  max-width: min(340px, calc(100vw - 24px));
+}
+:where(html[data-sitio='principal']) .ui-ia--principal .ui-ia-estado-texto {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  color: var(--text-muted);
+  font-size: 13px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+/* Estado vacío: saludo con Nico pequeño, compositor protagonista, fila de controles, y, al pie, las lecturas. */
+:where(html[data-sitio='principal']) .ui-ia--principal .ui-ia-vacio {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  justify-content: center;
+  padding: 0 24px 24px;
+}
+:where(html[data-sitio='principal']) .ui-ia--principal .ui-ia-vacio__centro {
+  width: 100%;
+  max-width: 720px;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 18px;
+}
+/* Nico grande: ocupa el alto que sobra (hasta 240 px) y se achica solo en ventanas bajas, sin crear scroll. */
+:where(html[data-sitio='principal']) .ui-ia--principal .ui-ia-heroe {
+  position: relative;
+  flex: 1 1 0;
+  min-height: 0;
+  max-height: 240px;
+}
+:where(html[data-sitio='principal']) .ui-ia--principal .ui-ia-heroe img,
+:where(html[data-sitio='principal']) .ui-ia--principal .ui-ia-heroe-fuera img {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  object-position: 50% 100%;
+  user-select: none;
+}
+/* Halo verde detrás de Nico y la repisa sobre la que se asoma: su borde plano cae en el 6,4 % (36 de 560 px) de
+   abajo de la imagen y las manos quedan sobre la línea, como en el acceso de la app. */
+:where(html[data-sitio='principal']) .ui-ia--principal .ui-ia-heroe::before,
+:where(html[data-sitio='principal']) .ui-ia--principal .ui-ia-heroe-fuera::before {
+  content: '';
+  position: absolute;
+  bottom: -20%;
+  left: 50%;
+  width: min(100%, 260px);
+  aspect-ratio: 1;
+  margin-left: calc(min(100%, 260px) / -2);
+  border-radius: 50%;
+  background: radial-gradient(circle, color-mix(in srgb, var(--accent) 16%, transparent), transparent 68%);
+}
+:where(html[data-sitio='principal']) .ui-ia--principal .ui-ia-heroe::after,
+:where(html[data-sitio='principal']) .ui-ia--principal .ui-ia-heroe-fuera::after {
+  content: '';
+  position: absolute;
+  bottom: 6.4%;
+  left: 50%;
+  width: min(100%, 320px);
+  height: 1px;
+  margin-left: calc(min(100%, 320px) / -2);
+  background: linear-gradient(90deg, transparent, var(--borde-fuerte), transparent);
+}
+:where(html[data-sitio='principal']) .ui-ia--principal .ui-ia-heroe.is-entra img {
+  animation: ui-ia-heroe-entra var(--mov-lento) var(--ease-entrada) backwards;
+}
+/* Al empezar la conversación se queda en su lugar un momento y se va con escala y fundido. */
+:where(html[data-sitio='principal']) .ui-ia--principal .ui-ia-heroe-fuera {
+  position: absolute;
+  z-index: 3;
+  pointer-events: none;
+  animation: ui-ia-heroe-sale var(--mov-lento) var(--ease-salida) forwards;
+  transform-origin: 50% 100%;
+}
+:where(html[data-sitio='principal']) .ui-ia--principal .ui-ia-heroe-fuera img {
+  position: absolute;
+}
+:where(html[data-sitio='principal']) .ui-ia--principal .ui-ia-vacio__saludo {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  margin: 0;
+  font-size: 32px;
+  font-weight: 600;
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+  text-align: center;
+}
+:where(html[data-sitio='principal']) .ui-ia--principal .ui-ia-vacio__compositor {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+/* Línea de lecturas al pie del estado vacío: texto pequeño y secundario, íconos finos, valores apenas más pesados. */
+:where(html[data-sitio='principal']) .ui-ia--principal .ui-ia-linea {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 2px 16px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: var(--text-muted);
+  font-size: 12px;
+}
+:where(html[data-sitio='principal']) .ui-ia--principal .ui-ia-linea li {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  white-space: nowrap;
+}
+:where(html[data-sitio='principal']) .ui-ia--principal .ui-ia-linea svg {
+  stroke-width: 1.5;
+}
+:where(html[data-sitio='principal']) .ui-ia--principal .ui-ia-linea strong {
+  color: var(--text-secondary);
+  font-weight: 500;
+}
+:where(html[data-sitio='principal']) .ui-ia--principal .ui-ia-linea small {
+  color: var(--text-muted);
+  font-size: 11px;
+  font-weight: 400;
+}
+:where(html[data-sitio='principal']) .ui-ia--principal .ui-ia-linea .is-pendiente,
+:where(html[data-sitio='principal']) .ui-ia--principal .ui-ia-linea .is-pendiente strong {
+  color: var(--warning);
+}
+:where(html[data-sitio='principal']) .ui-ia--principal .ui-ia-tarjetas {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+:where(html[data-sitio='principal']) .ui-ia--principal .ui-ia-tarjetas--sugerencias {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+:where(html[data-sitio='principal']) .ui-ia--principal .ui-ia-tarjetas button {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  padding: 12px 14px;
+  border: 1px solid var(--linea);
+  border-radius: 14px;
+  background: transparent;
+  color: var(--text-secondary);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color var(--mov-rapido) var(--ease-standard), background var(--mov-rapido) var(--ease-standard),
+    transform var(--mov-rapido) var(--ease-standard);
+}
+:where(html[data-sitio='principal']) .ui-ia--principal .ui-ia-tarjetas button:hover {
+  border-color: var(--borde-fuerte);
+  background: var(--superficie-2);
+}
+:where(html[data-sitio='principal']) .ui-ia--principal .ui-ia-tarjetas button:active {
+  transform: scale(0.98);
+}
+:where(html[data-sitio='principal']) .ui-ia--principal .ui-ia-tarjetas__titulo {
+  max-width: 100%;
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  color: var(--text-primary);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.3;
+  white-space: normal;
+}
+:where(html[data-sitio='principal']) .ui-ia--principal .ui-ia-tarjetas__titulo svg {
+  flex: none;
+  margin-top: 2px;
+  color: var(--accent-secondary);
+}
+:where(html[data-sitio='principal']) .ui-ia--principal .ui-ia-tarjetas__titulo > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+:where(html[data-sitio='principal']) .ui-ia--principal .ui-ia-tarjetas__texto {
+  display: -webkit-box;
+  overflow: hidden;
+  color: var(--text-muted);
+  font-size: 12.5px;
+  line-height: 1.4;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+/* Hilo: lectura centrada de ~720 px, burbuja discreta del usuario y respuestas de Nico sin burbuja. */
+:where(html[data-sitio='principal']) .ui-ia--principal .ui-ia-columna {
+  max-width: 768px;
+  gap: 24px;
+  padding: 24px 24px 12px;
+}
+:where(html[data-sitio='principal']) .ui-ia--principal .ui-ia-mio {
+  padding: 10px 16px;
+  border-radius: 18px 18px 6px 18px;
+  background: var(--superficie-2);
+  animation: ui-ia-entra var(--mov-base) var(--ease-entrada) backwards;
+}
+:where(html[data-sitio='principal']) .ui-ia--principal .ui-ia-mensaje--llega {
+  animation: ui-ia-entra var(--mov-lento) var(--ease-entrada) backwards;
+}
+:where(html[data-sitio='principal']) .ui-ia--principal .ui-ia-cuerpo--pensando {
+  gap: 2px;
+  justify-content: center;
+}
+/* «Nico está respondiendo…» respira con la opacidad y el paso actual se desliza debajo. */
+:where(html[data-sitio='principal']) .ui-ia--principal .ui-ia-cuerpo--pensando .ui-ia-brillo {
+  background: none;
+  color: var(--text-primary);
+  font-size: 14px;
+  animation: ui-ia-respira 1.6s ease-in-out infinite;
+}
+:where(html[data-sitio='principal']) .ui-ia--principal .ui-ia-paso {
+  color: var(--text-muted);
+  font-size: 13px;
+  animation: ui-ia-entra var(--mov-base) var(--ease-entrada) backwards;
+}
+
+/* Pie del hilo: compositor y fila de controles con el mismo ancho de lectura. */
+:where(html[data-sitio='principal']) .ui-ia--principal .ui-ia-pie {
+  width: 100%;
+  max-width: 768px;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+:where(html[data-sitio='principal']) .ui-ia--principal .ui-ia-pie > .ui-ia-compositor,
+:where(html[data-sitio='principal']) .ui-ia--principal .ui-ia-pie > .ui-ia-seguir {
+  max-width: none;
+  margin-inline: 0;
+}
+:where(html[data-sitio='principal']) .ui-ia--principal .ui-ia-pie > .ui-ia-seguir {
+  margin-block: 0;
+  justify-content: safe center;
+}
+:where(html[data-sitio='principal']) .ui-ia--principal .ui-ia-aviso {
+  padding: 8px 24px 12px;
+  font-size: 11.5px;
+}
+
+@keyframes ui-ia-entra {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+@keyframes ui-ia-heroe-entra {
+  from {
+    opacity: 0;
+    transform: scale(0.92) translateY(8px);
+  }
+}
+@keyframes ui-ia-heroe-sale {
+  to {
+    opacity: 0;
+    transform: scale(0.8) translateY(-10px);
+  }
+}
+@keyframes ui-ia-respira {
+  50% {
+    opacity: 0.5;
+  }
+}
+
+/* Poco alto (1280×720): Nico grande se achica y, con muy poco alto, se van él y la línea de lecturas. */
+@container chat (max-height: 640px) {
+  :where(html[data-sitio='principal']) .ui-ia--principal .ui-ia-vacio__centro {
+    gap: 16px;
+  }
+    :where(html[data-sitio='principal']) .ui-ia--principal .ui-ia-vacio__saludo {
+    font-size: 26px;
+  }
+}
+@container chat (max-height: 560px) {
+  :where(html[data-sitio='principal']) .ui-ia--principal .ui-ia-heroe {
+    display: none;
+  }
+  :where(html[data-sitio='principal']) .ui-ia--principal .ui-ia-linea {
+    display: none;
+  }
+  :where(html[data-sitio='principal']) .ui-ia--principal .ui-ia-compositor--grande textarea {
+    min-height: 44px;
+  }
+}
+
+/* Columna angosta (celular): saludo menor, sugerencias de a dos y sin pista del teclado. */
+@container chat (max-width: 620px) {
+  :where(html[data-sitio='principal']) .ui-ia--principal .ui-ia-vacio {
+    padding: 0 16px 16px;
+  }
+  :where(html[data-sitio='principal']) .ui-ia--principal .ui-ia-heroe {
+    max-height: 150px;
+  }
+  :where(html[data-sitio='principal']) .ui-ia--principal .ui-ia-vacio__saludo {
+    font-size: 24px;
+    gap: 10px;
+  }
+  :where(html[data-sitio='principal']) .ui-ia--principal .ui-ia-tarjetas,
+  :where(html[data-sitio='principal']) .ui-ia--principal .ui-ia-tarjetas--sugerencias {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  :where(html[data-sitio='principal']) .ui-ia--principal .ui-ia-compositor__pista {
+    display: none;
+  }
+  :where(html[data-sitio='principal']) .ui-ia--principal .ui-ia-columna {
+    padding-inline: 16px;
+  }
+  :where(html[data-sitio='principal']) .ui-ia--principal .ui-ia-pie {
+    padding-inline: 12px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :where(html[data-sitio='principal']) .ui-ia--principal .ui-ia-heroe.is-entra img,
+  :where(html[data-sitio='principal']) .ui-ia--principal .ui-ia-mio,
+  :where(html[data-sitio='principal']) .ui-ia--principal .ui-ia-mensaje--llega,
+  :where(html[data-sitio='principal']) .ui-ia--principal .ui-ia-paso,
+  :where(html[data-sitio='principal']) .ui-ia--principal .ui-ia-cuerpo--pensando .ui-ia-brillo {
+    animation: none;
+  }
+  :where(html[data-sitio='principal']) .ui-ia--principal .ui-ia-nueva,
+  :where(html[data-sitio='principal']) .ui-ia--principal .ui-ia-buscador,
+  :where(html[data-sitio='principal']) .ui-ia--principal .ui-ia-conv,
+  :where(html[data-sitio='principal']) .ui-ia--principal .ui-ia-compositor--principal,
+  :where(html[data-sitio='principal']) .ui-ia--principal .ui-ia-tarjetas button,
+    :where(html[data-sitio='principal']) .ui-ia--principal .ui-ia-tarjetas button:active {
+    transform: none;
+  }
+}

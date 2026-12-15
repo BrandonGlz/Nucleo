@@ -6,6 +6,7 @@ import { PestanasAdaptables } from '../../components/PestanasAdaptables'
 import { useAvisos } from '../../context/AvisosContext'
 import { TIPOS_NOTIFICACION } from '../../utils/convertir'
 import { esAyer, esHoy, fechaCorta, hora } from '../../utils/formato'
+import './notificaciones.css'
 
 const grupo = (iso) => (esHoy(iso) ? 'Hoy' : esAyer(iso) ? 'Ayer' : fechaCorta(iso))
 
@@ -70,9 +71,9 @@ export function NotificacionesPage() {
       }}
     >
       <Card className="nc-grow">
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 16, marginBottom: 8, flexWrap: 'wrap' }}>
+        <div className="ui-notif__barra">
           <PestanasAdaptables items={pestanas} value={tipo} onChange={setTipo} />
-          <div style={{ display: 'flex', alignItems: 'center', gap: 16, flexWrap: 'wrap' }}>
+          <div className="ui-notif__acciones">
             <Toggle label="Solo sin leer" checked={soloSinLeer} onChange={setSoloSinLeer} />
             <Button
               variant="ghost"
@@ -89,7 +90,7 @@ export function NotificacionesPage() {
           {grupos.length === 0 && <EmptyState icon="bell-off" title={vacio.titulo} message={vacio.mensaje} compact />}
           {grupos.map((g) => (
             <div key={g.etiqueta}>
-              <span className="ui-eyebrow" style={{ display: 'block', padding: '16px 12px 6px' }}>
+              <span className="ui-eyebrow ui-notif__grupo">
                 {g.etiqueta}
               </span>
               {g.items.map((n) => (
@@ -103,7 +104,7 @@ export function NotificacionesPage() {
                   }}
                 >
                   <IconCircle name={n.icon} tone={n.tone} size="md" />
-                  <div className="ui-titulo-fila" style={{ flex: 1, gap: 2 }}>
+                  <div className="ui-titulo-fila ui-notif__texto">
                     <strong>{n.titulo}</strong>
                     <span>{n.meta}</span>
                   </div>

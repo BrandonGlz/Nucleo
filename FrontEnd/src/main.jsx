@@ -16,6 +16,7 @@ import './styles/movil.css'
 import './styles/menu-lateral.css'
 import './styles/controles.css'
 import './styles/bordes.css'
+import './styles/acceso.css'
 
 // Vite avisa aquí cuando un trozo diferido ya no existe (deploy: `rsync --delete`). Se recarga
 // una sola vez para pedir el index nuevo; si el trozo sigue faltando, el error boundary de la ruta

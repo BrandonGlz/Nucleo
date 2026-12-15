@@ -1,10 +1,25 @@
 import { useEffect, useRef, useState } from 'react'
-import { EmptyState } from '../../design-system/componentes/index.js'
+import { Button, EmptyState, Icon } from '../../design-system/componentes/index.js'
 import { Tarjeta } from './Tarjeta'
 import { LIMITES, TIPOS } from './catalogo'
-import { ZOOM_PASO, ajustarZoom } from './zoom'
+import { ZOOM_PASO, ajustarZoom, zoomParaCaber } from './zoom'
 import { AJUSTE_CUADRO, espaciosDe, razonDe } from './apariencia'
 import { PALETA } from './colores'
+
+// Zona libre más grande (debajo de las tarjetas o a su derecha) cuando el tablero ocupa poco del
+// lienzo: se usa para una guía discreta y que el contenido no parezca perdido en una esquina.
+// Devuelve la posición en pistas de la rejilla (48 × 24) o null si el espacio está bien aprovechado.
+function espacioLibre(tarjetas) {
+  if (!tarjetas?.length) return null
+  const maxX = Math.max(...tarjetas.map((t) => t.x + t.w))
+  const maxY = Math.max(...tarjetas.map((t) => t.y + t.h))
+  const debajo = { celdas: (LIMITES.filas - maxY) * LIMITES.columnas, columna: 1, ancho: 48, fila: maxY * 2 + 1, alto: (LIMITES.filas - maxY) * 2 }
+  const aLaDerecha = { celdas: (LIMITES.columnas - maxX) * maxY, columna: maxX * 2 + 1, ancho: (LIMITES.columnas - maxX) * 2, fila: 1, alto: maxY * 2 }
+  const mejor = debajo.celdas >= aLaDerecha.celdas ? debajo : aLaDerecha
+  // Al menos 6 × 3 celdas y casi un tercio del lienzo.
+  if (mejor.celdas < LIMITES.columnas * LIMITES.filas * 0.3 || mejor.ancho < 12 || mejor.alto < 6) return null
+  return mejor
+}
 
 export function Lienzo({
   pagina,
@@ -39,19 +54,33 @@ export function Lienzo({
   zoom = 1,
   alCambiarZoom,
   lienzo = null,
+  escena = '',
+  saliendoEscena = false,
+  alPersonalizar,
 }) {
   const area = useRef(null)
   const pieRef = useRef(null)
+  const anchoPrevio = useRef(0)
+  const zoomRef = useRef(zoom)
   const [tam, setTam] = useState({ ancho: 0, alto: 0 })
   const [destino, setDestino] = useState(null)
   const hayPie = Boolean(pie)
   const formato = lienzo?.formato || 'auto'
   const { margen, gap } = espaciosDe(lienzo)
   useEffect(() => {
+    zoomRef.current = zoom
+  }, [zoom])
+  useEffect(() => {
     const nodo = area.current
     if (impresion || !nodo || typeof ResizeObserver === 'undefined') return undefined
     const observar = () => {
       const ancho = Math.max(0, nodo.clientWidth)
+      // Si el área cambia de ancho (abrir o cerrar la lista), reencuadra el zoom para que quepa.
+      if (ancho && anchoPrevio.current && Math.abs(ancho - anchoPrevio.current) > 1 && alCambiarZoom) {
+        const ajustado = zoomParaCaber(zoomRef.current)
+        if (ajustado !== zoomRef.current) alCambiarZoom(ajustado)
+      }
+      if (ancho) anchoPrevio.current = ancho
       // El pie (pestañas) vive dentro del área: se descuenta para que el lienzo no lo empuje.
       const altoPie = hayPie ? (pieRef.current?.offsetHeight || 36) + 10 : 0
       const alto = Math.max(0, nodo.clientHeight - altoPie)
@@ -71,15 +100,11 @@ export function Lienzo({
     const observer = new ResizeObserver(observar)
     observer.observe(nodo)
     return () => observer.disconnect()
-  }, [impresion, hayPie, formato])
+  }, [impresion, hayPie, formato, alCambiarZoom])
   // Zoom = tamaño del lienzo, no lupa: al bajarlo, las tarjetas y las gráficas se encogen pero la
   // letra se queda de su tamaño; al subirlo crecen y el área se desplaza. Exportar va siempre al 100 %.
   const factor = impresion ? 1 : zoom
   const tamVisto = tam.ancho ? { ancho: Math.round(tam.ancho * factor), alto: Math.round(tam.alto * factor) } : tam
-  const zoomRef = useRef(zoom)
-  useEffect(() => {
-    zoomRef.current = zoom
-  }, [zoom])
   useEffect(() => {
     const nodo = area.current
     if (!nodo || !alCambiarZoom || impresion) return undefined
@@ -132,17 +157,19 @@ export function Lienzo({
     if (celda) alSoltarTipo?.(tipoArrastre, celda.x, celda.y)
     alCancelarArrastre?.()
   }
+  const libre = impresion || editor ? null : espacioLibre(pagina?.tarjetas)
   return (
     <div className={`ui-analitica__area${factor !== 1 ? ' is-zoom' : ''}`} ref={area}>
       <div
         ref={innerRef}
-        className={`ui-analitica__lienzo${editor ? ' ui-analitica__lienzo--editor' : ''}${impresion ? ' ui-analitica__lienzo--impreso' : ''}`}
+        className={`ui-analitica__lienzo${editor ? ' ui-analitica__lienzo--editor' : ''}${impresion ? ' ui-analitica__lienzo--impreso' : ''}${saliendoEscena ? ' is-saliendo' : ''}`}
         data-fondo={lienzo?.fondo || 'blanco'}
         data-cuadro={lienzo?.cuadro || 'normal'}
+        data-color={PALETA[lienzo?.color] ? lienzo.color : undefined}
         style={{
           '--lienzo-margen': `${margen}px`,
           '--lienzo-gap': `${gap}px`,
-          ...(PALETA[lienzo?.color] ? { '--lienzo-fondo': PALETA[lienzo.color].suave } : {}),
+          ...(PALETA[lienzo?.color] ? { '--lienzo-fondo': PALETA[lienzo.color].suave, '--lienzo-tono': PALETA[lienzo.color].fuerte } : {}),
           ...(tamVisto.ancho ? { '--lienzo-ancho': `${tamVisto.ancho}px`, '--lienzo-alto': `${tamVisto.alto}px` } : {}),
         }}
         onDragOver={editor ? alArrastrarSobre : undefined}
@@ -151,7 +178,7 @@ export function Lienzo({
       >
         {(pagina?.tarjetas || []).map((tarjeta, indice) => (
           <Tarjeta
-            key={tarjeta.id}
+            key={`${escena}:${tarjeta.id}`}
             indice={indice}
             actualizando={actualizando}
             tarjeta={tarjeta}
@@ -192,6 +219,17 @@ export function Lienzo({
               gridRow: `${destino.y + 1} / span ${destino.h}`,
             }}
           />
+        )}
+        {libre && (
+          <div
+            className="ui-analitica__libre"
+            role="note"
+            style={{ gridColumn: `${libre.columna} / span ${libre.ancho}`, gridRow: `${libre.fila} / span ${libre.alto}` }}
+          >
+            <Icon name="layout-dashboard" size={18} />
+            <p>Aquí hay espacio para más tarjetas.</p>
+            {alPersonalizar && <Button variant="secondary" size="sm" icon="sliders-horizontal" onClick={alPersonalizar}>Personalizar</Button>}
+          </div>
         )}
         {!pagina?.tarjetas?.length && (
           <div className="ui-analitica__lienzo-vacio">

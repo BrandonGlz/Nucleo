@@ -20,6 +20,7 @@ import * as usuariosApi from '../../services/usuarios'
 import { nombreCompleto, pagina, ROL, ROL_TONO } from '../../utils/convertir'
 import { haceCuanto } from '../../utils/formato'
 import { fotoDe } from '../../utils/foto'
+import './usuarios.css'
 
 const FILTROS = [
   ['todos', 'Todos'],

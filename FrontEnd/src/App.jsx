@@ -87,13 +87,12 @@ function RutaDiferida({ pagina, cargar, fallback = <div className="ui-cargando-s
 
 function App() {
   const { usuario, rol } = useSesion()
-  const location = useLocation()
-  // Al iniciar sesión se vuelve a donde se quería entrar (p. ej. un enlace compartido).
-  const destinoAcceso = location.state?.desde || inicioDe(rol)
   return (
     <Routes>
       <Route path="/" element={<Navigate to={usuario ? inicioDe(rol) : '/acceso'} replace />} />
-      <Route path={acceso.ruta} element={usuario ? <Navigate to={destinoAcceso} replace /> : <acceso.Pagina />} />
+      {/* Quien ya tiene sesión sale de /acceso por su cuenta (AccesoPage): al iniciarla ahí, el formulario
+          termina su salida antes de navegar. */}
+      <Route path={acceso.ruta} element={<acceso.Pagina />} />
       <Route path="/estado" element={<HomePage />} />
       {/* Recuperar la contraseña: pedir el enlace (/recuperar) y usarlo (/restablecer/<uid>.<token>;
           la barra muestra solo /restablecer) */}

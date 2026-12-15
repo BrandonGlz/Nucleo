@@ -577,8 +577,10 @@ function MarcaEmpresa({ org, editable, editar }) {
           </dt>
           <dd>
             <span className="ui-org-marca__color">
-              <span style={{ background: org.color_reporte || VERDE_MARCA }} aria-hidden />
-              {org.color_reporte || 'Verde de Núcleo'}
+              <span className="ui-org-marca__muestra" style={{ background: org.color_reporte || VERDE_MARCA }} aria-hidden />
+              <span className="ui-org-marca__nombre" title={org.color_reporte || 'Verde de Núcleo'}>
+                {org.color_reporte || 'Verde de Núcleo'}
+              </span>
             </span>
           </dd>
         </div>
@@ -1299,7 +1301,9 @@ export function AreasPage() {
   const tipos = datos?.tipos ?? []
   const tiposActivos = tipos.filter((t) => t.activo)
   const enLineaTotal = dispositivos.filter(enLinea).length
-  const conNico = areas.filter((a) => a.puente_nico).length
+  // Tipos distintos asignados a las áreas: la pestaña Tipos cuenta los activos y Empresa lo que
+  // falta configurar (sin tipo, supervisor o ESP de Nico), así que la banda no repite ninguno.
+  const tiposEnUso = new Set(areas.map((a) => a.tipo).filter(Boolean)).size
   const sinOperador = dispositivos.filter((d) => !d.operador).length
   const activos = usuarios.filter((u) => u.estado_usuario === 'ACT').length
   const activa = org?.estado === 'ACTIVA'
@@ -1313,7 +1317,7 @@ export function AreasPage() {
           tonoSub: activa ? 'verde' : 'tenue',
         },
         cifras: [
-          { etiqueta: 'Áreas', valor: areas.length, sub: `${conNico} con ESP de Nico` },
+          { etiqueta: 'Áreas', valor: areas.length, sub: `${tiposEnUso} ${tiposEnUso === 1 ? 'tipo' : 'tipos'} en uso` },
           { etiqueta: 'Núcleos', valor: dispositivos.length, sub: `${enLineaTotal} en línea`, tono: 'verde' },
           ...(conUsuarios ? [{ etiqueta: 'Usuarios', valor: usuarios.length, sub: `${activos} activos` }] : []),
           {

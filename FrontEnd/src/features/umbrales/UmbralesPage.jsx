@@ -361,7 +361,7 @@ export function UmbralesPage() {
                 return (
                   <div
                     key={v}
-                    className="ui-umbral"
+                    className={`ui-umbral${v === vista ? ' is-activo' : ''}`}
                     onPointerDownCapture={() => setVista(v)}
                     onFocusCapture={() => setVista(v)}
                   >

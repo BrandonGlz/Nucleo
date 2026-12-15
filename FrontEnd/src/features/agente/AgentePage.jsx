@@ -26,6 +26,7 @@ import { HojaEsqueleto } from '../reportes/EsperaReporte'
 import { ControlZoom, ProveedorZoom, VisorHoja } from '../reportes/VisorHoja'
 import { asignarFormato, useEdicion } from '../reportes/personalizacion'
 import * as reportesApi from '../../services/reportes'
+import './agente.css'
 import * as agenteApi from '../../services/agente'
 import * as alertasApi from '../../services/alertas'
 import * as dispositivosApi from '../../services/dispositivos'
@@ -33,6 +34,7 @@ import { esReporte, planDe, respuestaRapida, siguientes } from './proceso'
 import { filtrar, filtrarAtajos, normalizar, resaltar } from './sugerenciasEscritura'
 import { aplicar, interpretar, plantillas } from './edicion'
 import { Archivos, Comparativa, Edicion, ElegirPlantilla, GraficaChat } from './Piezas'
+import { ImagenNico, InicioPrincipal, ResumenLinea } from './InicioPrincipal'
 import { periodo, hora, fechaCorta, miles } from '../../utils/formato'
 import { UNIDAD, VARIABLE } from '../../utils/convertir'
 import caraNico from '../../assets/nico/nico-cara.webp'
@@ -47,6 +49,11 @@ const SUGERENCIAS_BASE = [
   { icono: 'file-text', titulo: 'Reporte del mes', texto: 'Genera el reporte de este mes' },
 ]
 const ROLES_REPORTE = ['ADMIN', 'SUPER', 'ANALISTA']
+// Saludo del estado vacío según la hora; de madrugada pregunta en vez de saludar.
+function saludoDe(nombre, hora) {
+  if (hora < 5) return `¿Trasnochando, ${nombre}?`
+  return `${hora < 12 ? 'Buenos días' : hora < 19 ? 'Buenas tardes' : 'Buenas noches'}, ${nombre}`
+}
 // Agrupa las conversaciones guardadas por cercanía y filtra por título o texto.
 function gruposConversaciones(conversaciones, busqueda) {
   const q = normalizar(busqueda)
@@ -118,7 +125,7 @@ function TextoEscrito({ texto, animar, listo }) {
 
 // Mientras prepara la respuesta: los pasos que sigue según la pregunta (planDe), uno tras otro en el
 // tiempo mínimo del plan, con una barra de avance. El último paso gira hasta que llega la respuesta.
-function Pensando({ plan }) {
+function Pensando({ plan, principal }) {
   const { pasos, ms } = plan
   const [paso, setPaso] = useState(0)
   useEffect(() => {
@@ -128,21 +135,31 @@ function Pensando({ plan }) {
   return (
     <div className="ui-ia-mensaje ui-ia-mensaje--pensando" aria-live="polite">
       <Marca pensando />
-      <div className="ui-ia-cuerpo">
-        <span key={paso} className="ui-ia-brillo ui-ia-brillo--cambia">
-          {pasos[paso]}…
-        </span>
-        <div className="ui-ia-progreso" aria-hidden>
-          <span style={{ '--ia-duracion': `${ms}ms` }} />
+      {principal ? (
+        // Web principal: un solo renglón con el paso actual, sin barra ni lista de pasos.
+        <div className="ui-ia-cuerpo ui-ia-cuerpo--pensando">
+          <span className="ui-ia-brillo">Nico está respondiendo…</span>
+          <span key={paso} className="ui-ia-paso">
+            {pasos[paso]}…
+          </span>
         </div>
-        <ol className="ui-ia-pasos">
-          {pasos.slice(0, paso + 1).map((p, i) => (
-            <li key={p} className={i < paso ? 'is-hecho' : ''}>
-              {i < paso ? <Check size={13} /> : <span className="ui-ia-punto" />} {p}
-            </li>
-          ))}
-        </ol>
-      </div>
+      ) : (
+        <div className="ui-ia-cuerpo">
+          <span key={paso} className="ui-ia-brillo ui-ia-brillo--cambia">
+            {pasos[paso]}…
+          </span>
+          <div className="ui-ia-progreso" aria-hidden>
+            <span style={{ '--ia-duracion': `${ms}ms` }} />
+          </div>
+          <ol className="ui-ia-pasos">
+            {pasos.slice(0, paso + 1).map((p, i) => (
+              <li key={p} className={i < paso ? 'is-hecho' : ''}>
+                {i < paso ? <Check size={13} /> : <span className="ui-ia-punto" />} {p}
+              </li>
+            ))}
+          </ol>
+        </div>
+      )}
     </div>
   )
 }
@@ -670,7 +687,9 @@ function SugerenciasEscritura({ lista, escrito, elegida, elegir, resaltarEn, sal
 }
 
 // Caja para escribir: crece con el texto, Enter envía y Shift+Enter hace un salto de línea.
-function Compositor({ valor, cambiar, enviar, detener, pensando, deshabilitado, enfocar, alcance, aviso, sugerencias }) {
+// En la web principal (`principal`) el alcance y el estado van en la fila de debajo y la esquina izquierda recibe
+// `izquierda` (archivos o la pista del teclado); `grande` es la caja amplia del estado vacío.
+function Compositor({ valor, cambiar, enviar, detener, pensando, deshabilitado, enfocar, alcance, aviso, sugerencias, principal, grande, izquierda }) {
   const area = useRef(null)
   const [elegida, setElegida] = useState(-1)
   const [cerradaEn, setCerradaEn] = useState(null)
@@ -703,13 +722,13 @@ function Compositor({ valor, cambiar, enviar, detener, pensando, deshabilitado, 
     const el = area.current
     el.style.height = 'auto'
     el.style.height = `${Math.min(el.scrollHeight, 200)}px`
-  }, [valor])
+  }, [valor, grande])
   useEffect(() => {
     if (enfocar) area.current?.focus()
   }, [enfocar])
   return (
     <form
-      className={`ui-ia-compositor${deshabilitado ? ' is-deshabilitado' : ''}`}
+      className={`ui-ia-compositor${deshabilitado ? ' is-deshabilitado' : ''}${principal ? ' ui-ia-compositor--principal' : ''}${grande ? ' ui-ia-compositor--grande' : ''}`}
       onSubmit={(e) => {
         e.preventDefault()
         enviar()
@@ -764,9 +783,13 @@ function Compositor({ valor, cambiar, enviar, detener, pensando, deshabilitado, 
         }}
       />
       <div className="ui-ia-compositor__barra">
-        <span className="ui-ia-alcance">
-          <Icon name={alcance.startsWith('Dispositivo') ? 'cpu' : 'map-pin'} size={14} /> <span className="ui-ia-alcance__texto" title={alcance}>{alcance}</span>
-        </span>
+        {principal ? (
+          <span className="ui-ia-compositor__izquierda">{izquierda}</span>
+        ) : (
+          <span className="ui-ia-alcance">
+            <Icon name={alcance.startsWith('Dispositivo') ? 'cpu' : 'map-pin'} size={14} /> <span className="ui-ia-alcance__texto" title={alcance}>{alcance}</span>
+          </span>
+        )}
         <span className="ui-ia-compositor__botones">
         {pensando ? (
           <button type="button" className="ui-ia-enviar is-detener" aria-label="Detener" onClick={detener}>
@@ -1106,14 +1129,68 @@ export function AgentePage({ eyebrow = 'Pregunta sobre los sensores de tu organi
         ? 'El equipo puente está desconectado. Como administrador puedes probar a Nico; los demás usuarios no podrán usarlo hasta que vuelva.'
         : `Nico AI no está disponible: ${nombreAgente} no está activo (su ESP32 no está conectado).`)
     : null
-  const horaActual = new Date().getHours()
-  const saludo = `${
-    horaActual < 12 ? 'Buenos días' : horaActual < 19 ? 'Buenas tardes' : 'Buenas noches'
-  }, ${usuario?.nombre?.split(' ')[0] ?? 'equipo'}`
+  const saludo = saludoDe(usuario?.nombre?.split(' ')[0] ?? 'equipo', new Date().getHours())
   const sugerenciasInicio =
     escritura && escritura.num === numAgente && escritura.inicio?.length
       ? escritura.inicio
       : SUGERENCIAS_BASE.map((s) => ({ ...s, texto: s.texto.replace('el dispositivo', nombreAgente) }))
+  // Web principal: alcance y estado van bajo el compositor; la consola los conserva en la barra de arriba.
+  const principal = !consola
+  const estadoEl = principal ? (
+    <span className="ui-ia-estado-texto" title={`Estado: ${estadoTexto}`}>
+      <span className={`ui-ia-estado__punto${ag.agenteActivo ? ' is-activo' : ''}`} aria-hidden />
+      <span aria-hidden>{estadoTexto}</span>
+      <span className="ui-sr-only">Estado: {estadoTexto}</span>
+    </span>
+  ) : (
+    <span className={`ui-ia-estado${ag.agenteActivo ? ' is-activo' : ''}`} title={`Estado: ${estadoTexto}`}>
+      <span className="ui-ia-estado__punto" aria-hidden />
+      <span className="ui-ia-estado__texto" aria-hidden>{estadoTexto}</span>
+      <span className="ui-sr-only">Estado: {estadoTexto}</span>
+    </span>
+  )
+  // Un solo selector de alcance: dispositivos, áreas visibles y, para ADMIN y SUPER, toda la organización.
+  const selectorEl = (
+    <Desplegable
+      size="sm"
+      icon={ag.alcance === 'DISPOSITIVO' ? 'cpu' : 'map-pin'}
+      value={ag.alcance === 'DISPOSITIVO' ? `d:${ag.agente ?? ''}` : ag.alcance === 'AREA' ? `a:${ag.areaAlcance ?? ''}` : 'org'}
+      ariaLabel="Alcance de la conversación"
+      title={alcanceTexto}
+      onChange={(valor) => {
+        const [tipo, num] = String(valor).split(':')
+        if (tipo === 'd') {
+          ag.setAlcance('DISPOSITIVO')
+          ag.setAgente(Number(num))
+        } else if (tipo === 'a') {
+          ag.setAreaAlcance(num)
+          ag.setAlcance('AREA')
+        } else {
+          ag.setAlcance('ORGANIZACION')
+        }
+      }}
+      placeholder="Sin dispositivos"
+      disabled={!dispositivos.length && !ag.areas?.length}
+      options={[
+        ...dispositivos.map((d) => ({ value: `d:${d.num}`, label: `Dispositivo: ${d.nombre}` })),
+        ...(ag.areas ?? []).map((a) => ({ value: `a:${a.num}`, label: `Área: ${a.nombre}` })),
+        ...(puedeOrganizacion ? [{ value: 'org', label: 'Toda la organización' }] : []),
+      ]}
+    />
+  )
+  const vacio = mensajes.length === 0 && !pensando
+  // Al salir del estado vacío (primer mensaje o conversación abierta) Nico grande se desvanece sin saltos.
+  const principalRef = useRef(null)
+  const heroeMedida = useRef(null)
+  const medirHeroe = useCallback((m) => {
+    heroeMedida.current = m
+  }, [])
+  const eraVacio = useRef(vacio)
+  const [fantasma, setFantasma] = useState(null)
+  useLayoutEffect(() => {
+    if (eraVacio.current && !vacio && principal && heroeMedida.current && !sinMovimiento()) setFantasma(heroeMedida.current)
+    eraVacio.current = vacio
+  }, [vacio, principal])
   const compositor = (
     <Compositor
       valor={texto}
@@ -1124,14 +1201,30 @@ export function AgentePage({ eyebrow = 'Pregunta sobre los sensores de tu organi
       pensando={pensando}
       enfocar={actual}
       alcance={alcanceTexto}
+      principal={principal}
+      grande={principal && vacio}
+      izquierda={
+        vacio ? (
+          <span className="ui-ia-compositor__pista">Enter envía · Shift + Enter salta de línea</span>
+        ) : (
+          <Archivos reportes={reportes} visualizar={setVisor} descargar={descargarReporte} />
+        )
+      }
       deshabilitado={!dispositivoAgente || !ag.agenteDisponible}
       aviso={dispositivoAgente && !ag.agenteDisponible ? `Nico AI no disponible: ${nombreAgente} no está activo` : undefined}
     />
   )
+  // Alcance a la izquierda y estado del puente a la derecha, discretos, debajo del compositor.
+  const controles = (
+    <div className="ui-ia-controles">
+      <div className="ui-ia-controles__alcance">{selectorEl}</div>
+      {estadoEl}
+    </div>
+  )
 
   return (
     <Pantalla eyebrow={eyebrow} titulo="Nico AI" acciones={acciones}>
-      <div className={`ui-ia${panelVisible ? '' : ' is-sin-panel'}${visor ? ' con-visor' : ''}`}>
+      <div className={`ui-ia${panelVisible ? '' : ' is-sin-panel'}${visor ? ' con-visor' : ''}${principal ? ' ui-ia--principal' : ''}${principal && vacio ? ' is-vacio' : ''}`}>
         {(panelVisible || (movil && salidaPanel.montado)) && !visor && (
           <>
             {movil && (
@@ -1246,7 +1339,7 @@ export function AgentePage({ eyebrow = 'Pregunta sobre los sensores de tu organi
           </aside>
           </>
         )}
-        <section className="ui-ia-principal">
+        <section className="ui-ia-principal" ref={principalRef}>
           <div className="ui-ia-barra">
             <button
               type="button"
@@ -1257,49 +1350,17 @@ export function AgentePage({ eyebrow = 'Pregunta sobre los sensores de tu organi
               <PanelLeft size={18} />
             </button>
             <span className="ui-ia-barra__titulo">{conv?.titulo ?? 'Nueva conversación'}</span>
-            <span className="ui-ia-divisor" aria-hidden />
-            <Archivos reportes={reportes} visualizar={setVisor} descargar={descargarReporte} />
-            <span className="ui-ia-divisor" aria-hidden />
-            <div className="ui-ia-agente">
-              <span className={`ui-ia-estado${ag.agenteActivo ? ' is-activo' : ''}`} title={`Estado: ${estadoTexto}`}>
-                <span className="ui-ia-estado__punto" aria-hidden />
-                <span className="ui-ia-estado__texto" aria-hidden>{estadoTexto}</span>
-                <span className="ui-sr-only">Estado: {estadoTexto}</span>
-              </span>
-              {/* Un solo selector de alcance: dispositivos, áreas visibles y, para ADMIN y SUPER, toda la organización. */}
-              <Desplegable
-                size="sm"
-                icon={ag.alcance === 'DISPOSITIVO' ? 'cpu' : 'map-pin'}
-                value={ag.alcance === 'DISPOSITIVO' ? `d:${ag.agente ?? ''}` : ag.alcance === 'AREA' ? `a:${ag.areaAlcance ?? ''}` : 'org'}
-                ariaLabel="Alcance de la conversación"
-                title={
-                  ag.alcance === 'DISPOSITIVO'
-                    ? `Dispositivo: ${nombreAgente}`
-                    : ag.alcance === 'AREA'
-                      ? `Área: ${nombreArea}`
-                      : 'Toda la organización'
-                }
-                onChange={(valor) => {
-                  const [tipo, num] = String(valor).split(':')
-                  if (tipo === 'd') {
-                    ag.setAlcance('DISPOSITIVO')
-                    ag.setAgente(Number(num))
-                  } else if (tipo === 'a') {
-                    ag.setAreaAlcance(num)
-                    ag.setAlcance('AREA')
-                  } else {
-                    ag.setAlcance('ORGANIZACION')
-                  }
-                }}
-                placeholder="Sin dispositivos"
-                disabled={!dispositivos.length && !ag.areas?.length}
-                options={[
-                  ...dispositivos.map((d) => ({ value: `d:${d.num}`, label: `Dispositivo: ${d.nombre}` })),
-                  ...(ag.areas ?? []).map((a) => ({ value: `a:${a.num}`, label: `Área: ${a.nombre}` })),
-                  ...(puedeOrganizacion ? [{ value: 'org', label: 'Toda la organización' }] : []),
-                ]}
-              />
-            </div>
+            {!principal && (
+              <>
+                <span className="ui-ia-divisor" aria-hidden />
+                <Archivos reportes={reportes} visualizar={setVisor} descargar={descargarReporte} />
+                <span className="ui-ia-divisor" aria-hidden />
+                <div className="ui-ia-agente">
+                  {estadoEl}
+                  {selectorEl}
+                </div>
+              </>
+            )}
           </div>
           {avisoPuente && (
             <div className="ui-ia-aviso-puente" role="status">
@@ -1308,7 +1369,22 @@ export function AgentePage({ eyebrow = 'Pregunta sobre los sensores de tu organi
             </div>
           )}
 
-          {mensajes.length === 0 && !pensando ? (
+          {vacio && principal ? (
+            <InicioPrincipal
+              contenedor={principalRef}
+              alMedir={medirHeroe}
+              saludo={saludo}
+              resumen={
+                ag.alcance === 'DISPOSITIVO' && dispositivoAgente ? (
+                  <ResumenLinea cargando={resumenCargando} resumen={resumen} />
+                ) : null
+              }
+              compositor={compositor}
+              controles={controles}
+              sugerencias={sugerenciasInicio}
+              preguntar={preguntar}
+            />
+          ) : vacio ? (
             <div className="ui-ia-inicio">
               <div className="ui-ia-inicio__cuerpo">
               <Marca grande />
@@ -1455,7 +1531,7 @@ export function AgentePage({ eyebrow = 'Pregunta sobre los sensores de tu organi
                       />
                     ),
                   )}
-                  {pensando && <Pensando plan={plan} />}
+                  {pensando && <Pensando plan={plan} principal={principal} />}
                 </div>
               </div>
               <div className="ui-ia-pie">
@@ -1485,8 +1561,15 @@ export function AgentePage({ eyebrow = 'Pregunta sobre los sensores de tu organi
                   </div>
                 )}
                 {compositor}
+                {principal && controles}
               </div>
             </>
+          )}
+          {fantasma && (
+            // Nico grande se despide en el lugar donde estaba: escala y fundido, y se quita al terminar.
+            <div className="ui-ia-heroe-fuera" style={fantasma} onAnimationEnd={() => setFantasma(null)} aria-hidden="true">
+              <ImagenNico />
+            </div>
           )}
           <p className="ui-ia-aviso">
             Nico AI responde solo sobre los sensores de tu organización y puede equivocarse. Verifica las cifras en Histórico.

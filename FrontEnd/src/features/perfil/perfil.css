@@ -1,0 +1,65 @@
+/* Mi perfil: retoques propios (la rejilla y las tarjetas viven en styles/global.css › «Mi perfil»). */
+
+/* Avisos por correo: cada par de interruptores se alinea al centro del renglón, aunque una etiqueta ocupe dos líneas. */
+.ui-perfil .ui-perfil__avisos {
+  align-items: center;
+}
+
+/* Caja de la sesión: sub-tarjeta con filo, como las demás de la web principal. */
+.ui-perfil__caja {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 16px;
+  border-radius: 16px;
+  background: var(--surface-muted);
+}
+:where(html[data-sitio='principal']) .ui-perfil__caja {
+  border: 1px solid var(--linea);
+  background: var(--superficie-2);
+}
+
+/* Entrada: la columna de datos y la de preferencias llegan en orden, y las tarjetas de la derecha tras ellas
+   (keyframe `ui-sube` de global.css, el mismo de `.ui-fila`). */
+.app__main .ui-perfil > *,
+.app__main .ui-perfil__lado > * {
+  animation: ui-sube var(--duration-slow) var(--ease-standard) backwards;
+}
+.app__main .ui-perfil > :nth-child(2),
+.app__main .ui-perfil__lado > :nth-child(2) {
+  animation-delay: 70ms;
+}
+@media (prefers-reduced-motion: reduce) {
+  .app__main .ui-perfil > *,
+  .app__main .ui-perfil__lado > * {
+    animation: none;
+  }
+}
+
+/* Banda de cifras de Mi perfil (CifrasClave): a ≥1280 las cuatro cifras caben en un renglón aunque el
+   correo del principal sea largo. El principal absorbe el sobrante y, si falta, cede ancho (su texto baja de
+   renglón); las columnas llevan menos relleno y «hace» del último acceso va chico, como una unidad. */
+@media (min-width: 901px) {
+  .app__main:has(.ui-perfil) .nc-ink.nc-ink {
+    column-gap: var(--space-5);
+  }
+}
+/* Franja ancha (más de 720 px); en la angosta manda el apilado de global.css (@container cifras) */
+@container cifras (min-width: 721px) {
+  .app__main:has(.ui-perfil) .nc-ink__principal {
+    flex: 1 1 200px;
+  }
+  /* El relleno de CifrasClave (flex inline) repartiría el sobrante con el principal */
+  .app__main:has(.ui-perfil) .nc-ink > div[style*='flex: 1'] {
+    display: none;
+  }
+  .app__main:has(.ui-perfil) .nc-ink__cifra {
+    padding-left: var(--space-4);
+  }
+}
+.ui-perfil__hace {
+  font-size: 0.5em;
+  font-weight: 600;
+  letter-spacing: 0;
+  opacity: 0.7;
+}

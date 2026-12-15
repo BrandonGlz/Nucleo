@@ -11,5 +11,12 @@
 --duration-pulse:1600ms; /* @kind other */
 --ease-standard:cubic-bezier(0.2, 0, 0, 1); /* @kind other */
 --ease-emphasized:cubic-bezier(0.3, 0, 0, 1.2); /* @kind other */
+/* Movimiento de la web principal (styles/controles.css, sección «Movimiento»): una duración por tipo de gesto y dos curvas.
+   Las consolas conservan --duration-*; la web principal las iguala a estas. */
+--mov-rapido:140ms; /* @kind other */
+--mov-base:220ms; /* @kind other */
+--mov-lento:320ms; /* @kind other */
+--ease-entrada:cubic-bezier(0.16, 1, 0.3, 1); /* @kind other */
+--ease-salida:cubic-bezier(0.4, 0, 1, 1); /* @kind other */
 --sidebar-width:248px;
 }

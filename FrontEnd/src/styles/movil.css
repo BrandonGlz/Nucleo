@@ -39,7 +39,7 @@
     overflow: hidden;
   }
 
-  /* Menú lateral → cajón desde la izquierda */
+  /* Menú lateral → cajón desde la izquierda (base: la de las consolas admin. y nicoai.) */
   .app > .nc-sidebar {
     position: fixed;
     z-index: 20;
@@ -87,6 +87,117 @@
   .ui-menu-movil__cerrar.ui-menu-movil__cerrar {
     display: inline-flex;
     color: var(--sidebar-text);
+  }
+
+  /* Solo la web principal (html[data-sitio='principal']; las consolas conservan el cajón de arriba, con
+     su subtítulo y su espaciado). Cabe sin scroll en teléfonos verticales (desde 667 px de alto, con la
+     tarjeta de alerta): ítems, huecos y rellenos se interpolan con el alto visible (dvh) entre un mínimo
+     cómodo (ítems y botón de cerrar de 40 px) en 667 px y su tamaño normal (44 px) desde ~800 px. El menú
+     «denso» (ADMIN, 11 módulos con «Cargar firmware») baja más: 38 px en 667 px. Donde no cabe
+     (horizontal, 844 × 390, o la barra del navegador encima), solo se desliza la lista: el logo y el pie
+     (alerta, usuario, versión) quedan fijos con sticky. */
+  :where(html[data-sitio='principal']) .app > .nc-sidebar {
+    --cajon-item: clamp(40px, 20px + 3dvh, 44px);
+    --cajon-hueco: clamp(4px, -16px + 3dvh, 12px);
+    --cajon-borde: clamp(8px, -12px + 3dvh, 16px);
+    --cajon-arriba: calc(var(--cajon-borde) + env(safe-area-inset-top));
+    --cajon-abajo: calc(var(--cajon-borde) + env(safe-area-inset-bottom));
+    --cajon-logo: clamp(40px, 15px + 3.75dvh, 45px);
+    --cajon-seccion: 14px;
+    --cajon-tarjeta: clamp(6px, -14px + 3dvh, 10px);
+    --cajon-usuario: clamp(6px, -14px + 3dvh, 12px);
+    gap: 0;
+    padding:
+      var(--cajon-arriba)
+      max(16px, env(safe-area-inset-right))
+      var(--cajon-abajo)
+      max(16px, env(safe-area-inset-left));
+    overflow-x: hidden;
+  }
+  :where(html[data-sitio='principal']) .app > .nc-sidebar.is-denso {
+    --cajon-item: clamp(38px, 38px + (100dvh - 667px) * 0.027, 44px);
+    --cajon-logo: clamp(36px, 36px + (100dvh - 667px) * 0.03, 45px);
+    --cajon-seccion: 12px;
+    --cajon-tarjeta: clamp(4px, 4px + (100dvh - 667px) * 0.03, 10px);
+    --cajon-usuario: clamp(4px, 4px + (100dvh - 667px) * 0.03, 12px);
+  }
+  /* Logo alineado con los íconos de los ítems (12 + 16 px) y la X con su borde derecho. Logo y pie
+     cubren con el fondo del menú el relleno del cajón para que la lista no se vea pasar por debajo. */
+  :where(html[data-sitio='principal']) .app > .nc-sidebar .nc-sidebar__brand {
+    position: sticky;
+    z-index: 2;
+    top: calc(-1 * var(--cajon-arriba));
+    flex: none;
+    justify-content: space-between;
+    min-height: var(--cajon-item);
+    margin: calc(-1 * var(--cajon-arriba)) 0 0;
+    padding: var(--cajon-arriba) 0 calc(var(--cajon-hueco) + 4px) 12px;
+    border-radius: 0;
+    background: var(--sidebar);
+    cursor: default;
+  }
+  /* En el cajón el logo no es botón: sin el crecer del escritorio (el toque en ☰ deja ahí el :hover) */
+  :where(html[data-sitio='principal']) .app > .nc-sidebar .ui-menu-logo:hover > *,
+  :where(html[data-sitio='principal']) .app > .nc-sidebar .ui-menu-logo:active > * {
+    transform: none;
+  }
+  /* El logo (45 px de alto con su molécula) baja en ventanas de poco alto */
+  :where(html[data-sitio='principal']) .app > .nc-sidebar .nc-sidebar__brand > .nc-logo {
+    display: flex;
+  }
+  :where(html[data-sitio='principal']) .app > .nc-sidebar .nc-sidebar__brand > .nc-logo > svg {
+    width: auto;
+    height: var(--cajon-logo);
+  }
+  :where(html[data-sitio='principal']) .app > .nc-sidebar .app__nav-group {
+    flex: none;
+    gap: 0;
+    margin: 0;
+  }
+  :where(html[data-sitio='principal']) .app > .nc-sidebar .app__nav-group + .app__nav-group {
+    margin-top: var(--cajon-hueco);
+  }
+  :where(html[data-sitio='principal']) .app > .nc-sidebar .nc-sidebar__section {
+    margin: 0 0 2px;
+    line-height: var(--cajon-seccion);
+  }
+  :where(html[data-sitio='principal']) .app > .nc-sidebar ul {
+    gap: clamp(0px, -20px + 3dvh, 4px);
+  }
+  :where(html[data-sitio='principal']) .app > .nc-sidebar .nc-navitem {
+    height: var(--cajon-item);
+  }
+  :where(html[data-sitio='principal']) .app > .nc-sidebar .nc-sidebar__foot {
+    position: sticky;
+    z-index: 2;
+    bottom: calc(-1 * var(--cajon-abajo));
+    flex: none;
+    gap: clamp(4px, -12px + 2dvh, 8px);
+    margin-bottom: calc(-1 * var(--cajon-abajo));
+    padding: var(--cajon-hueco) 0 var(--cajon-abajo);
+    background: var(--sidebar);
+  }
+  :where(html[data-sitio='principal']) .app > .nc-sidebar .ui-critica {
+    padding: var(--cajon-tarjeta) 12px;
+  }
+  :where(html[data-sitio='principal']) .app > .nc-sidebar .nc-sidebar__user {
+    padding: var(--cajon-usuario) 12px;
+  }
+  :where(html[data-sitio='principal']) .app > .nc-sidebar .nc-sidebar__user > div {
+    min-width: 0;
+  }
+  :where(html[data-sitio='principal']) .app > .nc-sidebar .nc-sidebar__user > div > * {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  :where(html[data-sitio='principal']) .app > .nc-sidebar .ui-version {
+    margin: 0;
+  }
+  :where(html[data-sitio='principal']) .ui-menu-movil__cerrar.ui-menu-movil__cerrar {
+    box-sizing: border-box;
+    width: var(--cajon-item);
+    height: var(--cajon-item);
   }
   .ui-menu-movil__cerrar:hover {
     background: var(--sidebar-hover);
@@ -340,6 +451,16 @@
   }
   .ui-encabezado--acciones .nc-header__actions {
     display: contents;
+  }
+  /* Con las acciones sueltas en el renglón del título (display: contents) el espacio sobrante va al
+     título, no entre Nico, la campana y el avatar: quedan juntos a la derecha, con el hueco de siempre. */
+  .ui-encabezado--acciones .nc-header__titles {
+    margin-right: auto;
+  }
+  @media (min-width: 901px) {
+    .ui-encabezado--acciones .nc-header {
+      column-gap: var(--space-3);
+    }
   }
   .ui-encabezado--acciones .nc-header__extra {
     order: 5;

@@ -54,22 +54,27 @@ export function estiloTarjeta(tarjeta) {
 }
 
 // Variables CSS de la tarjeta: el borde y las gráficas toman el color representativo.
+// Los tonos «suave» y «tinta» están pensados para el lienzo claro (PNG, PDF y correo); en pantalla,
+// con el tema oscuro, `light-dark()` los cambia por un velo del color fuerte sobre la superficie y
+// una tinta clara del mismo color (el lienzo exportado fija `color-scheme: light`).
 export function variablesTarjeta(tarjeta) {
   const { borde, fondo, texto } = estiloTarjeta(tarjeta)
+  const e = tarjeta?.colores || {}
   const vars = {
     '--tarjeta-color': borde.fuerte,
     '--tarjeta-suave': borde.suave,
     '--chart-line': borde.fuerte,
     '--chart-area': borde.fuerte,
-    '--chart-bar': `color-mix(in srgb, ${borde.fuerte} 38%, #ffffff)`,
+    '--chart-bar': `color-mix(in srgb, ${borde.fuerte} 38%, var(--surface))`,
     '--chart-bar-active': borde.fuerte,
     '--chart-series-1': borde.fuerte,
     '--accent-secondary': borde.fuerte,
   }
-  if (fondo) vars['--tarjeta-fondo'] = fondo
+  if (fondo) vars['--tarjeta-fondo'] = `light-dark(${fondo}, color-mix(in srgb, ${PALETA[e.fondo].fuerte} 20%, var(--surface)))`
   if (texto) {
-    vars['--text-primary'] = texto
-    vars['--text-secondary'] = texto
+    const tinta = `light-dark(${texto}, color-mix(in srgb, ${PALETA[e.texto].fuerte} 38%, #ffffff))`
+    vars['--text-primary'] = tinta
+    vars['--text-secondary'] = tinta
   }
   return vars
 }

@@ -441,6 +441,8 @@
   line-height: 18px;
 }
 .ui-tipos-md__acciones { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+/* El «…» (IconButton sm) mide 40: se iguala a Editar y Duplicar. */
+.ui-tipos-md__acciones .nc-iconbtn { width: var(--control-alto-sm); height: var(--control-alto-sm); }
 .ui-tipos-md__desc {
   margin: 0;
   max-width: 68ch;

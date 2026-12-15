@@ -52,6 +52,13 @@ button { font: inherit; color: inherit; }
 .nc-btn--primary:disabled { background: color-mix(in srgb, var(--accent) 22%, var(--surface)); color: color-mix(in srgb, var(--accent-secondary) 65%, var(--text-muted)); border-color: color-mix(in srgb, var(--accent) 38%, transparent); }
 .nc-btn--destructive:disabled { background: var(--danger-soft); color: color-mix(in srgb, var(--danger) 60%, var(--text-muted)); border-color: color-mix(in srgb, var(--danger) 30%, transparent); }
 .nc-btn--ghost:disabled { background: transparent; border-color: transparent; }
+/* Cargando (Button loading): el contenido sigue en el flujo, oculto, así el ancho no cambia; el spinner va centrado. */
+.nc-btn.is-cargando { position: relative; cursor: progress; }
+.nc-btn.is-cargando > * { opacity: 0; }
+.nc-btn.is-cargando::after { content: ""; position: absolute; top: 50%; left: 50%; width: 16px; height: 16px; margin: -8px 0 0 -8px; box-sizing: border-box; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; animation: nc-gira 0.7s linear infinite; }
+.nc-btn--sm.is-cargando::after { width: 14px; height: 14px; margin: -7px 0 0 -7px; }
+@keyframes nc-gira { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .nc-btn.is-cargando::after { animation: none; } }
 
 .nc-iconbtn { position: relative; display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; border-radius: var(--radius-full); border: 1px solid transparent; cursor: pointer; transition: background var(--duration-fast) var(--ease-standard); }
 .nc-iconbtn--sm { width: 32px; height: 32px; }
@@ -469,6 +476,9 @@ button.nc-ranking__fila { cursor: pointer; }
 .nc-search input:focus-visible { outline: none; }
 .nc-search input { flex: 1; min-width: 0; border: 0; outline: 0; background: transparent; font: inherit; font-size: 14px; color: var(--text-primary); }
 .nc-search input::placeholder { color: var(--text-muted); }
+
+/* Reinicio de la lista interna del Desplegable (ahora va dentro de un contenedor que hace el scroll). */
+.ui-desplegable__opciones { margin: 0; padding: 0; list-style: none; }
 
 /* Empty & skeleton */
 .nc-empty { display: flex; flex-direction: column; align-items: center; text-align: center; gap: var(--space-2); padding: var(--space-12) var(--space-6); }

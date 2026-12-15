@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 
-// Duración de las animaciones de salida (igual a --duration-base). Con «reducir movimiento» no hay espera.
+// Duración de las animaciones de salida (igual a --mov-base, 220 ms; las consolas usan 200 y caben). Con «reducir movimiento» no hay espera.
 const reducido = () => typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
-export const DURACION_SALIDA = 200
+export const DURACION_SALIDA = 220
 
 // Mantiene montado un menú o lista mientras corre su animación de salida.
 // Devuelve { montado, saliendo }: se pinta mientras `montado` y lleva la clase is-saliendo mientras `saliendo`.

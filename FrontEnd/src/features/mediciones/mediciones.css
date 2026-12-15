@@ -1,0 +1,18 @@
+/* Histórico: en el celular la tabla se vuelve lista de lecturas; entran escalonadas como las filas de la tabla
+   (keyframe `ui-aparece-fila` de global.css). Solo transform y opacity; «reducir movimiento» las deja quietas. */
+.ui-lectura {
+  animation: ui-aparece-fila var(--duration-slow) var(--ease-standard) backwards;
+}
+.ui-lectura:nth-child(2) { animation-delay: 25ms; }
+.ui-lectura:nth-child(3) { animation-delay: 50ms; }
+.ui-lectura:nth-child(4) { animation-delay: 75ms; }
+.ui-lectura:nth-child(5) { animation-delay: 100ms; }
+.ui-lectura:nth-child(6) { animation-delay: 125ms; }
+.ui-lectura:nth-child(7) { animation-delay: 150ms; }
+.ui-lectura:nth-child(n + 8) { animation-delay: 175ms; }
+
+@media (prefers-reduced-motion: reduce) {
+  .ui-lectura {
+    animation: none;
+  }
+}

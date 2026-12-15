@@ -1,0 +1,206 @@
+/* Pantalla de acceso de la web principal (Context/frontend/estructura-frontend.md › «Acceso»): Nico asomado
+   a propósito, lema ordenado junto a él, entrada escalonada y salida al iniciar sesión. Solo aplica en
+   html[data-sitio="principal"] (lo pone main.jsx); la consola de administración y la de Nico AI conservan
+   el marco de global.css. El prefijo va en :where() para no sumar especificidad y la hoja se carga después
+   de global.css. Solo se animan transform y opacity; con prefers-reduced-motion no hay animación. */
+
+/* --- Lema: logo, etiqueta y frase forman un solo bloque, centrado junto a Nico ------------------------ */
+.acceso {
+  /* Donde termina el lema por la izquierda (relleno + ancho máximo de la frase): Nico no pasa de ahí. */
+  --lema-fin: calc(0.96 * var(--panel) - 32px);
+}
+:where(html[data-sitio='principal']) .acceso__lema {
+  justify-content: center;
+  gap: clamp(28px, 7vh, 64px);
+}
+
+/* --- Nico: asomado desde el borde del panel (que lo tapa por la derecha), centrado en vertical --------------- */
+.acceso__asoma {
+  /* 724 × 1513 px la imagen: ancho = 47,85 % del alto. Alto = 70 % de la ventana (entre 300 y 730 px: el
+     punto medio entre el Nico original y el de 86 vh) y nunca más de lo que cabe entre el lema y el panel. */
+  --nico-alto: min(clamp(300px, 70vh, 730px), calc((100vw - var(--panel) - var(--lema-fin) - 24px) / 0.4785));
+  position: absolute;
+  right: var(--panel);
+  bottom: calc((100% - var(--nico-alto)) / 2);
+  height: var(--nico-alto);
+  aspect-ratio: 724 / 1513;
+  pointer-events: none;
+  user-select: none;
+}
+/* Halo verde detrás de Nico */
+.acceso__asoma::before {
+  content: '';
+  position: absolute;
+  inset: 4% -12% 4% -30%;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, rgba(43, 196, 122, 0.2), rgba(43, 196, 122, 0.05) 62%, transparent);
+  filter: blur(36px);
+}
+.acceso__asoma picture {
+  position: relative;
+  display: block;
+  height: 100%;
+}
+.acceso__nico {
+  display: block;
+  width: 100%;
+  height: 100%;
+  filter: drop-shadow(0 18px 26px rgba(0, 0, 0, 0.45)) drop-shadow(0 0 18px rgba(43, 196, 122, 0.14));
+  /* La imagen termina en un corte recto abajo: se desvanece en el fondo en vez de mostrarlo. */
+  mask-image: linear-gradient(to bottom, #000 78%, transparent 99%);
+}
+@media (max-width: 1000px) {
+  .acceso__asoma {
+    display: none;
+  }
+}
+
+/* --- Formulario ---------------------------------------------------------------------------------------- */
+/* El botón mide lo mismo que los campos (--control-alto). */
+.acceso__enviar {
+  height: var(--control-alto);
+}
+.acceso__enviar > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+.acceso__giro {
+  width: 16px;
+  height: 16px;
+  box-sizing: border-box;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 50%;
+  animation: nc-gira 0.7s linear infinite;
+}
+/* Enviando: el botón no cambia de color ni de ancho (no se deshabilita), solo ignora los clics. */
+.acceso__enviar[aria-busy='true'] {
+  cursor: progress;
+}
+
+/* Error del servidor sobre el formulario; vacío no ocupa lugar ni deja hueco entre los elementos. */
+.acceso__alerta:empty {
+  margin-block: calc(-0.5 * (0.08 * var(--panel) - 16px));
+}
+.acceso__error {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 0;
+}
+.acceso__error > svg {
+  flex: none;
+  margin-top: 1px;
+}
+
+/* Enlaces discretos («¿Olvidaste…?», «Solicita una cuenta»): texto secundario pequeño y sin subrayado; con
+   el puntero o el foco pasan al verde de acento (--focus-ring: 6,4:1 sobre el panel claro, 7:1 sobre el oscuro)
+   y se subrayan. «Solicita una cuenta» va un tono más marcado que su frase. */
+.acceso__enlace {
+  font-size: 13px;
+  font-weight: 400;
+  color: var(--text-secondary);
+  text-decoration: none;
+  border-radius: 4px;
+  transition: color var(--mov-rapido) var(--ease-standard);
+}
+.acceso__enlace:hover,
+.acceso__enlace:focus-visible {
+  color: var(--focus-ring);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.acceso__enlace:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 3px;
+}
+.acceso__enlace--marcado {
+  font-weight: 500;
+  color: var(--text-primary);
+}
+
+/* Bloq Mayús a la izquierda, «¿Olvidaste…?» a la derecha: el aviso aparece sin mover nada. */
+.acceso__apoyo {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 22px;
+}
+.acceso__caps {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--warning);
+}
+
+/* --- Pie: © · App para Android · versión ---------------------------------------------------------------- */
+.acceso__pie--enlaces {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+}
+/* Dos renglones fijos (© · Privacidad · Soporte / App · versión): así ningún punto queda suelto al partirse */
+.acceso__pie-fila {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+}
+.acceso__pie-fila > [aria-hidden] {
+  margin-inline: 8px;
+}
+.acceso__pie--enlaces a {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--text-muted);
+  text-decoration: none;
+  transition: color var(--mov-rapido) var(--ease-standard);
+}
+.acceso__pie--enlaces a:hover {
+  color: var(--text-primary);
+  text-decoration: underline;
+}
+
+/* --- Entrada: Nico primero (fundido + subida corta), luego el lema y el formulario, escalonado ---------- */
+@keyframes acceso-entra {
+  from {
+    opacity: 0;
+    transform: translateY(var(--sube, 14px));
+  }
+}
+:where(html[data-sitio='principal']) .acceso__asoma {
+  --sube: 36px;
+  animation: acceso-entra 640ms var(--ease-entrada) backwards;
+}
+:where(html[data-sitio='principal']) .acceso__lema > * {
+  --sube: 14px;
+  animation: acceso-entra 480ms var(--ease-entrada) 140ms backwards;
+}
+:where(html[data-sitio='principal']) .acceso__paso {
+  --sube: 12px;
+  animation: acceso-entra var(--mov-lento) var(--ease-entrada) calc(260ms + var(--i, 0) * 70ms) backwards;
+}
+
+/* --- Salida al iniciar sesión: el formulario se desvanece antes de navegar al Panel ---------------------- */
+:where(html[data-sitio='principal']) .acceso.is-saliendo :is(.acceso__form, .acceso__pie) {
+  opacity: 0;
+  transform: translateY(-8px);
+  transition: opacity var(--mov-base) var(--ease-salida), transform var(--mov-base) var(--ease-salida);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .acceso__asoma,
+  .acceso__lema > *,
+  .acceso__paso,
+  .acceso__giro {
+    animation: none;
+  }
+  .acceso.is-saliendo :is(.acceso__form, .acceso__pie) {
+    transition: none;
+  }
+}

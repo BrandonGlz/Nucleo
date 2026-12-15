@@ -5,6 +5,7 @@ import { Avatar, Badge, Button, Icon, IconButton, IconCircle, Tabs } from '../de
 import { useAvisos } from '../context/AvisosContext'
 import { useSesion } from '../context/SesionContext'
 import { useMenuMovil } from '../hooks/useMenuMovil'
+import { NicoEncabezado } from '../components/NicoEncabezado'
 import { esHoy, hora } from '../utils/formato'
 import { nombreCompleto } from '../utils/convertir'
 import { fotoDe } from '../utils/foto'
@@ -76,10 +77,13 @@ export function Encabezado({ eyebrow, titulo, acciones, volver }) {
               {eyebrow}
             </span>
           )}
-          <h1 className="nc-header__title">{titulo}</h1>
+          <h1 className="nc-header__title" title={typeof titulo === 'string' ? titulo : undefined}>
+            {titulo}
+          </h1>
         </div>
         <div className="nc-header__actions">
           {acciones && <div className="nc-header__extra">{acciones}</div>}
+          <NicoEncabezado />
           {campana && (
             <IconButton
               icon="bell"

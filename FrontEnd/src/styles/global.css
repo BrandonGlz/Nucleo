@@ -732,44 +732,6 @@ button.ui-menuitem:hover {
   height: auto;
   transform: rotate(-10deg);
 }
-/* Nico asomado en soft 3D: su borde recortado queda en el borde del panel, que lo tapa.
-   Halo verde detrás y sombra suave. */
-.acceso__anillo::before {
-  content: '';
-  position: absolute;
-  inset: 12%;
-  border-radius: 50%;
-  background: radial-gradient(closest-side, rgba(43, 196, 122, 0.22), rgba(43, 196, 122, 0.06) 60%, transparent);
-  filter: blur(30px);
-  pointer-events: none;
-}
-.acceso__nico {
-  position: absolute;
-  right: calc(33% - 2px);
-  top: 8%;
-  height: 84%;
-  width: auto;
-  filter: drop-shadow(0 18px 26px rgba(0, 0, 0, 0.45)) drop-shadow(0 0 18px rgba(43, 196, 122, 0.14));
-  animation: acceso-nico-asoma 0.9s cubic-bezier(0.2, 0.75, 0.2, 1) both;
-  pointer-events: none;
-  user-select: none;
-}
-/* Solo entra desde el panel; al terminar queda sin transformaciones para que se vea nítido */
-@keyframes acceso-nico-asoma {
-  from {
-    opacity: 0;
-    transform: translateX(30%);
-  }
-  to {
-    opacity: 1;
-    transform: none;
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .acceso__nico {
-    animation: none;
-  }
-}
 .acceso__lema {
   position: relative;
   flex: 1;
@@ -2949,7 +2911,6 @@ article.ui-hoja,
   position: absolute;
   top: calc(100% + 6px);
   left: 0;
-  right: 0;
   z-index: 30;
   max-height: 280px;
   margin: 0;
@@ -4182,31 +4143,6 @@ button.ui-menuitem:not(:disabled):hover svg {
 }
 
 /* Acceso: cuentas de prueba del modo simulado */
-.acceso__app {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  padding-top: 20px;
-  border-top: 1px solid var(--border);
-}
-.acceso__app p {
-  margin: 0;
-  font-size: 14px;
-  line-height: 22px;
-  color: var(--text-secondary);
-}
-.acceso__app .nc-btn {
-  height: 48px;
-  border-color: #121413;
-  background: #121413;
-  color: #f3f5f2;
-  text-decoration: none;
-  transition: background 0.15s;
-}
-.acceso__app .nc-btn:hover {
-  border-color: #23262a;
-  background: #23262a;
-}
 .acceso__demo {
   display: flex;
   flex-direction: column;
@@ -5430,9 +5366,7 @@ button.ui-menuitem:not(:disabled):hover svg {
   .ui-desplegable__lista.is-saliendo,
   .ui-menu-acciones__lista.is-saliendo,
   .ui-modal.is-saliendo,
-  .ui-modal.is-saliendo .ui-modal__caja,
-  .ui-reportes__panel-filtros,
-  .ui-reportes__panel-filtros.is-saliendo {
+  .ui-modal.is-saliendo .ui-modal__caja {
     animation: none;
   }
   .nc-tabs__indicador.is-deslizando,
@@ -6668,140 +6602,6 @@ button.ui-link.ui-marca__quitar { color: var(--text-muted); }
 .ui-hoja .ui-dash__widget[data-ancho="4"] .nc-table th,
 .ui-hoja .ui-dash__widget[data-ancho="4"] .nc-table td { font-size: 11px; }
 
-/* Reportes rediseñado: lista a la izquierda, barra + visor a la derecha.
-   6.3 · Lista y vista dentro de una sola tarjeta, como el chat de Nico AI. */
-.ui-reportes {
-  flex: 1;
-  min-height: 0;
-  display: grid;
-  grid-template-columns: 264px minmax(0, 1fr);
-  gap: 0;
-  padding: 0;
-  overflow: hidden;
-}
-
-/* D-06: en pantallas muy anchas la lista crece a 320 px; en 1280/1440 se queda en 264
-   para que el visor conserve el ancho de HEAD. El buscador y «Filtros» se reparten en dos
-   renglones solo donde hay espacio de sobra; 901/1024 y móvil conservan la fila única. */
-@container contenido (min-width: 1300px) {
-  .ui-reportes { grid-template-columns: 320px minmax(0, 1fr); }
-}
-.ui-reportes__lista,
-.ui-reportes__vista {
-  min-width: 0;
-  min-height: 0;
-  display: flex;
-  flex-direction: column;
-}
-.ui-reportes__lista {
-  gap: 10px;
-  padding: var(--space-4) var(--space-3);
-  background: var(--surface-muted);
-  border-right: 1px solid var(--border);
-  container: lista-reportes / inline-size;
-}
-.ui-reportes__vista {
-  gap: 12px;
-  padding: var(--space-4);
-}
-.ui-reportes__filtros { position: relative; flex: none; display: flex; flex-direction: column; gap: 8px; }
-.ui-reportes__buscador { display: flex; align-items: center; gap: 8px; }
-.ui-reportes__buscador > .ui-buscador { flex: 1; min-width: 0; }
-/* En la lista de 264 px el botón de filtros se compacta a su ícono: así el buscador
-   conserva un ancho usable. El nombre y el contador quedan en aria-label/title. */
-@container lista-reportes (max-width: 300px) {
-  .ui-reportes__filtros-texto { display: none; }
-}
-/* Con la lista de 264 px el buscador ocupa todo el ancho y «Filtros» baja a su propio
-   renglón con el texto visible: así caben el término completo y el botón sin quitarle
-   ancho al visor. En 901/1024 no se aplica y el botón se compacta a su ícono. */
-@container contenido (min-width: 1000px) {
-  .ui-reportes__buscador {
-    flex-direction: column;
-    align-items: stretch;
-  }
-  /* En columna, flex: 1 le quitaba el alto al buscador (medía ~28 px): conserva el de los controles. */
-  .ui-reportes__buscador > .ui-buscador {
-    flex: none;
-  }
-  .ui-reportes__buscador > .nc-btn {
-    align-self: flex-start;
-  }
-  .ui-reportes__filtros-texto {
-    display: inline;
-  }
-}
-.ui-reportes__panel-filtros {
-  position: absolute;
-  z-index: 5;
-  top: calc(100% + 6px);
-  right: 0;
-  width: min(330px, 100%);
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  padding: 12px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-md);
-  background: var(--surface);
-  box-shadow: var(--shadow-lg);
-}
-.ui-reportes__chips { display: flex; flex-wrap: wrap; gap: 5px; }
-.ui-reportes__chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  padding: 3px 8px;
-  border: 1px solid var(--border);
-  border-radius: 999px;
-  background: var(--surface-muted);
-  color: var(--text-secondary);
-  font: inherit;
-  font-size: 11px;
-  cursor: pointer;
-}
-.ui-reportes__chip:hover { border-color: var(--border-strong); }
-.ui-reportes__items { flex: 1; min-height: 0; overflow: auto; display: flex; flex-direction: column; gap: 4px; }
-.ui-reportes__item-texto { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 5px; }
-.ui-reportes__item-texto .ui-titulo-fila { gap: 6px; }
-.ui-reportes__item-texto .ui-titulo-fila strong { font-size: 13px; line-height: 18px; }
-.ui-reportes__item-texto .ui-titulo-fila span { font-size: 11px; line-height: 15px; color: var(--text-muted); white-space: nowrap; }
-.ui-reportes__item-meta { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; font-size: 11px; }
-.ui-reportes__item-menu { flex: none; }
-.ui-reportes__programados { flex: 1; min-height: 0; overflow: auto; }
-.ui-reportes__vista { min-width: 0; }
-.ui-reportes__barra {
-  flex: none;
-  display: flex;
-  align-items: center;
-  gap: 8px 12px;
-  flex-wrap: wrap;
-  min-width: 0;
-  padding: 8px 10px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-lg);
-  background: var(--surface);
-  box-shadow: var(--shadow-sm);
-}
-.ui-reportes__barra-titulo { display: flex; flex-direction: column; gap: 3px; min-width: 150px; flex: 1 1 220px; }
-.ui-reportes__barra-titulo strong { font-size: 14px; line-height: 19px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.ui-reportes__barra-estado { display: flex; gap: 4px; flex-wrap: wrap; }
-.ui-reportes__barra-formato { display: flex; align-items: center; gap: 6px; min-width: min(230px, 100%); flex: 1 1 230px; }
-.ui-reportes__barra-formato > .ui-desplegable { flex: 1; min-width: 150px; }
-.ui-reportes__barra-acciones { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; flex: none; }
-.ui-reportes__pendiente { flex: 1; min-height: 100px; display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 10px; }
-@media (max-width: 900px) {
-  .ui-reportes { display: block; }
-  .ui-reportes__vista { display: none; }
-  .ui-reportes.is-vista .ui-reportes__lista { display: none; }
-  .ui-reportes.is-vista .ui-reportes__vista { display: flex; height: 100%; }
-  .ui-reportes__barra { border-radius: 14px; }
-  .ui-reportes__barra-titulo { flex-basis: 100%; order: 1; }
-  .ui-reportes__barra--movil > .nc-button:first-child { order: 0; }
-  .ui-reportes__barra-formato { order: 2; flex-basis: 100%; }
-  .ui-reportes__barra-acciones { order: 3; flex-basis: 100%; }
-}
-
 /* Asistente: la vista previa ocupa el alto restante y la hoja se ajusta completa. */
 .ui-modal__caja--asistente {
   width: min(1480px, 96vw);
@@ -6827,65 +6627,13 @@ button.ui-link.ui-marca__quitar { color: var(--text-muted); }
 @media (max-height: 760px) {
   :root { --menu-item-alto: 32px; }
   .app > .nc-sidebar { padding-top: 8px; padding-bottom: 8px; }
+  /* El ADMIN (11 módulos con «Cargar firmware») se compacta más: «Menú denso» en menu-lateral.css. */
   .app__nav-group { margin-bottom: 4px; }
   .nc-sidebar__foot { padding-top: 6px; gap: 6px; }
 }
-.ui-reportes__panel-filtros.is-saliendo { animation: ui-baja var(--duration-base) var(--ease-standard) forwards; pointer-events: none; }
-.ui-reportes__panel-filtros { animation: ui-sube var(--duration-base) var(--ease-standard) backwards; }
 .ui-hoja .nc-table { width: 100%; table-layout: auto; }
 .ui-hoja .nc-table th { white-space: normal; }
 .ui-hoja .nc-table td.ui-num { white-space: nowrap; }
-
-/* Móvil: lista o vista, y la vista ocupa el alto restante con barra de dos renglones. */
-@media (max-width: 900px) {
-  .ui-reportes { display: flex; flex-direction: column; flex: 1; min-height: 0; }
-  .ui-reportes__lista { display: flex; flex: 1; min-height: 0; border-right: 0; }
-  .ui-reportes__vista { display: none; }
-  .ui-reportes.is-vista { height: 100%; }
-  .ui-reportes.is-vista .ui-reportes__lista { display: none; }
-  .ui-reportes.is-vista .ui-reportes__vista {
-    display: flex;
-    flex: 1;
-    height: auto;
-    min-height: 0;
-  }
-  /* La barra es el encabezado de la misma tarjeta, no otra tarjeta dentro. */
-  .ui-reportes.is-vista .ui-reportes__barra--movil {
-    padding: 0 0 4px;
-    border: 0;
-    border-radius: 0;
-    background: transparent;
-    box-shadow: none;
-  }
-  .ui-reportes.is-vista .ui-visor-hoja { flex: 1; min-height: 320px; }
-  .ui-reportes__barra--movil { flex-wrap: wrap; padding: 6px 8px; gap: 6px; }
-  .ui-reportes__barra--movil > .nc-btn:first-child { order: 0; flex: none; }
-  .ui-reportes__barra--movil .ui-reportes__barra-titulo {
-    order: 1;
-    flex: 1 1 0;
-    min-width: 0;
-    flex-direction: row;
-    align-items: center;
-    gap: 6px;
-  }
-  .ui-reportes__barra--movil .ui-reportes__barra-titulo strong {
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-  .ui-reportes__barra--movil .ui-reportes__barra-estado { flex: none; flex-wrap: nowrap; }
-  .ui-reportes__barra--movil .ui-reportes__barra-formato { display: none; }
-  .ui-reportes__barra--movil .ui-reportes__barra-acciones {
-    order: 2;
-    flex-basis: 100%;
-    flex-wrap: nowrap;
-    min-width: 0;
-    gap: 3px;
-  }
-  .ui-reportes__barra--movil .ui-reportes__barra-acciones .nc-btn { min-width: 0; }
-  .ui-reportes__barra--movil .ui-reportes__barra-acciones .nc-btn--sm { padding-inline: 7px; }
-}
 
 /* Organización: las pestañas de sección van en la fila superior de la primera tarjeta de cada pestaña
    (como los filtros de Alertas), con el título de la tarjeta debajo; las tarjetas llenan el alto. */
@@ -6912,6 +6660,8 @@ button.ui-link.ui-marca__quitar { color: var(--text-muted); }
 /* Marca en reportes: hoja de muestra centrada y los datos de logo y color al pie. */
 .ui-org-marca { gap: 0; }
 .ui-org-hoja {
+  /* Su alto lo fija la tarjeta (flex) o el alto fijo en móvil: puede ser contenedor de tamaño. */
+  container: hoja / size;
   display: flex;
   flex: 1;
   min-height: 0;
@@ -6993,9 +6743,16 @@ button.ui-link.ui-marca__quitar { color: var(--text-muted); }
     display: none;
   }
 }
+/* Con la hoja aún más baja (901–960 px de ancho con poca altura) el título va en dos renglones y
+   tampoco caben las cifras: se quitan para que las barras se vean completas. */
+@container hoja (max-height: 260px) {
+  .ui-org-hoja__cifras { display: none; }
+}
 .ui-org-marca__logo { display: block; max-width: 160px; max-height: 32px; object-fit: contain; object-position: left; }
-.ui-org-marca__color { display: flex; align-items: center; gap: 8px; }
-.ui-org-marca__color > span {
+.ui-org-marca__color { display: flex; min-width: 0; align-items: center; gap: 8px; }
+/* En la ficha angosta (901–960 px) el nombre del color se corta con «…» y su title. */
+.ui-org-marca__nombre { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ui-org-marca__muestra {
   width: 18px;
   height: 18px;
   flex: none;
@@ -7095,18 +6852,6 @@ button.ui-link.ui-marca__quitar { color: var(--text-muted); }
   letter-spacing: 0.04em;
 }
 .ui-hoja .ui-tabla-dispositivos abbr { text-decoration: none; }
-
-/* 8.2 · El título del reporte lleva formato, lugar y periodo; en escritorio puede ocupar
-   dos renglones para que el periodo no se pierda en la barra. */
-@media (min-width: 901px) {
-  .ui-reportes__barra-titulo strong {
-    display: -webkit-box;
-    overflow: hidden;
-    white-space: normal;
-    -webkit-box-orient: vertical;
-    -webkit-line-clamp: 2;
-  }
-}
 
 /* 8.3 · Editor por selección: pestañas Hoja/Tarjetas, detalle de la tarjeta elegida y
    barra de edición con el radio de tarjeta del sistema. */
@@ -7226,67 +6971,6 @@ button.ui-link.ui-marca__quitar { color: var(--text-muted); }
 .ui-editor__hoja {
   flex: none;
 }
-.ui-reportes__barra--edicion {
-  border-radius: var(--radius-md);
-}
-.ui-reportes__barra--edicion .nc-btn {
-  border-radius: var(--radius-md);
-}
-
-/* 8.4 · Pestañas de Reportes a todo el ancho, Programados y espera de generación. */
-.ui-reportes__tabs {
-  display: flex;
-  width: 100%;
-  flex: none;
-}
-.ui-reportes__tabs .nc-tab {
-  flex: 1;
-  justify-content: center;
-}
-.ui-reportes__tabs .nc-tab:focus:not(:focus-visible) {
-  outline: none;
-}
-/* Indicador discreto al recargar filtros o búsqueda sin desmontar el buscador. */
-.ui-reportes__tabs-fila {
-  display: flex;
-  align-items: center;
-  gap: 2px;
-}
-.ui-reportes__tabs-fila .ui-reportes__tabs {
-  flex: 1;
-  min-width: 0;
-}
-/* Indicador de la recarga: un giro de 12 px junto a las pestañas. No ocupa el ancho del
-   texto «Actualizando…» y por eso cabe también en la lista de 264 px (901/1024). */
-.ui-reportes__actualizando {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  flex: none;
-  width: 12px;
-  height: 12px;
-  overflow: hidden;
-  border-radius: 50%;
-  color: var(--accent-secondary);
-}
-.ui-reportes__spinner {
-  box-sizing: border-box;
-  width: 12px;
-  height: 12px;
-  border: 2px solid var(--border);
-  border-top-color: currentColor;
-  border-radius: 50%;
-  opacity: 0;
-  transition: opacity 120ms linear;
-}
-.ui-reportes__actualizando.is-visible .ui-reportes__spinner {
-  opacity: 1;
-  animation: ui-gira 800ms linear infinite;
-}
-@media (prefers-reduced-motion: reduce) {
-  .ui-reportes__spinner { transition: none; }
-  .ui-reportes__actualizando.is-visible .ui-reportes__spinner { animation: none; }
-}
 .ui-programados__cabeza {
   display: flex;
   align-items: center;
@@ -7314,32 +6998,6 @@ button.ui-link.ui-marca__quitar { color: var(--text-muted); }
 .ui-programacion {
   align-items: flex-start;
 }
-.ui-programacion .ui-reportes__item-texto {
-  padding-top: 2px;
-}
-.ui-programacion .ui-reportes__item-meta {
-  align-items: flex-start;
-}
-
-/* La hoja real entra con un fundido suave al terminar de generarse. */
-.ui-reportes__hoja {
-  flex: 1;
-  min-height: 0;
-  display: flex;
-  flex-direction: column;
-}
-.ui-reportes__hoja > .ui-visor-hoja {
-  flex: 1;
-  min-height: 0;
-}
-.ui-reportes__hoja.is-entrando {
-  animation: ui-hoja-entra var(--duration-slow) var(--ease-standard);
-}
-@keyframes ui-hoja-entra {
-  from { opacity: 0; }
-  to { opacity: 1; }
-}
-
 /* Espera: hoja esqueleto y pasos reales debajo. */
 .ui-espera {
   flex: 1;
@@ -7502,8 +7160,7 @@ button.ui-link.ui-marca__quitar { color: var(--text-muted); }
 }
 @media (prefers-reduced-motion: reduce) {
   .ui-esqueleto__bloque::after,
-  .ui-espera__spinner,
-  .ui-reportes__hoja.is-entrando {
+  .ui-espera__spinner {
     animation: none;
   }
   .ui-esqueleto__bloque::after {
@@ -7534,16 +7191,17 @@ button.ui-link.ui-marca__quitar { color: var(--text-muted); }
   }
 }
 
-/* Burbuja de Nico AI (solo web chica y PWA instalada, hasta 900 px): la cara de Nico solo cuando
-   hay motivo (respuesta de Nico, aviso de Nico o alertas pendientes), con el contador de alertas.
-   Queda arriba de la zona segura; mientras se ve, la página reserva su espacio al final. Entra y
-   sale con una escala corta y se esconde con un modal abierto sin tocar el DOM desde React. */
+/* Burbuja de Nico AI: la cara de Nico en un círculo, solo cuando hay motivo. En web chica y PWA
+   (hasta 900 px) por respuesta, aviso o alertas pendientes, con el contador de alertas; queda
+   arriba de la zona segura y la página reserva su espacio al final. En escritorio no hay burbuja:
+   Nico va en el encabezado (`.ui-nico-cabecera`, al final de este bloque). Entra y sale con una
+   escala corta y se esconde con un modal abierto sin tocar el DOM desde React. */
 .ui-nico-burbuja {
   position: fixed;
   z-index: 9;
   right: calc(16px + env(safe-area-inset-right));
-  bottom: calc(12px + env(safe-area-inset-bottom));
-  display: none;
+  bottom: calc(12px + var(--reserva-inferior, 0px) + env(safe-area-inset-bottom));
+  display: inline-flex;
   align-items: center;
   justify-content: center;
   width: 48px;
@@ -7555,18 +7213,19 @@ button.ui-link.ui-marca__quitar { color: var(--text-muted); }
   box-shadow: var(--shadow-lg);
   cursor: pointer;
   animation: ui-nico-entra var(--duration-base) var(--ease-standard) backwards;
+  /* `--nico-sube` lo mide BurbujaNico.jsx cuando cae sobre un control fijo (zoom, barra de botones);
+     `--reserva-inferior` es para las páginas con una barra fija de alto conocido. Se suman. */
+  translate: 0 calc(-1 * var(--nico-sube, 0px));
   transition:
     transform var(--duration-base) var(--ease-standard),
+    translate var(--duration-base) var(--ease-standard),
     opacity var(--duration-base) var(--ease-standard),
     visibility var(--duration-base) var(--ease-standard);
 }
 @media (max-width: 900px) {
-  .ui-nico-burbuja {
-    display: inline-flex;
-  }
-  /* El final de la página (y de sus listas) queda por encima de la burbuja. */
+  /* El final de la página (y de sus listas) queda por encima de la burbuja y de lo que ella esquiva. */
   body:has(.ui-nico-burbuja) .app__main {
-    padding-bottom: calc(72px + env(safe-area-inset-bottom));
+    padding-bottom: calc(72px + var(--reserva-inferior, 0px) + env(safe-area-inset-bottom));
   }
 }
 .ui-nico-burbuja img {
@@ -7616,18 +7275,15 @@ button.ui-link.ui-marca__quitar { color: var(--text-muted); }
   position: fixed;
   z-index: 9;
   right: calc(16px + 48px + 10px + env(safe-area-inset-right));
-  bottom: calc(12px + env(safe-area-inset-bottom));
-  display: none;
+  bottom: calc(12px + var(--reserva-inferior, 0px) + env(safe-area-inset-bottom));
+  display: flex;
   align-items: center;
   justify-content: flex-end;
   width: calc(100vw - 16px - 48px - 10px - 16px - env(safe-area-inset-right) - env(safe-area-inset-left));
   height: 48px;
   pointer-events: none;
-}
-@media (max-width: 900px) {
-  .ui-nico-globo-zona {
-    display: flex;
-  }
+  translate: 0 calc(-1 * var(--nico-sube, 0px));
+  transition: translate var(--duration-base) var(--ease-standard);
 }
 .ui-nico-globo {
   max-width: 100%;
@@ -7649,6 +7305,14 @@ button.ui-link.ui-marca__quitar { color: var(--text-muted); }
   cursor: pointer;
   pointer-events: auto;
   animation: ui-nico-globo-entra var(--duration-base) var(--ease-standard) backwards;
+  transition: opacity var(--duration-fast) var(--ease-standard), visibility var(--duration-fast) var(--ease-standard);
+}
+/* Mientras cubriría un botón de acción o un campo, el globo no se muestra (BurbujaNico.jsx);
+   la burbuja sigue ahí y el aviso queda en la región viva. */
+.ui-nico-globo-zona.is-globo-oculto .ui-nico-globo {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
 }
 .ui-nico-globo:focus-visible {
   outline: 2px solid var(--focus-ring);
@@ -7696,7 +7360,8 @@ body:has(.ui-modal) .ui-nico-globo {
 }
 @media (prefers-reduced-motion: reduce) {
   .ui-nico-burbuja,
-  .ui-nico-globo {
+  .ui-nico-globo,
+  .ui-nico-globo-zona {
     transition: none;
     animation: none;
   }
@@ -7704,6 +7369,150 @@ body:has(.ui-modal) .ui-nico-globo {
   .ui-nico-globo.is-saliendo {
     animation: none;
     opacity: 0;
+  }
+}
+
+/* Nico en el encabezado de escritorio: círculo de la medida de la campana (la misma caja de
+   `.nc-iconbtn`), con la cara de Nico. El anillo respira en «respondiendo»; el punto marca «lista»
+   (verde) o «error» (ámbar). Entra y sale con escala y fundido; solo transform y opacity. */
+.ui-nico-cabecera {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+  animation: ui-nico-cabecera-entra var(--duration-base) var(--ease-standard) backwards;
+}
+.ui-nico-cabecera.is-saliendo {
+  animation: ui-nico-cabecera-sale var(--duration-base) var(--ease-standard) both;
+  pointer-events: none;
+}
+.ui-nico-cabecera__boton {
+  padding: 0;
+  width: var(--control-alto, 44px);
+  height: var(--control-alto, 44px);
+}
+.ui-nico-cabecera__boton img {
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+  object-fit: cover;
+}
+.ui-nico-cabecera__boton:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+.ui-nico-cabecera__boton--curso::after {
+  content: '';
+  position: absolute;
+  inset: -4px;
+  border: 2px solid var(--accent);
+  border-radius: inherit;
+  pointer-events: none;
+  animation: ui-nico-respira 1.8s ease-in-out infinite alternate;
+}
+.ui-nico-cabecera__punto {
+  position: absolute;
+  top: -2px;
+  right: -2px;
+  width: 12px;
+  height: 12px;
+  border-radius: 999px;
+  background: var(--accent);
+  box-shadow: 0 0 0 2px var(--surface);
+}
+.ui-nico-cabecera__boton--error .ui-nico-cabecera__punto {
+  background: var(--warning);
+}
+/* Globo corto y discreto debajo del ícono, alineado a su borde derecho y pegado a él (casi dentro
+   del hueco entre el encabezado y la página); la zona no ocupa lugar. Chico a propósito: no debe
+   tapar el selector ni las cifras que quedan debajo. */
+.ui-nico-cabecera__zona {
+  position: absolute;
+  z-index: 20;
+  top: calc(100% + 2px);
+  right: 0;
+  display: flex;
+  justify-content: flex-end;
+  pointer-events: none;
+}
+.ui-nico-cabecera__globo {
+  max-width: 200px;
+  padding: 1px 8px;
+  border: 1px solid var(--border);
+  border-radius: 9px 3px 9px 9px;
+  background: var(--surface-elevated);
+  box-shadow: var(--shadow-md);
+  color: var(--text-secondary);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 14px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  cursor: pointer;
+  pointer-events: auto;
+  animation: ui-nico-cabecera-globo-entra var(--duration-base) var(--ease-standard) backwards;
+}
+.ui-nico-cabecera__globo:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+.ui-nico-cabecera__globo.is-saliendo {
+  animation: ui-nico-cabecera-globo-sale var(--duration-base) var(--ease-standard) both;
+  pointer-events: none;
+}
+@keyframes ui-nico-cabecera-entra {
+  from {
+    opacity: 0;
+    transform: scale(0.6);
+  }
+}
+@keyframes ui-nico-cabecera-sale {
+  to {
+    opacity: 0;
+    transform: scale(0.6);
+  }
+}
+@keyframes ui-nico-cabecera-globo-entra {
+  from {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+}
+@keyframes ui-nico-cabecera-globo-sale {
+  to {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+}
+@keyframes ui-nico-respira {
+  from {
+    opacity: 0.25;
+    transform: scale(0.97);
+  }
+  to {
+    opacity: 0.85;
+    transform: scale(1.05);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ui-nico-cabecera,
+  .ui-nico-cabecera__globo,
+  .ui-nico-cabecera__boton--curso::after {
+    animation: none;
+  }
+  .ui-nico-cabecera__boton--curso::after {
+    opacity: 0.6;
+  }
+  .ui-nico-cabecera.is-saliendo,
+  .ui-nico-cabecera__globo.is-saliendo {
+    opacity: 0;
+  }
+}
+/* En web chica Nico va en la burbuja flotante, no en el encabezado. */
+@media (max-width: 900px) {
+  .ui-nico-cabecera {
+    display: none;
   }
 }
 .ui-ia-enlace {
@@ -7809,61 +7618,6 @@ body:has(.ui-modal) .ui-nico-globo {
 }
 
 
-/* 8.8 · Lista de reportes en dos renglones: formato · lugar / periodo + estado. */
-.ui-item.ui-reciente--compacta {
-  padding: 7px 10px;
-  gap: 8px;
-}
-.ui-reciente--compacta .ui-reportes__item-texto {
-  gap: 1px;
-}
-.ui-reciente__formato {
-  display: block;
-  min-width: 0;
-  overflow: hidden;
-  font-size: 13px;
-  line-height: 17px;
-  font-weight: 600;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-/* Con la lista de 320 px el título completo no cabe en un renglón: se parte en dos
-   (sin cortar palabras) en vez de mostrar «…». En 901/1024 se mantiene el recorte anterior. */
-@container lista-reportes (min-width: 281px) and (max-width: 300px) {
-  .ui-reportes__items .ui-reciente__formato {
-    overflow: visible;
-    text-overflow: clip;
-    white-space: normal;
-  }
-}
-.ui-reciente__meta {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  min-width: 0;
-}
-.ui-reciente__periodo {
-  min-width: 0;
-  overflow: hidden;
-  font-size: 11px;
-  line-height: 15px;
-  color: var(--text-muted);
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.ui-reciente--compacta .nc-badge {
-  flex: none;
-  height: 20px;
-  padding: 0 7px;
-  font-size: 10.5px;
-  line-height: 18px;
-}
-.ui-reciente--compacta .ui-reportes__item-menu {
-  align-self: center;
-}
-
 /* Los modales especiales del asistente conservan su ancho; el estándar de 640/880 es para
    los formularios de Modal. */
 .ui-modal__caja.ui-modal__caja--asistente {
@@ -7897,28 +7651,6 @@ body:has(.ui-modal) .ui-nico-globo {
 }
 
 
-/* Etapa 9.4 · Filtro por periodo e historial de envíos. */
-.ui-reportes__fechas {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 8px;
-}
-.ui-reportes__fechas label {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  font-size: 11px;
-  color: var(--text-muted);
-}
-.ui-reportes__fechas input {
-  min-width: 0;
-  padding: 7px 9px;
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  background: var(--surface);
-  color: var(--text-primary);
-  font: inherit;
-}
 .ui-envios {
   display: flex;
   flex-direction: column;
@@ -8801,140 +8533,6 @@ body:has(.ui-modal) .ui-nico-globo {
   }
 }
 
-/* Reportes · vista y barra unificadas (un solo bloque; sustituye las capas de las etapas 8–11).
-   La vista es una tarjeta como las demás de Núcleo: la barra es su encabezado y la hoja va en
-   el pozo de abajo. Todos los controles miden 36 px y son píldoras con el mismo contorno; el
-   selector de formato y sus herramientas van a la izquierda y los archivos a la derecha. Qué
-   texto se oculta al faltar ancho lo decide ReportesPage con el ancho medido de la barra. */
-@media (min-width: 901px) {
-  .ui-reportes__vista {
-    gap: 12px;
-  }
-  .ui-reportes__vista .ui-visor-hoja { border-radius: var(--radius-md); }
-  .ui-reportes__barra .ui-menu-acciones__boton-texto { gap: 6px; padding: 0 11px; }
-  .ui-reportes__vista > .ui-reportes__pendiente.nc-card {
-    border-radius: var(--radius-md);
-    background: var(--surface-muted);
-    box-shadow: none;
-  }
-
-  .ui-reportes__barra,
-  .ui-reportes__barra.ui-reportes__barra--edicion {
-    container: barra-reporte / inline-size;
-    flex: none;
-    flex-wrap: nowrap;
-    align-items: center;
-    gap: 6px;
-    min-height: 36px;
-    padding: 0;
-    border: 0;
-    border-radius: 0;
-    background: none;
-    box-shadow: none;
-  }
-  .ui-reportes__barra-grupo {
-    display: flex;
-    flex: none;
-    flex-wrap: nowrap;
-    align-items: center;
-    gap: 6px;
-    min-width: 0;
-  }
-  /* El nombre del formato va completo; solo se angosta al compactar la barra. */
-  .ui-reportes__barra-formato > .ui-desplegable {
-    flex: none;
-    width: auto;
-    max-width: 300px;
-  }
-  .ui-reportes__barra.is-apretada .ui-reportes__barra-formato { flex: 0 1 auto; }
-  .ui-reportes__barra.is-apretada .ui-reportes__barra-formato > .ui-desplegable {
-    flex: 0 1 auto;
-    min-width: 170px;
-  }
-  /* Paso 2: el selector puede angostarse más; el «⋯» ya reúne las acciones. */
-  .ui-reportes__barra.is-angosta .ui-reportes__barra-formato > .ui-desplegable { min-width: 96px; }
-  .ui-reportes__barra-acciones { margin-left: auto; }
-  .ui-reportes__barra--edicion .ui-reportes__barra-titulo { flex: 1 1 auto; }
-  .ui-reportes__barra--edicion .ui-reportes__barra-acciones { flex-wrap: nowrap; gap: 8px; }
-
-  /* Un divisor fino entre el formato y la edición; antes de los archivos basta el espacio. */
-  .ui-reportes__divisor {
-    flex: none;
-    width: 1px;
-    height: 20px;
-    background: var(--border);
-  }
-  .ui-reportes__divisor:has(+ .ui-reportes__barra-acciones) { display: none; }
-  /* 6.1 · «Formato» en caja baja y del mismo tono discreto que «Versión N». */
-  .ui-reportes__etiqueta {
-    flex: none;
-    font-size: 12px;
-    line-height: 16px;
-    font-weight: 600;
-    letter-spacing: normal;
-    text-transform: none;
-    color: var(--text-muted);
-    white-space: nowrap;
-  }
-  .ui-reportes__marca-formato { flex: none; }
-
-  /* Selector, botones, «Opciones» y «⋯»: misma altura, radio y contorno. */
-  .ui-reportes__barra .ui-desplegable .nc-input {
-    --campo-borde: var(--border-strong);
-    height: 36px;
-    gap: 8px;
-    padding: 0 10px 0 14px;
-    border-radius: var(--radius-full);
-    box-shadow: none;
-  }
-  .ui-reportes__barra .ui-desplegable__valor { font-size: 13px; font-weight: 600; }
-  .ui-reportes__barra .nc-btn {
-    height: 36px;
-    gap: 6px;
-    padding: 0 11px;
-    border-radius: var(--radius-full);
-    font-size: 13px;
-  }
-  .ui-reportes__barra .ui-menu-acciones__boton-texto,
-  .ui-reportes__barra .nc-iconbtn {
-    background: var(--surface);
-    border-color: var(--border-strong);
-    color: var(--text-primary);
-  }
-  .ui-reportes__barra .ui-menu-acciones__boton-texto:hover,
-  .ui-reportes__barra .nc-iconbtn:hover { background: var(--surface-muted); }
-  .ui-reportes__barra .nc-iconbtn {
-    width: 36px;
-    height: 36px;
-  }
-
-  /* El nombre del formato no se recorta: primero se oculta «Versión N» y, si aun así no cabe, el
-     selector queda solo con su ícono. El botón conserva el nombre completo en aria-label y title.
-   */
-  @container barra-reporte (max-width: 560px) {
-    .ui-reportes__barra-formato .ui-reportes__marca-formato { display: none; }
-  }
-  @container barra-reporte (max-width: 490px) {
-    .ui-reportes__barra .ui-reportes__barra-formato .ui-desplegable__valor { display: none; }
-    .ui-reportes__barra .ui-reportes__barra-formato .ui-desplegable,
-    .ui-reportes__barra.is-apretada .ui-reportes__barra-formato > .ui-desplegable,
-    .ui-reportes__barra.is-angosta .ui-reportes__barra-formato > .ui-desplegable,
-    .ui-reportes__barra.is-minima .ui-reportes__barra-formato > .ui-desplegable {
-      min-width: 0;
-    }
-  }
-}
-
-
-/* Archivos: PDF y CSV como el resto de botones secundarios de Núcleo, mismo ancho (escritorio y celular). */
-.ui-reportes__barra .ui-reportes__pdf,
-.ui-reportes__barra .ui-reportes__csv {
-  display: inline-flex;
-  min-width: 72px;
-  gap: 6px;
-  padding: 0 12px;
-}
-
 /* 1.2 · Esqueletos con la silueta real de cada pantalla.
    Las piezas usan las mismas clases de composición que el contenido cargado para no mover nada al llegar los datos. */
 .ui-esqueleto-lineas {
@@ -9028,17 +8626,6 @@ body:has(.ui-modal) .ui-nico-globo {
   gap: 10px;
   padding: 10px 12px !important;
 }
-.ui-reportes--esqueleto .ui-reportes__items {
-  gap: 4px;
-}
-.ui-reportes--esqueleto .ui-reportes__hoja {
-  min-height: 0;
-}
-.ui-reportes--esqueleto .ui-visor-hoja {
-  flex: 1;
-  min-height: 0;
-}
-
 .ui-esqueleto-alertas-barra {
   display: flex;
   align-items: center;
@@ -9106,13 +8693,6 @@ body:has(.ui-modal) .ui-nico-globo {
   }
   .ui-umbral__adv > .nc-skel {
     height: 67px !important;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .ui-reportes__panel-filtros,
-  .ui-reportes__panel-filtros.is-saliendo {
-    animation: none;
   }
 }
 
@@ -9200,31 +8780,6 @@ body:has(.ui-modal) .ui-nico-globo {
   }
 }
 
-/* 6.3 · La lista se colapsa desde la barra y la vista ocupa toda la tarjeta. */
-@media (min-width: 901px) {
-  .ui-reportes.is-sin-lista {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .ui-reportes.is-sin-lista .ui-reportes__lista {
-    display: none;
-  }
-  .ui-reportes__barra-formato {
-    flex: 0 1 auto;
-  }
-  .ui-reportes__toggle-lista {
-    flex: none;
-  }
-}
-.ui-reportes__barra.is-minima .ui-reportes__barra-formato > .ui-desplegable {
-  min-width: 60px;
-}
-.ui-reportes__barra.is-minima .ui-reportes__marca-formato {
-  display: none;
-}
-.ui-reportes__barra.is-sin-estado .ui-reportes__barra-estado {
-  display: none;
-}
-
 /* 6.2 · La cabecera de Programados cede el texto del botón antes que partirse. */
 .ui-programados__cabeza {
   min-width: 0;
@@ -9260,52 +8815,6 @@ body:has(.ui-modal) .ui-nico-globo {
     padding: 0;
     justify-content: center;
   }
-}
-
-/* 6.3 · En la lista de una sola tarjeta, el reporte elegido se distingue como la
-   conversación actual de Nico AI (el fondo del panel ya no sirve para eso). */
-.ui-reportes__lista .ui-item--boton:hover,
-.ui-reportes__lista .ui-item.is-selected {
-  background: var(--surface);
-}
-.ui-reportes__lista .ui-item.is-selected {
-  box-shadow: inset 3px 0 0 var(--accent-secondary);
-}
-
-/* 6.3 · En la barra de edición el título va en un renglón y «Restablecer» se compacta
-   antes de que la barra se parta en un ancho chico. */
-@media (min-width: 901px) {
-  .ui-reportes__barra--edicion .ui-reportes__barra-titulo strong {
-    display: block;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-    -webkit-line-clamp: unset;
-  }
-}
-@container barra-reporte (max-width: 520px) {
-  .ui-reportes__barra--edicion .ui-reportes__barra-titulo {
-    min-width: 0;
-  }
-  .ui-reportes__barra--edicion .ui-reportes__barra-titulo > .ui-eyebrow {
-    display: none;
-  }
-  .ui-reportes__restablecer-texto {
-    display: none;
-  }
-  .ui-reportes__barra--edicion .ui-reportes__restablecer {
-    width: 36px;
-    padding: 0;
-    gap: 0;
-    justify-content: center;
-  }
-}
-
-/* 6.1 · La lista del selector de formato conserva un ancho legible aunque el selector se
-   angoste al compactar la barra. */
-.ui-reportes__barra .ui-desplegable__lista {
-  min-width: 220px;
-  right: auto;
 }
 
 /* Encabezado de grupo dentro del «⋯» (MenuAcciones con { seccion }). */

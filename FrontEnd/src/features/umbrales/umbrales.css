@@ -57,3 +57,25 @@
 @media (max-width: 900px) {
   .ui-umbrales-panel .ui-umbrales-cuerpo { flex: none; }
 }
+
+/* Tarjetas por variable (web principal): filo de 1 px en lugar de sombra, como las demás sub-tarjetas. La que
+   alimenta la vista previa (la última tocada) marca su filo con el borde de los controles. El filo va por dentro
+   (inset) para no cambiar el alto de las tarjetas ni sumar scroll. */
+:where(html[data-sitio='principal']) .ui-rejilla-umbrales:not(.ui-tipos-editor) > .ui-umbral {
+  box-shadow: inset 0 0 0 1px var(--linea);
+  transition: box-shadow var(--duration-base) var(--ease-standard);
+}
+:where(html[data-sitio='principal']) .ui-rejilla-umbrales:not(.ui-tipos-editor) > .ui-umbral.is-activo {
+  box-shadow: inset 0 0 0 1px var(--borde-fuerte);
+}
+
+/* Entrada: las tres tarjetas llegan escalonadas (keyframe `ui-aparece-fila` de global.css). */
+.ui-rejilla-umbrales:not(.ui-tipos-editor) > .ui-umbral {
+  animation: ui-aparece-fila var(--duration-slow) var(--ease-standard) backwards;
+}
+.ui-rejilla-umbrales:not(.ui-tipos-editor) > .ui-umbral:nth-child(2) { animation-delay: 40ms; }
+.ui-rejilla-umbrales:not(.ui-tipos-editor) > .ui-umbral:nth-child(3) { animation-delay: 80ms; }
+@media (prefers-reduced-motion: reduce) {
+  .ui-rejilla-umbrales:not(.ui-tipos-editor) > .ui-umbral { animation: none; }
+  :where(html[data-sitio='principal']) .ui-rejilla-umbrales:not(.ui-tipos-editor) > .ui-umbral { transition: none; }
+}

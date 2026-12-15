@@ -1,8 +1,6 @@
 import { useState } from 'react'
 import { Card, EmptyState, PeriodFilter } from '../../design-system/componentes/index.js'
 import { Select } from '../../components/Desplegable'
-import { EsqueletoGrafica } from '../../components/Esqueleto'
-import { GraficaAjustable } from '../../components/GraficaAjustable'
 import { EstadoError } from '../../components/EstadoError'
 import { Pantalla } from '../../components/Pantalla'
 import { useAvisos } from '../../context/AvisosContext'
@@ -11,7 +9,9 @@ import { useDatos } from '../../hooks/useDatos'
 import { useMonitoreo } from '../../hooks/useMonitoreo'
 import * as lecturasApi from '../../services/lecturas'
 import { enLinea, nivelLectura, rangoUmbral, UNIDAD, VARIABLE } from '../../utils/convertir'
-import { avisoUltima, haceCuanto, hoyTexto, num, puntoSerie } from '../../utils/formato'
+import { haceCuanto, hoyTexto, num } from '../../utils/formato'
+import { TarjetaGrafica } from './GraficaPanel'
+import { useCursorPanel } from './utilidadesGraficas'
 
 // Panel principal: franja de cifras del dispositivo elegido (temperatura con su rango, humedad y
 // aire) más el estado general (en línea y alertas pendientes), y debajo las gráficas del
@@ -70,7 +70,8 @@ function cifrasPanel({ dispositivos, umbrales }, alertas, d) {
       valor: num(l?.valor, VARIABLE[v].decimales),
       unidad: UNIDAD[v],
       sub: l ? (vivo ? rangoUmbral(umbral(v), UNIDAD[v]) : 'Última conocida') : 'Sin lecturas',
-      tono: !l || !vivo ? 'tenue' : nivel === 'normal' ? 'verde' : 'peligro',
+      // Cada variable conserva su color del Panel (humedad azul, aire verde) y pasa a ámbar o rojo por nivel.
+      tono: !l || !vivo ? 'tenue' : nivel === 'normal' ? (v === 'HUM' ? 'azul' : 'verde') : TONO_NIVEL[nivel],
     }
   }
   const activos = dispositivos.filter(enLinea).length
@@ -109,46 +110,14 @@ async function cargarHistorial(disp, periodo, lecturas = []) {
   return Object.fromEntries(VARIABLES.map((v, i) => [v, series[i]]))
 }
 
-function GraficaVariable({ variable, datos, umbral: u, dispositivo, periodo, className = '' }) {
-  const info = VARIABLE[variable]
-  const unidad = UNIDAD[variable]
-  return (
-    <Card className={`nc-grow ui-panel-grafica ${className}`.trim()}>
-      <div className="nc-card__head ui-panel-grafica__cabeza">
-        <div style={{ flex: 1, minWidth: 0 }}>
-          <h3 className="nc-card__title">{info.etiqueta}</h3>
-          <p className="nc-card__sub">
-            <span className="ui-panel-grafica__umbral">
-              {dispositivo?.nombre ?? 'Cargando dispositivo'} · umbral {rangoUmbral(u, unidad)}
-            </span>
-            {datos?.ultima && <span className="ui-aviso-ultima"> · {avisoUltima(datos.ultima)}</span>}
-          </p>
-        </div>
-      </div>
-      {datos ? (
-        <GraficaAjustable
-          data={datos.puntos.map((p) => puntoSerie(p, periodo))}
-          unit={unidad}
-          threshold={u ? { min: Number(u.peligro_min), max: Number(u.peligro_max) } : undefined}
-          minimo={60}
-          resumenAlPasar
-          vacio={`Sin lecturas de ${dispositivo?.nombre ?? 'este dispositivo'} en este periodo`}
-        />
-      ) : (
-        <div className="ui-grafica">
-          <EsqueletoGrafica alto="100%" />
-        </div>
-      )}
-    </Card>
-  )
-}
-
 export function PanelPage() {
   const { usuario, organizacion } = useSesion()
   const cat = useMonitoreo()
   const { alertas, cargado: alertasListas } = useAvisos()
   const [elegido, setElegido] = useState('')
   const [periodo, setPeriodo] = useState('Hoy')
+  // Cursor sincronizado de las tres gráficas
+  const cursor = useCursorPanel()
   const clave = PERIODO[periodo]
 
   const dispositivos = cat.datos?.dispositivos ?? []
@@ -202,23 +171,23 @@ export function PanelPage() {
 
   const datos = hist.estado === 'cargando' ? null : hist.datos
   const grafica = (variable, className) => (
-    <GraficaVariable
+    <TarjetaGrafica
       variable={variable}
       datos={datos?.[variable]}
       umbral={cat.datos?.umbrales.find((u) => u.dispositivo === actual?.num && u.variable === variable)}
       dispositivo={actual}
       periodo={clave}
+      cursor={cursor}
       className={className}
     />
   )
   return (
     <Pantalla {...encabezado} acciones={filtros} cifras={actual && cat.datos ? cifrasPanel(cat.datos, alertasListas ? alertas : null, actual) : CIFRAS_CARGANDO}>
-      <div className="ui-fila ui-panel-graficas">
-        {grafica('TEMP', 'ui-panel-grafica--principal')}
-        <div className="ui-col">
-          {grafica('HUM')}
-          {grafica('AIRE')}
-        </div>
+      {/* Temperatura arriba a todo el ancho; humedad y aire abajo, lado a lado */}
+      <div className="ui-fila ui-gpanel-graficas">
+        {grafica('TEMP', 'ui-gpanel-graficas__temp')}
+        {grafica('HUM')}
+        {grafica('AIRE')}
       </div>
     </Pantalla>
   )

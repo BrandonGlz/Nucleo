@@ -5,6 +5,7 @@ import { AgenteProvider } from '../context/AgenteContext'
 import { AvisosProvider, useAvisos } from '../context/AvisosContext'
 import { useSesion } from '../context/SesionContext'
 import { BurbujaNico } from '../components/BurbujaNico'
+import { NicoProvider } from '../context/NicoContext'
 import { MenuMovilContext, useEsMovil, useMenuMovil } from '../hooks/useMenuMovil'
 import { useIndicadorMenu } from '../hooks/useIndicadorMenu'
 import { modulos, puedeVer } from '../features'
@@ -80,6 +81,8 @@ function MenuLateral() {
   const visibles = modulos.filter((m) => m.seccion && puedeVer(m, rol, usuario))
   const { pathname } = useLocation()
   const rutas = visibles.map((m) => m.ruta).join()
+  // Con 11 módulos o más (ADMIN, con «Cargar firmware») el menú se compacta en ventanas bajas (menu-lateral.css)
+  const denso = visibles.length > 10
   const { caja: cajaMenu, clase: claseMenu, indicador } = useIndicadorMenu([pathname, compacto, movil, rutas])
   const alternar = () => {
     guardarCompacto(!compacto)
@@ -89,7 +92,7 @@ function MenuLateral() {
     <nav
       ref={cajaMenu}
       id="menu-principal"
-      className={`nc-sidebar${compacto ? ' is-compacto' : ''}${abierto ? ' is-abierto' : ''}${claseMenu}`}
+      className={`nc-sidebar${compacto ? ' is-compacto' : ''}${abierto ? ' is-abierto' : ''}${denso ? ' is-denso' : ''}${claseMenu}`}
       aria-label="Navegación principal"
       inert={movil && !abierto}
     >
@@ -141,7 +144,7 @@ function MenuLateral() {
       })}
       <div className="nc-sidebar__foot">
         <AlertaCritica compacto={compacto} />
-        <div className="nc-sidebar__user" title={compacto ? `${nombreCompleto(usuario)} · ${ROL[rol]}` : undefined}>
+        <div className="nc-sidebar__user" title={`${nombreCompleto(usuario)} · ${ROL[rol]}`}>
           <Avatar name={nombreCompleto(usuario)} src={fotoDe(usuario)} size={36} />
           <div>
             <strong>{nombreCompleto(usuario)}</strong>
@@ -195,20 +198,22 @@ export function MainLayout() {
     <AvisosProvider>
       <AgenteProvider>
         <MenuMovilContext.Provider value={menu}>
-          <div className="app">
-            <MenuLateral />
-            {movil && (
-              <div
-                className={`ui-menu-movil__fondo${abierto ? ' is-visible' : ''}`}
-                aria-hidden="true"
-                onClick={() => setAbiertoMenu(false)}
-              />
-            )}
-            <main ref={principal} className="app__main">
-              <Outlet />
-            </main>
-            <BurbujaNico />
-          </div>
+          <NicoProvider>
+            <div className="app">
+              <MenuLateral />
+              {movil && (
+                <div
+                  className={`ui-menu-movil__fondo${abierto ? ' is-visible' : ''}`}
+                  aria-hidden="true"
+                  onClick={() => setAbiertoMenu(false)}
+                />
+              )}
+              <main ref={principal} className="app__main">
+                <Outlet />
+              </main>
+              <BurbujaNico />
+            </div>
+          </NicoProvider>
         </MenuMovilContext.Provider>
       </AgenteProvider>
     </AvisosProvider>

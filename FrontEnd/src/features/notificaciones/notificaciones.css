@@ -1,0 +1,58 @@
+/* Notificaciones: barra de la bandeja (filtro por tipo + acciones), títulos de día y el punto de «sin leer». */
+
+/* Barra de la tarjeta: el filtro a la izquierda y «Solo sin leer» + «Marcar todo» a la derecha. */
+.ui-notif__barra {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  margin-bottom: 8px;
+}
+.ui-notif__acciones {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+}
+/* «Solo sin leer» (interruptor con texto) ocupa el alto de «Marcar todo como leído». */
+.ui-notif__acciones .nc-togglefield { min-height: var(--control-alto-sm); }
+
+/* Título de cada día de la bandeja. */
+.ui-notif__grupo {
+  display: block;
+  padding: 16px 12px 6px;
+}
+.ui-notif__texto {
+  flex: 1;
+  gap: 2px;
+  min-width: 0;
+}
+
+/* El punto de «sin leer» entra y sale con escala y opacidad al marcar la notificación como leída. */
+.ui-item--boton .ui-punto {
+  background: var(--danger);
+  opacity: 0;
+  transform: scale(0.4);
+  transition:
+    opacity var(--duration-base) var(--ease-standard),
+    transform var(--duration-base) var(--ease-emphasized);
+}
+.ui-item--boton.is-unread .ui-punto {
+  opacity: 1;
+  transform: none;
+}
+
+/* Celular: el interruptor y «Marcar todo como leído» comparten renglón, uno en cada extremo. */
+@container contenido (max-width: 528px) {
+  .ui-notif__acciones {
+    flex: 1 1 100%;
+    justify-content: space-between;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ui-item--boton .ui-punto {
+    transition: none;
+  }
+}

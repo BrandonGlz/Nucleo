@@ -1,15 +1,65 @@
 import { useEffect, useRef, useState } from 'react'
 import { Card, EmptyState, Icon, Skeleton } from '../../design-system/componentes/index.js'
 import { MenuAcciones } from '../../components/MenuAcciones'
+import { EsqueletoGrafica } from '../../components/Esqueleto'
 import { ContenidoTarjeta } from './Tarjetas'
 import { variablesTarjeta } from './colores'
 
-function Cargando({ alto }) {
+// Esqueleto con la silueta del contenido que va a llegar: cifra grande, barras, línea, círculo o filas.
+const SILUETA = {
+  kpi: 'cifra',
+  medidor: 'circulo',
+  alertas_dona: 'circulo',
+  disponibilidad: 'circulo',
+  barras: 'barras',
+  barras_apiladas: 'barras',
+  histograma: 'barras',
+  tendencia: 'linea',
+  dispersion: 'linea',
+  ranking: 'filas',
+  tiempo_atencion: 'filas',
+  matriz: 'filas',
+  mapa_calor: 'filas',
+  texto: 'filas',
+  hallazgos: 'filas',
+}
+const ALTOS_BARRAS = [46, 78, 58, 92, 66, 84]
+
+function Cargando({ alto, tipo }) {
+  const silueta = SILUETA[tipo] || 'filas'
+  if (silueta === 'cifra' || alto <= 90) {
+    return (
+      <div className="ui-analitica__cargando" aria-busy="true">
+        <Skeleton height={Math.max(16, Math.min(30, alto * 0.3))} width="42%" />
+        <Skeleton height={10} width="64%" />
+      </div>
+    )
+  }
+  if (silueta === 'barras') {
+    return (
+      <div className="ui-analitica__cargando ui-analitica__cargando--barras" aria-busy="true">
+        {ALTOS_BARRAS.map((h, i) => <Skeleton key={i} height={`${h}%`} width="100%" />)}
+      </div>
+    )
+  }
+  if (silueta === 'circulo') {
+    return (
+      <div className="ui-analitica__cargando ui-analitica__cargando--circulo" aria-busy="true">
+        <Skeleton variant="circle" width={Math.max(40, Math.min(96, alto * 0.6))} />
+      </div>
+    )
+  }
+  if (silueta === 'linea') {
+    return (
+      <div className="ui-analitica__cargando ui-analitica__cargando--linea" aria-busy="true">
+        <EsqueletoGrafica alto={Math.max(48, alto - 24)} />
+      </div>
+    )
+  }
+  const filas = Math.max(2, Math.min(5, Math.floor(alto / 30)))
   return (
     <div className="ui-analitica__cargando" aria-busy="true">
-      <Skeleton height={Math.max(16, Math.min(28, alto * 0.12))} width="46%" />
-      <Skeleton height={Math.max(12, Math.min(22, alto * 0.1))} width="70%" />
-      {alto > 90 && <Skeleton height={Math.max(28, alto * 0.35)} />}
+      {Array.from({ length: filas }, (_, i) => <Skeleton key={i} height={11} width={`${88 - ((i * 13) % 34)}%`} />)}
     </div>
   )
 }
@@ -263,7 +313,7 @@ export function Tarjeta({
       </div>
       <div className={`ui-analitica__tarjeta-cuerpo${actualizando ? ' is-actualizando' : ''}`} ref={cuerpo}>
         {cargando && !datos ? (
-          <Cargando alto={altoFinal} />
+          <Cargando alto={altoFinal} tipo={tarjeta.tipo} />
         ) : datos?.error ? (
           <div className="ui-analitica__error" role="alert">
             <Icon name="octagon-alert" size={18} />

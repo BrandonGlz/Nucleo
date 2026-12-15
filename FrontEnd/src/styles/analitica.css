@@ -28,7 +28,7 @@
 .ui-analitica__lista-cerrar { display: none; }
 .ui-analitica__lista-filtros { display: flex; align-items: center; gap: 6px; }
 .ui-analitica__lista-filtros .ui-buscador { flex: 1; min-width: 0; }
-.ui-analitica__lista-items { flex: 1; min-height: 0; overflow: auto; display: flex; flex-direction: column; gap: 4px; }
+.ui-analitica__lista-items { position: relative; isolation: isolate; flex: 1; min-height: 0; overflow: auto; display: flex; flex-direction: column; gap: 4px; }
 .ui-analitica__lista-vacia { padding: 6px 2px; font-size: 12px; }
 .ui-analitica__item { width: 100%; text-align: left; align-items: flex-start; gap: 6px; padding: 8px 9px; }
 .ui-analitica__item-texto { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1; }
@@ -38,14 +38,38 @@
   display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
 }
 .ui-analitica__predeterminado { display: inline-flex; align-items: center; flex: none; color: var(--accent-secondary); }
-/* El fondo del panel ya no distingue la selección: se marca como en Reportes/Nico AI. */
-.ui-analitica__lista .ui-item--boton:hover,
-.ui-analitica__lista .ui-item.is-selected {
-  background: var(--surface);
+/* Selección: una marca (filo + barra de acento) que se desliza hasta el tablero abierto; el elemento
+   solo se pasa el fondo al pasar el puntero. */
+.ui-analitica__lista .ui-item--boton { position: relative; transition: background var(--duration-base) var(--ease-standard); }
+.ui-analitica__lista .ui-item--boton:hover:not(.is-selected) { background: color-mix(in srgb, var(--surface) 55%, transparent); }
+.ui-analitica__lista .ui-item.is-selected { background: transparent; }
+.ui-analitica__indicador {
+  position: absolute; top: 0; left: 0; z-index: -1; box-sizing: border-box; pointer-events: none;
+  border: 1px solid var(--linea); border-radius: 16px; background: var(--surface);
 }
-.ui-analitica__lista .ui-item.is-selected {
-  box-shadow: inset 3px 0 0 var(--accent-secondary);
+.ui-analitica__indicador::before {
+  content: ''; position: absolute; top: 9px; bottom: 9px; left: 0; width: 3px;
+  border-radius: 0 3px 3px 0; background: var(--accent-secondary);
 }
+.ui-analitica__indicador.is-deslizando {
+  transition:
+    transform var(--duration-slow) var(--ease-emphasized),
+    width var(--duration-slow) var(--ease-emphasized),
+    height var(--duration-slow) var(--ease-emphasized);
+}
+/* El «⋯» de cada tablero aparece al pasar el puntero o al enfocar; en pantallas táctiles siempre se ve. */
+@media (hover: hover) {
+  .ui-analitica__item .ui-analitica__item-menu { opacity: 0; transition: opacity var(--duration-fast) var(--ease-standard); }
+  .ui-analitica__item:hover .ui-analitica__item-menu,
+  .ui-analitica__item:focus-within .ui-analitica__item-menu,
+  .ui-analitica__item .ui-analitica__item-menu:has(.is-abierto) { opacity: 1; }
+}
+/* «Ver archivados»: interruptor del sistema en tamaño de lista. */
+.ui-analitica__archivados { padding: 0 2px; }
+.ui-analitica__archivados .nc-togglefield { gap: 8px; font-size: 12px; color: var(--text-secondary); }
+.ui-analitica__archivados .nc-toggle { width: 34px; height: 20px; }
+.ui-analitica__archivados .nc-toggle__thumb { top: 3px; left: 3px; width: 14px; height: 14px; }
+.ui-analitica__archivados .nc-toggle.is-on .nc-toggle__thumb { transform: translateX(14px); }
 @media (min-width: 901px) {
   .ui-analitica:not(.is-lista-abierta) .ui-analitica__lista { display: none; }
 }
@@ -78,12 +102,28 @@
 .ui-analitica__barra .nc-btn--sm { padding: 0 10px; }
 .ui-analitica__barra .nc-iconbtn { flex: none; width: var(--control-alto-sm); height: var(--control-alto-sm); padding: 0; }
 .ui-analitica__barra .ui-menu-acciones__boton-texto {
-  height: 36px; padding: 0 10px; border: 1px solid var(--border); border-radius: var(--radius-full);
-  background: var(--surface); color: var(--text-secondary);
+  height: var(--control-alto-sm); padding: 0 10px; border: 1px solid var(--control-borde); border-radius: var(--radius-full);
+  background: var(--control-fondo); color: var(--text-secondary);
 }
-.ui-analitica__barra .ui-menu-acciones__boton-texto:hover { background: var(--surface-muted); }
-.ui-analitica__actualizado { color: var(--text-muted); font-size: 11px; white-space: nowrap; margin-right: 2px; }
-.ui-analitica__resumen-filtros { white-space: nowrap; }
+.ui-analitica__barra .ui-menu-acciones__boton-texto:hover { border-color: var(--border-strong); }
+/* «Actualizado hace…»: dato de apoyo, sin caja ni peso. */
+.ui-analitica__actualizado { color: var(--text-muted); font-size: 11px; white-space: nowrap; margin-right: 6px; }
+/* PNG, PDF y «⋯» en una sola cápsula con divisores, de la misma altura y borde que los demás controles. */
+.ui-analitica__grupo-descargas {
+  display: inline-flex; align-items: stretch; flex: none; height: var(--control-alto-sm);
+  border: 0; box-shadow: inset 0 0 0 1px var(--control-borde); border-radius: var(--radius-full); background: var(--control-fondo); overflow: hidden;
+}
+.ui-analitica__grupo-descargas > * + * { border-left: 1px solid var(--linea); }
+.ui-analitica__grupo-descargas .nc-btn,
+.ui-analitica__grupo-descargas .nc-iconbtn {
+  height: 100%; border: 0; border-radius: 0; background: transparent; color: var(--text-secondary);
+}
+.ui-analitica__grupo-descargas .ui-menu-acciones { display: flex; }
+.ui-analitica__grupo-descargas .nc-btn:not(:disabled):hover,
+.ui-analitica__grupo-descargas .nc-iconbtn:not(:disabled):hover,
+.ui-analitica__grupo-descargas .nc-iconbtn.is-abierto { background: var(--surface-muted); color: var(--text-primary); }
+.ui-analitica__grupo-descargas .nc-iconbtn { width: 38px; }
+.ui-analitica__grupo-descargas .nc-btn { padding: 0 12px; }
 .ui-analitica__chip-cruzado { height: 36px; border-color: var(--accent-secondary); background: var(--accent-soft); color: var(--accent-secondary); font-size: 12px; }
 .ui-analitica__filtros-movil, .ui-analitica__menu-movil { display: none; }
 .ui-analitica__filtros-movil { gap: 5px; position: relative; }
@@ -96,7 +136,12 @@
 .ui-analitica__error { display: flex; align-items: center; gap: 6px; color: var(--danger); font-size: 12px; }
 .ui-analitica__reintentar { border: 0; background: transparent; color: var(--accent-secondary); font: inherit; font-weight: 700; cursor: pointer; padding: 0; }
 .ui-analitica__multiple { position: relative; flex: none; }
-.ui-analitica__filtro { white-space: nowrap; }
+.ui-analitica__filtro { white-space: nowrap; gap: 6px; }
+/* Cuántas áreas o dispositivos se eligieron: burbuja del sistema, también cuando el botón es solo ícono. */
+.ui-analitica__filtro .ui-analitica__filtro-cuenta {
+  min-width: 18px; height: 18px; padding: 0 5px; border-radius: var(--radius-full);
+  background: var(--accent); color: var(--accent-contrast); font-size: 11px; font-weight: 700; line-height: 18px; text-align: center;
+}
 .ui-analitica__filtro.is-abierto, .ui-analitica__filtro.is-activo { border-color: var(--accent-secondary); color: var(--accent-secondary); }
 .ui-analitica__popover {
   position: absolute; z-index: 12; top: calc(100% + 5px); left: 0; min-width: 190px; max-height: 260px;
@@ -148,23 +193,27 @@
 @keyframes analitica-scrim-entra { from { opacity: 0; } to { opacity: 1; } }
 @keyframes analitica-scrim-sale { to { opacity: 0; } }
 
-/* Lienzo: fondo de página, tarjetas de superficie y pie de páginas justo debajo. */
+/* Lienzo: superficie del tema (en oscuro es oscuro), con el filo del sistema. Las tarjetas son de
+   superficie y se separan por su filo. Solo la hoja exportada (.ui-analitica__lienzo--impreso: PNG,
+   PDF y correo) se fija en claro, como un documento. */
 .ui-analitica__area {
   flex: 1; min-height: 0; display: flex; flex-direction: column; align-items: center;
-  justify-content: flex-start; gap: var(--space-3); overflow: hidden;
+  justify-content: flex-start; gap: 10px; overflow: hidden; /* 10 = el descuento del pie en Lienzo.jsx */
 }
 /* Separación entre tarjetas y margen al borde del lienzo: Lienzo.jsx los pone según «Separación». */
 .ui-analitica__lienzo {
-  --lienzo-gap: 12px; --lienzo-margen: 16px;
+  --lienzo-gap: 12px; --lienzo-margen: 16px; --lienzo-base: var(--background);
   width: var(--lienzo-ancho, 100%); height: var(--lienzo-alto, auto); max-width: 100%; max-height: 100%;
   aspect-ratio: 16 / 9; display: grid; grid-template-columns: repeat(48, minmax(0, 1fr));
   grid-template-rows: repeat(24, minmax(0, 1fr)); gap: var(--lienzo-gap); padding: var(--lienzo-margen);
-  border-radius: var(--radius-lg); background-color: var(--lienzo-fondo, var(--background)); container-type: size; flex: none;
+  border: 1px solid var(--linea); border-radius: var(--radius-lg);
+  background-color: var(--lienzo-base); container-type: size; flex: none;
 }
-/* El tablero es un documento, como la hoja de Reportes: lienzo, tarjetas, gráficas y KPIs siempre
-   en la paleta clara (copia de los tokens :root de design-system/estilos/colors.css; si cambian
-   allá, se cambian aquí). El tema claro/oscuro solo afecta al entorno: menú, barra y lista. */
-.ui-analitica__lienzo {
+/* Si el tablero tiene color de lienzo, en pantalla es un velo de ese color sobre la superficie. */
+.ui-analitica__lienzo[data-color] { background-color: color-mix(in srgb, var(--lienzo-tono) 9%, var(--lienzo-base)); }
+/* Hoja exportada: paleta clara fija, aunque la app esté en oscuro (copia de los tokens :root de
+   design-system/estilos/colors.css; si cambian allá, se cambian aquí). */
+.ui-analitica__lienzo--impreso {
 --background:#EAECE6;--surface:#FFFFFF;--surface-elevated:#FFFFFF;--surface-muted:#F3F4F0;
 --border:#DEE1D8;--border-strong:#7D8279;
 --text-primary:#121413;--text-secondary:#4A4F4B;--text-muted:#62675F;
@@ -189,24 +238,30 @@
 --status-critical:var(--danger);--status-critical-soft:var(--danger-soft);
 --status-offline:var(--offline);--status-offline-soft:var(--offline-soft);
 --cta-bg:var(--accent);--cta-bg-hover:var(--accent-hover);--cta-fg:var(--accent-contrast);
-  --background: #FFFFFF;
+  --shadow-sm:0 1px 2px rgba(18,20,19,0.05);--shadow-md:0 1px 2px rgba(18,20,19,0.04), 0 8px 24px rgba(18,20,19,0.06);--shadow-lg:0 2px 6px rgba(18,20,19,0.06), 0 20px 48px rgba(18,20,19,0.12);
   color-scheme: light;
   color: var(--text-primary);
+  border: 0;
+  background-color: var(--lienzo-fondo, var(--surface));
 }
-/* Reglas del sistema que solo aplican en claro (:root:not([data-theme="dark"])) o en oscuro. */
-[data-theme='dark'] .ui-analitica__lienzo .nc-gauge2__track { stroke: var(--chart-grid); }
-[data-theme='dark'] .ui-analitica__lienzo .nc-trend stop:first-child { stop-opacity: 0.5 !important; }
-[data-theme='dark'] .ui-analitica__lienzo .nc-iconcircle.nc-tone--neutral { background: var(--accent-soft); color: var(--success); }
-[data-theme='dark'] .ui-analitica__lienzo .nc-empty__icon { background: var(--accent-soft); color: var(--success); }
-[data-theme='dark'] .ui-analitica__lienzo .nc-table thead th { color: var(--success); border-bottom: 2px solid var(--accent); }
+/* Reglas del sistema que solo aplican en oscuro: la hoja exportada sigue en claro. */
+[data-theme='dark'] .ui-analitica__lienzo--impreso .nc-gauge2__track { stroke: var(--chart-grid); }
+[data-theme='dark'] .ui-analitica__lienzo--impreso .nc-trend stop:first-child { stop-opacity: 0.5 !important; }
+[data-theme='dark'] .ui-analitica__lienzo--impreso .nc-iconcircle.nc-tone--neutral { background: var(--accent-soft); color: var(--success); }
+[data-theme='dark'] .ui-analitica__lienzo--impreso .nc-empty__icon { background: var(--accent-soft); color: var(--success); }
+[data-theme='dark'] .ui-analitica__lienzo--impreso .nc-table thead th { color: var(--success); border-bottom: 2px solid var(--accent); }
 
 .ui-analitica__tarjeta {
   min-width: 0; min-height: 0; padding: 0; display: flex; flex-direction: column; container: tarjeta / size;
   border-radius: var(--radius-md); overflow: hidden;
-  /* Borde del color representativo (o el elegido) y fondo blanco o el suave elegido. */
-  border: 1.5px solid color-mix(in srgb, var(--tarjeta-color, var(--border)) 70%, #ffffff);
+  /* Filo del sistema con un toque del color de la tarjeta (el elegido o el de su variable). */
+  border: 1px solid color-mix(in srgb, var(--tarjeta-color, var(--linea)) 38%, var(--linea));
   background: var(--tarjeta-fondo, var(--surface));
-  box-shadow: 0 1px 2px rgba(18, 20, 19, 0.04), 0 6px 18px -10px color-mix(in srgb, var(--tarjeta-color, #121413) 45%, transparent);
+  box-shadow: none;
+  transition: border-color var(--duration-base) var(--ease-standard);
+}
+.ui-analitica__lienzo:not(.ui-analitica__lienzo--editor) > .ui-analitica__tarjeta:not(.ui-analitica__tarjeta--impresa):hover {
+  border-color: color-mix(in srgb, var(--tarjeta-color, var(--borde-fuerte)) 70%, var(--linea));
 }
 .ui-analitica__tarjeta-cabeza {
   flex: none; display: flex; align-items: center; justify-content: space-between; gap: 4px;
@@ -237,10 +292,35 @@
 }
 .ui-analitica__tarjeta-cuerpo { transition: opacity var(--duration-base, 200ms) var(--ease-standard); }
 .ui-analitica__tarjeta-cuerpo.is-actualizando { opacity: 0.55; }
+/* Al cambiar de tablero o de página las tarjetas salen (Lienzo.jsx › is-saliendo, useEscena.js) y las
+   del nuevo entran escalonadas. */
+@keyframes analitica-tarjeta-sale { to { opacity: 0; transform: translateY(-4px) scale(0.985); } }
+.ui-analitica__lienzo.is-saliendo > .ui-analitica__tarjeta:not(.ui-analitica__tarjeta--editando) {
+  animation: analitica-tarjeta-sale 140ms var(--ease-standard) both;
+  animation-delay: calc(min(var(--tarjeta-indice, 0), 6) * 12ms);
+  pointer-events: none;
+}
+/* Guía en el espacio libre del lienzo cuando el tablero usa poco (solo al consultar, no al exportar). */
+@keyframes analitica-libre-entra { from { opacity: 0; } to { opacity: 1; } }
+.ui-analitica__libre {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px;
+  min-width: 0; min-height: 0; padding: var(--space-3); text-align: center;
+  border: 1px dashed var(--linea); border-radius: var(--radius-md); color: var(--text-muted);
+  animation: analitica-libre-entra var(--duration-slow, 320ms) var(--ease-standard) 400ms both;
+}
+.ui-analitica__libre p { margin: 0; font-size: 12px; line-height: 17px; }
+.ui-analitica__lienzo.is-saliendo > .ui-analitica__libre { animation: none; opacity: 0; }
+/* Esqueleto de cada tarjeta con la silueta de lo que llega (Tarjeta.jsx › Cargando). */
+.ui-analitica__cargando.ui-analitica__cargando--barras { flex: 1; min-height: 0; flex-direction: row; align-items: flex-end; gap: 10px; padding: 8px 4px 0; }
+.ui-analitica__cargando.ui-analitica__cargando--barras > .nc-skel { flex: 1; min-width: 0; border-radius: var(--radius-xs) var(--radius-xs) 0 0; }
+.ui-analitica__cargando.ui-analitica__cargando--circulo { flex: 1; min-height: 0; align-items: center; justify-content: center; padding-top: 0; }
+.ui-analitica__cargando.ui-analitica__cargando--linea { flex: 1; min-height: 0; padding-top: 4px; }
+.ui-analitica__cargando.ui-analitica__cargando--linea > .ui-esqueleto-grafica { flex: 1; }
 @media (prefers-reduced-motion: reduce) {
   .ui-analitica__lienzo > .ui-analitica__tarjeta,
+  .ui-analitica__lienzo > .ui-analitica__libre,
   .ui-analitica__tarjeta-cuerpo > * { animation: none !important; }
-  .ui-analitica__tarjeta-cuerpo { transition: none; }
+  .ui-analitica__tarjeta-cuerpo, .ui-analitica__tarjeta { transition: none; }
 }
 .ui-analitica__tarjeta-cabeza .ui-menu-acciones { flex: none; }
 .ui-analitica__tarjeta-cabeza .nc-iconbtn { width: 25px; height: 25px; }
@@ -359,15 +439,22 @@
    a 1280 PNG y PDF quedan en ícono; a 1150 los filtros pasan a la hoja. El nombre del
    tablero se conserva en todos los anchos. */
 @media (max-width: 1500px) {
-  .ui-analitica__barra .ui-analitica__version-badge { display: none; }
+  .ui-analitica__version-badge .ui-analitica__version-largo { display: none; }
+  .ui-analitica__version-badge .ui-analitica__version-corto { display: inline; }
   .ui-analitica__actualizado { display: none; }
-  .ui-analitica__filtro-texto, .ui-analitica__filtro-chevron { display: none; }
-  .ui-analitica__multiple .ui-analitica__filtro { width: 36px; padding: 0; justify-content: center; }
   .ui-analitica__tablero-bar .ui-desplegable { max-width: 280px; }
-  .ui-analitica__resumen-filtros { display: none; }
+  /* Con un filtro cruzado activo la barra se llena antes: filtros solo con ícono. */
   .ui-analitica__barra.is-cruzado .ui-analitica__filtro-texto,
   .ui-analitica__barra.is-cruzado .ui-analitica__filtro-chevron { display: none; }
-  .ui-analitica__barra.is-cruzado .ui-analitica__filtro { width: 36px; padding: 0; justify-content: center; }
+  .ui-analitica__barra.is-cruzado .ui-analitica__filtro { width: var(--control-alto-sm); padding: 0; justify-content: center; }
+  .ui-analitica__barra.is-cruzado .ui-analitica__filtro:has(.ui-analitica__filtro-cuenta) { width: auto; padding: 0 9px; }
+}
+/* Áreas y Dispositivos muestran su rótulo mientras quepan; en barras angostas (≤1280) quedan en ícono
+   (con aria-label y title en el botón). */
+@media (max-width: 1280px) {
+  .ui-analitica__filtro-texto, .ui-analitica__filtro-chevron { display: none; }
+  .ui-analitica__multiple .ui-analitica__filtro { width: var(--control-alto-sm); padding: 0; justify-content: center; }
+  .ui-analitica__multiple .ui-analitica__filtro:has(.ui-analitica__filtro-cuenta) { width: auto; padding: 0 9px; }
 }
 
 @media (min-width: 901px) {
@@ -382,6 +469,7 @@
 }
 
 @media (max-width: 1280px) {
+  .ui-analitica__version-badge { display: none; }
   .ui-analitica__barra .ui-menu-acciones__boton-texto span { display: none; }
   .ui-analitica__barra .ui-menu-acciones__boton-texto { width: 36px; padding: 0; justify-content: center; }
   .ui-analitica__tablero-bar .ui-desplegable { max-width: 240px; }
@@ -407,6 +495,26 @@
   .ui-analitica__filtros-movil > span:not(.ui-analitica__filtros-cuenta) { display: none; }
 }
 
+/* Panel angosto en escritorio (1024 con la lista abierta, 901 sin lista): la rejilla 48 × 24 no
+   alcanza para los 47 huecos y aplasta las tarjetas. El lienzo apila las tarjetas a todo el ancho,
+   como en el celular, y se recalcula solo al abrir o cerrar la lista (el ResizeObserver mide el área). */
+@media (min-width: 901px) {
+  @container panel-analitica (max-width: 680px) {
+    .ui-analitica__panel > .ui-analitica__area {
+      overflow: auto;
+    }
+    .ui-analitica__panel > .ui-analitica__area > .ui-analitica__lienzo {
+      width: 100%; height: auto; max-width: 100%; max-height: none; aspect-ratio: auto;
+      display: flex; flex-direction: row; flex-wrap: wrap; container-type: normal; gap: 10px; padding: var(--space-2);
+    }
+    .ui-analitica__panel > .ui-analitica__area .ui-analitica__tarjeta {
+      flex: none; width: 100%; min-height: calc(var(--tarjeta-alto, 2) * 48px + 40px);
+    }
+    .ui-analitica__panel > .ui-analitica__area .ui-analitica__libre { display: none; }
+    .ui-analitica__panel > .ui-analitica__area .ui-analitica__zoom-vista { display: none; }
+  }
+}
+
 @media (max-width: 900px) {
   .ui-analitica { display: flex; flex-direction: column; flex: 1; min-height: 0; }
   .ui-analitica__lista { display: none; }
@@ -415,7 +523,8 @@
   .ui-analitica__barra { flex-wrap: nowrap; gap: 6px; padding: 0; border: 0; border-radius: 0; background: transparent; box-shadow: none; }
   .ui-analitica__barra-grupo { flex: 1; flex-wrap: wrap; row-gap: 6px; gap: 6px; min-width: 0; }
   .ui-analitica__barra-acciones { display: none; }
-  .ui-analitica__multiple, .ui-analitica__resumen-filtros { display: none; }
+  .ui-analitica__multiple { display: none; }
+  .ui-analitica__version-badge { display: none; }
   /* Solo se oculta el chip de la barra: el de la hoja de filtros es la forma de quitar el
      filtro cruzado en el celular. */
   .ui-analitica__barra .ui-analitica__chip-cruzado { display: none; }
@@ -444,6 +553,7 @@
     display: flex; flex-direction: row; flex-wrap: wrap; container-type: normal; gap: 10px; padding: var(--space-2);
   }
   .ui-analitica__tarjeta { flex: none; width: 100%; min-height: calc(var(--tarjeta-alto, 2) * 68px + 56px); }
+  .ui-analitica__libre { display: none; }
   .ui-analitica__tarjeta--kpi-corta { width: calc(50% - 5px); }
   .ui-analitica__lienzo--editor {
     display: grid; height: auto !important; aspect-ratio: 16 / 9; container-type: size;
@@ -580,17 +690,22 @@
 .ui-editor__zoom.ui-analitica__zoom-vista { position: static; flex: none; box-shadow: none; }
 /* El zoom vive a la derecha de la barra de páginas, sin tapar tarjetas. */
 .ui-editor__principal .ui-editor__paginas { padding-right: 150px; }
+/* Zoom: cápsula discreta con el borde y el fondo de los controles; solo flota (con sombra) en el editor. */
 .ui-editor__zoom {
   position: absolute; z-index: 6; right: 0; bottom: 0; display: flex; align-items: center; gap: 2px;
-  padding: 3px; border: 1px solid var(--border); border-radius: var(--radius-full);
-  background: var(--surface); box-shadow: var(--shadow-md);
+  padding: 2px; border: 1px solid var(--control-borde); border-radius: var(--radius-full);
+  background: var(--control-fondo); box-shadow: var(--shadow-md);
 }
+.ui-editor__zoom .nc-iconbtn { width: 28px; height: 28px; color: var(--text-secondary); }
+.ui-editor__zoom .nc-iconbtn svg { width: 15px; height: 15px; }
 .ui-editor__zoom-valor {
   min-width: 52px; height: 28px; padding: 0 6px; border: 0; border-radius: var(--radius-full);
-  background: transparent; color: var(--text-primary); font: inherit; font-size: 12px; font-weight: 600;
+  background: transparent; color: var(--text-secondary); font: inherit; font-size: 12px; font-weight: 600;
   font-variant-numeric: tabular-nums; cursor: pointer;
+  transition: background var(--duration-fast) var(--ease-standard), color var(--duration-fast) var(--ease-standard);
 }
-.ui-editor__zoom-valor:hover { background: var(--surface-muted); }
+.ui-editor__zoom-valor:hover { background: var(--surface-muted); color: var(--text-primary); }
+.ui-editor__zoom-valor:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: -2px; }
 .ui-analitica__tarjeta--editando.is-arrastrando { transition: none; z-index: 4; cursor: grabbing; }
 .ui-analitica__tarjeta--editando.is-invalida { outline: 2px solid var(--danger); outline-offset: -2px; }
 .ui-analitica__lienzo--editor::before {
@@ -670,7 +785,15 @@
 
 
 /* 7.7 · Barra como Reportes: versión, descargas secundarias y «⋯» con las acciones. */
-.ui-analitica__version-badge { flex: none; white-space: nowrap; }
+.ui-analitica__version-badge {
+  display: inline-flex; align-items: center; gap: 6px; flex: none; height: var(--control-alto-sm); padding: 0 10px; white-space: nowrap;
+  border: 1px solid var(--control-borde); border-radius: var(--radius-full); background: var(--control-fondo);
+  color: var(--text-secondary); font: inherit; font-size: var(--control-letra); font-weight: var(--control-peso); cursor: pointer;
+  transition: color var(--duration-fast) var(--ease-standard), border-color var(--duration-fast) var(--ease-standard);
+}
+.ui-analitica__version-badge:hover { color: var(--text-primary); border-color: var(--border-strong); }
+.ui-analitica__version-badge:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
+.ui-analitica__version-corto { display: none; }
 .ui-analitica__descarga { flex: none; }
 .ui-analitica__descarga .nc-icon { flex: none; }
 .ui-analitica__item { align-items: center; }
@@ -678,10 +801,8 @@
 .ui-analitica__item .ui-analitica__item-menu .nc-iconbtn { width: 30px; height: 30px; }
 .ui-analitica__item .ui-analitica__item-menu .nc-iconbtn svg { width: 15px; height: 15px; }
 .ui-analitica__item-texto .nc-badge { display: inline-flex; align-self: flex-start; margin-top: 2px; }
-.ui-analitica__archivados { padding: 0 2px; color: var(--text-secondary); font-size: 12px; }
-.ui-analitica__archivados input { accent-color: var(--accent-secondary); }
 @media (max-width: 1280px) {
-  .ui-analitica__descarga { width: 36px; padding: 0; gap: 0; justify-content: center; }
+  .ui-analitica__grupo-descargas .ui-analitica__descarga { width: 38px; padding: 0; gap: 0; justify-content: center; }
   .ui-analitica__descarga-texto { display: none; }
 }
 
@@ -790,12 +911,17 @@
 
 /* Lienzo › Fondo: cuadrícula, puntos o renglones alineados a las celdas (24 × 12; «fina» = media
    celda, «amplia» = dos celdas). El patrón se dibuja en el área de contenido, sin el margen. */
-.ui-analitica__lienzo { --lienzo-trazo: rgba(18, 20, 19, 0.13); --celdas-x: 24; --celdas-y: 12; }
+.ui-analitica__lienzo {
+  --lienzo-trazo: color-mix(in srgb, var(--text-primary) 13%, transparent);
+  --lienzo-punto: color-mix(in srgb, var(--text-primary) 22%, transparent);
+  --celdas-x: 24; --celdas-y: 12;
+}
 .ui-analitica__lienzo[data-cuadro='fina'] { --celdas-x: 48; --celdas-y: 24; }
 .ui-analitica__lienzo[data-cuadro='amplia'] { --celdas-x: 12; --celdas-y: 6; }
 .ui-analitica__lienzo[data-fondo='cuadricula'],
 .ui-analitica__lienzo[data-fondo='puntos'],
-.ui-analitica__lienzo[data-fondo='renglones'] {
+.ui-analitica__lienzo[data-fondo='renglones'],
+.ui-analitica__lienzo--editor[data-fondo='blanco'] {
   background-origin: content-box; background-clip: border-box;
   background-size: calc((100% + var(--lienzo-gap)) / var(--celdas-x)) calc((100% + var(--lienzo-gap)) / var(--celdas-y));
 }
@@ -805,10 +931,14 @@
     linear-gradient(to bottom, var(--lienzo-trazo) 1px, transparent 1px);
 }
 .ui-analitica__lienzo[data-fondo='puntos'] {
-  background-image: radial-gradient(circle at 1px 1px, rgba(18, 20, 19, 0.22) 1.2px, transparent 1.6px);
+  background-image: radial-gradient(circle at 1px 1px, var(--lienzo-punto) 1.2px, transparent 1.6px);
 }
 .ui-analitica__lienzo[data-fondo='renglones'] {
   background-image: linear-gradient(to bottom, var(--lienzo-trazo) 1px, transparent 1px);
+}
+/* Editando, un lienzo liso lleva puntos muy tenues en las celdas para guiar el acomodo (no se guardan). */
+.ui-analitica__lienzo--editor[data-fondo='blanco'] {
+  background-image: radial-gradient(circle at 1px 1px, color-mix(in srgb, var(--text-primary) 16%, transparent) 1.1px, transparent 1.5px);
 }
 /* En el editor, la rejilla de diseño sigue la densidad elegida. */
 .ui-analitica__lienzo--editor::before { background-size: calc(100% / var(--celdas-x)) calc(100% / var(--celdas-y)); }
@@ -844,13 +974,4 @@
 .ui-analitica__lienzo--editor:has(.is-arrastrando, .is-redimensionando)::before { opacity: 0.3; }
 @media (prefers-reduced-motion: reduce) {
   .ui-analitica__lienzo--editor::before { transition: none; }
-}
-
-/* En el PNG, el PDF y el correo el lienzo (con sus tarjetas) sale siempre en tema claro, aunque la
-   app esté en oscuro: aquí se fijan los tokens claros solo al lienzo de la captura (las variables se
-   heredan, así que ganan a las del tema). El encabezado y el marco de la hoja siguen el tema de la app. */
-.ui-analitica__impresion--captura .ui-analitica__lienzo {
-  color-scheme: light;
-  --background:#EAECE6;--surface:#FFFFFF;--surface-elevated:#FFFFFF;--surface-muted:#F3F4F0;--border:#DEE1D8;--border-strong:#7D8279;--text-primary:#121413;--text-secondary:#4A4F4B;--text-muted:#62675F;--accent:#2BC47A;--accent-hover:#4BD08F;--accent-soft:#D3F1E1;--accent-contrast:#0B4128;--accent-contrast-muted:#0B4128;--accent-contrast-soft:rgba(11,65,40,0.94);--accent-thumb:#FFFFFF;--accent-secondary:#1FA463;--success:#0F7A45;--success-soft:#E3F4E8;--success-contrast:#FFFFFF;--warning:#9A5B00;--warning-soft:#FDF0D5;--danger:#C4291C;--danger-soft:#FDE6E3;--danger-contrast:#FFFFFF;--offline:#62675F;--offline-soft:#ECEDEA;--sidebar:#121413;--sidebar-text:#F3F5F2;--sidebar-text-muted:#9DA39E;--sidebar-hover:#23262A;--focus-ring:#0F6E3F;--chart-line:#1E9A5E;--chart-area:#2BC47A;--chart-glow:#2BC47A00;--chart-grid:#E6E9E2;--chart-bar:#B9E5CD;--chart-bar-active:#1E9A5E;--chart-series-1:#1E9A5E;--chart-series-2:#2F6DB3;--chart-series-3:#B36A00;--chart-series-4:#7B4DA8;--chart-series-5:#0E7C86;--chart-series-6:#A33C5C;--chart-ok:#2FA96B;--chart-warn:#E8A33A;--chart-danger:#E0605A;--scrim:#12141366;--logo-color:#2BC47A;--surface-page:var(--background);--surface-card:var(--surface);--surface-well:var(--surface-muted);--surface-popover:var(--surface-elevated);--text-body:var(--text-primary);--text-support:var(--text-secondary);--text-label:var(--text-muted);--status-normal:var(--success);--status-normal-soft:var(--success-soft);--status-warning:var(--warning);--status-warning-soft:var(--warning-soft);--status-critical:var(--danger);--status-critical-soft:var(--danger-soft);--status-offline:var(--offline);--status-offline-soft:var(--offline-soft);--cta-bg:var(--accent);--cta-bg-hover:var(--accent-hover);--cta-fg:var(--accent-contrast);
-  --shadow-sm:0 1px 2px rgba(18,20,19,0.05);--shadow-md:0 1px 2px rgba(18,20,19,0.04), 0 8px 24px rgba(18,20,19,0.06);--shadow-lg:0 2px 6px rgba(18,20,19,0.06), 0 20px 48px rgba(18,20,19,0.12);
 }

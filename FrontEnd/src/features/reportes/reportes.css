@@ -1,0 +1,851 @@
+/* Reportes: una sola tarjeta con la lista a la izquierda y, a la derecha, la barra del reporte y su hoja.
+   Controles de la barra = familia de «Controles de barra» (misma altura, borde y fondo: --control-*).
+   Movimiento: solo transform y opacity; con «reducir movimiento» todo es instantáneo (bloque final). */
+
+/* ---------- Estructura ---------- */
+.ui-reportes {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: 264px minmax(0, 1fr);
+  gap: 0;
+  padding: 0;
+  overflow: hidden;
+}
+/* En pantallas muy anchas la lista crece a 320 px; en 1280/1440 se queda en 264 para que la hoja conserve su ancho. */
+@container contenido (min-width: 1300px) {
+  .ui-reportes { grid-template-columns: 320px minmax(0, 1fr); }
+}
+.ui-reportes__lista,
+.ui-reportes__vista {
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.ui-reportes__lista {
+  gap: 10px;
+  padding: var(--space-4) var(--space-3);
+  background: var(--surface-muted);
+  border-right: 1px solid var(--border);
+  container: lista-reportes / inline-size;
+  animation: ui-reportes-aparece var(--duration-base) var(--ease-standard) backwards;
+}
+.ui-reportes__vista {
+  gap: 12px;
+  padding: var(--space-4);
+}
+/* La lista se oculta desde la barra y la vista ocupa toda la tarjeta. */
+@media (min-width: 901px) {
+  .ui-reportes.is-sin-lista { grid-template-columns: minmax(0, 1fr); }
+  .ui-reportes.is-sin-lista .ui-reportes__lista { display: none; }
+}
+
+/* ---------- Lista: pestañas, búsqueda y filtros ---------- */
+.ui-reportes__tabs {
+  display: flex;
+  width: 100%;
+  flex: none;
+}
+.ui-reportes__tabs .nc-tab {
+  flex: 1;
+  justify-content: center;
+}
+.ui-reportes__tabs .nc-tab:focus:not(:focus-visible) { outline: none; }
+.ui-reportes__tabs-fila {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+.ui-reportes__tabs-fila .ui-reportes__tabs {
+  flex: 1;
+  min-width: 0;
+}
+/* Recarga de filtros o búsqueda sin desmontar el buscador: un giro de 12 px junto a las pestañas. */
+.ui-reportes__actualizando {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 12px;
+  height: 12px;
+  overflow: hidden;
+  border-radius: 50%;
+  color: var(--accent-secondary);
+}
+.ui-reportes__spinner {
+  box-sizing: border-box;
+  width: 12px;
+  height: 12px;
+  border: 2px solid var(--border);
+  border-top-color: currentColor;
+  border-radius: 50%;
+  opacity: 0;
+  transition: opacity 120ms linear;
+}
+.ui-reportes__actualizando.is-visible .ui-reportes__spinner {
+  opacity: 1;
+  animation: ui-gira 800ms linear infinite;
+}
+
+.ui-reportes__filtros {
+  position: relative;
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+/* Buscador y botón de filtros siempre en un renglón. */
+.ui-reportes__buscador {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.ui-reportes__buscador > .ui-buscador {
+  flex: 1;
+  min-width: 0;
+}
+.ui-reportes__buscador > .nc-btn {
+  position: relative;
+  flex: none;
+}
+/* Con filtros aplicados el botón lleva un punto de acento; el texto «Filtros · N» lo dice también. */
+.ui-reportes__buscador > .nc-btn.has-activos::after {
+  content: '';
+  position: absolute;
+  top: 5px;
+  right: 5px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--accent-secondary);
+  box-shadow: 0 0 0 2px var(--control-fondo);
+}
+/* En la lista de 264 px «Filtros» queda como botón de ícono; su nombre y el conteo van en aria-label y title. */
+@container lista-reportes (max-width: 300px) {
+  .ui-reportes__filtros-texto { display: none; }
+  .ui-reportes__buscador > .nc-btn {
+    width: var(--control-alto-sm);
+    padding: 0;
+    justify-content: center;
+  }
+}
+.ui-reportes__panel-filtros {
+  position: absolute;
+  z-index: 5;
+  top: calc(100% + 6px);
+  right: 0;
+  width: min(330px, 100%);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface-elevated, var(--surface));
+  box-shadow: var(--shadow-lg);
+  animation: ui-sube var(--duration-base) var(--ease-standard) backwards;
+}
+.ui-reportes__panel-filtros.is-saliendo {
+  animation: ui-baja var(--duration-base) var(--ease-standard) forwards;
+  pointer-events: none;
+}
+.ui-reportes__panel-cabeza {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.ui-reportes__panel-cabeza strong {
+  font-size: 14px;
+  line-height: 20px;
+}
+.ui-reportes__panel-acciones {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.ui-reportes__fechas {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.ui-reportes__fechas label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 11px;
+  color: var(--text-muted);
+}
+.ui-reportes__fechas input {
+  min-width: 0;
+  height: var(--control-alto-sm);
+  padding: 0 12px;
+  border: 1px solid var(--control-borde);
+  border-radius: var(--radius-full);
+  background: var(--control-fondo);
+  color: var(--text-primary);
+  font: inherit;
+  font-size: 13px;
+}
+.ui-reportes__fechas input:focus-visible {
+  border-color: var(--accent-secondary);
+  outline: none;
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 28%, transparent);
+}
+.ui-reportes__chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.ui-reportes__chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+  padding: 3px 9px;
+  border: 1px solid var(--linea, var(--border));
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--text-secondary);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+  transition: border-color var(--duration-fast) var(--ease-standard), color var(--duration-fast) var(--ease-standard);
+}
+.ui-reportes__chip:hover {
+  border-color: var(--border-strong);
+  color: var(--text-primary);
+}
+
+/* ---------- Lista de reportes ---------- */
+.ui-reportes__items {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+}
+.ui-reportes__lista-items {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.ui-reportes__item {
+  position: relative;
+  display: flex;
+  align-items: center;
+  border-radius: 12px;
+  transition: background var(--duration-fast) var(--ease-standard);
+}
+.ui-reportes__item:not(.is-selected):hover {
+  background: color-mix(in srgb, var(--surface) 62%, transparent);
+}
+.ui-reportes__item-boton {
+  flex: 1;
+  min-width: 0;
+  padding: 9px 4px 9px 14px;
+  border-radius: 12px;
+  cursor: pointer;
+}
+.ui-reportes__item-boton:focus-visible {
+  outline: 2px solid var(--accent-secondary);
+  outline-offset: -2px;
+}
+/* Texto de una fila: lugar como título; periodo y formato como detalle. Compartido con Programados. */
+.ui-reportes__item-texto {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.ui-reportes__item-boton .ui-reportes__item-texto { gap: 2px; }
+.ui-reportes__item-fila {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.ui-reportes__item-titulo {
+  min-width: 0;
+  overflow: hidden;
+  font-size: 13.5px;
+  line-height: 18px;
+  font-weight: 600;
+  color: var(--text-primary);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ui-reportes__item-detalle {
+  display: flex;
+  align-items: baseline;
+  min-width: 0;
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--text-muted);
+}
+.ui-reportes__item-periodo {
+  flex: none;
+  white-space: nowrap;
+}
+.ui-reportes__item-formato {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ui-reportes__item-formato::before {
+  content: '·';
+  margin: 0 5px;
+}
+.ui-reportes__item .nc-badge {
+  flex: none;
+  height: 20px;
+  padding: 0 7px;
+  font-size: 10.5px;
+  line-height: 18px;
+}
+.ui-reportes__item-meta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px;
+  font-size: 11px;
+}
+.ui-reportes__item-menu { flex: none; }
+/* Programados (misma lista) */
+.ui-reportes__item-texto .ui-titulo-fila { gap: 6px; }
+.ui-reportes__item-texto .ui-titulo-fila strong { font-size: 13px; line-height: 18px; }
+.ui-reportes__item-texto .ui-titulo-fila span { font-size: 11px; line-height: 15px; color: var(--text-muted); white-space: nowrap; }
+.ui-programacion .ui-reportes__item-texto { padding-top: 2px; }
+.ui-programacion .ui-reportes__item-meta { align-items: flex-start; }
+.ui-reportes__programados {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  animation: ui-reportes-aparece var(--duration-base) var(--ease-standard) backwards;
+}
+
+/* El «⋯» de cada fila solo se ve al pasar el mouse, con foco, abierto o en la fila elegida. */
+.ui-reportes__item .ui-reportes__item-menu {
+  padding-right: 4px;
+  opacity: 0;
+  transition: opacity var(--duration-fast) var(--ease-standard);
+}
+.ui-reportes__item .ui-reportes__item-menu .nc-iconbtn {
+  width: 28px;
+  height: 28px;
+}
+.ui-reportes__item:hover .ui-reportes__item-menu,
+.ui-reportes__item.is-selected .ui-reportes__item-menu,
+.ui-reportes__item:focus-within .ui-reportes__item-menu,
+.ui-reportes__item .ui-reportes__item-menu:has([aria-expanded='true']) {
+  opacity: 1;
+}
+@media (hover: none) {
+  .ui-reportes__item .ui-reportes__item-menu { opacity: 1; }
+}
+
+/* Selección: una sola pieza que se desliza hasta la fila elegida (medida con useIndicadorDeslizante). */
+.ui-reportes__indicador {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 0;
+  border-radius: 12px;
+  background: var(--surface);
+  box-shadow: 0 0 0 1px var(--linea, var(--border)), var(--shadow-sm);
+  pointer-events: none;
+  animation: ui-reportes-aparece var(--duration-base) var(--ease-standard) 120ms backwards;
+}
+.ui-reportes__indicador::before {
+  content: '';
+  position: absolute;
+  top: 11px;
+  bottom: 11px;
+  left: 0;
+  width: 3px;
+  border-radius: 0 3px 3px 0;
+  background: var(--accent-secondary);
+}
+.ui-reportes__indicador.is-deslizando {
+  transition: transform var(--duration-slow) var(--ease-emphasized);
+}
+
+/* Primera aparición de la lista: las filas suben una tras otra (la clase solo se pone esa vez). */
+.ui-reportes__item.is-entra {
+  animation: ui-reportes-fila-entra 340ms var(--ease-standard) backwards;
+  animation-delay: calc(min(var(--i, 0), 12) * 32ms + 60ms);
+}
+@keyframes ui-reportes-fila-entra {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+@keyframes ui-reportes-aparece {
+  from { opacity: 0; }
+}
+
+/* ---------- Estados vacíos ---------- */
+.ui-reportes__vacio {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.ui-reportes__vacio .nc-empty { padding: var(--space-6) var(--space-3); }
+.ui-reportes__vacio .nc-empty__icon {
+  width: 44px;
+  height: 44px;
+}
+.ui-reportes__vacio .nc-empty__icon svg {
+  width: 22px;
+  height: 22px;
+}
+.ui-reportes__vacio .nc-empty strong {
+  font-size: 15px;
+  line-height: 22px;
+}
+.ui-reportes__vacio .nc-empty p {
+  font-size: 13px;
+  line-height: 19px;
+}
+.ui-reportes__vacio--vista {
+  border-radius: var(--radius-md);
+  background: var(--surface-muted);
+  box-shadow: inset 0 0 0 1px var(--border);
+}
+
+/* ---------- Vista: escena, hoja y zoom ---------- */
+/* La escena (hoja, espera o aviso) entra con un fundido corto; al cambiar de reporte la anterior sale. */
+.ui-reportes__escena {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  animation: ui-reportes-escena-entra var(--duration-slow) var(--ease-standard) backwards;
+}
+.ui-reportes__escena.is-saliendo {
+  animation: ui-reportes-escena-sale 160ms var(--ease-standard) forwards;
+  pointer-events: none;
+}
+@keyframes ui-reportes-escena-entra {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+}
+@keyframes ui-reportes-escena-sale {
+  to {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+}
+.ui-reportes__hoja {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.ui-reportes__hoja > .ui-visor-hoja {
+  flex: 1;
+  min-height: 0;
+}
+/* Papel sobre un pozo suave: sombra corta y difusa, hoja centrada. */
+.ui-reportes .ui-visor-hoja { border-radius: var(--radius-md); }
+.ui-reportes .ui-hoja {
+  box-shadow: 0 1px 2px rgba(18, 20, 19, 0.07), 0 8px 24px rgba(18, 20, 19, 0.08);
+}
+/* Zoom flotante: píldora discreta en la esquina del visor, de la misma familia que los controles. */
+.ui-reportes .ui-zoom--flotante {
+  right: 22px;
+  bottom: 18px;
+  gap: 1px;
+  padding: 3px;
+  border-color: var(--linea, var(--border));
+  border-radius: var(--radius-full);
+  background: var(--surface);
+  box-shadow: var(--sombra-flota);
+}
+.ui-reportes .ui-zoom--flotante .ui-zoom__boton {
+  width: 28px;
+  height: 28px;
+  border-radius: var(--radius-full);
+}
+.ui-reportes .ui-zoom--flotante .ui-zoom__valor {
+  min-width: 46px;
+  font-size: 12px;
+}
+.ui-reportes .ui-zoom--flotante .ui-zoom__ajustar {
+  height: 28px;
+  padding: 0 12px;
+  border-radius: var(--radius-full);
+  font-size: 12px;
+}
+
+/* ---------- Escritorio: barra de la vista ---------- */
+@media (min-width: 901px) {
+  .ui-reportes__barra {
+    container: barra-reporte / inline-size;
+    flex: none;
+    display: flex;
+    flex-wrap: nowrap;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+    min-height: var(--control-alto-sm);
+    padding: 0;
+  }
+  .ui-reportes__barra-grupo {
+    display: flex;
+    flex: none;
+    flex-wrap: nowrap;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+  }
+  .ui-reportes__barra-estado {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+  }
+  .ui-reportes__barra-titulo {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    min-width: 150px;
+    flex: 1 1 auto;
+  }
+  .ui-reportes__barra-titulo strong {
+    display: block;
+    overflow: hidden;
+    font-size: 14px;
+    line-height: 19px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .ui-reportes__barra--edicion { border-radius: var(--radius-md); }
+  .ui-reportes__barra--edicion .nc-btn { border-radius: var(--radius-md); }
+  .ui-reportes__barra--edicion .ui-reportes__barra-acciones { flex-wrap: nowrap; gap: 8px; }
+  .ui-reportes__barra-acciones {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin-left: auto;
+  }
+  .ui-reportes__divisor {
+    flex: none;
+    width: 1px;
+    height: 20px;
+    background: var(--border);
+  }
+  .ui-reportes__divisor:has(+ .ui-reportes__barra-acciones) { display: none; }
+  .ui-reportes__barra .ui-reportes__toggle-lista {
+    flex: none;
+    width: var(--control-alto-sm);
+    height: var(--control-alto-sm);
+  }
+
+  /* «Formato» y su selector son un solo control: la etiqueta vive dentro de la píldora. */
+  .ui-reportes__barra-formato { flex: 0 1 auto; }
+  .ui-reportes__campo {
+    position: relative;
+    display: flex;
+    align-items: center;
+    min-width: 0;
+    height: var(--control-alto-sm);
+    box-sizing: border-box;
+    border: 1px solid var(--control-borde);
+    border-radius: var(--radius-full);
+    background: var(--control-fondo);
+    transition: border-color var(--duration-fast) var(--ease-standard), box-shadow var(--duration-fast) var(--ease-standard);
+  }
+  .ui-reportes__campo:hover { border-color: var(--border-strong); }
+  .ui-reportes__campo:focus-within,
+  .ui-reportes__campo:has([aria-expanded='true']) {
+    border-color: var(--accent-secondary);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 28%, transparent);
+  }
+  .ui-reportes__etiqueta {
+    display: flex;
+    align-items: center;
+    flex: none;
+    height: 18px;
+    padding: 0 11px 0 14px;
+    border-right: 1px solid var(--linea, var(--border));
+    font-size: 12px;
+    line-height: 16px;
+    font-weight: 600;
+    color: var(--text-muted);
+    white-space: nowrap;
+  }
+  /* El selector se funde con la píldora (su borde y su anillo los pone ella). La lista se abre bajo toda la píldora. */
+  .ui-reportes__campo .ui-desplegable,
+  .ui-reportes__campo .ui-desplegable__caja { position: static; }
+  .ui-reportes__campo .ui-desplegable {
+    flex: 1;
+    min-width: 150px;
+    max-width: 300px;
+  }
+  .ui-reportes__campo .ui-desplegable .nc-input,
+  .ui-reportes__campo .ui-desplegable .nc-input:hover,
+  .ui-reportes__campo .ui-desplegable .nc-input:focus-within,
+  .ui-reportes__campo .ui-desplegable .nc-input.is-focus,
+  .ui-reportes__campo .ui-desplegable .ui-desplegable__boton[aria-expanded='true'] {
+    --campo-borde: transparent;
+    height: calc(var(--control-alto-sm) - 2px);
+    gap: 8px;
+    padding: 0 10px 0 12px;
+    border-radius: var(--radius-full);
+    background: transparent;
+    box-shadow: none;
+  }
+  .ui-reportes__campo .ui-desplegable__valor { font-size: 13px; font-weight: 600; }
+  .ui-reportes__campo .ui-desplegable__lista {
+    min-width: 100%;
+    width: max-content;
+    max-width: 340px;
+  }
+  /* «Plantilla» / «Versión N»: etiqueta con contorno, no un texto suelto. */
+  .ui-reportes__marca-formato { flex: none; display: inline-flex; }
+  .ui-reportes__marca-formato .nc-badge {
+    height: 26px;
+    padding: 0 10px;
+    border: 1px solid var(--linea, var(--border));
+    background: transparent;
+    color: var(--text-secondary);
+    font-size: 12px;
+    font-weight: 600;
+  }
+
+  /* PDF, CSV y «⋯» forman un solo grupo con la misma caja que los demás controles. */
+  .ui-reportes__archivos {
+    gap: 0;
+    height: var(--control-alto-sm);
+    box-sizing: border-box;
+    border: 1px solid var(--control-borde);
+    border-radius: var(--radius-full);
+    background: var(--control-fondo);
+    overflow: hidden;
+    transition: border-color var(--duration-fast) var(--ease-standard);
+  }
+  .ui-reportes__archivos:hover { border-color: var(--border-strong); }
+  .ui-reportes__archivos .nc-btn,
+  .ui-reportes__archivos .nc-iconbtn {
+    align-self: stretch;
+    height: auto;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+    color: var(--text-primary);
+    font-size: 13px;
+  }
+  .ui-reportes__archivos .nc-btn {
+    min-width: 72px;
+    gap: 6px;
+    padding: 0 14px;
+  }
+  .ui-reportes__archivos .nc-iconbtn { width: 38px; }
+  .ui-reportes__archivos .nc-btn:not(:disabled):hover,
+  .ui-reportes__archivos .nc-iconbtn:not(:disabled):hover,
+  .ui-reportes__archivos .nc-iconbtn[aria-expanded='true'] {
+    background: var(--surface);
+  }
+  .ui-reportes__archivos .nc-btn + .nc-btn,
+  .ui-reportes__archivos > .ui-menu-acciones {
+    border-left: 1px solid var(--linea, var(--border));
+  }
+  .ui-reportes__archivos > .ui-menu-acciones {
+    display: flex;
+    align-self: stretch;
+  }
+  .ui-reportes__archivos :focus-visible {
+    outline: 2px solid var(--accent-secondary);
+    outline-offset: -3px;
+  }
+
+  /* Compactación por ancho (ReportesPage mide la barra): primero se quita la marca de versión y, si aun así no cabe,
+     el selector se queda solo con su ícono; el nombre completo sigue en aria-label y title. */
+  .ui-reportes__barra.is-apretada .ui-reportes__campo .ui-desplegable { min-width: 120px; }
+  .ui-reportes__barra.is-angosta .ui-reportes__campo .ui-desplegable { min-width: 96px; }
+  .ui-reportes__barra.is-minima .ui-reportes__campo .ui-desplegable { min-width: 60px; }
+  .ui-reportes__barra.is-minima .ui-reportes__marca-formato { display: none; }
+  .ui-reportes__barra.is-sin-estado .ui-reportes__barra-estado { display: none; }
+  @container barra-reporte (max-width: 560px) {
+    .ui-reportes__barra-formato .ui-reportes__marca-formato { display: none; }
+  }
+  @container barra-reporte (max-width: 490px) {
+    .ui-reportes__barra .ui-reportes__barra-formato .ui-desplegable__valor { display: none; }
+    .ui-reportes__barra .ui-reportes__barra-formato .ui-desplegable { min-width: 0; }
+  }
+
+  /* Barra de edición: el título va en un renglón y «Restablecer» se compacta antes de partirse. */
+  .ui-reportes__barra--edicion .ui-reportes__barra-titulo { flex: 1 1 auto; }
+  @container barra-reporte (max-width: 520px) {
+    .ui-reportes__barra--edicion .ui-reportes__barra-titulo { min-width: 0; }
+    .ui-reportes__barra--edicion .ui-reportes__barra-titulo > .ui-eyebrow { display: none; }
+    .ui-reportes__restablecer-texto { display: none; }
+    .ui-reportes__barra--edicion .ui-reportes__restablecer {
+      width: var(--control-alto-sm);
+      padding: 0;
+      gap: 0;
+      justify-content: center;
+    }
+  }
+}
+
+/* ---------- Esqueleto de carga: la silueta de la pantalla cargada ---------- */
+.ui-reportes__esq-fila {
+  display: flex;
+  align-items: center;
+  min-height: 54px;
+  padding: 9px 14px;
+}
+.ui-reportes--esqueleto .ui-reportes__items {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  overflow: hidden;
+}
+.ui-reportes__barra--esqueleto { gap: 8px; }
+.ui-reportes__esq-acciones { margin-left: auto; }
+.ui-reportes--esqueleto .ui-reportes__hoja { min-height: 0; }
+
+/* ---------- Celular y tableta (≤900 px): lista o vista, una a la vez ---------- */
+@media (max-width: 900px) {
+  .ui-reportes {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    min-height: 0;
+  }
+  .ui-reportes__lista {
+    display: flex;
+    flex: 1;
+    min-height: 0;
+    border-right: 0;
+  }
+  .ui-reportes__vista { display: none; }
+  .ui-reportes.is-vista { height: 100%; }
+  .ui-reportes.is-vista .ui-reportes__lista { display: none; }
+  .ui-reportes.is-vista .ui-reportes__vista {
+    display: flex;
+    flex: 1;
+    height: auto;
+    min-height: 0;
+  }
+  .ui-reportes.is-vista .ui-visor-hoja { flex: 1; min-height: 320px; }
+  /* Filas más altas para el dedo; sin hover, el «⋯» siempre visible. */
+  .ui-reportes__item-boton { padding-block: 12px; }
+  .ui-reportes__item .ui-reportes__item-menu { opacity: 1; }
+  .ui-reportes__item .ui-reportes__item-menu .nc-iconbtn {
+    width: 36px;
+    height: 36px;
+  }
+  /* En el celular la escena solo cambia de opacidad: un transform rompería el zoom fijo (position: fixed). */
+  @keyframes ui-reportes-escena-entra {
+    from { opacity: 0; }
+  }
+  @keyframes ui-reportes-escena-sale {
+    to { opacity: 0; }
+  }
+
+  /* La barra es el encabezado de la misma tarjeta, no otra tarjeta dentro. */
+  .ui-reportes__barra {
+    display: flex;
+    flex: none;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+    padding: 0 0 4px;
+  }
+  .ui-reportes__barra-titulo {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    min-width: 150px;
+    flex: 1 1 220px;
+  }
+  .ui-reportes__barra-titulo strong {
+    overflow: hidden;
+    font-size: 14px;
+    line-height: 19px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .ui-reportes__barra-estado {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+  }
+  .ui-reportes__barra-acciones {
+    display: flex;
+    align-items: center;
+    flex: none;
+    flex-wrap: wrap;
+    gap: 5px;
+  }
+  .ui-reportes__barra--movil > .nc-btn:first-child {
+    order: 0;
+    flex: none;
+  }
+  .ui-reportes__barra--movil .ui-reportes__barra-titulo {
+    order: 1;
+    flex: 1 1 0;
+    min-width: 0;
+    flex-direction: row;
+    align-items: center;
+    gap: 6px;
+  }
+  .ui-reportes__barra--movil .ui-reportes__barra-estado {
+    flex: none;
+    flex-wrap: nowrap;
+  }
+  .ui-reportes__barra--movil .ui-reportes__barra-acciones {
+    order: 2;
+    flex-basis: 100%;
+    flex-wrap: nowrap;
+    min-width: 0;
+    gap: 3px;
+  }
+  .ui-reportes__barra--movil .ui-reportes__barra-acciones .nc-btn { min-width: 0; }
+  .ui-reportes__barra--movil .ui-reportes__barra-acciones .nc-btn--sm { padding-inline: 7px; }
+  .ui-reportes__barra .ui-reportes__pdf,
+  .ui-reportes__barra .ui-reportes__csv {
+    display: inline-flex;
+    min-width: 72px;
+    gap: 6px;
+    padding: 0 12px;
+  }
+  .ui-reportes__barra--edicion .ui-reportes__barra-titulo { flex-basis: 100%; }
+}
+
+/* ---------- Reducir movimiento ---------- */
+@media (prefers-reduced-motion: reduce) {
+  .ui-reportes__lista,
+  .ui-reportes__programados,
+  .ui-reportes__panel-filtros,
+  .ui-reportes__panel-filtros.is-saliendo,
+  .ui-reportes__indicador,
+  .ui-reportes__item.is-entra,
+  .ui-reportes__escena,
+  .ui-reportes__escena.is-saliendo,
+  .ui-reportes__actualizando.is-visible .ui-reportes__spinner {
+    animation: none;
+  }
+  .ui-reportes__indicador.is-deslizando,
+  .ui-reportes__spinner,
+  .ui-reportes__item,
+  .ui-reportes__item .ui-reportes__item-menu,
+  .ui-reportes__campo,
+  .ui-reportes__archivos {
+    transition: none;
+  }
+}

@@ -72,8 +72,9 @@ nueva. Archivar pone `activo=false` y quita el predeterminado.
   normal = una, amplia = dos; `AJUSTE_CUADRO` en `apariencia.js`).
 - `Impresion.jsx` y `exportar.js`: PNG y PDF. Se renderiza cada página fuera de pantalla con su
   encabezado (logo, tablero, organización, página, periodo) y se convierte en PNG copiando solo los
-  estilos que hacen falta a un SVG con `foreignObject`. El encabezado sigue el tema de la app y el
-  lienzo sale siempre en claro. El PDF imprime esas mismas imágenes desde un iframe oculto, una por
+  estilos que hacen falta a un SVG con `foreignObject`. El encabezado sigue el tema de la app y la
+  hoja (lienzo y tarjetas) sale siempre en claro (`.ui-analitica__lienzo--impreso`); en pantalla el lienzo y las
+  tarjetas siguen el tema (en oscuro son oscuros; los colores elegidos se atenúan con `light-dark()` en `colores.js`). El PDF imprime esas mismas imágenes desde un iframe oculto, una por
   hoja horizontal, así que se ve igual que el PNG.
 - `Envios.jsx`: envío por correo (destinatarios de la organización, asunto) e historial de los
   últimos 10 envíos.

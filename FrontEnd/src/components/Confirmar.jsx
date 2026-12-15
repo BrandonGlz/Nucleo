@@ -3,6 +3,7 @@ import { Button } from '../design-system/componentes/index.js'
 import { Toast } from '../design-system/componentes/index.js'
 import { Modal } from './Modal'
 import { registrarControl } from './confirmacion'
+import { DURACION_SALIDA } from '../hooks/useSalida'
 
 export function ProveedorConfirmacion({ children }) {
   const [solicitud, setSolicitud] = useState(null)
@@ -37,7 +38,18 @@ export function ProveedorConfirmacion({ children }) {
     const timer = temporizadores.current.get(id)
     if (timer) window.clearTimeout(timer)
     temporizadores.current.delete(id)
-    setToasts((actuales) => actuales.filter((t) => t.id !== id))
+    // Primero la animación de salida (clase is-saliendo) y luego se quita; con «reducir movimiento» es de inmediato.
+    const reducido = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+    if (reducido) {
+      setToasts((actuales) => actuales.filter((t) => t.id !== id))
+      return
+    }
+    setToasts((actuales) => actuales.map((t) => (t.id === id ? { ...t, saliendo: true } : t)))
+    const quitar = window.setTimeout(() => {
+      temporizadores.current.delete(`salida-${id}`)
+      setToasts((actuales) => actuales.filter((t) => t.id !== id))
+    }, DURACION_SALIDA)
+    temporizadores.current.set(`salida-${id}`, quitar)
   }, [])
 
   const mostrarAviso = useCallback(
@@ -97,6 +109,7 @@ export function ProveedorConfirmacion({ children }) {
           {toasts.map((t) => (
             <Toast
               key={t.id}
+              className={t.saliendo ? 'is-saliendo' : undefined}
               level={t.tipo === 'error' ? 'critical' : 'normal'}
               title={t.texto}
               onClose={() => quitarAviso(t.id)}

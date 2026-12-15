@@ -144,3 +144,418 @@
     font-size: var(--control-letra);
   }
 }
+
+/* ============================================================================================
+   Movimiento y capas flotantes (Context/frontend/estructura-frontend.md › «Movimiento»)
+   Solo la web principal. Tokens de design-system/estilos/spacing.css:
+   --mov-rapido 140 ms (hover, color, presionado) · --mov-base 220 ms (menús, listas, tooltips, salidas) ·
+   --mov-lento 320 ms (modales y hojas al entrar) · --ease-entrada (desacelera) · --ease-salida (acelera).
+   Solo transform/opacity se mueven; color y fondo hacen transición corta. «Reducir movimiento» lo apaga todo.
+   ============================================================================================ */
+
+/* Las duraciones heredadas (--duration-*) de toda la web principal pasan a los tokens únicos. */
+html[data-sitio='principal'] {
+  --duration-fast: var(--mov-rapido);
+  --duration-base: var(--mov-base);
+  --duration-slow: var(--mov-lento);
+}
+
+/* --- Desplegable / Select ------------------------------------------------------------------ */
+:where(html[data-sitio='principal']) .ui-desplegable__boton:not(:disabled):hover {
+  --campo-borde: var(--border-strong);
+}
+:where(html[data-sitio='principal']) .ui-desplegable__boton[aria-expanded='true'] {
+  --campo-borde: var(--accent-secondary);
+}
+:where(html[data-sitio='principal']) .ui-desplegable__boton .nc-select__chev {
+  transition: transform var(--mov-base) var(--ease-entrada), color var(--mov-rapido) var(--ease-standard);
+}
+:where(html[data-sitio='principal']) .ui-desplegable__boton[aria-expanded='true'] .nc-select__chev {
+  color: var(--text-primary);
+}
+
+/* Panel: superficie del tema, filo --linea y sombra de capa flotante; scroll interno con alto máximo
+   (--lista-alto lo calcula el componente según el espacio libre de la ventana). */
+:where(html[data-sitio='principal']) .ui-desplegable__lista {
+  /* Al menos del ancho del botón; crece si una opción (con su check) no cabe, sin pasar del tope.
+     Así la opción elegida no se recorta («Todos los esta… ✓») cuando su texto sí cabe en el botón. */
+  right: auto;
+  width: max-content;
+  min-width: 100%;
+  max-width: min(360px, calc(100vw - 24px));
+  max-height: min(280px, var(--lista-alto, 280px));
+  border-color: var(--linea);
+  border-radius: var(--radius-md);
+  background: var(--surface-elevated);
+  box-shadow: var(--sombra-flota);
+  overscroll-behavior: contain;
+  transform-origin: top center;
+  animation: mov-lista-entra var(--mov-base) var(--ease-entrada);
+}
+:where(html[data-sitio='principal']) .ui-desplegable__lista.is-arriba {
+  top: auto;
+  bottom: calc(100% + 6px);
+  transform-origin: bottom center;
+  animation-name: mov-lista-entra-arriba;
+}
+/* Sin lugar a la derecha, la lista se alinea al borde derecho del botón y puede ser más ancha que él. */
+:where(html[data-sitio='principal']) .ui-desplegable__lista.is-derecha {
+  left: auto;
+  right: 0;
+  width: max-content;
+  min-width: 100%;
+  max-width: calc(100vw - 24px);
+}
+:where(html[data-sitio='principal']) .ui-desplegable__lista.is-saliendo {
+  animation: mov-lista-sale var(--mov-rapido) var(--ease-salida) forwards;
+}
+:where(html[data-sitio='principal']) .ui-desplegable__lista.is-saliendo.is-arriba {
+  animation-name: mov-lista-sale-arriba;
+}
+@media (max-width: 900px) {
+  /* En el celular la lista nunca pasa del ancho de la pantalla. */
+  :where(html[data-sitio='principal']) .ui-desplegable__lista {
+    max-width: calc(100vw - 24px);
+  }
+}
+@keyframes mov-lista-entra {
+  from { opacity: 0; transform: translateY(-6px) scale(0.98); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes mov-lista-entra-arriba {
+  from { opacity: 0; transform: translateY(6px) scale(0.98); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes mov-lista-sale {
+  to { opacity: 0; transform: translateY(-4px) scale(0.98); }
+}
+@keyframes mov-lista-sale-arriba {
+  to { opacity: 0; transform: translateY(4px) scale(0.98); }
+}
+
+/* Buscador interno (listas largas): fijo arriba del scroll. */
+:where(html[data-sitio='principal']) .ui-desplegable__buscar {
+  position: sticky;
+  top: -6px;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 36px;
+  margin: -6px -6px 6px;
+  padding: 0 14px;
+  border-bottom: 1px solid var(--linea);
+  background: var(--surface-elevated);
+  color: var(--text-muted);
+}
+:where(html[data-sitio='principal']) .ui-desplegable__buscar input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--text-primary);
+  font: inherit;
+  font-size: var(--control-letra-md);
+}
+:where(html[data-sitio='principal']) .ui-desplegable__buscar input::-webkit-search-cancel-button {
+  display: none;
+}
+:where(html[data-sitio='principal']) .ui-desplegable__buscar input::placeholder {
+  color: var(--text-muted);
+}
+:where(html[data-sitio='principal']) .ui-desplegable__buscar:focus-within {
+  color: var(--accent-secondary);
+}
+
+/* Opciones: hover suave, foco de teclado visible y la elegida con su check. */
+:where(html[data-sitio='principal']) .ui-desplegable__opcion {
+  min-height: 36px;
+  transition: background var(--mov-rapido) var(--ease-standard), color var(--mov-rapido) var(--ease-standard);
+}
+:where(html[data-sitio='principal']) .ui-desplegable__opcion > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+:where(html[data-sitio='principal']) .ui-desplegable__opcion.is-activa {
+  background: var(--superficie-2);
+}
+:where(html[data-sitio='principal']) .ui-desplegable__opcion.is-elegida {
+  background: var(--accent-soft);
+}
+:where(html[data-sitio='principal']) .ui-desplegable__opcion.is-elegida.is-activa {
+  background: color-mix(in srgb, var(--accent) 24%, var(--accent-soft));
+}
+:where(html[data-sitio='principal']) .ui-desplegable__opcion.is-teclado {
+  box-shadow: inset 0 0 0 2px var(--accent-secondary);
+}
+:where(html[data-sitio='principal']) .ui-desplegable__grupo {
+  padding: 10px 12px 4px;
+  color: var(--text-muted);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+:where(html[data-sitio='principal']) .ui-desplegable__grupo:first-child {
+  padding-top: 4px;
+}
+:where(html[data-sitio='principal']) .ui-desplegable__vacio {
+  padding: 12px;
+  color: var(--text-muted);
+  font-size: var(--control-letra);
+  text-align: center;
+}
+
+/* --- Menú «⋯» y popovers --------------------------------------------------------------------- */
+:where(html[data-sitio='principal']) .ui-menu-acciones__lista,
+:where(html[data-sitio='principal']) .ui-popover {
+  border: 1px solid var(--linea);
+  background: var(--surface-elevated);
+  box-shadow: var(--sombra-flota);
+}
+:where(html[data-sitio='principal']) .ui-menu-acciones__lista {
+  animation: mov-lista-entra var(--mov-base) var(--ease-entrada);
+}
+:where(html[data-sitio='principal']) .ui-menu-acciones__lista.is-arriba {
+  transform-origin: bottom right;
+  animation-name: mov-lista-entra-arriba;
+}
+:where(html[data-sitio='principal']) .ui-menu-acciones__lista.is-saliendo {
+  animation: mov-lista-sale var(--mov-rapido) var(--ease-salida) forwards;
+}
+:where(html[data-sitio='principal']) .ui-menu-acciones__lista.is-saliendo.is-arriba {
+  animation-name: mov-lista-sale-arriba;
+}
+:where(html[data-sitio='principal']) .ui-popover {
+  animation: mov-lista-entra var(--mov-base) var(--ease-entrada);
+}
+:where(html[data-sitio='principal']) .ui-popover.is-saliendo {
+  animation: mov-lista-sale var(--mov-rapido) var(--ease-salida) forwards;
+}
+/* Los hijos del popover ya no entran escalonados: el fundido del conjunto basta. */
+:where(html[data-sitio='principal']) .ui-popover > * {
+  animation: none;
+}
+:where(html[data-sitio='principal']) .ui-menuitem {
+  transition: background var(--mov-rapido) var(--ease-standard), color var(--mov-rapido) var(--ease-standard), transform var(--mov-rapido) var(--ease-standard);
+}
+:where(html[data-sitio='principal']) .ui-menuitem:not(:disabled):hover,
+:where(html[data-sitio='principal']) .ui-menuitem:not(:disabled):focus-visible {
+  background: var(--superficie-2);
+}
+:where(html[data-sitio='principal']) .ui-menuitem:focus-visible {
+  outline: 2px solid var(--accent-secondary);
+  outline-offset: -2px;
+}
+:where(html[data-sitio='principal']) .ui-menuitem--peligro:not(:disabled):hover,
+:where(html[data-sitio='principal']) .ui-menuitem--peligro:not(:disabled):focus-visible {
+  background: var(--danger-soft);
+}
+
+/* --- Modales y hojas ------------------------------------------------------------------------- */
+:where(html[data-sitio='principal']) .ui-modal {
+  animation: mov-fondo-entra var(--mov-base) var(--ease-standard);
+}
+:where(html[data-sitio='principal']) .ui-modal__caja {
+  border: 1px solid var(--linea);
+  box-shadow: var(--sombra-flota);
+  animation: mov-modal-entra var(--mov-lento) var(--ease-entrada);
+}
+:where(html[data-sitio='principal']) .ui-modal.is-saliendo {
+  animation: mov-fondo-sale var(--mov-base) var(--ease-salida) forwards;
+}
+:where(html[data-sitio='principal']) .ui-modal.is-saliendo .ui-modal__caja {
+  animation: mov-modal-sale var(--mov-base) var(--ease-salida) forwards;
+}
+@keyframes mov-fondo-entra {
+  from { opacity: 0; }
+}
+@keyframes mov-fondo-sale {
+  to { opacity: 0; }
+}
+@keyframes mov-modal-entra {
+  from { opacity: 0; transform: translateY(12px) scale(0.97); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes mov-modal-sale {
+  to { opacity: 0; transform: translateY(8px) scale(0.98); }
+}
+@keyframes mov-hoja-entra {
+  from { opacity: 0; transform: translateY(32px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes mov-hoja-sale {
+  to { opacity: 0; transform: translateY(32px); }
+}
+@media (max-width: 900px) {
+  /* En el celular el modal es una hoja que sube desde abajo. */
+  :where(html[data-sitio='principal']) .ui-modal__caja {
+    animation-name: mov-hoja-entra;
+  }
+  :where(html[data-sitio='principal']) .ui-modal.is-saliendo .ui-modal__caja {
+    animation-name: mov-hoja-sale;
+  }
+}
+
+/* --- Tooltips y avisos ----------------------------------------------------------------------- */
+:where(html[data-sitio='principal']) .nc-tooltip {
+  border-color: var(--linea);
+  box-shadow: var(--sombra-flota);
+  animation: mov-fondo-entra var(--mov-rapido) var(--ease-standard);
+}
+:where(html[data-sitio='principal']) .nc-toast {
+  border-color: var(--linea);
+  box-shadow: var(--sombra-flota);
+  animation: mov-toast-entra var(--mov-lento) var(--ease-entrada);
+}
+:where(html[data-sitio='principal']) .nc-toast.is-saliendo {
+  animation: mov-toast-sale var(--mov-base) var(--ease-salida) forwards;
+  pointer-events: none;
+}
+@keyframes mov-toast-entra {
+  from { opacity: 0; transform: translateY(12px) scale(0.97); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes mov-toast-sale {
+  to { opacity: 0; transform: translateY(8px) scale(0.97); }
+}
+:where(html[data-sitio='principal']) .ui-aviso {
+  animation: mov-lista-entra var(--mov-base) var(--ease-entrada);
+}
+
+/* --- Pestañas, chips y selección ------------------------------------------------------------- */
+/* La pastilla se desliza suave y sin rebote (antes con una curva que se pasaba). */
+:where(html[data-sitio='principal']) .nc-tabs__indicador.is-deslizando {
+  transition: transform var(--mov-base) var(--ease-entrada), width var(--mov-base) var(--ease-entrada);
+}
+:where(html[data-sitio='principal']) .nc-tab,
+:where(html[data-sitio='principal']) .nc-chip,
+:where(html[data-sitio='principal']) .nc-period .nc-chip {
+  transition:
+    color var(--mov-rapido) var(--ease-standard),
+    background var(--mov-rapido) var(--ease-standard),
+    border-color var(--mov-rapido) var(--ease-standard),
+    transform var(--mov-rapido) var(--ease-standard);
+}
+
+/* --- Botones: presionado a 0,97 --------------------------------------------------------------- */
+:where(html[data-sitio='principal']) .nc-btn,
+:where(html[data-sitio='principal']) .nc-iconbtn {
+  transition:
+    background var(--mov-rapido) var(--ease-standard),
+    border-color var(--mov-rapido) var(--ease-standard),
+    color var(--mov-rapido) var(--ease-standard),
+    box-shadow var(--mov-rapido) var(--ease-standard),
+    transform var(--mov-rapido) var(--ease-standard);
+}
+:where(html[data-sitio='principal']) .nc-btn:not(:disabled):active,
+:where(html[data-sitio='principal']) .nc-iconbtn:active,
+:where(html[data-sitio='principal']) .nc-chip:not(:disabled):active,
+:where(html[data-sitio='principal']) .nc-tab:active,
+:where(html[data-sitio='principal']) .ui-menuitem:not(:disabled):active {
+  transform: scale(0.97);
+}
+:where(html[data-sitio='principal']) .nc-btn.is-cargando:not(:disabled) {
+  cursor: progress;
+}
+
+/* --- Filas de tabla y lista: hover suave -------------------------------------------------------- */
+:where(html[data-sitio='principal']) .nc-table tbody td {
+  transition: background var(--mov-rapido) var(--ease-standard);
+}
+:where(html[data-sitio='principal']) .ui-alerta,
+:where(html[data-sitio='principal']) .ui-item--boton {
+  transition: background var(--mov-rapido) var(--ease-standard), border-color var(--mov-rapido) var(--ease-standard);
+}
+
+/* --- Esqueletos: brillo sutil que cruza la pieza (solo transform), acorde al tema ---------------- */
+:where(html[data-sitio='principal']) .nc-skel {
+  position: relative;
+  overflow: hidden;
+  background: var(--superficie-2);
+  animation: none;
+}
+:where(html[data-sitio='principal']) .nc-skel::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, transparent, var(--skel-brillo), transparent);
+  transform: translateX(-100%);
+  animation: mov-brillo 1.8s var(--ease-standard) infinite;
+}
+@keyframes mov-brillo {
+  to { transform: translateX(100%); }
+}
+/* El área de la gráfica es un bloque grande: respira en lugar de recorrerlo. */
+:where(html[data-sitio='principal']) .ui-esqueleto-grafica__area {
+  background: var(--superficie-2);
+  animation: mov-respira 1.8s ease-in-out infinite;
+}
+@keyframes mov-respira {
+  50% { opacity: 0.45; }
+}
+/* Variantes de Esqueleto.jsx */
+.ui-esqueleto-bloque {
+  border-radius: var(--radius-sm);
+}
+.ui-esqueleto-tarjeta {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: var(--space-5);
+}
+.ui-esqueleto-tarjeta__cabeza {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+.ui-esqueleto-fila-tabla td {
+  padding-top: 14px;
+  padding-bottom: 14px;
+}
+
+/* --- Reducir movimiento: todo lo de arriba, al instante ------------------------------------------ */
+@media (prefers-reduced-motion: reduce) {
+  :where(html[data-sitio='principal']) .ui-desplegable__lista,
+  :where(html[data-sitio='principal']) .ui-menu-acciones__lista,
+  :where(html[data-sitio='principal']) .ui-popover,
+  :where(html[data-sitio='principal']) .ui-modal,
+  :where(html[data-sitio='principal']) .ui-modal__caja,
+  :where(html[data-sitio='principal']) .nc-tooltip,
+  :where(html[data-sitio='principal']) .nc-toast,
+  :where(html[data-sitio='principal']) .ui-aviso,
+  :where(html[data-sitio='principal']) .nc-skel::after,
+  :where(html[data-sitio='principal']) .ui-esqueleto-grafica__area,
+  :where(html[data-sitio='principal']) .ui-desplegable__lista.is-saliendo,
+  :where(html[data-sitio='principal']) .ui-menu-acciones__lista.is-saliendo,
+  :where(html[data-sitio='principal']) .ui-popover.is-saliendo,
+  :where(html[data-sitio='principal']) .ui-modal.is-saliendo,
+  :where(html[data-sitio='principal']) .ui-modal.is-saliendo .ui-modal__caja,
+  :where(html[data-sitio='principal']) .nc-toast.is-saliendo {
+    animation: none;
+  }
+  :where(html[data-sitio='principal']) .nc-skel::after {
+    opacity: 0;
+  }
+  :where(html[data-sitio='principal']) .nc-tabs__indicador.is-deslizando,
+  :where(html[data-sitio='principal']) .ui-desplegable__boton .nc-select__chev,
+  :where(html[data-sitio='principal']) .ui-desplegable__opcion,
+  :where(html[data-sitio='principal']) .ui-menuitem,
+  :where(html[data-sitio='principal']) .nc-btn,
+  :where(html[data-sitio='principal']) .nc-iconbtn,
+  :where(html[data-sitio='principal']) .nc-tab,
+  :where(html[data-sitio='principal']) .nc-chip,
+  :where(html[data-sitio='principal']) .nc-table tbody td {
+    transition: none;
+  }
+  :where(html[data-sitio='principal']) .nc-btn:not(:disabled):active,
+  :where(html[data-sitio='principal']) .nc-iconbtn:active,
+  :where(html[data-sitio='principal']) .nc-chip:not(:disabled):active,
+  :where(html[data-sitio='principal']) .nc-tab:active,
+  :where(html[data-sitio='principal']) .ui-menuitem:not(:disabled):active {
+    transform: none;
+  }
+}
