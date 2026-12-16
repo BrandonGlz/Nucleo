@@ -8,7 +8,6 @@ import { SolicitarAccesoScreen } from './acceso/SolicitarAccesoScreen'
 import { AgenteScreen } from './agente/AgenteScreen'
 import { AlertasScreen } from './alertas/AlertasScreen'
 import { DetalleAlertaScreen } from './alertas/DetalleAlertaScreen'
-import { EstadoScreen } from './estado/EstadoScreen'
 import { HistoricoScreen } from './historico/HistoricoScreen'
 import { MedicionesScreen } from './mediciones/MedicionesScreen'
 import { NotificacionesScreen } from './notificaciones/NotificacionesScreen'
@@ -21,7 +20,7 @@ import { TableroScreen } from './reportes/tableros/TableroScreen'
 
 // Registro único de pantallas: AppNavigator las crea a partir de aquí.
 // - `pestana`: aparece en la barra inferior con ese ícono.
-// - Sin `pestana`: se apila sobre las pestañas (detalles y diagnóstico).
+// - Sin `pestana`: se apila sobre las pestañas (detalles y notificaciones).
 // - `permiso(usuario)`: si devuelve false, el módulo no aparece para esa cuenta.
 // La carpeta modules/dispositivos se conserva fuera de la navegación: el operador solo tiene
 // un dispositivo y lo ve en Inicio.
@@ -37,7 +36,6 @@ export const modulos = [
   { nombre: 'Perfil', titulo: 'Mi perfil', Pantalla: PerfilScreen, pestana: 'user' },
   { nombre: 'Variable', titulo: 'Detalle de variable', Pantalla: MedicionesScreen },
   { nombre: 'DetalleAlerta', titulo: 'Alerta', Pantalla: DetalleAlertaScreen },
-  { nombre: 'Estado', titulo: 'Estado de la API', Pantalla: EstadoScreen, permiso: (u) => u?.rol === 'ADMIN' },
   { nombre: 'Notificaciones', titulo: 'Notificaciones', Pantalla: NotificacionesScreen, permiso: conOrganizacion },
   // Reportes: ADMIN, SUPER y ANALISTA (como /reportes en la web); se abre desde Mi perfil y los avisos.
   { nombre: 'Reportes', titulo: 'Reportes', Pantalla: ReportesScreen, permiso: puedeVerReportes },

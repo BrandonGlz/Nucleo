@@ -78,6 +78,12 @@ export function estiloTarjeta(tarjeta, c, oscuro) {
   }
 }
 
+// Borde fino de la tarjeta como en la web: 38 % del tono fuerte y el resto la línea del tema. En oscuro
+// se deja más color para que el filo se distinga sobre la superficie oscura.
+export function colorBordeTarjeta(borde, c, oscuro) {
+  return mezclar(borde.fuerte, c.border, oscuro ? 0.5 : 0.62)
+}
+
 // Colores del tema que cambian dentro de la tarjeta: sus gráficas toman el color representativo.
 export function coloresTema(tarjeta, c, oscuro) {
   const { borde, texto } = estiloTarjeta(tarjeta, c, oscuro)

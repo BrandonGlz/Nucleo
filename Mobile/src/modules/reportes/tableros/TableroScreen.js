@@ -5,10 +5,10 @@ import { Cabecera } from '../../../components/Cabecera'
 import { EstadoError } from '../../../components/EstadoError'
 import { HojaInferior } from '../../../components/HojaInferior'
 import { Pantalla } from '../../../components/Pantalla'
-import { Aparece, Button, Card, Chip, Icon, IconButton, Skeleton, T, Tabs } from '../../../components/ui'
+import { Aparece, Button, Card, Chip, FilaOpcion, Icon, IconButton, Skeleton, T, Tabs } from '../../../components/ui'
 import { useTema } from '../../../context/TemaContext'
 import { useDatos } from '../../../hooks/useDatos'
-import { colors } from '../../../theme'
+import { colors, control } from '../../../theme'
 import * as analiticaApi from '../../../services/analitica'
 import * as dispositivosApi from '../../../services/dispositivos'
 import * as organizacionesApi from '../../../services/organizaciones'
@@ -54,35 +54,91 @@ function useConsultaPagina({ tarjetas, filtros, cruzado }) {
 }
 
 function OrdenFilas({ tarjetas, datos, propiedades }) {
-  // En pantallas de 320–360 px dos KPIs lado a lado dejan el título en 60 px: van en una columna.
-  const { width } = useWindowDimensions()
-  const apilar = width < 390
   const ordenadas = [...tarjetas].sort((a, b) => a.y - b.y || a.x - b.x)
-  const filas = []
-  for (let i = 0; i < ordenadas.length; i += 1) {
-    const actual = ordenadas[i]
-    if (!apilar && actual.tipo === 'kpi' && actual.w <= 6) {
-      const siguiente = ordenadas[i + 1]
-      if (siguiente?.tipo === 'kpi' && siguiente.w <= 6) {
-        filas.push([actual, siguiente])
-        i += 1
-        continue
-      }
-    }
-    filas.push([actual])
-  }
-  // Las tarjetas siguen el tema de la app (claro u oscuro); el color de cada una se adapta en Tarjetas.
-  return filas.map((fila, indice) => (
-    <Aparece key={fila[0].id} indice={indice}>
-      <View style={s.filaTarjetas}>
-        {fila.map((tarjeta) => (
-          <View key={tarjeta.id} style={{ flex: 1 }}>
-            <TarjetaTablero tarjeta={tarjeta} datos={datos?.tarjetas?.[tarjeta.id]} {...propiedades(tarjeta)} />
+  // Primero los KPI en cuadrícula de dos columnas compactas (también en 320–360 px); debajo, las
+  // gráficas y listas a todo el ancho, en el mismo orden del tablero.
+  const kpis = ordenadas.filter((tarjeta) => tarjeta.tipo === 'kpi')
+  const resto = ordenadas.filter((tarjeta) => tarjeta.tipo !== 'kpi')
+  const filasKpi = []
+  for (let i = 0; i < kpis.length; i += 2) filasKpi.push([kpis[i], kpis[i + 1] || null])
+  let indice = 0
+  return (
+    <>
+      {filasKpi.map((fila) => (
+        <Aparece key={`kpi-${fila[0].id}`} indice={indice++}>
+          <View style={s.filaKpis}>
+            {fila.map((tarjeta, i) =>
+              tarjeta ? (
+                <View key={tarjeta.id} style={s.celdaKpi}>
+                  <TarjetaTablero tarjeta={tarjeta} datos={datos?.tarjetas?.[tarjeta.id]} {...propiedades(tarjeta)} />
+                </View>
+              ) : (
+                <View key={`hueco-${i}`} style={s.celdaKpi} />
+              ),
+            )}
           </View>
-        ))}
-      </View>
-    </Aparece>
-  ))
+        </Aparece>
+      ))}
+      {resto.map((tarjeta) => (
+        <Aparece key={tarjeta.id} indice={indice++}>
+          <TarjetaTablero tarjeta={tarjeta} datos={datos?.tarjetas?.[tarjeta.id]} {...propiedades(tarjeta)} />
+        </Aparece>
+      ))}
+    </>
+  )
+}
+
+// Hoja para elegir la página del tablero: nombres completos y check en la actual. Sustituye a la fila de
+// chips horizontal, que en el celular se cortaba.
+function HojaPaginas({ abierto, paginas, actualId, onElegir, alCerrar }) {
+  const { c } = useTema()
+  return (
+    <HojaInferior visible={abierto} titulo="Página" onCerrar={alCerrar} etiquetaCerrar="Cerrar páginas" maxHeight="78%" gap={8}>
+      <T size={12} color={c.textMuted}>Elige la página del tablero</T>
+      <ScrollView style={{ flexGrow: 0 }} contentContainerStyle={{ paddingTop: 4, paddingBottom: 8, gap: 8 }}>
+        {paginas.map((pagina) => {
+          const n = pagina.tarjetas?.length || 0
+          return (
+            <FilaOpcion
+              key={pagina.id}
+              icono="layout-dashboard"
+              activo={pagina.id === actualId}
+              onPress={() => onElegir(pagina.id)}
+              accessibilityLabel={`Ir a ${pagina.nombre}`}
+            >
+              <T peso={700} size={13} lh={18} numberOfLines={2}>{pagina.nombre}</T>
+              <T size={11} lh={15} color={c.textMuted}>{`${n} ${n === 1 ? 'tarjeta' : 'tarjetas'}`}</T>
+            </FilaOpcion>
+          )
+        })}
+      </ScrollView>
+    </HojaInferior>
+  )
+}
+
+// Carga inicial con la silueta del diseño nuevo: dos filas de dos KPI y una gráfica.
+function CargandoTablero() {
+  const { c } = useTema()
+  return (
+    <View style={{ gap: 10 }}>
+      {[0, 1].map((fila) => (
+        <View key={fila} style={s.filaKpis}>
+          {[0, 1].map((col) => (
+            <Card key={col} padding="sm" style={{ flex: 1, borderRadius: 16, padding: 10, gap: 6, borderWidth: 1, borderColor: c.border, backgroundColor: c.surface }}>
+              <Skeleton width="58%" height={11} />
+              <Skeleton width="45%" height={22} />
+              <Skeleton width="72%" height={10} />
+              <Skeleton height={24} />
+            </Card>
+          ))}
+        </View>
+      ))}
+      <Card padding="sm" style={{ borderRadius: 16, padding: 12, gap: 8, borderWidth: 1, borderColor: c.border, backgroundColor: c.surface }}>
+        <Skeleton width="42%" height={12} />
+        <Skeleton height={150} />
+      </Card>
+    </View>
+  )
 }
 
 // Hoja de filtros: áreas y dispositivos (acotados por las áreas). Se aplica con «Listo».
@@ -160,10 +216,13 @@ function ChipCruzado({ etiqueta, onQuitar }) {
   )
 }
 
-// Vista de solo lectura de un tablero de Analítica dentro de Reportes: periodo, filtros, páginas y
-// tarjetas apiladas en orden y, luego, x.
+// Vista de solo lectura de un tablero de Analítica dentro de Reportes: barra compacta de periodo y
+// página, filtros, KPI en cuadrícula de dos columnas y gráficas/listas debajo a todo el ancho.
 export function TableroScreen({ navigation, route }) {
   const { c } = useTema()
+  const { width } = useWindowDimensions()
+  // En 320 px los tres periodos ya ocupan casi todo el ancho: la página pasa debajo, en la misma barra.
+  const barraAngosta = width < 360
   const tablero = route?.params?.tablero
   const paginas = tablero?.conf?.paginas || []
   const [paginaId, setPaginaId] = useState(paginas[0]?.id || null)
@@ -176,6 +235,7 @@ export function TableroScreen({ navigation, route }) {
   })
   const [cruzado, setCruzado] = useState(null)
   const [filtrosAbiertos, setFiltrosAbiertos] = useState(false)
+  const [paginasAbiertas, setPaginasAbiertas] = useState(false)
   const [hallazgos, setHallazgos] = useState({})
   const [generando, setGenerando] = useState({})
   const [errorHallazgos, setErrorHallazgos] = useState({})
@@ -272,6 +332,10 @@ export function TableroScreen({ navigation, route }) {
     setPaginaId(id)
     setCruzado(null)
   }
+  const elegirPagina = (id) => {
+    if (id !== paginaActual?.id) cambiarPagina(id)
+    setPaginasAbiertas(false)
+  }
   const aplicarFiltros = (nuevos) => {
     setFiltros((f) => ({ ...f, ...nuevos }))
     setCruzado(null)
@@ -314,30 +378,50 @@ export function TableroScreen({ navigation, route }) {
 
   return (
     <Pantalla zona={zona} pestanas={false} compacta onRecargar={() => consulta.refrescar(true)} recargando={consulta.recargando}>
-      <View style={{ gap: 8 }}>
-        <T mayus color={c.textMuted}>Periodo</T>
-        <View style={s.periodoFila}>
-          <Tabs
-            compacto
-            items={PERIODOS_BARRA.map(([id, label]) => ({ id, label }))}
-            value={etiquetaPeriodo ? filtros.periodo : ''}
-            onChange={cambiarPeriodo}
-            tipo="filtro"
-            accessibilityLabel="Periodo"
-          />
-          {/* El periodo personalizado está retirado por ahora (igual que en la web): solo se muestra
-              el rango si el tablero ya trae uno guardado. */}
-          {!etiquetaPeriodo && (
-            <T size={12} peso={600} color={c.textSecondary}>{textoPeriodo}</T>
-          )}
-        </View>
+      {/* Barra compacta: periodo y página en una sola fila (en 320 px la página pasa debajo); debajo
+          filtros (áreas/dispositivos) y el «Actualizado hace…» discreto. El botón de actualizar se
+          quitó: jalar para refrescar ya lo hace. */}
+      <View style={[s.barraSuperior, barraAngosta && s.barraSuperiorAngosta]}>
+        <Tabs
+          compacto
+          items={PERIODOS_BARRA.map(([id, label]) => ({ id, label }))}
+          value={etiquetaPeriodo ? filtros.periodo : ''}
+          onChange={cambiarPeriodo}
+          tipo="filtro"
+          accessibilityLabel="Periodo"
+        />
+        {paginas.length > 1 && paginaActual ? (
+          <Pressable
+            onPress={() => setPaginasAbiertas(true)}
+            accessibilityRole="button"
+            accessibilityLabel={`Página: ${paginaActual.nombre}. Cambiar página`}
+            accessibilityState={{ expanded: paginasAbiertas }}
+            hitSlop={{ top: 4, bottom: 4 }}
+            style={({ pressed }) => [
+              s.selectorPagina,
+              !barraAngosta && s.selectorPaginaFila,
+              { backgroundColor: c.controlFondo, borderColor: c.controlBorde },
+              pressed && { opacity: 0.7 },
+            ]}
+          >
+            <T peso={600} size={12} lh={16} color={c.textPrimary} numberOfLines={1} style={{ flex: 1, minWidth: 0 }}>
+              {paginaActual.nombre}
+            </T>
+            <Icon name="chevron-down" size={12} color={c.textMuted} />
+          </Pressable>
+        ) : null}
       </View>
+      {/* El periodo personalizado está retirado por ahora (igual que en la web): solo se muestra
+          el rango si el tablero ya trae uno guardado. */}
+      {!etiquetaPeriodo ? (
+        <T size={11} lh={15} color={c.textSecondary} numberOfLines={2}>{textoPeriodo}</T>
+      ) : null}
 
-      <View style={s.barra}>
+      <View style={s.barraAcciones}>
         <Button variant="secondary" size="sm" icon="sliders-horizontal" onPress={() => setFiltrosAbiertos(true)}>
           {`Filtros${activos ? ` · ${activos}` : ''}`}
         </Button>
-        <T size={11} color={c.textMuted} style={{ flex: 1, textAlign: 'right' }}>
+        <T size={11} lh={15} color={c.textMuted} style={{ flex: 1, textAlign: 'right' }}>
           {consulta.actualizando
             ? 'Actualizando…'
             : consulta.datos?.generado
@@ -346,7 +430,6 @@ export function TableroScreen({ navigation, route }) {
                 ? 'Sin conexión'
                 : 'Cargando…'}
         </T>
-        <IconButton icon="history" label="Actualizar" variant="secondary" size="sm" onPress={() => consulta.refrescar(true)} />
       </View>
 
       {cruzado ? (
@@ -355,16 +438,6 @@ export function TableroScreen({ navigation, route }) {
             <ChipCruzado etiqueta={`${NOMBRE_DIMENSION[cruzado.dimension] || 'Filtro'}: ${etiquetaCruzado}`} onQuitar={() => setCruzado(null)} />
           </Aparece>
         </View>
-      ) : null}
-
-      {paginas.length > 1 ? (
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.filtrosHorizontal}>
-          {paginas.map((pagina) => (
-            <Chip key={pagina.id} selected={pagina.id === paginaActual?.id} onPress={() => cambiarPagina(pagina.id)}>
-              {pagina.nombre}
-            </Chip>
-          ))}
-        </ScrollView>
       ) : null}
 
       {consulta.error && consulta.datos ? (
@@ -377,7 +450,7 @@ export function TableroScreen({ navigation, route }) {
       {consulta.estado === 'error' && !consulta.datos ? (
         <EstadoError mensaje="Revisa tu conexión a internet e inténtalo de nuevo." onReintentar={() => consulta.refrescar(false)} />
       ) : !paginaActual || !tarjetas.length ? (
-        <Card padding="sm" style={{ borderRadius: 22, gap: 8 }}>
+        <Card padding="sm" style={{ borderRadius: 16, gap: 8, padding: 12 }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
             <Icon name="layout-dashboard" size={18} color={c.textMuted} />
             <T peso={700} size={14}>Tablero sin tarjetas</T>
@@ -385,15 +458,7 @@ export function TableroScreen({ navigation, route }) {
           <T size={12} color={c.textSecondary}>Este tablero todavía no tiene tarjetas.</T>
         </Card>
       ) : !consulta.datos ? (
-        tarjetas.slice(0, 4).map((tarjeta) => (
-          <Card key={tarjeta.id} padding="sm" style={{ borderRadius: 22, gap: 10 }}>
-            <View style={s.cabezaCarga}>
-              <Skeleton width={32} height={32} round />
-              <Skeleton width="55%" height={14} />
-            </View>
-            <Skeleton height={58} />
-          </Card>
-        ))
+        <CargandoTablero />
       ) : (
         <OrdenFilas tarjetas={tarjetas} datos={consulta.datos} propiedades={propiedades} />
       )}
@@ -406,18 +471,27 @@ export function TableroScreen({ navigation, route }) {
         alCerrar={() => setFiltrosAbiertos(false)}
         alAplicar={aplicarFiltros}
       />
+      <HojaPaginas
+        abierto={paginasAbiertas}
+        paginas={paginas}
+        actualId={paginaActual?.id}
+        onElegir={elegirPagina}
+        alCerrar={() => setPaginasAbiertas(false)}
+      />
     </Pantalla>
   )
 }
 
 const s = StyleSheet.create({
   filtros: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, paddingVertical: 1 },
-  filtrosHorizontal: { flexDirection: 'row', gap: 8, paddingVertical: 1 },
-  periodoFila: { flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' },
-  barra: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  barraSuperior: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  barraSuperiorAngosta: { flexDirection: 'column', alignItems: 'stretch', gap: 6 },
+  barraAcciones: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  selectorPagina: { minHeight: control.altoSm, flexDirection: 'row', alignItems: 'center', gap: 2, paddingHorizontal: 8, paddingVertical: 5, borderRadius: 999, borderWidth: control.borde },
+  selectorPaginaFila: { flex: 1, minWidth: 0 },
+  filaKpis: { flexDirection: 'row', gap: 10, alignItems: 'stretch' },
+  celdaKpi: { flex: 1, minWidth: 0 },
   chipCruzado: { flexDirection: 'row', alignItems: 'center', gap: 6, height: 32, paddingHorizontal: 12, borderRadius: 999, borderWidth: 1, maxWidth: '100%' },
-  filaTarjetas: { flexDirection: 'row', gap: 12 },
-  cabezaCarga: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   aviso: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: 8, paddingHorizontal: 12, borderRadius: 12 },
   hojaCabeza: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 20 },
   hojaAcciones: { padding: 16, borderTopWidth: 1 },

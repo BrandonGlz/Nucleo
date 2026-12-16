@@ -7,6 +7,7 @@ export {
   ActivityFeed, Aparece, Avatar, Badge, Battery, Button, Card, Chip, IconButton, IconCircle, Input,
   LEVEL, MOV, STATUS, StatusBadge, Tabs, Toggle, tono,
 } from './Basicos'
+export { Segmentado } from './Segmentado'
 export { Skeleton, SkeletonBloque, SkeletonFila, SkeletonGrafica, SkeletonLinea, SkeletonTarjeta } from './Esqueleto'
 export { HojaInferior } from './Hoja'
 export { BuscadorOpciones, CampoSelector, FilaOpcion, filtrarOpciones, SinResultados, UMBRAL_BUSQUEDA } from './Opciones'

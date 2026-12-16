@@ -21,34 +21,38 @@ import { colors, marca } from '../../theme'
 const HORA = 3600 * 1000
 const VARIABLES = ['TEMP', 'HUM', 'AIRE']
 
-// Alto de la gráfica: la tarjeta crece hasta llenar la pantalla sin desplazarse. Se miden la zona oscura,
-// cada bloque de la hoja y la cabecera de la tarjeta; la gráfica toma el alto que sobra (entre 100 y
-// 520 px) y, sin lecturas, el estado vacío ocupa ese mismo alto. Los márgenes repiten los de `Pantalla`
-// compacta (zona: inset superior + 8 arriba y 22 abajo; hoja: -4 + 16 arriba, 12 entre bloques y el
-// pie de la barra inferior o de la burbuja de Nico cuando se ve). Si ni con el mínimo cabe (letra del
-// sistema muy grande), la pantalla se desplaza como siempre.
+// Alto de la gráfica: se reparte el alto de la pantalla sin desplazarse midiendo solo bloques que no
+// dependen de la propia gráfica (zona oscura, aviso, rango, cabecera de la tarjeta y cifras); antes se
+// medía la tarjeta completa y se restaba la gráfica, un cálculo circular que en Android podía dejar la
+// gráfica en su máximo y empujar las cifras. El tope es 300 px para que siga siendo protagonista sin
+// llenar la pantalla y el alto disponible llene la hoja sin huecos; sin lecturas, el estado vacío
+// ocupa ese mismo alto. Los márgenes repiten los de `Pantalla` compacta (zona: inset superior + 8
+// arriba y 22 abajo; hoja: -4 + 16 arriba, 12 entre bloques y el pie de la barra inferior o de la
+// burbuja de Nico cuando se ve). Si ni con el mínimo cabe (letra del sistema muy grande), la pantalla
+// se desplaza como siempre.
 const GRAFICA_MIN = 100
-const GRAFICA_MAX = 520
-const CABECERA_ESTIMADA = 76
+const GRAFICA_MAX = 300
+const CABECERA_ESTIMADA = 85
 function useAltoGrafica() {
   const { height } = useWindowDimensions()
   const inset = useSafeAreaInsets()
   const burbuja = useBurbujaVisible()
-  // Cada medida guarda con qué gráfica (`g`) se dibujó la tarjeta, para restarla.
-  const [m, setM] = useState({ zona: 0, aviso: 0, rango: 0, tarjeta: 0, tres: 0, cabecera: 0, g: 0 })
+  const [m, setM] = useState({ zona: 0, aviso: 0, rango: 0, cabecera: 0, tres: 0 })
   const base = 100 + inset.bottom
   const pie = burbuja ? Math.max(base, espacioBurbuja(true, inset.bottom)) : base
   // Antes de medir: el alto que cabía en una pantalla de referencia.
-  let grafica = Math.max(GRAFICA_MIN, Math.min(220, height - inset.top - inset.bottom - 656))
-  if (m.zona && m.rango && m.tarjeta && m.tres) {
-    const bloques = [m.aviso, m.rango, m.tarjeta, m.tres].filter(Boolean)
-    const fijo = m.zona + inset.top + 8 + 22 + (16 - 4) + bloques.reduce((a, b) => a + b, 0) + 12 * (bloques.length - 1) - m.g + pie
+  let grafica = Math.max(GRAFICA_MIN, Math.min(GRAFICA_MAX, height - inset.top - inset.bottom - 656))
+  if (m.zona && m.rango && m.tres) {
+    const cabecera = m.cabecera || CABECERA_ESTIMADA
+    const bloques = [m.aviso, m.rango, cabecera, m.tres].filter((x) => x > 0)
+    const fijo =
+      m.zona + inset.top + 8 + 22 + (16 - 4) + bloques.reduce((a, b) => a + b, 0) + 12 * (bloques.length - 1) +
+      32 /* relleno superior e inferior de la tarjeta */ + pie
     grafica = Math.max(GRAFICA_MIN, Math.min(GRAFICA_MAX, Math.floor(height - fijo - 4)))
   }
-  // onLayout llega tras dibujar con los valores de este render: la tarjeta guarda su gráfica.
-  const medir = (campo, conGrafica) => (e) => {
+  const medir = (campo) => (e) => {
     const alto = Math.round(e.nativeEvent.layout.height)
-    setM((x) => (x[campo] === alto && (!conGrafica || x.g === grafica) ? x : { ...x, [campo]: alto, ...(conGrafica && { g: grafica }) }))
+    setM((x) => (x[campo] === alto ? x : { ...x, [campo]: alto }))
   }
   return {
     grafica,
@@ -56,7 +60,6 @@ function useAltoGrafica() {
     medirZona: medir('zona'),
     medirAviso: medir('aviso'),
     medirRango: medir('rango'),
-    medirTarjeta: medir('tarjeta', true),
     medirTres: medir('tres'),
     medirCabecera: medir('cabecera'),
   }
@@ -235,9 +238,8 @@ export function HistoricoScreen({ navigation, route }) {
         <EstadoError onReintentar={serie.reintentar} />
       ) : (
         <>
-          <View onLayout={alto.medirTarjeta}>
-            <Card padding="sm">
-              {sinLecturas ? (
+          <Card padding="sm">
+            {sinLecturas ? (
                 // Sin ninguna lectura en la historia: el estado vacío ocupa el alto de la gráfica y de la cabecera.
                 <View style={[s.vacio, { height: altoGrafica + alto.cabecera }]} accessible accessibilityLabel={`${fijo ? 'Sin lecturas en este rango' : 'Sin lecturas registradas'}. ${textoVacio(fijo, info.etiqueta)}`}>
                   <IconCircle name="chart-line" size="lg" tone="neutral" />
@@ -284,7 +286,6 @@ export function HistoricoScreen({ navigation, route }) {
                 </>
               )}
             </Card>
-          </View>
           <View style={s.tres} onLayout={alto.medirTres}>
             {[
               { k: 'Mínimo', v: minimo == null ? null : minimo.toFixed(dec), bg: c.surface, et: c.textMuted },

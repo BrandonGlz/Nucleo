@@ -11,7 +11,8 @@ import { LogoMark } from './ui'
 
 // Decoraciones de la zona oscura: anillos y el ícono verde, según la pantalla.
 function Deco({ tipo }) {
-  const anillo = (st, color = 'rgba(243,245,242,0.08)') => <View style={[s.anillo, { borderColor: color }, st]} />
+  // Radio = lado / 2 (no 999): un borde sin fondo con radio mayor a la mitad puede dibujarse mal en Android.
+  const anillo = (st, color = 'rgba(243,245,242,0.08)') => <View style={[s.anillo, { borderColor: color, borderRadius: st.width / 2 }, st]} />
   if (tipo === 'centro') return <View style={s.deco}>{anillo({ alignSelf: 'center', top: 60, width: 330, height: 330 })}</View>
   if (tipo === 'perfil')
     return (
@@ -207,7 +208,7 @@ export function Pantalla({ zona, deco = 'anillos', pestanas = true, compacta, re
 const s = StyleSheet.create({
   zona: { paddingHorizontal: 20, paddingBottom: 30, overflow: 'hidden' },
   deco: { ...StyleSheet.absoluteFillObject, overflow: 'hidden' },
-  anillo: { position: 'absolute', borderRadius: 999, borderWidth: 2 },
+  anillo: { position: 'absolute', borderWidth: 2 },
   hoja: {
     flexGrow: 1, marginTop: -4, paddingTop: 20, paddingHorizontal: 16, gap: 14,
     borderTopLeftRadius: 32, borderTopRightRadius: 32,

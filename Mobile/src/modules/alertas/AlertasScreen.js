@@ -1,9 +1,8 @@
 import { memo, useCallback, useEffect, useRef, useState } from 'react'
 import { Animated, PanResponder, Pressable, StyleSheet, View } from 'react-native'
 import { EstadoError, EstadoVacio } from '../../components/EstadoError'
-import { FilaChips } from '../../components/FilaChips'
 import { Pantalla } from '../../components/Pantalla'
-import { Aparece, Chip, Icon, IconCircle, Input, Skeleton, T } from '../../components/ui'
+import { Aparece, Icon, IconCircle, Input, Segmentado, Skeleton, T } from '../../components/ui'
 import { useAnimaciones } from '../../context/PreferenciasContext'
 import { useSesion } from '../../context/SesionContext'
 import { useTema } from '../../context/TemaContext'
@@ -228,9 +227,6 @@ export function AlertasScreen({ navigation }) {
             <T peso={700} size={20} lh={24}>
               {pendientes === 1 ? 'pendiente' : 'pendientes'}
             </T>
-            <T size={13} color={colors.dark.textSecondary}>
-              {`${atendidas} ${atendidas === 1 ? 'atendida' : 'atendidas'} · ${descartadas} ${descartadas === 1 ? 'descartada' : 'descartadas'}`}
-            </T>
           </View>
         </View>
       )}
@@ -289,24 +285,19 @@ export function AlertasScreen({ navigation }) {
           {!vacio && estado !== 'cargando' && (
             <Input icon="search" placeholder="Buscar alertas…" value={buscar} onChangeText={setBuscar} accessibilityLabel="Buscar alertas" />
           )}
-          {/* Filtro (no sección): sin ícono y junto a su lista; el contador es neutro y verde solo en
-              «Pendientes», que es lo que pide actuar. */}
-          <FilaChips>
-            {FILTROS.map(([k, etiqueta]) => {
-              const cuenta = { todas: alertas.length, pendientes, atendidas, descartadas }[k]
-              return (
-                <Chip
-                  key={k}
-                  selected={filtro === k}
-                  count={estado === 'listo' && !vacio ? cuenta : undefined}
-                  atencion={k === 'pendientes' && pendientes > 0}
-                  onPress={() => setFiltro(k)}
-                >
-                  {etiqueta}
-                </Chip>
-              )
-            })}
-          </FilaChips>
+          {/* Filtro (no sección): segmentado de ancho completo, nombre arriba y número abajo; el número es
+              neutro y verde solo en «Pendientes», que es lo que pide actuar. */}
+          <Segmentado
+            accessibilityLabel="Estado de las alertas"
+            value={filtro}
+            onChange={setFiltro}
+            items={FILTROS.map(([k, etiqueta]) => ({
+              id: k,
+              label: etiqueta,
+              count: estado === 'listo' && !vacio ? { todas: alertas.length, pendientes, atendidas, descartadas }[k] : undefined,
+              atencion: k === 'pendientes' && pendientes > 0,
+            }))}
+          />
           {estado === 'cargando' ? (
             [0, 1, 2, 3].map((i) => <EsqueletoAlerta key={i} />)
           ) : vacio ? (

@@ -22,7 +22,7 @@ import { USAR_MOCKS } from '../../services/config'
 import * as dispositivosApi from '../../services/dispositivos'
 import * as lecturasApi from '../../services/lecturas'
 import { enLinea, ESTADO_DISPOSITIVO, escala, nivelLectura, posicion, UNIDAD, VARIABLE } from '../../utils/convertir'
-import { cuando, haceCuanto, hoyTexto, num } from '../../utils/formato'
+import { cuando, hoyTexto, num } from '../../utils/formato'
 import { CLAVES_DATOS } from '../../utils/claveDatos.mjs'
 import { prepararPuntos, textoResumen } from '../../utils/graficas.mjs'
 import { colors, marca } from '../../theme'
@@ -184,9 +184,6 @@ function ZonaPanel({ usuario, op, estado, sinConexion, onAvisos, puedeRenombrar,
             </T>
           </View>
         </View>
-        <T size={13} lh={20} color={c.textSecondary} style={{ maxWidth: 300 }}>
-          El dispositivo sigue alertando con LED y buzzer aunque no llegue a la plataforma.
-        </T>
       </>
     )
   }
@@ -369,14 +366,11 @@ function EstadoEquipo({ d }) {
   const rellenoCelda = width < 360 ? 8 : 12
   const celdas = [
     { k: 'Estado', v: est?.label ?? d.estado_dispositivo, icono: vivo ? 'signal' : 'wifi-off', color: vivo ? c.success : c.offline },
-    {
-      k: 'Lectura',
-      v: vivo ? `cada ${d.intervalo_muestreo_seg} s` : haceCuanto(d.ultima_conexion).replace(/^hace/, 'Hace'),
-      icono: 'clock',
-      color: c.textMuted,
-    },
+    // Sin conexión la franja no lleva fecha: la única fecha es «Última lectura · …» de arriba
+    // (decisión del usuario; la de conexión podía contradecirla).
+    vivo && { k: 'Lectura', v: `cada ${d.intervalo_muestreo_seg} s`, icono: 'clock', color: c.textMuted },
     { k: 'Batería', v: d.nivel_bateria == null ? '—' : `${d.nivel_bateria} %`, icono: baja ? 'battery-low' : 'battery-full', color: baja ? c.danger : c.textMuted },
-  ]
+  ].filter(Boolean)
   return (
     <View style={[s.tarjeta, s.equipo, { backgroundColor: c.surface }]}>
       {celdas.map((x, i) => (

@@ -39,6 +39,8 @@ const SUGERENCIAS = [
 const SUGERENCIA_ALERTAS = { icono: 'bell', titulo: 'Alertas', texto: '¿Cuántas alertas hubo esta semana?' }
 const SUGERENCIA_REPORTE = { icono: 'file-text', titulo: 'Reporte', texto: 'Genera el reporte de esta semana', destacada: true }
 const ROLES_REPORTE = ['ADMIN', 'SUPER', 'ANALISTA']
+// Cómo se redactó la respuesta (solo si intervino la IA o lo aprendido de las reacciones).
+const VIA = { IA: 'Redactada con IA', ENRUTADA: 'Interpretada con IA', BANCO: 'Aprendida de tus reacciones' }
 // Conversaciones recientes: se guardan en el teléfono (las 50 últimas de la cuenta).
 const MAX_CONVERSACIONES = 50
 const claveConversaciones = (usuario) => `nucleo.conversaciones.${usuario}`
@@ -524,31 +526,28 @@ export function AgenteScreen({ navigation, route }) {
                 </T>
               )}
             </View>
+            <BotonLeer
+              activo={leerSiempre}
+              alTocar={() => {
+                const activar = !leerSiempre
+                cambiarPrefs({ leerRespuestas: activar })
+                if (activar) voz.preparar()
+              }}
+            />
             <Pressable
               onPress={() => setVerConversaciones(true)}
               accessibilityRole="button"
               accessibilityLabel={`Conversaciones (${guardadas.length})`}
-              hitSlop={6}
-              style={({ pressed }) => [s.convBoton, pressed && { opacity: 0.65 }]}
+              hitSlop={4}
+              style={({ pressed }) => [s.cabezaBoton, s.convBoton, pressed && { opacity: 0.65 }]}
             >
-              <Icon name="message-square" size={15} color={marca.verde} />
-              {!angosto && <T size={12} peso={700} color={marca.claro}>Conversaciones</T>}
-              <View style={s.convContador}>
-                <T size={11} peso={800} color={marca.tinta}>{guardadas.length}</T>
-              </View>
+              <Icon name="message-square" size={19} color={marca.verde} />
+              {guardadas.length > 0 && (
+                <View style={s.convContador}>
+                  <T size={10} lh={14} peso={800} color={marca.tinta}>{guardadas.length > 99 ? '99+' : guardadas.length}</T>
+                </View>
+              )}
             </Pressable>
-            {lista.length > 0 && (
-              <Pressable
-                onPress={nuevaConversacion}
-                disabled={pensando}
-                accessibilityRole="button"
-                accessibilityLabel="Nueva conversación"
-                hitSlop={6}
-                style={({ pressed }) => [s.nueva, (pressed || pensando) && { opacity: 0.6 }]}
-              >
-                <Icon name="square-pen" size={16} color={marca.tinta} />
-              </Pressable>
-            )}
           </View>
           {angosto && (
             <T size={12} color={marca.tenue} numberOfLines={1}>
@@ -574,7 +573,6 @@ export function AgenteScreen({ navigation, route }) {
           <InicioNico
             saludo={saludo}
             d={d}
-            pregunta="Pregunta sobre lecturas, alertas y reportes"
             mostrarResumen={porDispositivo}
             lecturas={op?.lecturas}
             alertas={op?.alertas}
@@ -607,12 +605,7 @@ export function AgenteScreen({ navigation, route }) {
                   {m.grafica && <GraficaChat g={m.grafica} />}
                   {m.comparativa && <ComparativaChat c={m.comparativa} />}
                   {m.pasos?.length > 0 && <Pasos pasos={m.pasos} />}
-                  {m.hora && (
-                    <T size={11} color={c.textMuted}>
-                      {`Nico AI · ${alcance === 'AREA' ? areaActual?.nombre ?? 'Área' : alcance === 'ORGANIZACION' ? 'Toda la organización' : d?.nombre} · ${m.hora}`}
-                    </T>
-                  )}
-                  <FuenteRespuesta m={m} />
+                  <FuenteRespuesta m={m} alVer={() => verHistorico(m)} />
                   {m.alertas?.length > 0 && (
                     <View style={{ gap: 6 }}>
                       {m.alertas.map((a) => (
@@ -654,51 +647,35 @@ export function AgenteScreen({ navigation, route }) {
                     </Pressable>
                   )}
                   {m.de === 'agente' && (
-                    <>
-                      {(m.via === 'IA' || m.via === 'ENRUTADA' || m.via === 'BANCO') && (
-                        <View style={s.viaFila}>
-                          <T size={11} peso={600} color={c.accent} style={[s.via, { backgroundColor: c.accentSoft }]}>
-                            {m.via === 'IA' ? 'Redactada con IA' : m.via === 'ENRUTADA' ? 'Interpretada con IA' : 'Aprendida de tus reacciones'}
-                          </T>
-                        </View>
-                      )}
-                      <View style={s.acciones}>
-                        <Pressable accessibilityRole="button" accessibilityLabel={copiado === i ? 'Copiado' : 'Copiar respuesta'} hitSlop={8} onPress={() => copiar(m.texto, i)} style={s.voto}>
-                          <Icon name={copiado === i ? 'check' : 'copy'} size={15} color={copiado === i ? c.accent : c.textMuted} />
+                    <View style={s.acciones}>
+                      <Pressable accessibilityRole="button" accessibilityLabel={copiado === i ? 'Copiado' : 'Copiar respuesta'} hitSlop={6} onPress={() => copiar(m.texto, i)} style={s.voto}>
+                        <Icon name={copiado === i ? 'check' : 'copy'} size={15} color={copiado === i ? c.accent : c.textMuted} />
+                      </Pressable>
+                      <Pressable accessibilityRole="button" accessibilityLabel="Volver a generar" hitSlop={6} onPress={() => regenerar(i)} style={s.voto}>
+                        <Icon name="rotate-ccw" size={15} color={c.textMuted} />
+                      </Pressable>
+                      {[
+                        ['si', 'thumbs-up', 'Buena respuesta'],
+                        ['no', 'thumbs-down', 'Mala respuesta'],
+                      ].map(([v, icono, etiqueta]) => (
+                        <Pressable
+                          key={v}
+                          accessibilityRole="button"
+                          accessibilityLabel={etiqueta}
+                          accessibilityState={{ selected: m.voto === v, disabled: Boolean(m.voto) }}
+                          disabled={Boolean(m.voto)}
+                          hitSlop={6}
+                          onPress={() => calificar(i, v)}
+                          style={[s.voto, m.voto === v && { backgroundColor: c.accentSoft }]}
+                        >
+                          <Icon name={icono} size={15} color={m.voto === v ? c.accent : c.textMuted} />
                         </Pressable>
-                        <Pressable accessibilityRole="button" accessibilityLabel="Volver a generar" hitSlop={8} onPress={() => regenerar(i)} style={s.voto}>
-                          <Icon name="rotate-ccw" size={15} color={c.textMuted} />
-                        </Pressable>
-                        {[
-                          ['si', 'thumbs-up', 'Buena respuesta'],
-                          ['no', 'thumbs-down', 'Mala respuesta'],
-                        ].map(([v, icono, etiqueta]) => (
-                          <Pressable
-                            key={v}
-                            accessibilityRole="button"
-                            accessibilityLabel={etiqueta}
-                            accessibilityState={{ selected: m.voto === v, disabled: Boolean(m.voto) }}
-                            disabled={Boolean(m.voto)}
-                            hitSlop={8}
-                            onPress={() => calificar(i, v)}
-                            style={[s.voto, m.voto === v && { backgroundColor: c.accentSoft }]}
-                          >
-                            <Icon name={icono} size={15} color={m.voto === v ? c.accent : c.textMuted} />
-                          </Pressable>
-                        ))}
-                        {m.fuente?.dispositivo && m.fuente?.desde && (
-                          <>
-                            <View style={[s.accionDivisor, { backgroundColor: c.border }]} />
-                            <Pressable accessibilityRole="button" onPress={() => verHistorico(m)} hitSlop={{ top: 7, bottom: 7 }} style={s.accionTexto}>
-                              <Icon name="history" size={13} color={c.textSecondary} />
-                              <T size={11} peso={700} color={c.textSecondary}>Ver en Histórico</T>
-                            </Pressable>
-                          </>
-                        )}
-                      </View>
-                      {copiado === i && <T size={10} color={c.accent}>Copiado</T>}
-                      {m.voto && <T size={10} color={c.textMuted}>La mejora de Nico AI se basa en tus reacciones.</T>}
-                    </>
+                      ))}
+                      {/* Hora y, si aplica, cómo se redactó: texto pequeño al final de la misma fila. */}
+                      <T size={11} lh={16} color={c.textMuted} style={s.meta}>
+                        {[m.hora, VIA[m.via]].filter(Boolean).join(' · ')}
+                      </T>
+                    </View>
                   )}
                 </Aparece>
               ),
@@ -756,7 +733,7 @@ export function AgenteScreen({ navigation, route }) {
           <View style={s.pruebas} accessibilityLabel={`${d.nombre}: ESP32 sin conexión, modo de pruebas del administrador`}>
             <Icon name="wifi-off" size={13} color={c.textMuted} />
             <T size={12} color={c.textMuted}>
-              ESP32 sin conexión · modo de pruebas del administrador
+              ESP32 sin conexión · modo de pruebas
             </T>
           </View>
         )}
@@ -783,53 +760,31 @@ export function AgenteScreen({ navigation, route }) {
             editable={!!d && activo}
             onSubmitEditing={() => preguntar(texto, porVoz.current)}
           />
-          {voz.hablando && (
+          {voz.hablando ? (
             <Pressable
               accessibilityRole="button"
               accessibilityLabel="Detener a Nico"
-              accessibilityHint="Corta la lectura; no se puede reanudar."
+              accessibilityHint="Corta la lectura en voz alta."
               onPress={voz.callar}
-              hitSlop={4}
-              style={({ pressed }) => [s.enviar, { backgroundColor: c.surfaceMuted }, pressed && { opacity: 0.7 }]}
-            >
-              <Icon name="x" size={18} color={c.textSecondary} />
-            </Pressable>
-          )}
-          {voz.hablando && (
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={voz.pausado ? 'Reanudar a Nico' : 'Pausar a Nico'}
-              accessibilityHint={voz.pausado ? 'Sigue la lectura donde se quedó.' : 'Detiene la lectura donde va; toca de nuevo para seguir.'}
-              accessibilityState={{ selected: voz.pausado }}
-              onPress={voz.alternarPausa}
               hitSlop={4}
               style={({ pressed }) => [s.enviar, { backgroundColor: c.accentSoft }, pressed && { opacity: 0.7 }]}
             >
-              <Icon name={voz.pausado ? 'volume-2' : 'volume-x'} size={18} color={c.accent} />
+              <View style={[s.cuadroDetener, { backgroundColor: c.accent }]} />
             </Pressable>
-          )}
-          {!voz.hablando && (
-            <BotonLeer
-              activo={leerSiempre}
-              alTocar={() => {
-                const activar = !leerSiempre
-                cambiarPrefs({ leerRespuestas: activar })
-                if (activar) voz.preparar()
-              }}
-            />
-          )}
-          {dictado.soportado && (
-            <BotonMicrofono
-              escuchando={dictado.escuchando}
-              deshabilitado={pensando || !d || !activo}
-              alTocar={() => {
-                if (dictado.escuchando) return dictado.detener()
-                voz.callar()
-                // Quien dicta casi siempre espera la respuesta en voz: la voz se va cargando.
-                voz.preparar()
-                dictado.iniciar(texto)
-              }}
-            />
+          ) : (
+            dictado.soportado && (
+              <BotonMicrofono
+                escuchando={dictado.escuchando}
+                deshabilitado={pensando || !d || !activo}
+                alTocar={() => {
+                  if (dictado.escuchando) return dictado.detener()
+                  voz.callar()
+                  // Quien dicta casi siempre espera la respuesta en voz: la voz se va cargando.
+                  voz.preparar()
+                  dictado.iniciar(texto)
+                }}
+              />
+            )
           )}
           <Pressable
             accessibilityRole="button"
@@ -858,10 +813,9 @@ export function AgenteScreen({ navigation, route }) {
   )
 }
 
-// «Leer respuestas»: con la bocina encendida, Nico lee en voz alta también lo que contesta a los
-// mensajes escritos (a los dictados siempre contesta con voz).
+// «Leer respuestas» (en la cabecera): con la bocina encendida, Nico lee en voz alta también lo que
+// contesta a los mensajes escritos (a los dictados siempre contesta con voz).
 function BotonLeer({ activo, alTocar }) {
-  const { c } = useTema()
   return (
     <Pressable
       accessibilityRole="switch"
@@ -870,13 +824,9 @@ function BotonLeer({ activo, alTocar }) {
       accessibilityState={{ checked: activo }}
       onPress={alTocar}
       hitSlop={4}
-      style={({ pressed }) => [
-        s.enviar,
-        activo ? { backgroundColor: c.accentSoft } : { borderWidth: 1, borderColor: c.border },
-        pressed && { opacity: 0.75 },
-      ]}
+      style={({ pressed }) => [s.cabezaBoton, activo ? s.leerActivo : s.convBoton, pressed && { opacity: 0.75 }]}
     >
-      <Icon name={activo ? 'volume-2' : 'volume-x'} size={18} color={activo ? c.accent : c.textSecondary} />
+      <Icon name={activo ? 'volume-2' : 'volume-x'} size={19} color={activo ? marca.tinta : marca.verde} />
     </Pressable>
   )
 }
@@ -928,38 +878,40 @@ function BotonMicrofono({ escuchando, deshabilitado, alTocar }) {
   )
 }
 
-// Fila única «Basado en»: lecturas y rango primero, luego promedios y umbral si vienen.
-function FuenteRespuesta({ m }) {
+// «Basado en» en una sola línea de texto gris (sin chips con fondo): lecturas y rango primero, luego
+// promedios y umbral si vienen. Si la fuente trae dispositivo y rango, la línea abre el Histórico con ese rango
+// (es el único acceso: ya no hay un botón aparte «Ver en Histórico»).
+function FuenteRespuesta({ m, alVer }) {
   const { c } = useTema()
-  // `fuente` puede venir vacía ({}) cuando no hubo lecturas: entonces no hay chip.
+  // `fuente` puede venir vacía ({}) cuando no hubo lecturas: entonces no hay línea.
   const fuente = m.fuente?.lecturas != null ? m.fuente : null
   if (!fuente && !m.picos) return null
-  return (
-    <View style={s.fuenteFila} accessibilityLabel="Basado en">
-      <T size={11} color={c.textMuted}>Basado en</T>
-      {fuente && (
-        <View style={[s.fuenteChip, { backgroundColor: c.surfaceMuted }]}>
-          <Icon name="activity" size={11} color={c.textSecondary} />
-          <T size={11} peso={600} color={c.textSecondary} numberOfLines={1}>
-            {`${miles(fuente.lecturas)} lecturas · ${periodo(fuente.desde, fuente.hasta)}${fuente.alcance ? ` · ${fuente.alcance}` : ''}`}
-          </T>
-        </View>
-      )}
-      {m.picos && (
-        <View style={[s.fuenteChip, { backgroundColor: c.surfaceMuted }]}>
-          <T size={11} peso={600} color={c.textSecondary}>
-            {`${m.serie?.length ?? m.picos.length} ${m.etiquetas ? 'máximos diarios' : 'promedios'}`}
-          </T>
-        </View>
-      )}
-      {m.picos && m.maximo != null && (
-        <View style={[s.fuenteChip, { backgroundColor: c.surfaceMuted }]}>
-          <T size={11} peso={600} color={c.textSecondary} numberOfLines={1}>
-            {`Umbral máx ${m.maximo} ${m.unidad ?? ''}`}
-          </T>
-        </View>
-      )}
+  const abre = Boolean(fuente?.dispositivo && fuente?.desde)
+  const partes = [
+    fuente && `${miles(fuente.lecturas)} lecturas · ${periodo(fuente.desde, fuente.hasta)}${fuente.alcance ? ` · ${fuente.alcance}` : ''}`,
+    m.picos && `${m.serie?.length ?? m.picos.length} ${m.etiquetas ? 'máximos diarios' : 'promedios'}`,
+    m.picos && m.maximo != null && `Umbral máx ${m.maximo} ${m.unidad ?? ''}`.trim(),
+  ].filter(Boolean)
+  const cuerpo = (
+    <View style={s.fuenteFila}>
+      <Icon name="activity" size={12} color={c.textMuted} />
+      <T size={11} lh={16} color={c.textMuted} style={s.fuenteTexto}>
+        {`Basado en ${partes.join(' · ')}`}
+      </T>
+      {abre && <Icon name="chevron-right" size={13} color={c.textMuted} />}
     </View>
+  )
+  if (!abre) return <View accessibilityLabel={`Basado en ${partes.join(', ')}`}>{cuerpo}</View>
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={`Basado en ${partes.join(', ')}. Ver en Histórico`}
+      hitSlop={{ top: 6, bottom: 6 }}
+      onPress={alVer}
+      style={({ pressed }) => pressed && { opacity: 0.6 }}
+    >
+      {cuerpo}
+    </Pressable>
   )
 }
 
@@ -988,14 +940,13 @@ function Pasos({ pasos }) {
 const s = StyleSheet.create({
   zona: { paddingHorizontal: 20, paddingBottom: 24, gap: 16 },
   fila12: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  cabezaChat: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 12 },
-  convBoton: {
-    flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 44, paddingHorizontal: 12,
-    borderRadius: 22, backgroundColor: 'rgba(43,196,122,0.16)',
-  },
-  nueva: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: marca.verde },
+  cabezaChat: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 10 },
+  // Botones redondos de la cabecera: el fondo y el radio (lado / 2) van en el mismo View.
+  cabezaBoton: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
+  convBoton: { backgroundColor: 'rgba(43,196,122,0.16)' },
+  leerActivo: { backgroundColor: marca.verde },
   convContador: {
-    minWidth: 20, minHeight: 20, paddingHorizontal: 5, borderRadius: 10,
+    position: 'absolute', top: 0, right: 0, minWidth: 18, minHeight: 18, paddingHorizontal: 4, borderRadius: 9,
     alignItems: 'center', justifyContent: 'center', backgroundColor: marca.verde,
   },
   marca: { width: 44, height: 44, borderRadius: 22, padding: 2, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(43,196,122,0.14)' },
@@ -1007,17 +958,15 @@ const s = StyleSheet.create({
   compositor: { flexDirection: 'row', alignItems: 'flex-end', gap: 8, marginHorizontal: 16, padding: 6, paddingLeft: 16, borderRadius: 26, borderWidth: 1 },
   entrada: { flex: 1, minHeight: 40, maxHeight: 110, paddingTop: 10, paddingBottom: 10, fontSize: 15 },
   acciones: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 4, marginTop: 2 },
-  accionTexto: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 6, height: 30 },
-  accionDivisor: { width: 1, height: 18, marginHorizontal: 3 },
-  viaFila: { flexDirection: 'row', flexWrap: 'wrap', gap: 4 },
-  fuenteFila: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 4, marginTop: 2 },
-  fuenteChip: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 7, paddingVertical: 3, borderRadius: 10, maxWidth: '100%' },
+  meta: { flex: 1, minWidth: 0, textAlign: 'right' },
+  fuenteFila: { flexDirection: 'row', alignItems: 'flex-start', gap: 5, marginTop: 2 },
+  fuenteTexto: { flex: 1, minWidth: 0 },
+  cuadroDetener: { width: 14, height: 14, borderRadius: 3 },
   alerta: { flexDirection: 'row', alignItems: 'center', gap: 8, padding: 8, borderRadius: 12, borderWidth: 1 },
   verAlertas: { flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', gap: 5, minHeight: 30, paddingHorizontal: 10, borderRadius: 10, borderWidth: 1 },
   alertaBotones: { flexDirection: 'row', gap: 4 },
   alertaBoton: { paddingHorizontal: 7, paddingVertical: 5, borderRadius: 8, borderWidth: 1 },
   voto: { width: 30, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center' },
-  via: { paddingHorizontal: 8, paddingVertical: 2, borderRadius: 10, overflow: 'hidden' },
   seguir: { gap: 8, paddingHorizontal: 16, paddingBottom: 8 },
   chip: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: 8, paddingHorizontal: 12, borderRadius: 18, borderWidth: 1 },
   enviar: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },

@@ -194,6 +194,7 @@ export function GraficaVariable({ variable, puntos, umbral, intervalo = 'hora', 
   const local = useCursor()
   const cur = cursor ?? local
   const [W, setW] = useState(0)
+  const [medidaTip, setMedidaTip] = useState({ t: null, w: 0, h: 0 })
   const col = useMemo(() => coloresGrafica(c, oscuro), [c, oscuro])
   const info = VARIABLE[variable]
   const unidad = UNIDAD[variable]
@@ -227,10 +228,68 @@ export function GraficaVariable({ variable, puntos, umbral, intervalo = 'hora', 
     )
   }
 
-  // Tooltip: a un lado del cursor (cambia de lado cerca del borde). En gráficas bajas es de un
-  // renglón y ancho: va encima de la gráfica, pegado al borde contrario al cursor, para no taparla.
-  const izquierda = m && d && d.x > m.W * 0.55
-  const topTip = m && d ? (m.compacta ? -26 : Math.max(0, Math.min(m.Y(lectura.valor) - 46, m.H - m.padB - 62))) : 0
+  // Tooltip compacto: en gráficas bajas (Panel) muestra dos líneas pequeñas (hora y valor con nivel);
+  // en las altas (detalle, Histórico) agrega una tercera con el detalle. Se coloca a un lado o
+  // arriba/abajo del punto, dentro de la gráfica, sin taparlo ni cubrir las píldoras de umbral. El
+  // ancho/alto reales se miden con `onLayout` para que en Android (fuente del sistema distinta) se
+  // coloque igual sin recortar el texto; antes de medir se usa una cota por longitud.
+  const [valorTexto, nivelTexto] = lectura ? lectura.texto.split(' · ') : ['', '']
+  const lecturaTexto = lectura?.texto ?? ''
+  const detalleTexto = lectura?.detalle ?? ''
+  const limiteAncho = m ? Math.max(40, m.W - 4) : 0
+  const anchoEstimado = m && d
+    ? Math.min(
+        limiteAncho,
+        Math.max(
+          60,
+          Math.ceil(
+            Math.max(
+              tiempo.length * 5.4,
+              lecturaTexto.length * 6.3,
+              m.compacta ? 0 : detalleTexto.length * 5.3,
+            ) + 18,
+          ),
+        ),
+      )
+    : 0
+  const altoEstimado = m?.compacta ? 35 : 49
+  const medidaActual = d && medidaTip.t === d.t ? medidaTip : null
+  const anchoTip = Math.min(limiteAncho, medidaActual?.w || anchoEstimado)
+  const altoTip = medidaActual?.h || altoEstimado
+  const posTip = (() => {
+    if (!m || !d) return { left: 0, top: 0 }
+    const px = d.x
+    const py = m.Y(lectura.valor)
+    const margen = 2
+    const sep = 10
+    const w = anchoTip
+    const h = altoTip
+    const acota = (v, max) => Math.max(margen, Math.min(max, v))
+    const libres = [
+      { left: px + sep, top: acota(py - h / 2, m.H - h - margen) },
+      { left: px - sep - w, top: acota(py - h / 2, m.H - h - margen) },
+      { left: acota(px - w / 2, m.W - w - margen), top: py - sep - h },
+      { left: acota(px - w / 2, m.W - w - margen), top: py + sep },
+    ]
+    const dentro = (p) => p.left >= margen && p.left + w <= m.W - margen && p.top >= margen && p.top + h <= m.H - margen
+    const noTapa = (p) => px < p.left - 6 || px > p.left + w + 6 || py < p.top - 6 || py > p.top + h + 6
+    // También esquiva las píldoras de umbral (misma cuenta de ancho que Pildora).
+    const pildoras = m.conTexto
+      ? m.pildoras.map((p) => {
+          const ancho = p.texto.length * 5.9 + 14
+          return { left: m.xFin - ancho, right: m.xFin, top: p.y, bottom: p.y + 17 }
+        })
+      : []
+    const lejosDePildoras = (p) =>
+      !pildoras.some((r) => p.left < r.right + 2 && p.left + w > r.left - 2 && p.top < r.bottom + 2 && p.top + h > r.top - 2)
+    return (
+      libres.find((p) => dentro(p) && noTapa(p) && lejosDePildoras(p)) ??
+      libres.find((p) => dentro(p) && noTapa(p)) ?? {
+        left: acota(px < m.W / 2 ? px + sep : px - sep - w, m.W - w - margen),
+        top: acota(py - h / 2, m.H - h - margen),
+      }
+    )
+  })()
   const colorNivel = lectura ? (lectura.nivel === 'normal' ? c.textSecondary : lectura.nivel === 'warning' ? c.warning : c.danger) : undefined
   const colorPunto = !d
     ? null
@@ -286,41 +345,37 @@ export function GraficaVariable({ variable, puntos, umbral, intervalo = 'hora', 
         <View
           pointerEvents="none"
           accessibilityLiveRegion="polite"
+          onLayout={(e) => {
+            const { width, height } = e.nativeEvent.layout
+            setMedidaTip((x) => (x.t === d.t && Math.abs(x.w - width) < 0.5 && Math.abs(x.h - height) < 0.5 ? x : { t: d.t, w: width, h: height }))
+          }}
           style={{
             position: 'absolute',
-            top: topTip,
-            ...(m.compacta
-              ? izquierda ? { left: 0 } : { right: 0 }
-              : izquierda ? { right: m.W - d.x + 10 } : { left: d.x + 10 }),
-            maxWidth: m.W,
-            gap: 1,
-            paddingVertical: m.compacta ? 3 : 6,
-            paddingHorizontal: 9,
-            borderRadius: 10,
+            top: posTip.top,
+            ...(posTip.left != null ? { left: posTip.left } : null),
+            ...(posTip.right != null ? { right: posTip.right } : null),
+            maxWidth: limiteAncho,
+            gap: 0,
+            paddingVertical: m.compacta ? 3 : 4,
+            paddingHorizontal: 8,
+            borderRadius: 8,
             backgroundColor: c.surfaceElevated,
             borderWidth: 1,
             borderColor: c.border,
             shadowColor: '#000',
             shadowOpacity: 0.12,
-            shadowRadius: 10,
-            shadowOffset: { width: 0, height: 4 },
-            elevation: 4,
+            shadowRadius: 8,
+            shadowOffset: { width: 0, height: 3 },
+            elevation: 3,
           }}
         >
-          {m.compacta ? (
-            <T size={11} peso={600} num numberOfLines={1}>
-              {`${tiempo} · `}
-              <T size={11} peso={700} num color={colorNivel}>{lectura.texto}</T>
-            </T>
-          ) : (
-            <>
-              <T size={10} color={c.textMuted}>{tiempo}</T>
-              <T size={15} peso={700} num>
-                {lectura.texto.split(' · ')[0]}
-              </T>
-              <T size={11} peso={600} color={colorNivel}>{lectura.texto.split(' · ')[1]}</T>
-              <T size={10} color={c.textMuted} num>{lectura.detalle}</T>
-            </>
+          <T size={9.5} lh={12} color={c.textMuted} numberOfLines={1}>{tiempo}</T>
+          <T size={m.compacta ? 11 : 12} lh={15} peso={700} num numberOfLines={1}>
+            {valorTexto}
+            {nivelTexto ? <T size={m.compacta ? 10 : 10.5} peso={600} color={colorNivel}>{` · ${nivelTexto}`}</T> : null}
+          </T>
+          {m.compacta ? null : (
+            <T size={9.5} lh={12} color={c.textMuted} num numberOfLines={1}>{detalleTexto}</T>
           )}
         </View>
       )}

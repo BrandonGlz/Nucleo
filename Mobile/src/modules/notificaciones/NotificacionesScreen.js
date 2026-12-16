@@ -2,9 +2,8 @@ import { useState } from 'react'
 import { Pressable, StyleSheet, View } from 'react-native'
 import { Cabecera } from '../../components/Cabecera'
 import { EstadoVacio } from '../../components/EstadoError'
-import { FilaChips } from '../../components/FilaChips'
 import { Pantalla } from '../../components/Pantalla'
-import { Aparece, Chip, IconCircle, Skeleton, T } from '../../components/ui'
+import { Aparece, IconCircle, Segmentado, Skeleton, T } from '../../components/ui'
 import { useSesion } from '../../context/SesionContext'
 import { useTema } from '../../context/TemaContext'
 import { useAvisos } from '../../hooks/useAvisos'
@@ -42,6 +41,13 @@ export function NotificacionesScreen({ navigation }) {
   const visibles = avisos.filter(
     (x) => filtro === 'todas' || (filtro === 'sinleer' ? x.nuevo : filtro === 'sistema' ? !!x.aviso : !x.aviso),
   )
+  // Con el aviso cargado, cada filtro lleva su número; mientras llegan los datos van sin él.
+  const cuentas = {
+    todas: cargando ? undefined : avisos.length,
+    sinleer: cargando ? undefined : sinLeer,
+    alertas: cargando ? undefined : avisos.filter((x) => !x.aviso).length,
+    sistema: cargando ? undefined : avisos.filter((x) => !!x.aviso).length,
+  }
   const destino = (x) => {
     if (!x.aviso) return () => navigation.navigate('DetalleAlerta', { num: x.alerta.num })
     const v = x.aviso
@@ -150,19 +156,18 @@ export function NotificacionesScreen({ navigation }) {
         extraData: c,
       }}
     >
-      {/* Filtro (no sección): sin ícono y junto a su lista; «Sin leer» es lo que pide actuar y lleva el contador verde. */}
-      <FilaChips>
-        {[
-          ['todas', 'Todas'],
-          ['sinleer', 'Sin leer'],
-          ['alertas', 'Alertas'],
-          ['sistema', 'Sistema'],
-        ].map(([k, etiqueta]) => (
-          <Chip key={k} selected={filtro === k} count={k === 'sinleer' && sinLeer ? sinLeer : undefined} atencion={k === 'sinleer'} onPress={() => setFiltro(k)}>
-            {etiqueta}
-          </Chip>
-        ))}
-      </FilaChips>
+      {/* Filtro (no sección): segmentado de ancho completo; «Sin leer» es lo que pide actuar y lleva el número verde. */}
+      <Segmentado
+        accessibilityLabel="Tipo de aviso"
+        value={filtro}
+        onChange={setFiltro}
+        items={[
+          { id: 'todas', label: 'Todas', count: cuentas.todas },
+          { id: 'sinleer', label: 'Sin leer', count: cuentas.sinleer, atencion: cuentas.sinleer > 0 },
+          { id: 'alertas', label: 'Alertas', count: cuentas.alertas },
+          { id: 'sistema', label: 'Sistema', count: cuentas.sistema },
+        ]}
+      />
       {filas.length === 0 &&
         (cargando ? (
           // Mientras llegan los datos: filas con la forma de un aviso, no un vacío falso.

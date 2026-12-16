@@ -243,16 +243,6 @@ export function PerfilScreen({ navigation }) {
           ))}
         </View>
       </View>
-      {usuario.rol === 'ADMIN' && (
-        <View style={s.seccion}>
-          <T mayus color={c.textMuted}>
-            Diagnóstico
-          </T>
-          <View style={[s.tarjeta, { backgroundColor: c.surface }]}>
-            <Enlace icono="activity" titulo="Estado de la API" texto="Diagnóstico de la conexión" onPress={() => navigation.navigate('Estado')} />
-          </View>
-        </View>
-      )}
       <Button
         variant="danger"
         size="lg"

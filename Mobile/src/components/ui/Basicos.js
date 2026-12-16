@@ -320,7 +320,7 @@ export function Input({ label, icon, suffix, error, secureTextEntry, size = 'md'
 }
 
 // Burbuja del contador de Chip y Tabs: neutra; verde solo cuando `atencion` (el número pide actuar).
-function Cuenta({ n, seleccionado, atencion }) {
+export function Cuenta({ n, seleccionado, atencion }) {
   const { c } = useTema()
   const [bg, fg] = atencion
     ? [c.accent, c.accentContrast]
@@ -379,6 +379,9 @@ export function Tabs({ items, value, onChange, compacto, size, tipo = 'seccion',
   const animar = useAnimaciones()
   const chico = compacto || size === 'sm'
   const m = medidas[value]
+  // Radio de la cápsula = alto / 2, medido: nunca un 999 en una vista con borde (en Android se dibuja mal).
+  const [altoCapsula, setAltoCapsula] = useState(0)
+  const radioCapsula = (altoCapsula || (chico ? control.altoSm : control.alto)) / 2
   // Bordes izquierdo y derecho de la pastilla, animados en el hilo nativo (no se traban mientras se
   // dibuja la pantalla). Son dos tapas redondas y un centro que se estira entre ellas, como la barra
   // de pestañas, porque el ancho no se puede animar en el hilo nativo.
@@ -390,15 +393,17 @@ export function Tabs({ items, value, onChange, compacto, size, tipo = 'seccion',
   const [lista, setLista] = useState(false)
   useEffect(() => {
     if (!m) return
+    // Las medidas salen del borde exterior de la cápsula; la pastilla se coloca desde el interior (tras el borde).
+    const x0 = m.x - control.borde
     if (!colocada.current || !animar) {
-      izq.setValue(m.x)
-      der.setValue(m.x + m.w)
+      izq.setValue(x0)
+      der.setValue(x0 + m.w)
       colocada.current = true
       setLista(true)
       return
     }
     const ir = (v, a) => Animated.timing(v, { toValue: a, duration: MOV.base, easing: MOV.curva, useNativeDriver: true })
-    Animated.parallel([ir(izq, m.x), ir(der, m.x + m.w)]).start()
+    Animated.parallel([ir(izq, x0), ir(der, x0 + m.w)]).start()
   }, [m, animar, izq, der])
   const pintar = lista && !!m
   const alto = m?.h ?? 0
@@ -412,13 +417,17 @@ export function Tabs({ items, value, onChange, compacto, size, tipo = 'seccion',
   // Con la escala mínima el centro mediría una fracción de píxel y en Android se dibuja como una raya:
   // solo es visible cuando ya tiene ancho real.
   const opacidadCentro = escala.interpolate({ inputRange: [0.001, 0.02], outputRange: [0, 1], extrapolate: 'clamp' })
-  const pieza = [s.tabPieza, { top: m?.y ?? 0, height: alto, backgroundColor: c.seleccion }]
+  const pieza = [s.tabPieza, { top: (m?.y ?? 0) - control.borde, height: alto, backgroundColor: c.seleccion }]
   // Alto de la opción = alto del control − 2 × (relleno + borde), así la cápsula mide lo mismo que un Input.
   const altoOpcion = (chico ? control.altoSm : control.alto) - 2 * (control.relleno + control.borde)
   const slop = toqueVertical(altoOpcion)
   return (
-    <View accessibilityRole="tablist" accessibilityLabel={accessibilityLabel} style={[s.tabs, { backgroundColor: c.controlFondo }]}>
-      <View pointerEvents="none" style={[s.tabsBorde, { borderColor: c.controlBorde }]} />
+    <View
+      accessibilityRole="tablist"
+      accessibilityLabel={accessibilityLabel}
+      onLayout={(e) => setAltoCapsula(Math.round(e.nativeEvent.layout.height))}
+      style={[s.tabs, { backgroundColor: c.controlFondo, borderColor: c.controlBorde, borderRadius: radioCapsula }]}
+    >
       {pintar ? (
         <>
           <Animated.View pointerEvents="none" style={[pieza, { width: alto, borderRadius: alto / 2, transform: [{ translateX: izq }] }]} />
@@ -532,10 +541,9 @@ const s = StyleSheet.create({
   input: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingRight: 12, borderRadius: radius.full, borderWidth: control.borde },
   campo: { flex: 1, minWidth: 0, height: '100%', fontSize: control.letra, padding: 0 },
   chip: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 16, borderRadius: 999, borderWidth: control.borde },
-  cuenta: { minWidth: 20, height: 20, paddingHorizontal: 6, borderRadius: 10, alignItems: 'center' },
-  // El borde es una capa aparte para que las posiciones medidas de las opciones no se desplacen.
-  tabs: { flexDirection: 'row', gap: 2, padding: control.relleno + control.borde, borderRadius: 999 },
-  tabsBorde: { ...StyleSheet.absoluteFillObject, borderRadius: 999, borderWidth: control.borde },
+  cuenta: { minWidth: 20, minHeight: 20, paddingHorizontal: 6, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
+  // Fondo y borde en el mismo contenedor (nunca una capa de borde aparte); relleno + borde = lo mismo de antes.
+  tabs: { flexDirection: 'row', gap: 2, padding: control.relleno, borderWidth: control.borde },
   tabPieza: { position: 'absolute', left: 0 },
   tab: { flexDirection: 'row', gap: 6, borderRadius: 999, alignItems: 'center', justifyContent: 'center' },
   toggleFila: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 28 },

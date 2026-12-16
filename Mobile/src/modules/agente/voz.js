@@ -211,11 +211,9 @@ async function elegirVoz() {
 
 export function useVozNico() {
   const [hablando, setHablando] = useState(false)
-  const [pausado, setPausado] = useState(false)
   const voz = useRef(undefined)
   // Cada lectura tiene su turno: los avisos de una lectura cancelada no tocan a la nueva.
   const turno = useRef(0)
-  const pausadoRef = useRef(false)
   // Tres reproductores: el que suena, el que ya está cargado y el que se carga mientras suena el
   // anterior. Así el siguiente nunca espera a que se libere el reproductor del actual.
   const actual = useRef({
@@ -254,8 +252,6 @@ export function useVozNico() {
     a.activo = null
     a.archivos.forEach(borrar)
     a.archivos = []
-    pausadoRef.current = false
-    setPausado(false)
     Speech.stop().catch(() => {})
   }, [])
 
@@ -285,42 +281,6 @@ export function useVozNico() {
     })
     return () => sub.remove()
   }, [callar])
-
-  const alternarPausa = useCallback(() => {
-    if (!hablando) return
-    const a = actual.current
-    const nuevo = !pausadoRef.current
-    pausadoRef.current = nuevo
-    setPausado(nuevo)
-    if (nuevo) {
-      clearTimeout(a.temporizador)
-      a.temporizador = null
-      a.reproductores.forEach((p) => {
-        try {
-          p.pause()
-        } catch {
-          // Ya estaba detenido.
-        }
-      })
-      try {
-        Speech.pause()
-      } catch {
-        // La voz del teléfono no admite pausa en este equipo.
-      }
-    } else {
-      try {
-        a.activo?.play()
-      } catch {
-        // Si el reproductor ya terminó, el ciclo sigue solo.
-      }
-      a.programar?.()
-      try {
-        Speech.resume()
-      } catch {
-        // Sin pausa previa.
-      }
-    }
-  }, [hablando])
 
   // Respaldo: lee lo que falta con la voz del teléfono.
   const conTelefono = useCallback(async (partes, mio) => {
@@ -366,12 +326,11 @@ export function useVozNico() {
           if (a.activo === p) a.activo = null
           resolver(turno.current === mio && ok)
         }
-        // Único temporizador de la lectura (`a.temporizador`): en pausa no se arma y al reanudar
-        // se vuelve a calcular desde el `currentTime` donde quedó el fragmento.
+        // Único temporizador de la lectura (`a.temporizador`), calculado desde el `currentTime`.
         const programar = () => {
           clearTimeout(a.temporizador)
           a.temporizador = null
-          if (listo || pausadoRef.current || ultimo) return
+          if (listo || ultimo) return
           if (p.duration > 0) {
             const falta = Math.max(0, p.duration - p.currentTime - TRASLAPE_S)
             a.temporizador = setTimeout(() => terminar(true), falta * 1000)
@@ -390,8 +349,6 @@ export function useVozNico() {
         a.fin = terminar
         a.programar = programar
         a.activo = p
-        // En pausa no se llama a play(): al reanudar, `alternarPausa` lo arranca desde el inicio.
-        if (pausadoRef.current) return
         try {
           p.play()
         } catch {
@@ -466,11 +423,10 @@ export function useVozNico() {
       }
       if (turno.current === mio) {
         setHablando(false)
-        setPausado(false)
       }
     },
     [limpiar, conTelefono, reproducir, reproductor],
   )
 
-  return { hablando, pausado, hablar, callar, alternarPausa, preparar: precalentarVoz }
+  return { hablando, hablar, callar, preparar: precalentarVoz }
 }

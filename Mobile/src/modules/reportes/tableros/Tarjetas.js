@@ -1,13 +1,11 @@
-import { Component, useMemo } from 'react'
+import { Component, useMemo, useState } from 'react'
 import { Pressable, StyleSheet, View } from 'react-native'
 import { Button, Card, Icon, Skeleton, Sparkline, T } from '../../../components/ui'
 import { ColoresLocales, useTema } from '../../../context/TemaContext'
 import { fechaCorta } from '../../../utils/formato'
-import { conAlfa } from '../../../theme'
-import { coloresTema, estiloTarjeta } from './colores'
+import { colorBordeTarjeta, coloresTema, estiloTarjeta } from './colores'
 import { Dona, Dispersion, Histograma, Lineas, MapaCalor, MedidorAro } from './Graficas'
 import {
-  ICONOS_TIPO,
   INFO_VARIABLE,
   NOMBRES_TIPO,
   atenuado,
@@ -23,19 +21,19 @@ import {
 } from './datos'
 
 // Punto + texto del semáforo: verde cumple, ámbar cerca y rojo fuera. Solo el punto lleva color.
-function Meta({ meta, estado, sinPunto }) {
+function Meta({ meta, estado, sinPunto, chico }) {
   const { c } = useTema()
   if (!meta?.texto) return null
   const tono = semaforoDe(estado)
   return (
-    <View style={s.meta}>
-      {sinPunto ? null : <View style={[s.puntoMeta, { backgroundColor: tono ? colorTono(c, tono) : c.textMuted }]} />}
-      <T size={11} lh={15} color={c.textMuted} numberOfLines={1}>{meta.texto}</T>
+    <View style={[s.meta, chico && { gap: 4 }]}>
+      {sinPunto ? null : <View style={[s.puntoMeta, chico && s.puntoChico, { backgroundColor: tono ? colorTono(c, tono) : c.textMuted }]} />}
+      <T size={chico ? 10 : 11} lh={chico ? 13 : 15} color={c.textMuted} numberOfLines={1}>{meta.texto}</T>
     </View>
   )
 }
 
-function Variacion({ variacion }) {
+function Variacion({ variacion, chica }) {
   const { c } = useTema()
   const v = variacionKpi(variacion)
   if (!v) return null
@@ -43,7 +41,7 @@ function Variacion({ variacion }) {
   const flecha = v.valor > 0 ? '▲' : v.valor < 0 ? '▼' : '■'
   const signo = v.valor > 0 ? '+' : v.valor < 0 ? '−' : ''
   return (
-    <T size={11} lh={15} color={tono ? colorTono(c, tono) : c.textMuted}>
+    <T size={11} lh={chica ? 14 : 15} color={tono ? colorTono(c, tono) : c.textMuted}>
       {`${flecha} ${signo}${formatear(Math.abs(v.valor), 1)} ${v.sufijo}`}
       <T size={10} color={c.textMuted}> vs anterior</T>
     </T>
@@ -52,40 +50,56 @@ function Variacion({ variacion }) {
 
 function SinDatos({ compacto }) {
   const { c } = useTema()
+  if (compacto) {
+    return <T size={11} lh={15} color={c.textMuted}>Sin datos en el periodo</T>
+  }
   return (
-    <View style={[s.estado, compacto && { paddingVertical: 6 }]}>
+    <View style={s.estado}>
       <Icon name="activity" size={16} color={c.textMuted} />
       <T size={12} color={c.textMuted}>Sin datos en el periodo</T>
     </View>
   )
 }
 
-function Cargando() {
+function Cargando({ compacto }) {
+  if (compacto) {
+    return (
+      <View style={{ gap: 6, paddingTop: 2 }}>
+        <Skeleton height={22} width="62%" />
+        <Skeleton height={10} width="78%" />
+        <Skeleton height={24} />
+      </View>
+    )
+  }
   return (
-    <View style={{ gap: 8 }}>
-      <Skeleton height={22} width="55%" />
-      <Skeleton height={12} width="80%" />
-      <Skeleton height={52} />
+    <View style={{ gap: 8, paddingTop: 2 }}>
+      <Skeleton height={18} width="42%" />
+      <Skeleton height={54} />
     </View>
   )
 }
 
-function Kpi({ datos, compacto }) {
+// KPI compacto como el KpiTile de la web: valor con unidad, variación, meta opcional y sparkline que se
+// mide al ancho real de la tarjeta (dos columnas). Los datos se filtran a números finitos por Android.
+function Kpi({ datos }) {
   const { c } = useTema()
-  const puntos = (datos.sparkline || []).map((p) => Number(p.y ?? p.value ?? 0))
+  const [ancho, setAncho] = useState(0)
+  const puntos = (datos.sparkline || [])
+    .map((p) => Number(p?.y ?? p?.value ?? 0))
+    .filter((v) => Number.isFinite(v))
   return (
-    <View style={{ gap: 3 }}>
+    <View style={s.kpi}>
       <View style={s.valorFila}>
-        <T peso={800} size={compacto ? 27 : 30} lh={compacto ? 32 : 36} num>
+        <T peso={800} size={26} lh={30} num>
           {formatear(datos.valor, datos.decimales)}
         </T>
-        {datos.unidad ? <T peso={600} size={12} color={c.textMuted}>{datos.unidad}</T> : null}
+        {datos.unidad ? <T peso={600} size={11} lh={16} color={c.textMuted}>{datos.unidad}</T> : null}
       </View>
-      <Variacion variacion={datos.variacion} />
-      <Meta meta={datos.meta} estado={datos.meta_estado} />
+      <Variacion variacion={datos.variacion} chica />
+      <Meta meta={datos.meta} estado={datos.meta_estado} chico />
       {puntos.length > 1 ? (
-        <View style={{ marginTop: 2, alignItems: 'flex-start' }}>
-          <Sparkline data={puntos} width={compacto ? 100 : 128} height={compacto ? 22 : 26} color={c.chartLine} />
+        <View style={{ marginTop: 2, minHeight: 24 }} onLayout={(e) => setAncho(Math.round(e.nativeEvent.layout.width))}>
+          {ancho > 0 ? <Sparkline data={puntos} width={ancho} height={24} color={c.chartLine} /> : null}
         </View>
       ) : null}
     </View>
@@ -436,7 +450,7 @@ function Contenido({ tarjeta, datos, seleccion, alSeleccionar, hallazgos, genera
   if (datos.bajo_demanda || tarjeta.tipo === 'hallazgos') {
     return <Hallazgos hallazgos={hallazgos} generando={generando} error={errorHallazgos} alGenerar={alGenerar} />
   }
-  if (tarjeta.tipo === 'kpi') return <Kpi datos={datos} compacto={tarjeta.w <= 6} />
+  if (tarjeta.tipo === 'kpi') return <Kpi datos={datos} />
   if (tarjeta.tipo === 'tendencia') {
     return (
       <View style={{ gap: 2 }}>
@@ -509,8 +523,8 @@ class TarjetaSegura extends Component {
 function TarjetaConFallo({ titulo }) {
   const { c } = useTema()
   return (
-    <Card padding="sm" style={{ borderRadius: 22, gap: 8 }}>
-      <T peso={700} size={13} numberOfLines={2}>{titulo}</T>
+    <Card padding="sm" style={{ borderRadius: 16, gap: 8, padding: 12 }}>
+      <T peso={700} size={12} numberOfLines={2}>{titulo}</T>
       <View style={s.estado}>
         <Icon name="octagon-alert" size={16} color={c.danger} />
         <T size={12} color={c.textSecondary} style={{ flex: 1 }}>No se pudo mostrar esta tarjeta.</T>
@@ -519,7 +533,8 @@ function TarjetaConFallo({ titulo }) {
   )
 }
 
-// Tarjeta apilada: encabezado con el ícono del tipo, estados propios y el contenido de la consulta.
+// Tarjeta del tablero: encabezado discreto con el punto del color de la tarjeta, estados propios y el
+// contenido de la consulta (los KPI van en la cuadrícula y el resto a todo el ancho).
 export function TarjetaTablero(props) {
   const { c, oscuro } = useTema()
   // El color representativo (o el elegido en la web) llega a las gráficas de la tarjeta.
@@ -537,32 +552,42 @@ function CuerpoTarjeta({ tarjeta, datos, cargando, seleccion, alSeleccionar, alG
   const { c, oscuro } = useTema()
   const { borde, fondo } = estiloTarjeta(tarjeta, c, oscuro)
   // Apariencia elegida en la web (borde, esquinas, título); el lienzo no aplica a la lista de la app.
+  // El borde es siempre fino del color de la tarjeta, como la web: «grueso» no engorda la tarjeta móvil.
   const ap = tarjeta.apariencia || {}
-  const anchoBorde = { sin: 0, fino: 1, grueso: 2.5 }[ap.borde] ?? 1.5
-  const radio = { rectas: 6, redondas: 28 }[ap.esquinas] ?? 22
-  const letraTitulo = { chica: 12, grande: 16 }[ap.letra_titulo] ?? 13
+  const esKpi = tarjeta.tipo === 'kpi'
+  const anchoBorde = ap.borde === 'sin' ? 0 : 1
+  const radio = { rectas: 4, redondas: 22 }[ap.esquinas] ?? 16
+  const letraTitulo = { chica: 11, grande: 15 }[ap.letra_titulo] ?? 12
   return (
-    <View testID={`tarjeta-${tarjeta.tipo}`} accessibilityLabel={`${tarjeta.titulo} (${NOMBRES_TIPO[tarjeta.tipo] || tarjeta.tipo})`}>
+    <View testID={`tarjeta-${tarjeta.tipo}`} accessibilityLabel={`${tarjeta.titulo} (${NOMBRES_TIPO[tarjeta.tipo] || tarjeta.tipo})`} style={{ flexGrow: 1 }}>
       <Card
         padding="sm"
         style={{
           borderRadius: radio,
-          gap: 9,
+          padding: esKpi ? 10 : 12,
+          gap: esKpi ? 4 : 8,
+          flexGrow: 1,
           borderWidth: anchoBorde,
-          borderColor: ap.borde === 'grueso' ? borde.fuerte : conAlfa(borde.fuerte, 0.7),
+          borderColor: anchoBorde ? colorBordeTarjeta(borde, c, oscuro) : 'transparent',
           backgroundColor: fondo || c.surface,
         }}
       >
         {ap.titulo !== 'oculto' && (
-          <View style={s.cabeza}>
-            <View style={[s.iconoColor, { backgroundColor: borde.suave }]}>
-              <Icon name={ICONOS_TIPO[tarjeta.tipo] || 'activity'} size={16} color={borde.fuerte} />
-            </View>
-            <T peso={700} size={letraTitulo} lh={letraTitulo + 5} numberOfLines={2} style={{ flex: 1, minWidth: 0, textAlign: ap.alinear === 'centro' ? 'center' : 'left' }}>{tarjeta.titulo}</T>
+          <View style={[s.cabeza, ap.alinear === 'centro' && s.cabezaCentro]}>
+            <View style={[s.puntoTarjeta, { backgroundColor: borde.fuerte }]} />
+            <T
+              peso={700}
+              size={letraTitulo}
+              lh={letraTitulo + 3}
+              numberOfLines={2}
+              style={ap.alinear === 'centro' ? { flexShrink: 1, textAlign: 'center' } : { flex: 1, minWidth: 0, textAlign: 'left' }}
+            >
+              {tarjeta.titulo}
+            </T>
           </View>
         )}
         {cargando && !datos ? (
-          <Cargando />
+          <Cargando compacto={esKpi} />
         ) : datos?.error ? (
           <View style={s.estado}>
             <Icon name="octagon-alert" size={16} color={c.danger} />
@@ -570,7 +595,7 @@ function CuerpoTarjeta({ tarjeta, datos, cargando, seleccion, alSeleccionar, alG
             <Button variant="ghost" size="sm" onPress={alReintentar}>Reintentar</Button>
           </View>
         ) : datos?.sin_datos ? (
-          <SinDatos compacto={tarjeta.tipo === 'kpi'} />
+          <SinDatos compacto={esKpi} />
         ) : datos ? (
           <Contenido
             tarjeta={tarjeta}
@@ -589,11 +614,14 @@ function CuerpoTarjeta({ tarjeta, datos, cargando, seleccion, alSeleccionar, alG
 }
 
 const s = StyleSheet.create({
-  cabeza: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  iconoColor: { width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
+  cabeza: { flexDirection: 'row', alignItems: 'center', gap: 6, minWidth: 0 },
+  cabezaCentro: { justifyContent: 'center' },
+  puntoTarjeta: { width: 8, height: 8, borderRadius: 4, flexShrink: 0 },
+  kpi: { gap: 2 },
   valorFila: { flexDirection: 'row', alignItems: 'flex-end', gap: 4 },
   meta: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   puntoMeta: { width: 8, height: 8, borderRadius: 4 },
+  puntoChico: { width: 6, height: 6, borderRadius: 3 },
   estado: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 6 },
   filaEntre: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   tituloFila: { flexDirection: 'row', alignItems: 'center', gap: 6, flex: 1 },

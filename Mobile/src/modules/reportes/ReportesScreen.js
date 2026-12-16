@@ -1,18 +1,17 @@
 import { memo, useCallback, useEffect, useRef, useState } from 'react'
-import { Alert, Platform, ScrollView, StyleSheet, View } from 'react-native'
+import { ActivityIndicator, Alert, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native'
 import { Alerta } from '../../components/Alerta'
 import { Cabecera } from '../../components/Cabecera'
 import { EstadoError, EstadoVacio } from '../../components/EstadoError'
-import { FilaChips } from '../../components/FilaChips'
 import { HojaInferior } from '../../components/HojaInferior'
 import { Pantalla } from '../../components/Pantalla'
-import { Aparece, Badge, Button, Chip, IconCircle, Input, Skeleton, T, Tabs } from '../../components/ui'
+import { Aparece, Badge, Button, Chip, IconButton, Input, Skeleton, T, Tabs } from '../../components/ui'
 import { useTema } from '../../context/TemaContext'
 import { useAnimaciones } from '../../context/PreferenciasContext'
 import { useDatos } from '../../hooks/useDatos'
 import * as reportesApi from '../../services/reportes'
 import { CLAVES_DATOS } from '../../utils/claveDatos.mjs'
-import { cuando, fechaLarga, hora, miles, periodo } from '../../utils/formato'
+import { cuando, fechaLarga, hora, periodo } from '../../utils/formato'
 import { colors } from '../../theme'
 import { ListaTableros } from './tableros/ListaTableros'
 
@@ -22,6 +21,12 @@ const ORIGEN = {
   AGENTE: { icono: 'sparkles', texto: 'Nico AI' },
   NICO: { icono: 'sparkles', texto: 'Nico AI' },
 }
+const ORIGENES = [
+  ['', 'Todos'],
+  ['MANUAL', 'Manual'],
+  ['PROGRAMADO', 'Programado'],
+  ['AGENTE', 'Nico AI'],
+]
 // Estado real de la generación en segundo plano.
 const ESTADOS = {
   GENERANDO: { label: 'Generando…', tone: 'warning', icon: 'clock' },
@@ -30,7 +35,7 @@ const ESTADOS = {
   FALLO: { label: 'Falló', tone: 'danger', icon: 'triangle-alert' },
 }
 const estadoDe = (r) => ESTADOS[r.estado] ?? (r.origen === 'PROGRAMADO' ? ESTADOS.ENVIADO : ESTADOS.LISTO)
-const lecturasDe = (r) => Object.values(r.cifras?.variables ?? {}).reduce((s, v) => s + (v?.muestras ?? 0), 0)
+const listo = (r) => ['LISTO', 'ENVIADO'].includes(r.estado ?? 'LISTO')
 const PERIODOS = [
   ['todos', 'Todos'],
   ['mes', 'Este mes'],
@@ -56,98 +61,188 @@ function useTextoConEspera(texto, espera = 350) {
   return valor
 }
 
-// Un reporte en una tarjeta (sin tablas): periodo, estado, origen, cifras clave, un extracto del
-// texto de la IA y el PDF. `resaltar` marca el que abrió el aviso de la campana.
-// Misma tarjeta que el reporte real: encabezado, distintivos, texto y acciones.
+// Un reporte en una tarjeta compacta (sin tablas): título formato · área, periodo y fecha de
+// generación en una línea, insignia solo si no está listo, resumen corto y el PDF al tocar la
+// tarjeta. El «⋯» abre las opciones (historial de envíos). `resaltar` marca el aviso de la campana.
 function EsqueletoReporte() {
   const { c } = useTema()
   return (
     <View style={[s.tarjeta, { backgroundColor: c.surface }]} accessibilityLabel="Cargando reporte">
-      <View style={s.fila}>
-        <Skeleton width={32} height={32} round />
+      <View style={s.filaTarjeta}>
         <View style={{ flex: 1, minWidth: 0, gap: 5 }}>
-          <Skeleton width="76%" height={14} />
-          <Skeleton width="52%" height={11} />
+          <Skeleton width="74%" height={14} />
+          <Skeleton width="58%" height={11} />
+          <View style={{ gap: 5 }}>
+            <Skeleton width="100%" height={11} />
+            <Skeleton width="86%" height={11} />
+          </View>
         </View>
-      </View>
-      <View style={s.chips}>
-        <Skeleton width={86} height={24} style={{ borderRadius: 999 }} />
-        <Skeleton width={74} height={24} style={{ borderRadius: 999 }} />
-      </View>
-      <Skeleton width="88%" height={12} />
-      <View style={{ gap: 5 }}>
-        <Skeleton width="100%" height={12} />
-        <Skeleton width="94%" height={12} />
-        <Skeleton width="68%" height={12} />
-      </View>
-      <View style={s.acciones}>
-        <Skeleton width={104} height={36} style={{ borderRadius: 999 }} />
-        <Skeleton width={82} height={36} style={{ borderRadius: 999 }} />
+        <Skeleton width={32} height={32} round />
       </View>
     </View>
   )
 }
 
-const TarjetaReporte = memo(function TarjetaReporte({ r, resaltar, abriendo, onPdf, onEnvios }) {
+const TarjetaReporte = memo(function TarjetaReporte({ r, resaltar, abriendo, onPdf, onOpciones }) {
   const { c } = useTema()
-  const origen = ORIGEN[r.origen] ?? ORIGEN.MANUAL
-  const alertas = r.cifras?.alertas?.total ?? 0
-  const lecturas = lecturasDe(r)
+  const titulo = r.tituloCorto || r.titulo || `Reporte R-${String(r.num).padStart(4, '0')}`
+  const est = estadoDe(r)
+  const insignia = r.archivado
+    ? { tone: 'neutral', icon: 'circle-x', label: 'Archivado' }
+    : listo(r)
+      ? null
+      : est
+  const resumen = r.contenido ? r.contenido.replace(/[#*_>`]/g, '').replace(/\s+/g, ' ').trim() : ''
+  const meta = `${periodo(r.periodo_inicio, r.periodo_fin)} · Generado ${cuando(r.fecha_generacion, ', ')}`
+  const etiqueta =
+    r.estado === 'FALLO'
+      ? `Reporte ${titulo}, falló. ${r.error || 'No se pudo generar.'}`
+      : r.estado === 'GENERANDO'
+        ? `Reporte ${titulo}, generándose`
+        : `Abrir PDF de ${titulo}. ${meta}.`
   return (
     <View style={[s.tarjeta, { backgroundColor: c.surface }, resaltar && { borderWidth: 2, borderColor: c.accent }]}>
-      <View style={s.fila}>
-        <IconCircle name="file-text" size="sm" tone={resaltar ? 'success' : 'neutral'} />
-        <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
-          {/* Jerarquía: título, luego el periodo que cubre y al final el formato. */}
-          <T peso={700} size={15} lh={20} numberOfLines={2}>
-            {r.tituloCorto || r.titulo || `Reporte R-${String(r.num).padStart(4, '0')}`}
-          </T>
-          <T peso={600} size={13} lh={18} color={c.textSecondary}>
-            {periodo(r.periodo_inicio, r.periodo_fin)}
-          </T>
-          <T size={12} lh={16} color={c.textMuted} numberOfLines={1}>
-            {`Formato ${r.formato_nombre || 'Predeterminado'}`}
-          </T>
-        </View>
-      </View>
-      <View style={s.chips}>
-        <Badge tone={estadoDe(r).tone} icon={estadoDe(r).icon}>
-          {estadoDe(r).label}
-        </Badge>
-        <Badge tone={r.origen === 'AGENTE' ? 'accent' : 'neutral'} icon={origen.icono}>
-          {origen.texto}
-        </Badge>
-      </View>
-      {r.contenido ? (
-        <T size={13} lh={19} color={c.textSecondary} numberOfLines={3}>
-          {r.contenido.replace(/[#*_>`]/g, '').replace(/\s+/g, ' ').trim()}
-        </T>
-      ) : null}
-      {r.estado === 'FALLO' && r.error ? (
-        <T size={12} lh={17} color={c.danger}>
-          {r.error}
-        </T>
-      ) : null}
-      <T size={12} lh={17} color={c.textMuted}>
-        {`Generado ${cuando(r.fecha_generacion, ', ')} · ${miles(lecturas)} lecturas · ${alertas} ${alertas === 1 ? 'alerta' : 'alertas'}`}
-      </T>
-      <View style={[s.acciones, s.accionesLinea, { borderTopColor: c.border }]}>
-        <Button
-          variant={resaltar ? 'primary' : 'secondary'}
-          size="sm"
-          icon="download"
-          disabled={abriendo || r.estado === 'GENERANDO' || r.estado === 'FALLO'}
+      <View style={s.filaTarjeta}>
+        <Pressable
           onPress={() => onPdf(r.num)}
+          disabled={abriendo}
+          accessibilityRole="button"
+          accessibilityLabel={etiqueta}
+          accessibilityState={{ busy: !!abriendo }}
+          style={({ pressed }) => [s.cuerpo, pressed && { opacity: 0.8 }]}
         >
-          {abriendo ? 'Descargando…' : r.estado === 'GENERANDO' ? 'Generando…' : 'Abrir PDF'}
-        </Button>
-        <Button variant="ghost" size="sm" icon="send" onPress={() => onEnvios(r)}>
-          Envíos
-        </Button>
+          <View style={s.tituloFila}>
+            <T peso={700} size={15} lh={20} numberOfLines={2} style={{ flex: 1, minWidth: 0 }}>
+              {titulo}
+            </T>
+            {insignia ? (
+              <Badge tone={insignia.tone} icon={insignia.icon}>
+                {insignia.label}
+              </Badge>
+            ) : null}
+          </View>
+          <T size={11} lh={15} color={c.textMuted} numberOfLines={1}>
+            {meta}
+          </T>
+          {r.estado === 'FALLO' && r.error ? (
+            <T size={12} lh={17} color={c.danger} numberOfLines={2}>
+              {r.error}
+            </T>
+          ) : resumen ? (
+            <T size={12} lh={17} color={c.textSecondary} numberOfLines={2}>
+              {resumen}
+            </T>
+          ) : null}
+        </Pressable>
+        <View style={s.menu}>
+          {abriendo ? (
+            <View style={s.cargando} accessible accessibilityLabel="Abriendo PDF">
+              <ActivityIndicator size="small" color={c.accent} />
+            </View>
+          ) : (
+            <IconButton
+              icon="ellipsis"
+              label={`Opciones del reporte R-${String(r.num).padStart(4, '0')}`}
+              variant="ghost"
+              size="sm"
+              onPress={() => onOpciones(r)}
+            />
+          )}
+        </View>
       </View>
     </View>
   )
 })
+
+// Filtros de la lista en hoja: origen y periodo. Se aplican al instante, como en la web; «Limpiar»
+// deja los dos en «Todos» sin tocar la búsqueda.
+function HojaFiltros({ visible, origen, periodo, onOrigen, onPeriodo, onLimpiar, onCerrar }) {
+  const { c } = useTema()
+  const activos = (origen ? 1 : 0) + (periodo !== 'todos' ? 1 : 0)
+  return (
+    <HojaInferior visible={visible} titulo="Filtros" onCerrar={onCerrar} etiquetaCerrar="Cerrar filtros" maxHeight="80%" gap={14}>
+      <View style={{ gap: 8 }}>
+        <T mayus color={c.textMuted}>
+          Origen
+        </T>
+        <View style={s.chips}>
+          {ORIGENES.map(([valor, etiqueta]) => (
+            <Chip key={valor || 'todos'} selected={origen === valor} onPress={() => onOrigen(valor)}>
+              {etiqueta}
+            </Chip>
+          ))}
+        </View>
+      </View>
+      <View style={{ gap: 8 }}>
+        <T mayus color={c.textMuted}>
+          Periodo
+        </T>
+        <View style={s.chips}>
+          {PERIODOS.map(([valor, etiqueta]) => (
+            <Chip key={valor} selected={periodo === valor} onPress={() => onPeriodo(valor)}>
+              {etiqueta}
+            </Chip>
+          ))}
+        </View>
+      </View>
+      <View style={s.accionesHoja}>
+        {activos ? (
+          <View style={{ flex: 1 }}>
+            <Button variant="secondary" size="md" block accessibilityLabel="Limpiar filtros" onPress={onLimpiar}>
+              Limpiar
+            </Button>
+          </View>
+        ) : null}
+        <View style={{ flex: 1 }}>
+          <Button variant="secondary" size="md" block onPress={onCerrar}>
+            Listo
+          </Button>
+        </View>
+      </View>
+    </HojaInferior>
+  )
+}
+
+// Menú «⋯» de cada tarjeta: la acción de consulta es el historial de envíos. El menú espera a
+// terminar de bajar antes de abrir la hoja de envíos para no apilar dos modales en Android.
+function HojaAcciones({ reporte, onCerrar, onEnvios }) {
+  const { c } = useTema()
+  const [ultimo, setUltimo] = useState(reporte)
+  const [elegido, setElegido] = useState(null)
+  if (reporte && reporte !== ultimo) setUltimo(reporte)
+  const r = reporte ?? ultimo
+  return (
+    <HojaInferior
+      visible={!!reporte}
+      titulo="Opciones del reporte"
+      onCerrar={onCerrar}
+      alCerrarse={() => {
+        if (!elegido) return
+        onEnvios(elegido)
+        setElegido(null)
+      }}
+      etiquetaCerrar="Cerrar opciones"
+      maxHeight="70%"
+      gap={10}
+    >
+      <T size={12} lh={17} color={c.textMuted} numberOfLines={2}>
+        {r ? `${r.tituloCorto || r.titulo || ''} · ${periodo(r.periodo_inicio, r.periodo_fin)}` : ''}
+      </T>
+      <Button
+        variant="secondary"
+        size="md"
+        icon="send"
+        block
+        onPress={() => {
+          setElegido(r)
+          onCerrar()
+        }}
+      >
+        Historial de envíos
+      </Button>
+    </HojaInferior>
+  )
+}
 
 // Reportes (ADMIN, SUPER y ANALISTA, como en la web): los que la cuenta puede ver, con su estado y
 // fecha, y el PDF de cada uno. Se generan y programan en la web o con Nico AI; aquí solo se consultan.
@@ -162,10 +257,13 @@ export function ReportesScreen({ navigation, route }) {
   const [busqueda, setBusqueda] = useState('')
   const [origen, setOrigen] = useState('')
   const [periodo, setPeriodo] = useState('todos')
+  const [filtrosAbiertos, setFiltrosAbiertos] = useState(false)
+  const [menu, setMenu] = useState(null)
   // La app busca y filtra en la API, igual que la web: `q` y `origen` van al servidor,
   // que devuelve solo lo que coincide (con sus acentos y su paginación).
   const busquedaApi = useTextoConEspera(busqueda.trim())
-  const filtrosActivos = Boolean(busquedaApi || origen || periodo !== 'todos')
+  const filtrosTotales = (origen ? 1 : 0) + (periodo !== 'todos' ? 1 : 0)
+  const sinFiltros = !busquedaApi && !origen && periodo === 'todos'
   useEffect(() => {
     if (!resaltado && !aviso) return
     /* eslint-disable react/set-state-in-effect -- abrir desde un aviso de reporte cambia de pestaña y limpia filtros */
@@ -175,12 +273,14 @@ export function ReportesScreen({ navigation, route }) {
     setBusqueda('')
     setOrigen('')
     setPeriodo('todos')
+    setFiltrosAbiertos(false)
+    setMenu(null)
     /* eslint-enable react/set-state-in-effect */
   }, [resaltado, aviso])
   const { estado, datos, reintentar } = useDatos(
     () => reportesApi.lista({ ...rangoDe(periodo), q: busquedaApi || undefined, origen: origen || undefined }),
     [busquedaApi, origen, periodo],
-    { clave: CLAVES_DATOS.reportesLista, esVacio: (d) => !d.length && !filtrosActivos },
+    { clave: CLAVES_DATOS.reportesLista, esVacio: (d) => !d.length && sinFiltros },
   )
   const [abriendo, setAbriendo] = useState(null)
   const [avisoPdf, setAvisoPdf] = useState(null)
@@ -208,7 +308,11 @@ export function ReportesScreen({ navigation, route }) {
   }, [resaltado, datos])
   const cambiarPestana = (id) => {
     setPestana(id)
-    if (id !== 'reportes') setEnvios(null)
+    if (id !== 'reportes') {
+      setEnvios(null)
+      setMenu(null)
+      setFiltrosAbiertos(false)
+    }
   }
 
   const abrir = useCallback((num) => {
@@ -261,27 +365,32 @@ export function ReportesScreen({ navigation, route }) {
 
   const filtros =
     pestana === 'reportes' ? (
-      <View style={{ gap: 10 }}>
-        <Input icon="search" placeholder="Buscar reporte…" value={busqueda} onChangeText={setBusqueda} autoCapitalize="none" accessibilityLabel="Buscar reporte" />
-        <FilaChips>
-          {[
-            ['', 'Todos'],
-            ['MANUAL', 'Manual'],
-            ['PROGRAMADO', 'Programado'],
-            ['AGENTE', 'Nico AI'],
-          ].map(([valor, etiqueta]) => (
-            <Chip key={valor || 'todos'} selected={origen === valor} onPress={() => setOrigen(valor)}>
-              {etiqueta}
-            </Chip>
-          ))}
-        </FilaChips>
-        <FilaChips>
-          {PERIODOS.map(([valor, etiqueta]) => (
-            <Chip key={valor} selected={periodo === valor} onPress={() => setPeriodo(valor)}>
-              {etiqueta}
-            </Chip>
-          ))}
-        </FilaChips>
+      <View style={s.barra}>
+        <View style={{ flex: 1, minWidth: 0 }}>
+          <Input
+            icon="search"
+            size="sm"
+            placeholder="Buscar reporte…"
+            value={busqueda}
+            onChangeText={setBusqueda}
+            autoCapitalize="none"
+            accessibilityLabel="Buscar reporte"
+          />
+        </View>
+        <View>
+          <Button
+            variant="secondary"
+            size="sm"
+            icon="sliders-horizontal"
+            accessibilityLabel={`Filtros${filtrosTotales ? ` (${filtrosTotales})` : ''}`}
+            onPress={() => setFiltrosAbiertos(true)}
+          >
+            Filtros
+          </Button>
+          {filtrosTotales ? (
+            <View pointerEvents="none" style={[s.puntoFiltro, { backgroundColor: c.success, borderColor: c.controlFondo }]} />
+          ) : null}
+        </View>
       </View>
     ) : (
       <Input icon="search" placeholder="Buscar tablero…" value={busquedaTableros} onChangeText={setBusquedaTableros} autoCapitalize="none" accessibilityLabel="Buscar tablero" />
@@ -298,12 +407,12 @@ export function ReportesScreen({ navigation, route }) {
         data: pestana === 'reportes' && estado !== 'error' && estado !== 'vacio' && datos ? datos : [],
         renderItem: ({ item: r, index }) => (
           <Aparece indice={index}>
-            <TarjetaReporte r={r} resaltar={r.num === resaltado} abriendo={abriendo === r.num} onPdf={abrir} onEnvios={setEnvios} />
+            <TarjetaReporte r={r} resaltar={r.num === resaltado} abriendo={abriendo === r.num} onPdf={abrir} onOpciones={setMenu} />
           </Aparece>
         ),
         keyExtractor: (r) => String(r.num),
         espacio: 12,
-        extraData: resaltado,
+        extraData: `${resaltado ?? ''}:${abriendo ?? ''}`,
         // Las tarjetas son pocas y pesadas de medir: se dibuja de una vez un buen tramo (sin lotes sucesivos ni
         // filas que luego se retiran) y la ventana solo recorta las listas realmente largas.
         initialNumToRender: 14,
@@ -316,7 +425,7 @@ export function ReportesScreen({ navigation, route }) {
         pie:
           pestana === 'reportes' && datos && datos.length === 0 && estado !== 'error' && estado !== 'vacio' ? (
             <Aparece>
-              <EstadoVacio icono="search" titulo="Sin coincidencias" mensaje="No hay reportes con esos filtros." />
+              <EstadoVacio icono="search" titulo="Sin coincidencias" mensaje="No hay reportes con esa búsqueda o filtros." />
             </Aparece>
           ) : pestana === 'reportes' && resaltado && datos && !datos.some((r) => r.num === resaltado) ? (
             <T size={12} color={c.textMuted} style={{ textAlign: 'center' }}>
@@ -345,6 +454,19 @@ export function ReportesScreen({ navigation, route }) {
           ) : !datos ? (
             [0, 1, 2].map((i) => <EsqueletoReporte key={i} />)
           ) : null}
+          <HojaFiltros
+            visible={filtrosAbiertos}
+            origen={origen}
+            periodo={periodo}
+            onOrigen={setOrigen}
+            onPeriodo={setPeriodo}
+            onLimpiar={() => {
+              setOrigen('')
+              setPeriodo('todos')
+            }}
+            onCerrar={() => setFiltrosAbiertos(false)}
+          />
+          <HojaAcciones reporte={menu} onCerrar={() => setMenu(null)} onEnvios={setEnvios} />
           <HojaEnvios reporte={envios} onCerrar={() => setEnvios(null)} />
         </>
       )}
@@ -389,11 +511,16 @@ function HojaEnvios({ reporte, onCerrar }) {
 }
 
 const s = StyleSheet.create({
-  tarjeta: { gap: 10, padding: 16, borderRadius: 22 },
+  tarjeta: { paddingVertical: 14, paddingLeft: 16, paddingRight: 8, borderRadius: 22 },
   fila: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
-  filtros: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  acciones: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  accionesLinea: { borderTopWidth: 1, paddingTop: 12, marginTop: 2 },
+  filaTarjeta: { flexDirection: 'row', alignItems: 'flex-start', gap: 4 },
+  cuerpo: { flex: 1, minWidth: 0, gap: 4 },
+  tituloFila: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  menu: { width: 36, alignItems: 'center' },
+  cargando: { width: 36, height: 36, alignItems: 'center', justifyContent: 'center' },
+  barra: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  puntoFiltro: { position: 'absolute', top: 3, right: 3, width: 10, height: 10, borderRadius: 5, borderWidth: 2 },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  accionesHoja: { flexDirection: 'row', gap: 8 },
   envio: { gap: 6, padding: 12, borderRadius: 16, borderWidth: 1 },
 })

@@ -31,7 +31,7 @@ Mobile/
 │   │                               # TarjetaGrafica, LeyendaGrafica, SparklineVariable, useCursor, colores
 │   ├── components/Pantalla.js      # zona oscura + hoja clara, con scroll y recarga; con la prop
 │   │                               # `lista` el scroll es un FlatList (listas largas)
-│   ├── components/                 # Medidor, BarraRango, Cabecera, Alerta, EstadoError, FilaChips,
+│   ├── components/                 # Medidor, BarraRango, Cabecera, Alerta, EstadoError,
 │   │                               # HealthStatusCard, ModuloBase, Movimiento,
 │   │                               # ReporteChat, SelectorDispositivo
 │   ├── context/SesionContext.js    # sesión: restaura la guardada y la valida con /auth/yo/
@@ -84,8 +84,8 @@ Mobile/
 - `AppNavigator` usa `native-stack` en la raíz: sin sesión, `Acceso` y las `publicas`
   (`SolicitarAcceso`); con sesión, `Principal` (pestañas de `bottom-tabs` con el `TabBar` propio:
   Panel, Alertas, Histórico, Nico AI y Mi perfil) más las pantallas apiladas `Variable`,
-  `DetalleAlerta`, `Notificaciones`, `Reportes`, `TableroAnalitica`, `Sesiones`, `Contrasena` y
-  `Estado`. Alertas, Histórico, Notificaciones y Nico AI solo aparecen para cuentas con
+  `DetalleAlerta`, `Notificaciones`, `Reportes`, `TableroAnalitica`, `Sesiones` y `Contrasena`.
+  Alertas, Histórico, Notificaciones y Nico AI solo aparecen para cuentas con
   organización (`permiso`); Reportes y sus tableros, para ADMIN, SUPER y ANALISTA.
 - Cada entrada de `modules/index.js` lleva `nombre`, `titulo`, `Pantalla` y, si va en la
   barra inferior, `pestana` con el ícono.
@@ -126,8 +126,20 @@ al seleccionar y con foco; en reposo todos los controles comparten fondo y borde
 - `Chip`: `size` «sm» (36, por defecto) o «md» (44); `count` y `atencion` (ver Pestañas); color y borde pasan en 140 ms.
 - `Button`: tamaños sm 36 / md 44 / lg 56; el `secondary` usa el fondo y el borde de los controles; `loading`
   (ver «Carga»).
-- `Tabs`: `size` «sm» (el viejo `compacto` sigue funcionando y equivale a «sm»), `accessibilityLabel`; el borde es una
-  capa aparte para que la pastilla deslizante no se desplace.
+- `Tabs`: `size` «sm» (el viejo `compacto` sigue funcionando y equivale a «sm»), `accessibilityLabel`. El fondo y el borde
+  van en el **mismo** contenedor, con radio = alto / 2 medido con `onLayout`. Antes el borde era una capa aparte
+  (`absoluteFill`, radio 999, sin fondo): en Android se dibujaba como una raya recta a la izquierda de todos los `Tabs`
+  (0.2.27). Como los hijos absolutos se colocan desde el interior del borde y `onLayout` mide desde el exterior, la
+  pastilla resta `control.borde` a su posición. Regla: nunca una capa de borde aparte ni radio 999 en una vista sin fondo.
+- `Segmentado` (`ui/Segmentado.js`): control de ancho completo para **filtrar una lista** (la forma «filtro» de las
+  pestañas de la web) cuando las opciones son pocas y deben verse todas sin deslizar. Partes iguales con el **nombre
+  arriba y el número abajo** (`Cuenta`: burbuja neutra, verde solo con `atencion`); una sola pastilla que se desliza con
+  `translateX` en el hilo nativo (el ancho no se anima, sale de medir la cápsula); mismo borde y fondo que `Tabs`
+  (en el mismo contenedor, radio medido); etiqueta de una línea con `adjustsFontSizeToFit` y sin alturas fijas.
+  Ítems `{ id, label, count?, atencion? }`; sin `count` reserva el hueco. Cabe con cuatro opciones de hasta 11 letras en 360 px
+  (cada parte mide 80). Lo usan Alertas (Todas · Pendientes · Atendidas · Descartadas) y Notificaciones (Todas · Sin leer ·
+  Alertas · Sistema). `FilaChips` se eliminó (0.2.29): Reportes usa la hoja de Filtros y ya no lo usa
+  (sus filtros viven en una hoja).
 
 **Pestañas: sección vs. filtro.** `Tabs` tiene `tipo`: `"seccion"` (por defecto) muestra el `icon` de cada ítem y va en
 su barra; `"filtro"` ignora los íconos y va dentro del bloque de la lista que filtra (tamaño `sm`). Cada ítem acepta
@@ -232,22 +244,42 @@ perfil de la web. «¿Olvidaste tu contraseña?» pide el enlace por correo
   previa circular en una hoja, reducción a 1024 px con `expo-image-manipulator` antes de
   `POST /auth/foto/` (JPEG, PNG o WebP ≤ 5 MB; HEIC/HEIF se convierte) y `DELETE /auth/foto/` para
   quitarla; datos según el rol: área (o «Área a cargo» del supervisor), dispositivo y, solo para
-  SUPER, los operadores de su área (`/usuarios/` responde 403 a OPER y ANALISTA).
+  SUPER, los operadores de su área (`/usuarios/` responde 403 a OPER y ANALISTA). Ya no muestra el
+  diagnóstico «Estado de la API»: la ruta `Estado` se retiró de la navegación y `components/EstadoError.js`
+  conserva solo su tarjeta de error con «Reintentar». Conserva el acceso a Reportes (única entrada
+  directa además de los avisos), seguridad y cierre de sesión.
 - **Reportes** (`modules/reportes/ReportesScreen.js`, ADMIN, SUPER y ANALISTA; se abre desde Mi
-  perfil y los avisos): tarjetas con periodo, origen, cifras y extracto; el PDF se descarga y se
-  abre con el menú de compartir. Chips de origen y de periodo (Todos, Este mes, Mes pasado,
-  Últimos 7 días → `?desde=&hasta=`) y «Envíos» abre una hoja con el historial de correos del
-  reporte (`envios`: fecha, origen, quién, destinatarios, resultado y error). Arriba tiene las
-  pestañas **Reportes | Tableros** (de sección, con ícono, en la zona oscura); la búsqueda y los chips de
-  origen y periodo van en la hoja, junto a la lista (`FilaChips`: un renglón que se recorre). Cada tarjeta
-  jerarquiza título, periodo y formato. Un aviso de reporte siempre entra por «Reportes».
+  perfil y los avisos): arriba de la lista hay un buscador y un solo botón **«Filtros»** que abre una
+  `HojaInferior` con origen (Todos, Manual, Programado, Nico AI) y periodo (Todos, Este mes, Mes
+  pasado, Últimos 7 días → `?desde=&hasta=`); el botón lleva un punto cuando hay filtros activos y
+  «Limpiar» los quita sin tocar la búsqueda. Las tarjetas son compactas: título «formato · área», una
+  línea discreta con periodo y fecha de generación, insignia de estado solo si no está listo
+  (Generando…, Falló o Archivado) y resumen de máximo 2 líneas (o el error si falló); tocar la
+  tarjeta abre el PDF, que se descarga y se abre con el menú de compartir. El menú **«⋯»** de cada
+  tarjeta abre **«Historial de envíos»** en una hoja (`envios`: fecha, origen, quién, destinatarios,
+  resultado y error). Arriba tiene las pestañas **Reportes | Tableros** (de sección, con ícono, en la
+  zona oscura). Un aviso de reporte siempre entra por «Reportes».
 - **Tableros de Analítica** (pestaña «Tableros» y pantalla `TableroAnalitica`, solo consulta):
-  - La lista muestra primero los tableros de la organización (★ en el predeterminado) y después
-    las plantillas del sistema, con nombre y descripción; el buscador filtra por ambos.
-  - La vista de un tablero (`modules/reportes/tableros/TableroScreen.js`) tiene periodo (los mismos
-    de la web, sin personalizado), «Filtros» con áreas, dispositivos y
-    variable (contador de activos), pestañas deslizables de páginas y las tarjetas apiladas en
-    orden `y`, luego `x`. Los KPI de ancho ≤ 3 van dos por renglón.
+  - La lista muestra los tableros de la organización (★ en el predeterminado), con nombre y
+    descripción; el buscador filtra por ambos. Las plantillas se crean o duplican desde la web.
+  - La vista de un tablero (`modules/reportes/tableros/TableroScreen.js`, rediseño 0.2.29 al estilo
+    de la web adaptado a móvil) abre con una barra compacta: `Tabs` de periodo (Hoy / 7 días / 30 días,
+    sin personalizado; solo se muestra el rango si el tablero trae un periodo viejo) y el **selector de
+    página** (si hay más de una) en la misma fila; en 320 px la página pasa debajo. El selector es una
+    cápsula de 36 px con el nombre actual en una línea (elipsis y `accessibilityLabel` completo) que
+    abre una `HojaInferior` con la lista de páginas en `FilaOpcion` (nombre completo, número de
+    tarjetas y check en la actual): nunca chips en un `ScrollView` que se corten. Debajo quedan
+    «Filtros» (áreas y dispositivos, que no están en la barra) y el texto discreto «Actualizado hace…»;
+    no hay botón de actualizar porque jalar para refrescar ya cumple esa acción.
+  - Las tarjetas usan el lenguaje de la web: fondo del tema (o velo del color elegido), **borde fino de
+    1 px** mezclado con el color de la tarjeta (`colorBordeTarjeta`; «grueso» no engorda la tarjeta
+    móvil), radio 16 y encabezado discreto con punto de 8 px del color de la tarjeta y título de 12 px
+    (sin círculo de ícono). Los **KPI van siempre en cuadrícula de dos columnas compactas** (también
+    en 320–360 px, con hueco si queda uno solo): título chico, cifra 26 con unidad, variación
+    «▲ +2.3 % vs anterior», meta opcional con semáforo y sparkline medido al ancho de la tarjeta. Las
+    **gráficas y listas van debajo a todo el ancho**, en orden `y` y luego `x`, con la misma cabecera
+    discreta; los esqueletos de la primera carga imitan esa rejilla (`CargandoTablero`). Se conservan
+    `TarjetaSegura`, `porcentaje()` y las coordenadas finitas del SVG.
   - Las gráficas son SVG propio con `react-native-svg`: tendencia, medidor, barras horizontales,
     barras apiladas, dona, histograma, mapa de calor y dispersión. Ranking, matriz, tiempo de
     atención y disponibilidad se muestran como listas con barra fina, nunca como tablas densas.
@@ -305,7 +337,9 @@ perfil de la web. «¿Olvidaste tu contraseña?» pide el enlace por correo
   da a la gráfica el alto que sobra (44–150 px), y lo que aún sobre a las sparklines (hasta +40),
   restando el pie de la barra inferior o de la burbuja si se ve. Con menos de 800 px útiles la cifra
   baja de 88 a 72 y los mosaicos se achican. Solo se desplaza si ni con la gráfica mínima cabe (letra
-  del sistema muy grande o una descripción desplegada).
+  del sistema muy grande o una descripción desplegada). Sin conexión la zona deja el equipo en gris,
+  la cifra atenuada y el estado real «Sin conexión · Última lectura …»; no muestra ningún texto sobre
+  LED o buzzer, porque la app no puede saber qué hace el equipo mientras no reporta.
 - **Tipos de área** (solo lectura): el selector de alcance muestra el tipo y la descripción de cada
   área, y el detalle de umbrales dice «Del tipo «X»» o «Personalizado». Se edita en la web (ADMIN).
 
@@ -342,22 +376,29 @@ de alerta, Nico AI y los tableros.
   cifra promedio del Histórico, el ícono del título de cada tarjeta y las sparklines del Panel (la humedad
   va en azul hondo sobre su mosaico verde para que se lea).
 - **Cursor:** tocar o arrastrar (`onResponder*`, sin quitar el desplazamiento vertical) muestra una línea,
-  el punto y un recuadro con la hora, el valor y el nivel **en texto** («21.6 °C · normal», «Pico 910 ppm ·
-  advertencia») más el rango del intervalo; se retira 2.5 s después de soltar. En gráficas bajas (menos de
-  150 px, como la del Panel) el recuadro es de un renglón, pegado al borde contrario y sobre la gráfica (en el renglón del resumen) para no taparla. `useCursor()` se pasa a
-  varias gráficas para sincronizarlas (el detalle de variable): cada una marca su intervalo más cercano a la
-  hora. Accesibilidad: cada gráfica es un control `adjustable` con su descripción y acciones
-  «Intervalo siguiente/anterior»; el recuadro es región viva.
+  el punto y un recuadro compacto con la hora, el valor y el nivel **en texto** («21.6 °C · normal», «Pico
+  910 ppm · advertencia»); en gráficas altas agrega el rango del intervalo y en las bajas (menos de 150 px,
+  como la del Panel) queda en dos líneas (hora y valor con nivel). Se coloca dentro de la gráfica a un
+  lado o arriba/abajo del punto, esquiva las píldoras de umbral y nunca tapa el punto señalado; se retira
+  2.5 s después de soltar. `useCursor()` es local por gráfica. Accesibilidad: cada gráfica es un control
+  `adjustable` con su descripción y acciones «Intervalo siguiente/anterior»; el recuadro es región viva.
 - **Pantallas:**
   - **Panel:** temperatura 24 h o 7 días **por hora** (antes 7 barras por día) con su resumen en el renglón
     que ocupaba el pie; la altura la sigue dando `useAltoGrafica` (48–150 px con los ejes incluidos) y el
     Panel sigue sin desplazarse. Las sparklines de Humedad y Aire usan las 24 h completas, con cortes en los huecos.
-  - **Histórico:** la variable elegida con el estilo nuevo (220 px), cifra promedio con el color de la variable,
-    resumen y leyenda; 24 h/7 días por hora y 30 días por día.
+  - **Histórico:** la variable elegida con el estilo nuevo, cifra promedio con el color de la variable,
+    resumen y leyenda; 24 h/7 días por hora y 30 días por día. La gráfica llena el alto disponible entre
+    100 y 300 px (133/197/285 px en 360×780, 390×844 y 430×932) y las cifras Mín/Máx/En rango quedan
+    visibles sin scroll ni hueco; el alto se calcula midiendo zona, aviso, rango, cabecera de la tarjeta y
+    cifras, nunca la tarjeta que contiene la gráfica (antes se restaba la propia gráfica y en Android
+    podía crecer hasta el máximo y empujar las cifras).
   - **Detalle de variable** (`mediciones/MedicionesScreen.js`, el único detalle que hay; se abre desde los
-    mosaicos y la tarjeta del Panel): ahora muestra las **tres** variables de las últimas 24 h (la tocada
-    primero, con su medidor arriba) con el cursor sincronizado, en una sola petición por variable
-    (`CLAVES_DATOS.medicionesSerie`). Mín/Prom/Máx son los reales del periodo.
+    mosaicos y la tarjeta del Panel): muestra **solo la variable elegida**: su medidor arriba con la última
+    lectura, estado y umbral, y una sola `TarjetaGrafica` de 24 h con el resumen, la leyenda, la gráfica
+    (155–320 px según la pantalla, 155/219/307 en 360×780, 390×844 y 430×932) y el origen del umbral. Pide
+    únicamente la serie de esa variable (`CLAVES_DATOS.medicionesSerie` con la variable en las
+    dependencias); ya no trae las tres ni repite Mín/Prom/Máx en tarjetas porque el resumen de la gráfica
+    ya los muestra.
 - **Rendimiento:** el cuerpo de la gráfica es `memo` y el cursor va en un SVG aparte; la geometría se
   recalcula solo si cambian datos, ancho o alto; con más de 200 intervalos se agrupa.
 
@@ -424,7 +465,14 @@ correspondiente.
 - Pestaña **Tableros** de Reportes probada con mocks en 390 × 844 y 360 × 740, claro y oscuro,
   con ADMIN, SUPER y ANALISTA: lista con predeterminado y plantillas, las 15 tarjetas (gráficas,
   listas y hallazgos), filtros, periodo personalizado, filtro cruzado, estados `vacio` y
-  `sinConexion`, y la pestaña Reportes (lista, PDF, envíos y aviso) sin cambios.
+  `sinConexion`, y la pestaña Reportes (lista, PDF, envíos y aviso).
+- Lista de Reportes (buscador + Filtros en hoja, tarjetas compactas, «⋯» → historial de envíos) y
+  Mi perfil sin diagnóstico revisados en Expo web con la API real a 390 × 844 y 360 × 780, claro y
+  oscuro (sin probar en un teléfono físico).
+- Rediseño de **Tableros** revisado en Expo web con la API real en 390 × 844 y 360 × 780, claro y
+  oscuro, y medido además en 320 × 720 y 430 × 932: KPI en dos columnas, gráficas debajo, selector
+  de página en hoja, «Filtros», filtro cruzado, estados de carga y sin desbordes horizontales ni textos
+  recortados (sin probar en un teléfono físico).
 - No se probó en un teléfono ni emulador real.
 
 `npm audit` reporta vulnerabilidades en dependencias transitivas de Expo CLI. No se
@@ -451,3 +499,10 @@ push y sonido).
 - Si el periodo elegido no tiene datos, las gráficas muestran el último periodo con datos con la marca «hasta el …» (`serieConDatos` en `services/lecturas.js`, `textoHasta` en `components/graficas/hasta.js`).
 - El brillo de los esqueletos usa un reloj nativo compartido que se **crea de nuevo en cada arranque** (`components/ui/mov.js`): reutilizar un `Animated.Value` nativo cuyos nodos ya se borraron cierra la app en Android (pasaba al abrir un tablero).
 - `utils/estilosNativos.test.mjs` impide estilos solo de web (`light-dark(`, `color-mix(`, `var(--`, `oklch(`) en `Mobile/src`.
+
+### Nico AI (0.2.29)
+- Inicio sin medición de alturas (`modules/agente/Inicio.js`): `ScrollView` con `flexGrow: 1` y contenido centrado; sugerencias 2×2 con texto completo (sin `numberOfLines`), 2 en pantallas bajas; una línea discreta con lecturas, conexión («Sin conexión · Última lectura · …» con la `fecha_hora` real de la API) y pendientes. Antes medía con `onLayout` y `numberOfLines`, y en Android el texto no se dibujaba.
+- Cabecera: solo «Leer respuestas» (voz) y conversaciones con contador; «Nueva conversación» vive en `ConversacionesScreen`, como en la web.
+- Compositor: micrófono y enviar (mientras Nico habla, un solo «Detener»). Pausar/reanudar se eliminó también de `voz.js` (decisión del usuario).
+- Respuestas: acciones como 4 íconos grises con la hora; «Basado en N lecturas · periodo ›» en texto gris es el único acceso al Histórico.
+- Panel sin conexión: la franja de estado muestra solo «Sin conexión» y la batería (sin fecha); la única fecha es «Última lectura · …» de arriba (decisión del usuario, 2026-12-15, para no contradecir la fecha de conexión con la de la lectura).

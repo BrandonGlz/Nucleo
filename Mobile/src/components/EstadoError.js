@@ -23,7 +23,7 @@ export function EstadoVacio({ titulo, mensaje, icono = 'cpu' }) {
 // Tarjeta de error con reintento, para cuando la API no responde.
 export function EstadoError({
   titulo = 'No se pudieron cargar los datos',
-  mensaje = 'Revisa tu conexión a internet. Tu dispositivo sigue alertando con LED y buzzer.',
+  mensaje = 'Revisa tu conexión a internet y vuelve a intentarlo.',
   onReintentar,
 }) {
   const { c } = useTema()
