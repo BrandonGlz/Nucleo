@@ -128,6 +128,12 @@ export async function ultimasLecturasAlcance({ dispositivo } = {}) {
       .flatMap((d) => (db.ultimas[d.num] ?? []).map((l) => ({ ...l, dispositivo: d.num }))),
   )
 }
+// Última lectura guardada de una variable (con la forma de `/lecturas/`), como `lecturas.ultima`.
+export async function ultimaLectura(dispositivo, variable) {
+  await esperar()
+  const l = (db.ultimas[Number(dispositivo)] ?? []).find((x) => x.variable === variable)
+  return l ? { variable_codigo: l.variable, unidad: l.unidad, valor: l.valor, fecha_hora: l.fecha_hora, recibida_en: l.recibida_en } : null
+}
 export async function actualizarDispositivo(num, cambios) {
   await esperar()
   const d = db.dispositivos.find((x) => x.num === Number(num)) ?? noEncontrado()

@@ -8,7 +8,7 @@ import { HojaInferior } from '../../components/HojaInferior'
 import { SelectorDispositivo } from '../../components/SelectorDispositivo'
 import { PuntoVivo, useCuenta } from '../../components/Movimiento'
 import { Pantalla } from '../../components/Pantalla'
-import { GraficaVariable, SparklineVariable } from '../../components/graficas'
+import { GraficaVariable, SparklineVariable, textoHasta } from '../../components/graficas'
 import { Avatar, Button, Icon, IconButton, Input, Skeleton, T, Tabs } from '../../components/ui'
 import { useSesion } from '../../context/SesionContext'
 import { espacioBurbuja, useBurbujaVisible } from '../agente/BurbujaNico'
@@ -16,13 +16,13 @@ import { TemaFijo, useTema } from '../../context/TemaContext'
 import { useAvisos } from '../../hooks/useAvisos'
 import { fuenteFoto } from '../../services/auth'
 import { useDatos } from '../../hooks/useDatos'
-import { lecturaDe, umbralDe, useOperador } from '../../hooks/useOperador'
+import { lecturaDe, textoUltimaLectura, umbralDe, useOperador } from '../../hooks/useOperador'
 import { ESTADO_FORZADO } from '../../services/mock/handlers'
 import { USAR_MOCKS } from '../../services/config'
 import * as dispositivosApi from '../../services/dispositivos'
 import * as lecturasApi from '../../services/lecturas'
 import { enLinea, ESTADO_DISPOSITIVO, escala, nivelLectura, posicion, UNIDAD, VARIABLE } from '../../utils/convertir'
-import { esAyer, esHoy, fechaCorta, haceCuanto, hoyTexto, num } from '../../utils/formato'
+import { cuando, haceCuanto, hoyTexto, num } from '../../utils/formato'
 import { CLAVES_DATOS } from '../../utils/claveDatos.mjs'
 import { prepararPuntos, textoResumen } from '../../utils/graficas.mjs'
 import { colors, marca } from '../../theme'
@@ -173,6 +173,16 @@ function ZonaPanel({ usuario, op, estado, sinConexion, onAvisos, puedeRenombrar,
             {num(l?.valor)}
             <T peso={800} size={32} color="rgba(243,245,242,0.42)">{` ${UNIDAD.TEMP}`}</T>
           </T>
+          {/* La última medición registrada, atenuada, con su fecha: sin conexión no es «sin dato». */}
+          <View style={s.marcaUltima} accessible accessibilityLabel={`Sin conexión. ${l ? textoUltimaLectura(l) : 'Sin lecturas registradas'}`}>
+            <Icon name="wifi-off" size={14} color={c.offline} />
+            <T peso={700} size={13} lh={18} color={c.offline}>
+              Sin conexión
+            </T>
+            <T size={13} lh={18} color={c.textSecondary} num style={{ flexShrink: 1 }}>
+              {`· ${l ? textoUltimaLectura(l) : 'Sin lecturas registradas'}`}
+            </T>
+          </View>
         </View>
         <T size={13} lh={20} color={c.textSecondary} style={{ maxWidth: 300 }}>
           El dispositivo sigue alertando con LED y buzzer aunque no llegue a la plataforma.
@@ -265,7 +275,7 @@ function Mosaico({ variable, lectura, puntos, umbral, tipo, sinConexion, desde, 
           <View style={s.fila6}>
             <Icon name="wifi-off" size={14} color={c.offline} />
             <T peso={600} size={12} color={c.offline}>
-              {haceCuanto(desde).replace(/^hace/, 'Hace')}
+              {desde ? cuando(desde, ', ') : 'Sin lecturas'}
             </T>
           </View>
         ) : cargando ? (
@@ -286,26 +296,27 @@ function Mosaico({ variable, lectura, puntos, umbral, tipo, sinConexion, desde, 
 }
 
 // Gráfica de temperatura: últimas 24 h o 7 días, por hora, con el degradado anclado al umbral. Sin
-// datos recientes, las 24 h que terminan en la última lectura guardada (ultima), como en la web.
+// datos recientes, el periodo elegido que termina en la última lectura guardada (`ultima` en 24 h; en
+// 7 días lo trae la propia consulta), como en la web y el Histórico.
 // `alto` es el de la gráfica: el Panel le da el que sobra en la pantalla para que todo quepa sin
 // desplazarse.
 const SIN_PUNTOS = []
-function GraficaTemp({ serie, ultima, dispositivo, umbral, cargando = false, onPress, alto = 90, onLayout }) {
+function GraficaTemp({ serie, ultima, fechaUltima, dispositivo, umbral, cargando = false, onPress, alto = 90, onLayout }) {
   const { c } = useTema()
   const { width } = useWindowDimensions()
   const [rango, setRango] = useState('24h')
   const semana = useDatos(
-    () => (rango === '7d' ? lecturasApi.serie(dispositivo, 'TEMP', { intervalo: 'hora', desde: new Date(Date.now() - 7 * 864e5).toISOString() }) : Promise.resolve(null)),
+    () => (rango === '7d' ? lecturasApi.serieConDatos(dispositivo, 'TEMP', { ms: 7 * 864e5, ultima: fechaUltima }) : Promise.resolve(null)),
     [rango, dispositivo],
     { clave: CLAVES_DATOS.panelSemana },
   )
   // La serie de 24 h la trae el Panel; la de 7 días se pide al cambiar de pestaña.
   const cargandoVista = rango === '24h' ? cargando : !semana.datos && semana.estado !== 'error'
-  const puntos = rango === '7d' ? semana.datos ?? SIN_PUNTOS : serie
+  const puntos = rango === '7d' ? semana.datos?.puntos ?? SIN_PUNTOS : serie
+  const hastaFecha = rango === '7d' ? semana.datos?.ultima : ultima
   const resumen = useMemo(() => textoResumen('TEMP', prepararPuntos(puntos), UNIDAD.TEMP, 1), [puntos])
   // «hasta ayer» u «hasta el 21 nov», como segunda línea discreta para que el título no se corte.
-  const hasta = !ultima ? '' : esHoy(ultima) ? 'hasta hoy' : esAyer(ultima) ? 'hasta ayer' : `hasta el ${fechaCorta(ultima)}`
-  const fecha = rango === '24h' ? hasta : ''
+  const fecha = textoHasta(hastaFecha)
   const titulo = rango === '7d' ? 'Temperatura · 7 días' : 'Temperatura · 24 h'
   return (
     <View onLayout={onLayout} style={[s.tarjeta, { backgroundColor: c.surface, gap: 6 }]}>
@@ -559,7 +570,7 @@ export function PanelScreen({ navigation }) {
       <Pantalla
         zona={
           <View onLayout={alto.medirZona} style={{ gap: 12 }}>
-            <ZonaPanel usuario={usuario} op={op} estado={estado} sinConexion={sinConexion} onAvisos={() => navigation.navigate('Notificaciones')} puedeRenombrar={usuario.rol === 'ADMIN'} alRenombrar={abrirRenombrar} gigante={alto.bajo ? 72 : 88} />
+            <ZonaPanel usuario={usuario} op={op} estado={estado} sinConexion={sinConexion} onAvisos={() => navigation.navigate('Notificaciones')} puedeRenombrar={usuario.rol === 'ADMIN'} alRenombrar={abrirRenombrar} gigante={alto.bajo ? (sinConexion ? 56 : 72) : 88} />
           </View>
         }
         recargando={false}
@@ -585,11 +596,11 @@ export function PanelScreen({ navigation }) {
               {avisoNombre && <Alerta tono="success" titulo="Nombre guardado." />}
               <EstadoEquipo d={d} />
               <View style={s.dos}>
-                <Mosaico variable="HUM" tipo="verde" lectura={lecturaDe(op, 'HUM')} puntos={sH?.puntos} umbral={umbralDe(op, 'HUM')} sinConexion={sinConexion} desde={d.ultima_conexion} cargando={seriesCargando} onPress={() => ver('HUM')} bajo={alto.bajo} extra={alto.extra} />
-                <Mosaico variable="AIRE" tipo="tinta" lectura={lecturaDe(op, 'AIRE')} puntos={sA?.puntos} umbral={umbralDe(op, 'AIRE')} sinConexion={sinConexion} desde={d.ultima_conexion} cargando={seriesCargando} onPress={() => ver('AIRE')} bajo={alto.bajo} extra={alto.extra} />
+                <Mosaico variable="HUM" tipo="verde" lectura={lecturaDe(op, 'HUM')} puntos={sH?.puntos} umbral={umbralDe(op, 'HUM')} sinConexion={sinConexion} desde={lecturaDe(op, 'HUM')?.fecha_hora} cargando={seriesCargando} onPress={() => ver('HUM')} bajo={alto.bajo} extra={alto.extra} />
+                <Mosaico variable="AIRE" tipo="tinta" lectura={lecturaDe(op, 'AIRE')} puntos={sA?.puntos} umbral={umbralDe(op, 'AIRE')} sinConexion={sinConexion} desde={lecturaDe(op, 'AIRE')?.fecha_hora} cargando={seriesCargando} onPress={() => ver('AIRE')} bajo={alto.bajo} extra={alto.extra} />
               </View>
             </View>
-            <GraficaTemp serie={sT?.puntos ?? SIN_PUNTOS} ultima={sT?.ultima} dispositivo={d.num} umbral={umbralDe(op, 'TEMP')} cargando={seriesCargando} onPress={() => ver('TEMP')} alto={alto.grafica} onLayout={alto.medirTarjeta} />
+            <GraficaTemp serie={sT?.puntos ?? SIN_PUNTOS} ultima={sT?.ultima} fechaUltima={lecturaDe(op, 'TEMP')?.fecha_hora} dispositivo={d.num} umbral={umbralDe(op, 'TEMP')} cargando={seriesCargando} onPress={() => ver('TEMP')} alto={alto.grafica} onLayout={alto.medirTarjeta} />
           </>
         )}
       </Pantalla>
@@ -620,6 +631,7 @@ const s = StyleSheet.create({
   toqueTitulo: { minHeight: 38, justifyContent: 'center' },
   lapiz: { width: 16, height: 16, alignItems: 'center', justifyContent: 'center' },
   entre: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 },
+  marcaUltima: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', columnGap: 6, rowGap: 0 },
   resumen: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginTop: -2 },
   gigante: { letterSpacing: -4.6, includeFontPadding: false },
   dos: { flexDirection: 'row', gap: 12 },

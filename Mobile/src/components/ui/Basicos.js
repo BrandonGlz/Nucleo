@@ -385,17 +385,22 @@ export function Tabs({ items, value, onChange, compacto, size, tipo = 'seccion',
   const [izq] = useState(() => new Animated.Value(0))
   const [der] = useState(() => new Animated.Value(0))
   const colocada = useRef(false)
+  // La pastilla no se dibuja hasta que `izq`/`der` ya valen la posición medida: antes arrancan en 0 y las
+  // tapas y el centro (escala mínima) se veían un cuadro como media cápsula y una raya junto al borde.
+  const [lista, setLista] = useState(false)
   useEffect(() => {
     if (!m) return
     if (!colocada.current || !animar) {
       izq.setValue(m.x)
       der.setValue(m.x + m.w)
       colocada.current = true
+      setLista(true)
       return
     }
     const ir = (v, a) => Animated.timing(v, { toValue: a, duration: MOV.base, easing: MOV.curva, useNativeDriver: true })
     Animated.parallel([ir(izq, m.x), ir(der, m.x + m.w)]).start()
   }, [m, animar, izq, der])
+  const pintar = lista && !!m
   const alto = m?.h ?? 0
   const BASE = 100
   const escala = Animated.add(der, Animated.multiply(izq, -1)).interpolate({
@@ -404,6 +409,9 @@ export function Tabs({ items, value, onChange, compacto, size, tipo = 'seccion',
     extrapolateLeft: 'clamp',
   })
   const centro = Animated.add(Animated.multiply(Animated.add(izq, der), 0.5), -BASE / 2)
+  // Con la escala mínima el centro mediría una fracción de píxel y en Android se dibuja como una raya:
+  // solo es visible cuando ya tiene ancho real.
+  const opacidadCentro = escala.interpolate({ inputRange: [0.001, 0.02], outputRange: [0, 1], extrapolate: 'clamp' })
   const pieza = [s.tabPieza, { top: m?.y ?? 0, height: alto, backgroundColor: c.seleccion }]
   // Alto de la opción = alto del control − 2 × (relleno + borde), así la cápsula mide lo mismo que un Input.
   const altoOpcion = (chico ? control.altoSm : control.alto) - 2 * (control.relleno + control.borde)
@@ -411,11 +419,11 @@ export function Tabs({ items, value, onChange, compacto, size, tipo = 'seccion',
   return (
     <View accessibilityRole="tablist" accessibilityLabel={accessibilityLabel} style={[s.tabs, { backgroundColor: c.controlFondo }]}>
       <View pointerEvents="none" style={[s.tabsBorde, { borderColor: c.controlBorde }]} />
-      {m ? (
+      {pintar ? (
         <>
           <Animated.View pointerEvents="none" style={[pieza, { width: alto, borderRadius: alto / 2, transform: [{ translateX: izq }] }]} />
           <Animated.View pointerEvents="none" style={[pieza, { width: alto, borderRadius: alto / 2, transform: [{ translateX: Animated.add(der, -alto) }] }]} />
-          <Animated.View pointerEvents="none" style={[pieza, { width: BASE, transform: [{ translateX: centro }, { scaleX: escala }] }]} />
+          <Animated.View pointerEvents="none" style={[pieza, { width: BASE, opacity: opacidadCentro, transform: [{ translateX: centro }, { scaleX: escala }] }]} />
         </>
       ) : null}
       {items.map((it) => {
@@ -441,7 +449,7 @@ export function Tabs({ items, value, onChange, compacto, size, tipo = 'seccion',
               s.tab,
               { height: altoOpcion, paddingHorizontal: chico ? 12 : 16 },
               lleno && { flex: 1, paddingHorizontal: 8 },
-              !m && activo && { backgroundColor: c.seleccion },
+              !pintar && activo && { backgroundColor: c.seleccion },
               pressed && { transform: [{ scale: 0.96 }] },
             ]}
           >

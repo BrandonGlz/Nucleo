@@ -106,6 +106,13 @@ export const formatear = (valor, decimales = 1) => {
   return Number(valor).toLocaleString('es-MX', { minimumFractionDigits: d, maximumFractionDigits: d }).replace(/,/g, ' ')
 }
 
+// Ancho o posición en porcentaje para un estilo, siempre un número finito entre `min` y `max`: un
+// «NaN%» (dato vacío o dividido entre cero) no es un estilo válido y en Android lo rechaza el motor nativo.
+export const porcentaje = (valor, min = 2, max = 100) => {
+  const n = Number(valor)
+  return `${Number.isFinite(n) ? Math.max(min, Math.min(max, n)) : min}%`
+}
+
 export const conUnidad = (valor, unidad) => `${valor}${unidad ? ` ${unidad}` : ''}`
 
 // Variación del KPI como en la web: puntos para porcentajes y % para el resto.

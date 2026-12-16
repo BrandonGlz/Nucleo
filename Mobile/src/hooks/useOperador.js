@@ -8,12 +8,37 @@ import * as organizacionesApi from '../services/organizaciones'
 import { avisarAlerta, marcarCanal, preparar } from '../services/notificaciones'
 import { escucharPanel } from '../services/tiempoReal'
 import * as umbralesApi from '../services/umbrales'
-import { pagina } from '../utils/convertir'
+import * as lecturasApi from '../services/lecturas'
+import { enLinea, pagina, UNIDAD } from '../utils/convertir'
+import { cuando } from '../utils/formato'
 import { alTerminarMantenimiento } from '../utils/mantenimiento.mjs'
 import { CLAVES_DATOS } from '../utils/claveDatos.mjs'
 import { useDatos } from './useDatos'
 
+const VARIABLES = ['TEMP', 'HUM', 'AIRE']
 const SIN_DATOS = { dispositivo: null, dispositivos: [], areas: [], area: null, lecturas: [], umbrales: [], alertas: [] }
+
+// `ultimas-lecturas` solo mira los últimos 7 días: de un equipo que lleva más tiempo sin conexión llega
+// vacía. Lo que falte se completa con la última lectura guardada (sin límite de fecha) y se marca
+// `historica: true`; si no hay ninguna en toda la historia la variable sigue sin lectura. Cada elemento
+// conserva la forma de `ultimas-lecturas`: { dispositivo, variable, unidad, valor, fecha_hora, recibida_en,
+// sensor_modelo }.
+async function completarLecturas(dispositivo, lecturas) {
+  const faltan = VARIABLES.filter((v) => !lecturas.some((l) => l.variable === v))
+  if (!faltan.length) return lecturas
+  const ultimas = await Promise.all(faltan.map((v) => lecturasApi.ultimaLectura(dispositivo.num, v).catch(() => null)))
+  const extra = ultimas.filter(Boolean).map((l) => ({
+    dispositivo: dispositivo.num,
+    variable: l.variable_codigo ?? l.variable,
+    unidad: l.unidad ?? UNIDAD[l.variable_codigo ?? l.variable],
+    valor: l.valor,
+    fecha_hora: l.fecha_hora,
+    recibida_en: l.recibida_en ?? l.fecha_hora,
+    sensor_modelo: l.sensor_modelo ?? dispositivo.sensores?.find((x) => x.num === l.sensor_num)?.modelo ?? null,
+    historica: true,
+  }))
+  return extra.length ? [...lecturas, ...extra] : lecturas
+}
 
 // Datos de la app: el dispositivo a la vista con su área, las últimas lecturas y umbrales, y las alertas.
 // El operador ve su dispositivo asignado y sus alertas. Las demás cuentas eligen entre los dispositivos
@@ -35,7 +60,7 @@ export async function cargarOperador(usuario, elegido) {
   // una, y los umbrales dicen si vienen del tipo del área o si se personalizaron.
   const [areas, lecturas, umbrales, alertas] = await Promise.all([
     organizacionesApi.areas().then((r) => r?.results ?? r ?? []).catch(() => []),
-    dispositivosApi.ultimasLecturasAlcance({ dispositivo: dispositivo.num }),
+    dispositivosApi.ultimasLecturasAlcance({ dispositivo: dispositivo.num }).then((r) => completarLecturas(dispositivo, r)),
     umbralesApi.lista(dispositivo.num).then(pagina),
     oper
       ? alertasApi.lista({ dispositivo: dispositivo.num }).then((r) => pagina(r).filter((a) => a.dispositivo === dispositivo.num))
@@ -123,5 +148,10 @@ export function OperadorProvider({ usuario, children }) {
 export const useOperador = () => useContext(OperadorContext)
 
 export const lecturaDe = (datos, variable) => datos?.lecturas.find((l) => l.variable === variable)
+// ¿La lectura es «la última registrada» y no una en vivo? Sí cuando se completó de la historia
+// (`historica`) o cuando el equipo está sin conexión; un equipo en línea con lectura reciente, no.
+export const esLecturaVieja = (lectura, dispositivo) => Boolean(lectura) && (lectura.historica === true || (Boolean(dispositivo) && !enLinea(dispositivo)))
+// «Última lectura · 3 dic, 20:57» (hora local; «Hoy, 14:05» o «Ayer, 18:21» si es reciente).
+export const textoUltimaLectura = (lectura) => `Última lectura · ${cuando(lectura?.fecha_hora, ', ')}`
 export const umbralDe = (datos, variable) => datos?.umbrales.find((u) => u.variable === variable)
 export const pendientesDe = (datos) => (datos?.alertas ?? []).filter((a) => a.estado === 'PENDIENTE')

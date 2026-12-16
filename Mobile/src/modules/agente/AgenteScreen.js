@@ -18,6 +18,7 @@ import { useResolver } from '../alertas/HojaResolver'
 import { puedeResolver } from '../alertas/AlertasScreen'
 import { planDe, respuestaRapida, siguientes } from './proceso'
 import { ConversacionesScreen } from './ConversacionesScreen'
+import { InicioNico } from './Inicio'
 import { ComparativaChat, GraficaChat } from './Piezas'
 import { nicoAlaVista, nicoPensando, olvidarNico } from './estadoNico'
 import { useDictado } from './dictado'
@@ -493,6 +494,7 @@ export function AgenteScreen({ navigation, route }) {
   })
 
   const ultimo = lista.at(-1)
+  const enInicio = !(estadoOp === 'error' && !d) && lista.length === 0 && !pensando
   const sugerencias =
     ultimo?.de === 'agente' && !pensando && activo
       ? siguientes(lista.filter((m) => m.de === 'yo').at(-1)?.texto ?? '', {
@@ -568,48 +570,22 @@ export function AgenteScreen({ navigation, route }) {
         </View>
       </TemaFijo>
       <View style={[s.hoja, { backgroundColor: c.background }]}>
+        {enInicio ? (
+          <InicioNico
+            saludo={saludo}
+            d={d}
+            pregunta="Pregunta sobre lecturas, alertas y reportes"
+            mostrarResumen={porDispositivo}
+            lecturas={op?.lecturas}
+            alertas={op?.alertas}
+            tarjetas={tarjetasInicio}
+            onElegir={preguntar}
+          />
+        ) : (
         <ScrollView ref={hilo} style={{ flex: 1 }} contentContainerStyle={{ padding: 16, gap: 12, flexGrow: 1 }} keyboardShouldPersistTaps="handled">
           {estadoOp === 'error' && !d ? (
             <View style={{ flex: 1, justifyContent: 'center' }}>
               <EstadoError mensaje="No se pudo cargar tu dispositivo. Revisa tu conexión e inténtalo de nuevo." onReintentar={reintentar} />
-            </View>
-          ) : lista.length === 0 && !pensando ? (
-            // flexGrow (no flex: 1): centrado cuando cabe y, si no cabe, crece y se desplaza sin recortar lo de arriba.
-            <View style={{ flexGrow: 1, justifyContent: 'center', gap: 14 }}>
-              <View style={{ alignItems: 'center', gap: 6 }}>
-                <View style={s.insignia}>
-                  <Image source={CARA_NICO} style={s.cara} accessibilityIgnoresInvertColors />
-                </View>
-                <T peso={800} size={24} lh={30} style={{ textAlign: 'center', letterSpacing: -0.6 }}>
-                  {saludo}
-                </T>
-                <T size={14} lh={20} color={c.textMuted} style={{ textAlign: 'center' }}>
-                  {d ? `Pregunta sobre lecturas, alertas y reportes de ${nombreAlcance}` : ' '}
-                </T>
-              </View>
-              {porDispositivo && d && <ResumenInicio lecturas={op?.lecturas} alertas={op?.alertas} d={d} />}
-              <View style={s.rejilla}>
-                {tarjetasInicio.map((x, i) => (
-                  <Aparece key={x.texto} indice={i} style={s.celda}>
-                    <Pressable
-                      onPress={() => preguntar(x.texto)}
-                      accessibilityRole="button"
-                      accessibilityLabel={x.texto}
-                      style={({ pressed }) => [s.tarjeta, { backgroundColor: x.destacada ? marca.tinta : c.surface, borderColor: x.destacada ? marca.tinta : c.border }, pressed && { opacity: 0.8, transform: [{ scale: 0.98 }] }]}
-                    >
-                      <View style={[s.icono, { backgroundColor: x.destacada ? marca.verde : c.accentSoft }]}>
-                        <Icon name={x.icono} size={15} color={x.destacada ? marca.tinta : c.success} />
-                      </View>
-                      <T peso={700} size={13} color={x.destacada ? marca.claro : undefined}>
-                        {x.titulo}
-                      </T>
-                      <T size={12} lh={16} color={x.destacada ? marca.tenue : c.textMuted}>
-                        {x.texto}
-                      </T>
-                    </Pressable>
-                  </Aparece>
-                ))}
-              </View>
             </View>
           ) : (
             lista.map((m, i) =>
@@ -737,6 +713,7 @@ export function AgenteScreen({ navigation, route }) {
             </Aparece>
           )}
         </ScrollView>
+        )}
         {sugerencias.length > 0 && !teclado && (
           <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flexGrow: 0 }} contentContainerStyle={s.seguir} keyboardShouldPersistTaps="handled">
             {sugerencias.map((x) => (
@@ -878,46 +855,6 @@ export function AgenteScreen({ navigation, route }) {
         onBorrar={borrarGuardada}
       />
     </KeyboardAvoidingView>
-  )
-}
-
-// Resumen compacto del inicio, solo con alcance de dispositivo.
-function ResumenInicio({ lecturas, alertas, d }) {
-  const { c } = useTema()
-  const ultimas = ['TEMP', 'HUM', 'AIRE'].map((v) => [v, (lecturas ?? []).find((l) => l.variable === v)])
-  const pendientes = (alertas ?? []).filter((a) => a.dispositivo === d.num && a.estado === 'PENDIENTE').length
-  const estado = { LINEA: 'En línea', SINCONEX: 'Sin conexión', CALENT: 'Calentando' }[d.estado_dispositivo] ?? 'Sin conexión'
-  return (
-    <View style={{ gap: 8 }} accessibilityLabel="Resumen del equipo">
-      <View style={[s.resumen, { backgroundColor: c.surface, borderColor: c.border }]}>
-        <T mayus color={c.textMuted} size={10}>Últimas lecturas</T>
-        {ultimas.some(([, l]) => l) ? (
-          <View style={s.resumenFila}>
-            {ultimas.map(([v, l]) => (
-              <View key={v} style={{ flex: 1, minWidth: 0, gap: 1 }}>
-                <T size={10} color={c.textMuted}>{VARIABLE[v].corta}</T>
-                <T peso={700} size={14} num numberOfLines={1}>
-                  {l ? `${Number(l.valor).toFixed(VARIABLE[v].decimales)} ${UNIDAD[v]}` : '—'}
-                </T>
-                <T size={10} color={c.textMuted}>{l ? hora(l.fecha_hora) : 'Sin lectura'}</T>
-              </View>
-            ))}
-          </View>
-        ) : (
-          <T peso={700} size={13} color={c.textMuted}>Sin lecturas recientes</T>
-        )}
-      </View>
-      <View style={s.resumenFila}>
-        <View style={[s.resumenMitad, { backgroundColor: c.surface, borderColor: c.border }]}>
-          <T mayus color={c.textMuted} size={10}>Pendientes · este dispositivo</T>
-          <T peso={800} size={20} num>{pendientes}</T>
-        </View>
-        <View style={[s.resumenMitad, { backgroundColor: c.surface, borderColor: c.border }]}>
-          <T mayus color={c.textMuted} size={10}>Conexión</T>
-          <T peso={800} size={15} color={estado === 'En línea' ? c.success : c.warning} numberOfLines={1}>{estado}</T>
-        </View>
-      </View>
-    </View>
   )
 }
 
@@ -1064,11 +1001,6 @@ const s = StyleSheet.create({
   marca: { width: 44, height: 44, borderRadius: 22, padding: 2, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(43,196,122,0.14)' },
   cara: { width: '100%', height: '100%', borderRadius: 999 },
   hoja: { flex: 1, marginTop: -4, borderTopLeftRadius: 32, borderTopRightRadius: 32, overflow: 'hidden' },
-  insignia: { width: 64, height: 64, borderRadius: 32, alignItems: 'center', justifyContent: 'center', backgroundColor: marca.tinta, borderWidth: 4, borderColor: 'rgba(43,196,122,0.22)' },
-  rejilla: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: 10 },
-  celda: { width: '48.5%' },
-  tarjeta: { gap: 6, padding: 12, borderRadius: 18, borderWidth: 1, minHeight: 112 },
-  icono: { width: 30, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center' },
   mio: { alignSelf: 'flex-end', maxWidth: '85%', paddingVertical: 10, paddingHorizontal: 14, borderRadius: 20, borderBottomRightRadius: 6 },
   conReporte: { alignSelf: 'stretch', maxWidth: '100%' },
   suyo: { alignSelf: 'flex-start', maxWidth: '90%', gap: 6, paddingVertical: 12, paddingHorizontal: 14, borderRadius: 20, borderBottomLeftRadius: 6, borderWidth: 1 },
@@ -1084,9 +1016,6 @@ const s = StyleSheet.create({
   verAlertas: { flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', gap: 5, minHeight: 30, paddingHorizontal: 10, borderRadius: 10, borderWidth: 1 },
   alertaBotones: { flexDirection: 'row', gap: 4 },
   alertaBoton: { paddingHorizontal: 7, paddingVertical: 5, borderRadius: 8, borderWidth: 1 },
-  resumen: { gap: 7, padding: 12, borderRadius: 16, borderWidth: 1 },
-  resumenFila: { flexDirection: 'row', gap: 8 },
-  resumenMitad: { flex: 1, minWidth: 0, gap: 3, padding: 10, borderRadius: 14, borderWidth: 1 },
   voto: { width: 30, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center' },
   via: { paddingHorizontal: 8, paddingVertical: 2, borderRadius: 10, overflow: 'hidden' },
   seguir: { gap: 8, paddingHorizontal: 16, paddingBottom: 8 },

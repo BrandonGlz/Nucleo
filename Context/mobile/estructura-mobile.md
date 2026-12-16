@@ -445,3 +445,9 @@ push y sonido).
 ## Pendientes
 
 - Publicación en tiendas.
+
+### Sin conexión y última lectura (0.2.28)
+- Si el equipo está sin conexión, Panel, Histórico y el inicio de Nico muestran la **última medición registrada**, atenuada, con «Última lectura · 3 dic, 20:57» (`textoUltimaLectura`, `esLecturaVieja` en `hooks/useOperador.js`; `ultimas-lecturas` solo cubre 7 días, así que `completarLecturas` pide lo que falte a `lecturasApi.ultimaLectura`, marcado `historica: true`).
+- Si el periodo elegido no tiene datos, las gráficas muestran el último periodo con datos con la marca «hasta el …» (`serieConDatos` en `services/lecturas.js`, `textoHasta` en `components/graficas/hasta.js`).
+- El brillo de los esqueletos usa un reloj nativo compartido que se **crea de nuevo en cada arranque** (`components/ui/mov.js`): reutilizar un `Animated.Value` nativo cuyos nodos ya se borraron cierra la app en Android (pasaba al abrir un tablero).
+- `utils/estilosNativos.test.mjs` impide estilos solo de web (`light-dark(`, `color-mix(`, `var(--`, `oklch(`) en `Mobile/src`.

@@ -3,7 +3,7 @@
     "name": "Núcleo",
     "slug": "-nucleo-mobile",
     "owner": "nucleo-expo",
-    "version": "0.2.27",
+    "version": "0.2.28",
     "orientation": "portrait",
     "scheme": "nucleo",
     "userInterfaceStyle": "automatic",
@@ -14,7 +14,7 @@
     },
     "android": {
       "package": "com.nucleo.mobile",
-      "versionCode": 39,
+      "versionCode": 40,
       "permissions": [
         "android.permission.REQUEST_INSTALL_PACKAGES"
       ],

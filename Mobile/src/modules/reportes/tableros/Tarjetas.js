@@ -1,4 +1,4 @@
-import { useMemo } from 'react'
+import { Component, useMemo } from 'react'
 import { Pressable, StyleSheet, View } from 'react-native'
 import { Button, Card, Icon, Skeleton, Sparkline, T } from '../../../components/ui'
 import { ColoresLocales, useTema } from '../../../context/TemaContext'
@@ -16,6 +16,7 @@ import {
   duracion,
   esSeleccion,
   formatear,
+  porcentaje,
   semaforoDe,
   tonoDe,
   variacionKpi,
@@ -112,9 +113,9 @@ function Barras({ datos, seleccion, alSeleccionar }) {
               <T size={12} lh={16} num peso={600}>{`${formatear(fila.valor, decimales)}${unidad ? ` ${unidad}` : ''}`}</T>
             </View>
             <View style={[s.pista, { backgroundColor: c.surfaceMuted }]}>
-              <View style={{ width: `${Math.max(2, Math.min(100, (Number(fila.valor) / max) * 100))}%`, height: '100%', borderRadius: 999, backgroundColor: activo ? c.chartLine : colorSerie(c, 0), opacity: atenuado(seleccion, fila.dimension, fila.dimension_valor) }} />
+              <View style={{ width: porcentaje((Number(fila.valor) / max) * 100), height: '100%', borderRadius: 999, backgroundColor: activo ? c.chartLine : colorSerie(c, 0), opacity: atenuado(seleccion, fila.dimension, fila.dimension_valor) }} />
               {datos.meta?.valor != null ? (
-                <View style={{ position: 'absolute', left: `${Math.max(1, Math.min(99, (Number(datos.meta.valor) / max) * 100))}%`, top: -2, bottom: -2, width: 2, borderRadius: 1, backgroundColor: c.textSecondary }} />
+                <View style={{ position: 'absolute', left: porcentaje((Number(datos.meta.valor) / max) * 100, 1, 99), top: -2, bottom: -2, width: 2, borderRadius: 1, backgroundColor: c.textSecondary }} />
               ) : null}
             </View>
           </>
@@ -167,7 +168,7 @@ function Apiladas({ datos, seleccion, alSeleccionar }) {
             </View>
             <View style={[s.pista, { backgroundColor: c.surfaceMuted, height: 10 }]}>
               {series.map((serie, j) => {
-                const ancho = `${(Number(serie.valores?.[i]) || 0) / total * 100}%`
+                const ancho = porcentaje(((Number(serie.valores?.[i]) || 0) / total) * 100, 0)
                 // Si la categoría no tiene dimensión (día/semana), cada segmento lleva su estado o nivel.
                 const dim = categoria.dimension || serie.dimension
                 const valor = categoria.dimension ? categoria.dimension_valor : serie.dimension_valor
@@ -228,7 +229,7 @@ function Ranking({ datos, seleccion, alSeleccionar }) {
                 <T size={12} num peso={600}>{`${formatear(fila.valor, datos.decimales)}${datos.unidad ? ` ${datos.unidad}` : ''}`}</T>
               </View>
               <View style={[s.pista, { backgroundColor: c.surfaceMuted }]}>
-                <View style={{ width: `${Math.max(2, (Number(fila.valor) / max) * 100)}%`, height: '100%', borderRadius: 999, backgroundColor: activo ? c.chartLine : colorSerie(c, 0), opacity: atenuado(seleccion, fila.dimension, fila.dimension_valor) }} />
+                <View style={{ width: porcentaje((Number(fila.valor) / max) * 100), height: '100%', borderRadius: 999, backgroundColor: activo ? c.chartLine : colorSerie(c, 0), opacity: atenuado(seleccion, fila.dimension, fila.dimension_valor) }} />
               </View>
             </View>
             {fila.variacion ? (
@@ -287,7 +288,7 @@ function Matriz({ datos, seleccion, alSeleccionar }) {
                   </T>
                 </View>
                 <View style={[s.pista, { backgroundColor: c.surfaceMuted, height: 7 }]}>
-                  <View style={{ width: `${Math.max(2, Math.min(100, ancho))}%`, height: '100%', borderRadius: 999, backgroundColor: colorCelda(celda), opacity: atenuado(seleccion, celda.dimension, celda.dimension_valor) }} />
+                  <View style={{ width: porcentaje(ancho), height: '100%', borderRadius: 999, backgroundColor: colorCelda(celda), opacity: atenuado(seleccion, celda.dimension, celda.dimension_valor) }} />
                 </View>
               </>
             )
@@ -333,7 +334,7 @@ function Atencion({ datos, seleccion, alSeleccionar }) {
               <T size={11} num color={c.textSecondary}>{`${formatear(grupo.valor, 0)} min`}</T>
             </View>
             <View style={[s.pista, { backgroundColor: c.surfaceMuted }]}>
-              <View style={{ width: `${Math.max(2, (Number(grupo.valor) / max) * 100)}%`, height: '100%', borderRadius: 999, backgroundColor: activo ? c.chartLine : colorSerie(c, 0), opacity: atenuado(seleccion, grupo.dimension, grupo.dimension_valor) }} />
+              <View style={{ width: porcentaje((Number(grupo.valor) / max) * 100), height: '100%', borderRadius: 999, backgroundColor: activo ? c.chartLine : colorSerie(c, 0), opacity: atenuado(seleccion, grupo.dimension, grupo.dimension_valor) }} />
             </View>
           </>
         )
@@ -376,7 +377,7 @@ function Disponibilidad({ datos, seleccion, alSeleccionar }) {
               <T size={11} num color={c.textSecondary}>{`${formatear(fila.valor, 1)} %`}</T>
             </View>
             <View style={[s.pista, { backgroundColor: c.surfaceMuted }]}>
-              <View style={{ width: `${Math.max(2, Math.min(100, Number(fila.valor) || 0))}%`, height: '100%', borderRadius: 999, backgroundColor: activo ? c.chartLine : colorSerie(c, 0), opacity: atenuado(seleccion, fila.dimension, fila.dimension_valor) }} />
+              <View style={{ width: porcentaje(Number(fila.valor) || 0), height: '100%', borderRadius: 999, backgroundColor: activo ? c.chartLine : colorSerie(c, 0), opacity: atenuado(seleccion, fila.dimension, fila.dimension_valor) }} />
             </View>
             {huecos.length ? (
               <T size={10} color={c.textMuted}>{`${huecos.length} ${huecos.length === 1 ? 'hueco' : 'huecos'} · ${huecos.map((h) => duracion(h.minutos)).join(', ')}`}</T>
@@ -487,15 +488,48 @@ function Contenido({ tarjeta, datos, seleccion, alSeleccionar, hallazgos, genera
   return <T size={12} color={c.textMuted}>Tipo de tarjeta no disponible.</T>
 }
 
+// Una tarjeta que falla al dibujarse no debe cerrar la app ni llevarse al resto del tablero: se
+// cambia por un aviso y las demás siguen a la vista. `clave` cambia con los datos para reintentar.
+class TarjetaSegura extends Component {
+  state = { fallo: false, clave: this.props.clave }
+
+  static getDerivedStateFromError() {
+    return { fallo: true }
+  }
+
+  static getDerivedStateFromProps(props, estado) {
+    return props.clave === estado.clave ? null : { fallo: false, clave: props.clave }
+  }
+
+  render() {
+    return this.state.fallo ? <TarjetaConFallo titulo={this.props.titulo} /> : this.props.children
+  }
+}
+
+function TarjetaConFallo({ titulo }) {
+  const { c } = useTema()
+  return (
+    <Card padding="sm" style={{ borderRadius: 22, gap: 8 }}>
+      <T peso={700} size={13} numberOfLines={2}>{titulo}</T>
+      <View style={s.estado}>
+        <Icon name="octagon-alert" size={16} color={c.danger} />
+        <T size={12} color={c.textSecondary} style={{ flex: 1 }}>No se pudo mostrar esta tarjeta.</T>
+      </View>
+    </Card>
+  )
+}
+
 // Tarjeta apilada: encabezado con el ícono del tipo, estados propios y el contenido de la consulta.
 export function TarjetaTablero(props) {
   const { c, oscuro } = useTema()
   // El color representativo (o el elegido en la web) llega a las gráficas de la tarjeta.
   const cambios = useMemo(() => coloresTema(props.tarjeta, c, oscuro), [props.tarjeta, c, oscuro])
   return (
-    <ColoresLocales cambios={cambios}>
-      <CuerpoTarjeta {...props} />
-    </ColoresLocales>
+    <TarjetaSegura titulo={props.tarjeta?.titulo} clave={props.datos}>
+      <ColoresLocales cambios={cambios}>
+        <CuerpoTarjeta {...props} />
+      </ColoresLocales>
+    </TarjetaSegura>
   )
 }
 

@@ -49,13 +49,16 @@ export function usePresion(escala = 0.97) {
 
 // Reloj compartido del brillo de los esqueletos: un solo bucle para todos los que hay en pantalla
 // (arranca con el primero y se detiene con el último). Sin animaciones no corre.
-const reloj = new Animated.Value(0)
+// Cada arranque crea un Animated.Value NUEVO: al desmontarse el último esqueleto, el driver nativo
+// borra su nodo; reutilizar el valor viejo (setValue/loop sobre un nodo que ya no existe) cierra la
+// app en Android («Animated node with tag … does not exist»). En web no hay driver nativo y no se ve.
+let reloj = null
 let bucle = null
 let usos = 0
 function tomarReloj() {
   usos += 1
-  if (usos === 1) {
-    reloj.setValue(0)
+  if (usos === 1 || !reloj) {
+    reloj = new Animated.Value(0)
     bucle = Animated.loop(Animated.timing(reloj, { toValue: 1, duration: 1800, easing: Easing.linear, useNativeDriver: true }))
     bucle.start()
   }
@@ -67,15 +70,21 @@ function soltarReloj() {
     usos = 0
     bucle?.stop()
     bucle = null
+    reloj = null
   }
 }
 export function useRelojBrillo() {
   const animar = useAnimaciones()
+  const [valor, setValor] = useState(null)
   useEffect(() => {
     if (!animar) return undefined
-    tomarReloj()
-    return soltarReloj
+    // Se suscribe a un sistema externo (el bucle nativo compartido): aquí sí va el setState.
+    setValor(tomarReloj()) // eslint-disable-line react/set-state-in-effect
+    return () => {
+      setValor(null)
+      soltarReloj()
+    }
   }, [animar])
-  // El valor es el mismo para todos; si no se anima, null (el brillo no se dibuja).
-  return animar ? reloj : null
+  // El valor es el mismo para todos los montados a la vez; si no se anima, null (sin brillo).
+  return animar ? valor : null
 }

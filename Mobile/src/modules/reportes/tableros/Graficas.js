@@ -7,6 +7,10 @@ import { T } from '../../../components/ui'
 import { escalaBonita } from '../../../components/ui/Graficas'
 import { atenuado, colorSerie, colorTono, esSeleccion, etiquetaPunto, formatear, semaforoDe, tonoDe } from './datos'
 
+// react-native-svg en Android lanza una excepción nativa (y cierra la app) si una ruta lleva NaN o
+// Infinity; la web solo la ignora. Toda coordenada pasa por aquí antes de armar una ruta.
+const finito = (n) => Number.isFinite(n)
+
 function useAncho() {
   const [ancho, setAncho] = useState(0)
   const alMedir = (e) => setAncho(Math.round(e.nativeEvent.layout.width))
@@ -70,10 +74,9 @@ export function Lineas({ series = [], previo = [], umbrales, unidad = '', interv
   const Y = (v) => padT + ih - ((Number(v) - mn) / (mx - mn || 1)) * ih
   const puntosDe = (puntos) => {
     const total = puntos?.length || 0
-    return (puntos || []).map((p, i) => [
-      +(padL + (total > 1 ? (i / (total - 1)) * iw : iw / 2)).toFixed(1),
-      +Y(p.y).toFixed(1),
-    ])
+    return (puntos || [])
+      .map((p, i) => [+(padL + (total > 1 ? (i / (total - 1)) * iw : iw / 2)).toFixed(1), +Y(p.y).toFixed(1)])
+      .filter((q) => finito(q[0]) && finito(q[1]))
   }
   const ruta = (puntos) => puntos.map((q, i) => `${i ? 'L' : 'M'}${q[0]} ${q[1]}`).join(' ')
   const seriesConPuntos = series.map((serie, i) => ({ ...serie, color: colorSerie(c, i), puntos: puntosDe(serie.puntos) }))
@@ -97,14 +100,13 @@ export function Lineas({ series = [], previo = [], umbrales, unidad = '', interv
                 {etiquetaPunto(primera[i]?.x, intervalo)}
               </SvgText>
             ))}
-            {umbrales ? (
-              <>
-                <Line x1={padL} x2={ancho - padR} y1={Y(umbrales.advertencia_max)} y2={Y(umbrales.advertencia_max)} stroke={c.chartWarn} strokeWidth={1.2} strokeDasharray="5 4" />
-                <Line x1={padL} x2={ancho - padR} y1={Y(umbrales.advertencia_min)} y2={Y(umbrales.advertencia_min)} stroke={c.chartWarn} strokeWidth={1.2} strokeDasharray="5 4" />
-              </>
-            ) : null}
+            {umbrales
+              ? [umbrales.advertencia_max, umbrales.advertencia_min].filter((v) => finito(Y(v))).map((v, i) => (
+                  <Line key={`l${i}`} x1={padL} x2={ancho - padR} y1={Y(v)} y2={Y(v)} stroke={c.chartWarn} strokeWidth={1.2} strokeDasharray="5 4" />
+                ))
+              : null}
             {previos.length > 1 ? <Path d={ruta(previos)} fill="none" stroke={c.textMuted} strokeWidth={1.2} strokeDasharray="4 4" opacity={0.55} /> : null}
-            {seriesConPuntos.map((serie, i) => (
+            {seriesConPuntos.filter((serie) => serie.puntos.length).map((serie, i) => (
               <Path
                 key={`s${i}`}
                 d={ruta(serie.puntos)}
@@ -130,6 +132,7 @@ export function Lineas({ series = [], previo = [], umbrales, unidad = '', interv
 }
 
 function arcoMedidor(cx, cy, r, a0, a1) {
+  if (![cx, cy, r, a0, a1].every(finito)) return 'M0 0'
   const p = (a) => [cx + r * Math.cos((a * Math.PI) / 180), cy + r * Math.sin((a * Math.PI) / 180)]
   const [x0, y0] = p(a0)
   const [x1, y1] = p(a1)
@@ -140,8 +143,8 @@ function arcoMedidor(cx, cy, r, a0, a1) {
 export function MedidorAro({ valor, min = 0, max = 100, meta, textoMeta, unidad = '', decimales = 1, estado, alto = 118 }) {
   const { c } = useTema()
   const color = colorTono(c, semaforoDe(estado))
-  const fraccion = valor == null ? 0 : Math.max(0, Math.min(1, (Number(valor) - min) / (max - min || 1)))
-  const marca = meta == null ? null : Math.max(0, Math.min(1, (Number(meta) - min) / (max - min || 1)))
+  const fraccion = valor == null ? 0 : Math.max(0, Math.min(1, (Number(valor) - min) / (max - min || 1))) || 0
+  const marca = meta == null ? null : Math.max(0, Math.min(1, (Number(meta) - min) / (max - min || 1))) || 0
   const cx = 100
   const cy = 88
   const r = 70
@@ -176,6 +179,7 @@ export function MedidorAro({ valor, min = 0, max = 100, meta, textoMeta, unidad 
 }
 
 function arcoDona(cx, cy, r, a0, a1) {
+  if (![cx, cy, r, a0, a1].every(finito)) return 'M0 0'
   const p = (a) => [cx + r * Math.cos((a * Math.PI) / 180), cy + r * Math.sin((a * Math.PI) / 180)]
   const [x0, y0] = p(a0)
   const [x1, y1] = p(a1)
@@ -333,7 +337,7 @@ export function MapaCalor({ valores = [], dias = [], alertas = false }) {
   const opacidad = (v) => {
     if (v == null) return 0.05
     const f = (Number(v) - min) / rango
-    return 0.12 + f * 0.8
+    return Number.isFinite(f) ? 0.12 + f * 0.8 : 0.05
   }
   const horas = [0, 6, 12, 18, 23]
   return (
@@ -409,7 +413,7 @@ export function Dispersion({ puntos = [], infoX, infoY, alto = 190, seleccion, a
             ))}
             <SvgText x={ancho - padR} y={H - 1} textAnchor="end" {...ejes}>{`${infoX?.nombre || 'X'} (${infoX?.unidad || ''})`}</SvgText>
             <SvgText x={padL} y={9} textAnchor="start" {...ejes}>{`${infoY?.nombre || 'Y'} (${infoY?.unidad || ''})`}</SvgText>
-            {muestra.map((p, i) => (
+            {muestra.filter((p) => finito(X(p.x)) && finito(Y(p.y))).map((p, i) => (
               <Circle
                 key={i}
                 cx={X(p.x)}
@@ -423,7 +427,7 @@ export function Dispersion({ puntos = [], infoX, infoY, alto = 190, seleccion, a
         ) : null}
         {ancho > 0 && alSeleccionar
           ? muestra.map((p, i) =>
-              areaDe(p) == null ? null : (
+              areaDe(p) == null || !finito(X(p.x)) || !finito(Y(p.y)) ? null : (
                 <Pressable
                   key={`toque-${i}`}
                   onPress={() => alSeleccionar({ dimension: 'area', valor: areaDe(p) })}
