@@ -30,16 +30,59 @@ function useControlled(value, initial, onChange) {
     if (onChange) onChange(v);
   }];
 }
+// ResizeObserver que no reacciona mientras el menú lateral se contrae o expande
+// (html[data-menu-animando], lo pone MainLayout): ahí el ancho cambia en cada cuadro y redibujar
+// gráficas o lienzos ~20 veces traba la animación. Espera el evento «nucleo:menu-listo» y avisa
+// una sola vez (sin entradas: quien lo usa mide el elemento). Con la ventana se queda en vivo.
+class ObservadorTamano {
+  constructor(alCambiar) {
+    var esperando = false;
+    var vivo = true;
+    var listo = function () {
+      esperando = false;
+      if (vivo) alCambiar([]);
+    };
+    this.listo = listo;
+    this.cerrar = function () { vivo = false; };
+    this.ro = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(function (e) {
+      if (document.documentElement.hasAttribute('data-menu-animando')) {
+        if (!esperando) {
+          esperando = true;
+          window.addEventListener('nucleo:menu-listo', listo, { once: true });
+        }
+        return;
+      }
+      alCambiar(e);
+    });
+  }
+  observe(el) {
+    if (this.ro) this.ro.observe(el);
+  }
+  disconnect() {
+    this.cerrar();
+    if (this.ro) this.ro.disconnect();
+    window.removeEventListener('nucleo:menu-listo', this.listo);
+  }
+}
+// Ancho y alto del contenido (sin relleno ni transformaciones), igual que contentRect.
+function tamanoContenido(el) {
+  var cs = getComputedStyle(el);
+  return [
+    el.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight),
+    el.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom),
+  ];
+}
 function useWidth(fallback) {
   var ref = useRef(null);
   var s = useState(fallback);
   useEffect(function () {
-    if (!ref.current || typeof ResizeObserver === 'undefined') return;
-    var ro = new ResizeObserver(function (e) {
-      var w = Math.round(e[0].contentRect.width);
+    var el = ref.current;
+    if (!el || typeof ResizeObserver === 'undefined') return;
+    var ro = new ObservadorTamano(function (e) {
+      var w = Math.round(e[0] ? e[0].contentRect.width : tamanoContenido(el)[0]);
       if (w > 0) s[1](w);
     });
-    ro.observe(ref.current);
+    ro.observe(el);
     return function () {
       ro.disconnect();
     };
@@ -155,4 +198,4 @@ const LEVEL = {
   }
 };
 
-export { useId, cx, omit, useControlled, useWidth, fmt, STATUS, VARIABLES, smoothPath, aqiInfo, LEVEL }
+export { useId, cx, omit, useControlled, useWidth, ObservadorTamano, tamanoContenido, fmt, STATUS, VARIABLES, smoothPath, aqiInfo, LEVEL }

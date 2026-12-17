@@ -117,7 +117,7 @@ input[type=number] { -moz-appearance: textfield; }
 input[type=number]::-webkit-inner-spin-button { opacity: 0.4; }
 
 /* Chips & period filter */
-.nc-chip { display: inline-flex; align-items: center; gap: 6px; height: 36px; padding: 0 var(--space-4); border-radius: var(--radius-full); border: 1px solid var(--border); background: var(--surface); color: var(--text-secondary); font-size: 13px; font-weight: 600; cursor: pointer; transition: all var(--duration-fast) var(--ease-standard); }
+.nc-chip { display: inline-flex; align-items: center; gap: 6px; height: 36px; padding: 0 var(--space-4); border-radius: var(--radius-full); border: 1px solid var(--border); background: var(--surface); color: var(--text-secondary); font-size: 13px; font-weight: 600; cursor: pointer; transition: background-color var(--duration-fast) var(--ease-standard), color var(--duration-fast) var(--ease-standard), border-color var(--duration-fast) var(--ease-standard), transform var(--duration-fast) var(--ease-standard); }
 .nc-chip:hover, .nc-chip.is-hover { color: var(--text-primary); border-color: var(--border-strong); }
 .nc-chip.is-selected { background: var(--text-primary); color: var(--surface); border-color: var(--text-primary); }
 .nc-chip:disabled { color: var(--text-muted); background: var(--surface-muted); border-color: transparent; cursor: not-allowed; opacity: 0.7; }
@@ -129,7 +129,7 @@ input[type=number]::-webkit-inner-spin-button { opacity: 0.4; }
 
 /* Tabs */
 .nc-tabs { display: inline-flex; gap: 4px; padding: 4px; background: var(--surface-muted); border-radius: var(--radius-full); }
-.nc-tab { display: inline-flex; align-items: center; gap: 6px; height: 36px; padding: 0 var(--space-4); border: 0; border-radius: var(--radius-full); background: transparent; color: var(--text-secondary); font-size: 14px; font-weight: 600; cursor: pointer; transition: all var(--duration-base) var(--ease-standard); }
+.nc-tab { display: inline-flex; align-items: center; gap: 6px; height: 36px; padding: 0 var(--space-4); border: 0; border-radius: var(--radius-full); background: transparent; color: var(--text-secondary); font-size: 14px; font-weight: 600; cursor: pointer; transition: background-color var(--duration-base) var(--ease-standard), color var(--duration-base) var(--ease-standard), border-color var(--duration-base) var(--ease-standard), transform var(--duration-base) var(--ease-standard); }
 .nc-tab:hover { color: var(--text-primary); }
 .nc-tab.is-active { background: var(--text-primary); color: var(--surface); }
 .nc-tab:disabled { color: var(--text-muted); opacity: 0.6; cursor: not-allowed; }
@@ -455,7 +455,7 @@ button.nc-ranking__fila { cursor: pointer; }
 
 /* Tab bar (mobile) */
 .nc-tabbar { display: flex; align-items: center; justify-content: space-between; gap: 4px; padding: 8px; border-radius: var(--radius-full); background: var(--sidebar); border: 1px solid var(--border); box-shadow: var(--shadow-lg); }
-.nc-tabbar__item { display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 52px; min-width: 52px; padding: 0 14px; border: 0; border-radius: var(--radius-full); background: transparent; color: var(--sidebar-text-muted); cursor: pointer; transition: all var(--duration-base) var(--ease-emphasized); }
+.nc-tabbar__item { display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 52px; min-width: 52px; padding: 0 14px; border: 0; border-radius: var(--radius-full); background: transparent; color: var(--sidebar-text-muted); cursor: pointer; transition: background-color var(--duration-base) var(--ease-emphasized), color var(--duration-base) var(--ease-emphasized), border-color var(--duration-base) var(--ease-emphasized), transform var(--duration-base) var(--ease-emphasized); }
 .nc-tabbar__item:hover { color: var(--sidebar-text); }
 .nc-tabbar__item.is-active { background: var(--accent); color: var(--accent-contrast); padding: 0 18px 0 14px; }
 .nc-tabbar__icon { position: relative; display: inline-flex; }

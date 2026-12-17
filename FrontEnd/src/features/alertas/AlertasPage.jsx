@@ -18,6 +18,7 @@ import {
 import { esHoy, fechaCorta, hora, horaSeg } from '../../utils/formato'
 import { aviso } from '../../components/confirmacion'
 import './alertas.css'
+import { ObservadorTamano } from '../../design-system/componentes/core/nc-lib.js'
 
 const PESTANAS = [
   ['PENDIENTE', 'Pendientes'],
@@ -124,7 +125,7 @@ function Detalle({ a, editable, alResolver }) {
       setConScroll(contenido.offsetHeight > caja.clientHeight + 1)
     }
     medir()
-    const observador = new ResizeObserver(medir)
+    const observador = new ObservadorTamano(medir)
     observador.observe(caja)
     observador.observe(contenido)
     return () => observador.disconnect()
@@ -382,6 +383,7 @@ export function AlertasPage() {
         ],
       }
     : {
+        cargando: true,
         principal: { etiqueta: 'Alertas pendientes', valor: '—', tonoValor: 'apagado', sub: '—' },
         cifras: [
           { etiqueta: 'Atendidas', valor: '—' },

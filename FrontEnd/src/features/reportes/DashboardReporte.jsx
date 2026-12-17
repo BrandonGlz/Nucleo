@@ -7,6 +7,7 @@ import { fechaLarga, hora, miles, periodo, duracionLegible } from '../../utils/f
 import { logoDe } from '../../utils/foto'
 import { medidaHoja } from './medidas'
 import { ProveedorZoom, useZoomHoja, VisorHoja } from './VisorHoja'
+import { ObservadorTamano } from '../../design-system/componentes/core/nc-lib.js'
 
 const ORIGEN = {
   MANUAL: { tone: 'neutral', icon: 'user', label: 'Manual' },
@@ -1713,7 +1714,7 @@ function PaginasInterno({ cabeza, bloques, vacio, editando, hoja, portada, firma
       setAltos((prev) => (prev && prev.cabeza === cab && prev.filas.join() === fs.join() ? prev : { cabeza: cab, filas: fs }))
     }
     medir()
-    const obs = new ResizeObserver(medir)
+    const obs = new ObservadorTamano(medir)
     obs.observe(el)
     return () => obs.disconnect()
   })

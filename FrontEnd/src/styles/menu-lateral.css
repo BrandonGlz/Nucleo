@@ -35,6 +35,16 @@
 .ui-menu-indicador.is-oculto {
   opacity: 0;
 }
+/* Mientras el menú cambia de ancho (MainLayout pone html[data-menu-animando]) la píldora se mide en
+   cada cuadro: sin transición propia la sigue pegada; con ella se quedaba atrás y sobresalía. */
+html[data-menu-animando] .ui-menu-indicador,
+html[data-menu-animando] .ui-menu-indicador::before {
+  transition: none;
+}
+/* Y su ancho lo da el propio menú (relleno igual a los dos lados), sin esperar a medirlo. */
+html[data-menu-animando] .ui-menu-indicador {
+  width: calc(100% - 2 * var(--indicador-x, 16px)) !important;
+}
 /* Todo el texto del menú (títulos de grupo, ítems y globo) queda por encima de la píldora */
 .nc-sidebar.con-indicador .nc-sidebar__section,
 .nc-sidebar.con-indicador .nc-navitem {

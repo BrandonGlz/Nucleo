@@ -1,12 +1,31 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { Button, Card, EmptyState, IconCircle, Toggle } from '../../design-system/componentes/index.js'
+import { Button, Card, EmptyState, IconCircle, Skeleton, Toggle } from '../../design-system/componentes/index.js'
 import { Pantalla } from '../../components/Pantalla'
 import { PestanasAdaptables } from '../../components/PestanasAdaptables'
 import { useAvisos } from '../../context/AvisosContext'
 import { TIPOS_NOTIFICACION } from '../../utils/convertir'
 import { esAyer, esHoy, fechaCorta, hora } from '../../utils/formato'
 import './notificaciones.css'
+
+// Mientras llega la primera página: renglones con la silueta de un aviso (círculo, título y detalle).
+function EsqueletoNotificaciones() {
+  return (
+    <div aria-busy="true" aria-label="Cargando notificaciones">
+      <Skeleton width={56} height={10} className="ui-notif__grupo" />
+      {[70, 54, 62, 48, 66, 58, 50].map((ancho, i) => (
+        <div key={i} className="ui-item">
+          <Skeleton variant="circle" width={36} height={36} />
+          <div className="ui-titulo-fila ui-notif__texto" style={{ gap: 6 }}>
+            <Skeleton width={`${ancho}%`} height={12} />
+            <Skeleton width={`${ancho - 18}%`} height={10} />
+          </div>
+          <Skeleton width={40} height={10} />
+        </div>
+      ))}
+    </div>
+  )
+}
 
 const grupo = (iso) => (esHoy(iso) ? 'Hoy' : esAyer(iso) ? 'Ayer' : fechaCorta(iso))
 
@@ -15,7 +34,7 @@ const grupo = (iso) => (esHoy(iso) ? 'Hoy' : esAyer(iso) ? 'Ayer' : fechaCorta(i
 // Los avisos llegan por páginas de 50: «Cargar más» trae la siguiente; las cifras por tipo y por
 // día cuentan lo cargado, y «sin leer» y «Todas», el total de la API.
 export function NotificacionesPage() {
-  const { notificaciones, noLeidas, total, hayMas, cargandoMas, cargarMas, marcarLeidas } = useAvisos()
+  const { notificaciones, noLeidas, total, hayMas, cargandoMas, cargarMas, marcarLeidas, cargado } = useAvisos()
   const navegar = useNavigate()
   const [tipo, setTipo] = useState('todas')
   const [soloSinLeer, setSoloSinLeer] = useState(false)
@@ -54,6 +73,7 @@ export function NotificacionesPage() {
       eyebrow="Alertas, dispositivos, usuarios, reportes y Nico AI"
       titulo="Notificaciones"
       cifras={{
+        cargando: !cargado,
         principal: {
           etiqueta: 'Notificaciones',
           valor: noLeidas,
@@ -87,7 +107,8 @@ export function NotificacionesPage() {
           </div>
         </div>
         <div className="nc-scroll">
-          {grupos.length === 0 && <EmptyState icon="bell-off" title={vacio.titulo} message={vacio.mensaje} compact />}
+          {!cargado && <EsqueletoNotificaciones />}
+          {cargado && grupos.length === 0 && <EmptyState icon="bell-off" title={vacio.titulo} message={vacio.mensaje} compact />}
           {grupos.map((g) => (
             <div key={g.etiqueta}>
               <span className="ui-eyebrow ui-notif__grupo">

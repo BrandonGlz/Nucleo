@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { Alert, Badge, Button, Card, EmptyState, Input, Skeleton, Toggle } from '../../design-system/componentes/index.js'
+import { Alert, Badge, Button, Card, EmptyState, Input, Toggle } from '../../design-system/componentes/index.js'
 import { Select } from '../../components/Desplegable'
 import { EstadoError } from '../../components/EstadoError'
 import { Pantalla } from '../../components/Pantalla'
@@ -14,6 +14,7 @@ import { pagina } from '../../utils/convertir'
 import { datosPuerto, esNativo, soportado } from '../../admin/esp/placa'
 import { useCargaFirmware } from './useCargaFirmware'
 import './firmware.css'
+import { EsqueletoTarjeta } from '../../components/Esqueleto'
 
 const ETAPAS = { borrar: 'Borrando la memoria', grabar: 'Grabando MicroPython', copiar: 'Copiando Núcleo' }
 const servicio = flasheoApi.organizacion
@@ -125,11 +126,22 @@ export function FirmwarePage() {
           { etiqueta: 'Placa', valor: placa ? placa.chip : '—', tono: placa ? 'verde' : undefined, sub: placa ? undefined : 'Sin detectar' },
         ],
       }
-    : { principal: { etiqueta: 'Firmware de Núcleo', valor: '—', tonoValor: 'apagado' } }
+    : { cargando: inv.estado === 'cargando', principal: { etiqueta: 'Firmware de Núcleo', valor: '—', tonoValor: 'apagado' } }
 
   let cuerpo
   if (inv.estado === 'error') cuerpo = <EstadoError reintentar={inv.reintentar} />
-  else if (inv.estado === 'cargando') cuerpo = <Skeleton variant="card" />
+  else if (inv.estado === 'cargando') {
+    // Silueta de la pantalla final: ESP32 y registro a la izquierda, formulario de carga a la derecha.
+    cuerpo = (
+      <div className="ui-fila ui-firmware" aria-busy="true" aria-label="Cargando firmware">
+        <div className="ui-col">
+          <EsqueletoTarjeta lineas={4} />
+          <EsqueletoTarjeta lineas={2} bloque={160} className="nc-grow" />
+        </div>
+        <EsqueletoTarjeta lineas={9} className="nc-grow" />
+      </div>
+    )
+  }
   else if (!hayPuerto || movil) cuerpo = <SinSoporte movil={movil || hayPuerto} />
   else {
     cuerpo = (

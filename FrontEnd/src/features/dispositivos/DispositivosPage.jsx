@@ -308,6 +308,7 @@ export function DispositivosPage() {
               ],
             }
           : {
+              cargando: true,
               principal: { etiqueta: 'Dispositivos', valor: '—', tonoValor: 'apagado', sub: '—' },
               cifras: [
                 { etiqueta: 'En línea', valor: '—', sub: '—' },

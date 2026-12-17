@@ -220,6 +220,7 @@ export function UsuariosPage() {
         ],
       }
     : {
+        cargando: true,
         principal: { etiqueta: 'Usuarios', valor: '—', tonoValor: 'apagado', sub: '—' },
         cifras: [
           { etiqueta: 'Administradores', valor: '—' },

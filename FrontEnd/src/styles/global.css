@@ -56,7 +56,7 @@ button.ui-link {
 }
 /* Logo del menú: botón que contrae el menú a la mitad (solo íconos) y lo vuelve a expandir */
 .app > .nc-sidebar {
-  transition: width var(--duration-slow) var(--ease-standard), padding var(--duration-slow) var(--ease-standard);
+  transition: width 240ms var(--ease-standard), padding 240ms var(--ease-standard);
 }
 .ui-menu-logo {
   align-items: center;
@@ -422,6 +422,17 @@ button.ui-link {
   border-radius: 99px;
   background: #f3f5f2;
   box-shadow: 0 0 0 4px #121413;
+}
+/* Banda cargando (CifrasClave cargando): esqueletos del alto de cada renglón final */
+.nc-ink.is-cargando .nc-ink__principal,
+.nc-ink.is-cargando .nc-ink__cifra {
+  gap: 8px;
+}
+.nc-ink.is-cargando .nc-skel {
+  background: rgba(243, 245, 242, 0.08);
+}
+.nc-ink.is-cargando .nc-ink__esqueleto-barra {
+  max-width: 260px;
 }
 .nc-ink__cifra {
   display: flex;
@@ -1480,8 +1491,20 @@ html:has(.ui-modal--bloqueo) {
   width: 30px;
   height: 30px;
   border-radius: 999px;
+  position: relative;
   background: rgba(255, 255, 255, 0.18);
+}
+/* El halo late con transform/opacity (lo mueve la tarjeta gráfica sin repintar en cada cuadro). */
+.ui-critica__pulso::after {
+  content: '';
+  position: absolute;
+  inset: -5px;
+  border-radius: inherit;
+  background: rgba(255, 255, 255, 0.12);
+  opacity: 0;
+  transform: scale(0.8);
   animation: ui-pulso 1.6s ease-in-out infinite;
+  pointer-events: none;
 }
 .ui-critica__num {
   position: absolute;
@@ -1500,11 +1523,12 @@ html:has(.ui-modal--bloqueo) {
 }
 @keyframes ui-pulso {
   50% {
-    box-shadow: 0 0 0 5px rgba(255, 255, 255, 0.12);
+    opacity: 1;
+    transform: scale(1);
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .ui-critica__pulso {
+  .ui-critica__pulso::after {
     animation: none;
   }
 }
@@ -6173,6 +6197,20 @@ button.ui-menuitem:not(:disabled):hover svg {
 /* Mientras se descarga una sección (carga diferida) */
 .ui-cargando-seccion {
   min-height: 40vh;
+}
+/* Silueta común de un módulo mientras baja su código (MainLayout › EsperaModulo) */
+.ui-espera-modulo {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: var(--contenido-separacion);
+  min-height: 0;
+}
+.ui-espera-modulo__cabeza {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 6px 0 4px;
 }
 
 /* Sugerencias mientras se escribe en el chat de Nico AI (arriba de la caja) */

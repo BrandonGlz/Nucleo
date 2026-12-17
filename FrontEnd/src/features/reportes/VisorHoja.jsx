@@ -1,3 +1,4 @@
+import { ObservadorTamano } from '../../design-system/componentes/core/nc-lib.js'
 import {
   createContext,
   useCallback,
@@ -58,7 +59,7 @@ export function ProveedorZoom({
     calcular()
     const visor = nodoVisor
     if (!visor) return undefined
-    const observador = new ResizeObserver(calcular)
+    const observador = new ObservadorTamano(calcular)
     observador.observe(visor)
     return () => observador.disconnect()
   }, [calcular, nodoVisor])

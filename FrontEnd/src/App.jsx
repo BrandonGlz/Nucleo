@@ -65,7 +65,9 @@ class ErrorRuta extends Component {
 
 // Envuelve cada ruta diferida. `cargar` viene de `features/index.js` y permite pedir el módulo otra
 // vez al reintentar; si la ruta no lo expone (envoltorios de URL), se recarga la página.
-function RutaDiferida({ pagina, cargar, fallback = <div className="ui-cargando-seccion" aria-busy="true" /> }) {
+// `sinSuspense`: los módulos usan el Suspense estable de MainLayout (al navegar se queda el módulo
+// anterior mientras baja el trozo, en vez de un blanco; al recargar se ve un esqueleto de módulo).
+function RutaDiferida({ pagina, cargar, sinSuspense = false, fallback = <div className="ui-cargando-seccion" aria-busy="true" /> }) {
   const [intento, setIntento] = useState(0)
   const [Pagina, setPagina] = useState(() => pagina)
   const reintentar = () => {
@@ -78,9 +80,13 @@ function RutaDiferida({ pagina, cargar, fallback = <div className="ui-cargando-s
   }
   return (
     <ErrorRuta key={intento} alReintentar={reintentar}>
-      <Suspense fallback={fallback}>
+      {sinSuspense ? (
         <Pagina />
-      </Suspense>
+      ) : (
+        <Suspense fallback={fallback}>
+          <Pagina />
+        </Suspense>
+      )}
     </ErrorRuta>
   )
 }
@@ -126,7 +132,7 @@ function App() {
             path={m.ruta}
             element={
               <Protegida modulo={m}>
-                <RutaDiferida key={m.ruta} pagina={m.Pagina} cargar={m.Pagina?.cargar} />
+                <RutaDiferida key={m.ruta} pagina={m.Pagina} cargar={m.Pagina?.cargar} sinSuspense />
               </Protegida>
             }
           />

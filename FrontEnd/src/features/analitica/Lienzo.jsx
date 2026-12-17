@@ -5,6 +5,7 @@ import { LIMITES, TIPOS } from './catalogo'
 import { ZOOM_PASO, ajustarZoom, zoomParaCaber } from './zoom'
 import { AJUSTE_CUADRO, espaciosDe, razonDe } from './apariencia'
 import { PALETA } from './colores'
+import { ObservadorTamano } from '../../design-system/componentes/core/nc-lib.js'
 
 // Zona libre más grande (debajo de las tarjetas o a su derecha) cuando el tablero ocupa poco del
 // lienzo: se usa para una guía discreta y que el contenido no parezca perdido en una esquina.
@@ -97,7 +98,7 @@ export function Lienzo({
       setTam({ ancho: Math.round(final.ancho), alto: Math.round(final.alto) })
     }
     observar()
-    const observer = new ResizeObserver(observar)
+    const observer = new ObservadorTamano(observar)
     observer.observe(nodo)
     return () => observer.disconnect()
   }, [impresion, hayPie, formato, alCambiarZoom])

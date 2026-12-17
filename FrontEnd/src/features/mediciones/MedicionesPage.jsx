@@ -197,6 +197,7 @@ export function MedicionesPage() {
         ],
       }
     : {
+        cargando: !vista,
         controles: controlesVariable,
         principal: {
           etiqueta: info.etiqueta,

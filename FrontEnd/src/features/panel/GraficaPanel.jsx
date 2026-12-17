@@ -1,6 +1,6 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
 import { Card } from '../../design-system/componentes/index.js'
-import { smoothPath } from '../../design-system/componentes/core/nc-lib.js'
+import { ObservadorTamano, smoothPath, tamanoContenido } from '../../design-system/componentes/core/nc-lib.js'
 import { EsqueletoGrafica } from '../../components/Esqueleto'
 import { nivelLectura, UNIDAD, VARIABLE } from '../../utils/convertir'
 import { avisoUltima, fechaCorta, hora } from '../../utils/formato'
@@ -35,7 +35,10 @@ function useTamano() {
   useEffect(() => {
     const el = ref.current
     if (!el || typeof ResizeObserver === 'undefined') return undefined
-    const ro = new ResizeObserver(([e]) => setTam([Math.floor(e.contentRect.width), Math.floor(e.contentRect.height)]))
+    const ro = new ObservadorTamano(([e]) => {
+      const [w, h] = e ? [e.contentRect.width, e.contentRect.height] : tamanoContenido(el)
+      setTam([Math.floor(w), Math.floor(h)])
+    })
     ro.observe(el)
     return () => ro.disconnect()
   }, [])

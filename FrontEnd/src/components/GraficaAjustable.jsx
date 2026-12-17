@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { BarChart, TrendChart } from '../design-system/componentes/index.js'
+import { ObservadorTamano, tamanoContenido } from '../design-system/componentes/core/nc-lib.js'
 
 // Debajo de este alto el tooltip del último punto taparía la línea: se muestra compacto y solo
 // al pasar el mouse. El Panel, con resumenAlPasar, conserva el recuadro completo (sin fijarlo).
@@ -15,7 +16,7 @@ export function GraficaAjustable({ minimo = 40, resumenAlPasar = false, tooltipF
   useEffect(() => {
     const el = ref.current
     if (!el || typeof ResizeObserver === 'undefined') return undefined
-    const ro = new ResizeObserver(([e]) => setAlto(Math.floor(e.contentRect.height)))
+    const ro = new ObservadorTamano(([e]) => setAlto(Math.floor(e ? e.contentRect.height : tamanoContenido(el)[1])))
     ro.observe(el)
     return () => ro.disconnect()
   }, [])
@@ -41,7 +42,7 @@ export function BarrasAjustables({ minimo = 120, ...props }) {
   useEffect(() => {
     const el = ref.current
     if (!el || typeof ResizeObserver === 'undefined') return undefined
-    const ro = new ResizeObserver(([e]) => setAlto(Math.floor(e.contentRect.height)))
+    const ro = new ObservadorTamano(([e]) => setAlto(Math.floor(e ? e.contentRect.height : tamanoContenido(el)[1])))
     ro.observe(el)
     return () => ro.disconnect()
   }, [])

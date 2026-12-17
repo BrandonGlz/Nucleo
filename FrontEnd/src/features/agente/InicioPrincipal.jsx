@@ -7,6 +7,7 @@ import oscuro240 from '../../assets/nico/nico-asoma-chat-oscuro-240.webp'
 import oscuro420 from '../../assets/nico/nico-asoma-chat-oscuro-420.webp'
 import { hora } from '../../utils/formato'
 import { UNIDAD, VARIABLE } from '../../utils/convertir'
+import { ObservadorTamano } from '../../design-system/componentes/core/nc-lib.js'
 
 // Estado vacío del chat en la web principal: Nico asomándose, saludo, compositor protagonista, fila de
 // alcance y estado, sugerencias y, al pie, la línea discreta de lecturas. La consola de Nico AI conserva su inicio de siempre.
@@ -98,7 +99,7 @@ export function InicioPrincipal({
       alMedir({ left: a.left - c.left, top: a.top - c.top, width: a.width, height: a.height })
     }
     medir()
-    const obs = new ResizeObserver(medir)
+    const obs = new ObservadorTamano(medir)
     obs.observe(el)
     obs.observe(raiz)
     return () => obs.disconnect()

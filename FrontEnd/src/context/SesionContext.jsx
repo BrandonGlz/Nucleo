@@ -57,13 +57,33 @@ export function SesionProvider({ children }) {
   }, [])
 
   // Nombre de la organización del usuario, para los encabezados.
-  const [organizacion, setOrganizacion] = useState('')
+  // Se recuerda en esta pestaña (sessionStorage) para que, al recargar, el encabezado no espere a la
+  // consulta y no salte cuando llega.
+  const claveOrg = (num) => `nucleo.organizacion.${num}`
+  const leerOrg = (num) => {
+    try {
+      return (num && sessionStorage.getItem(claveOrg(num))) || ''
+    } catch {
+      return ''
+    }
+  }
+  const [organizacionLeida, setOrganizacion] = useState('')
+  const organizacion = organizacionLeida || leerOrg(usuario?.organizacion)
   useEffect(() => {
     if (!usuario?.organizacion) return undefined
     let vivo = true
     organizacionesApi
       .propia()
-      .then((r) => vivo && setOrganizacion(pagina(r).find((o) => o.num === usuario.organizacion)?.nombre ?? ''))
+      .then((r) => {
+        const nombre = pagina(r).find((o) => o.num === usuario.organizacion)?.nombre ?? ''
+        if (!vivo) return
+        setOrganizacion(nombre)
+        try {
+          sessionStorage.setItem(claveOrg(usuario.organizacion), nombre)
+        } catch {
+          // sin almacenamiento: solo se pierde el atajo
+        }
+      })
       .catch(() => {})
     return () => {
       vivo = false

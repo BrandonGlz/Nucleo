@@ -49,7 +49,7 @@ export function useIndicadorMenu(deps) {
     <span
       className={`ui-menu-indicador${deslizar ? ' is-deslizando' : ''}${medida ? '' : ' is-oculto'}`}
       aria-hidden="true"
-      style={estiloIndicador(m)}
+      style={{ ...estiloIndicador(m), '--indicador-x': `${m.x}px` }}
     />
   ) : null
   return { caja, clase: medida ? ' con-indicador' : '', indicador }

@@ -35,6 +35,7 @@ import * as reportesApi from '../../services/reportes'
 import { pagina } from '../../utils/convertir'
 import { fechaLarga, hora, periodo } from '../../utils/formato'
 import './reportes.css'
+import { ObservadorTamano } from '../../design-system/componentes/core/nc-lib.js'
 
 const ESTADO_REPORTE = {
   GENERANDO: { tone: 'warning', label: 'Generando…', icon: 'clock' },
@@ -507,7 +508,7 @@ export function ReportesPage() {
     }
     reiniciar()
     let ancho = el.clientWidth
-    const observador = new ResizeObserver(() => {
+    const observador = new ObservadorTamano(() => {
       if (Math.abs(el.clientWidth - ancho) < 1) return
       ancho = el.clientWidth
       reiniciar()

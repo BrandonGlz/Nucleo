@@ -72,10 +72,13 @@ export function Encabezado({ eyebrow, titulo, acciones, volver }) {
         />
         {volver}
         <div className="nc-header__titles">
-          {eyebrow && (
+          {eyebrow ? (
             <span className="nc-header__eyebrow" title={typeof eyebrow === 'string' ? eyebrow : undefined}>
               {eyebrow}
             </span>
+          ) : (
+            // '' = aún llega (el nombre de la organización): se reserva el renglón para que nada salte.
+            eyebrow === '' && <span className="nc-header__eyebrow" aria-hidden="true">{'\u00a0'}</span>
           )}
           <h1 className="nc-header__title" title={typeof titulo === 'string' ? titulo : undefined}>
             {titulo}

@@ -293,6 +293,7 @@ export function UmbralesPage() {
         ],
       }
     : {
+        cargando: true,
         principal: { etiqueta: 'Umbrales', valor: '—', tonoValor: 'apagado', sub: '—' },
         cifras: [
           { etiqueta: 'Temperatura', valor: '—', unidad: '°C', sub: '—' },

@@ -20,6 +20,7 @@ import { useCursorPanel } from './utilidadesGraficas'
 const PERIODO = { Hoy: 'hoy', '7 días': '7', '30 días': '30' }
 
 const CIFRAS_CARGANDO = {
+  cargando: true,
   principal: { etiqueta: 'Temperatura · cargando dispositivo', valor: '--.-', tonoValor: 'apagado', sub: 'Cargando lecturas…' },
   // La barra de rango ocupa el mismo renglón que en la franja cargada.
   barra: { desde: 30, ancho: 40, marca: 50 },

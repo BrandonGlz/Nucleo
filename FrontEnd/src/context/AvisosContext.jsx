@@ -68,7 +68,8 @@ export function AvisosProvider({ children }) {
         setNotifs(pagina(n))
         setCargado(true)
       })
-      .catch(() => {})
+      // Aun con error se da por cargado: la bandeja muestra lo que haya en vez de un esqueleto eterno.
+      .catch(() => vivo && setCargado(true))
     avisosApi
       .lista({ page_size: AVISOS_POR_PAGINA })
       .then((v) => {

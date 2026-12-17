@@ -1354,8 +1354,9 @@ export function AreasPage() {
         ],
       }
     : {
+        cargando: true,
         principal: { etiqueta: 'Organización', titulo: '—', sub: '—', tonoSub: 'apagado' },
-        cifras: ['Áreas', 'Núcleos', 'Sin operador'].map((etiqueta) => ({ etiqueta, valor: '—', tono: 'apagado' })),
+        cifras: ['Áreas', 'Núcleos', ...(conUsuarios ? ['Usuarios'] : []), 'Sin operador'].map((etiqueta) => ({ etiqueta, valor: '—', tono: 'apagado' })),
       }
 
   const filtrados = dispositivos.filter((d) => {

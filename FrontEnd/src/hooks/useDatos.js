@@ -60,6 +60,11 @@ const claveCorta = (completa) => {
 
 const versionDe = (clave) => versiones.get(clave) ?? 0
 
+// Cargas con esqueleto en curso (no las silenciosas): useAperturaQuieta no da por asentado un módulo
+// mientras quede alguna, aunque todavía no haya un esqueleto a la vista.
+const cargasVisibles = new Set()
+export const hayCargasVisibles = () => cargasVisibles.size > 0
+
 const guardar = (clave, datos, estado, { precargada = false } = {}) => {
   if (cacheDatos.size >= MAXIMO_ENTRADAS && !cacheDatos.has(clave)) {
     cacheDatos.delete(cacheDatos.keys().next().value)
@@ -167,13 +172,24 @@ export function useDatos(cargar, deps = [], { clave: nombre, esVacio, cadaMs, en
     let timer
     let pausa
     const miGeneracion = generacion
+    const propias = new Set()
     const traer = (silencioso) => {
-      if (!silencioso) setRes({ clave, estado: 'cargando', datos: null, error: null })
+      const marca = {}
+      if (!silencioso) {
+        setRes({ clave, estado: 'cargando', datos: null, error: null })
+        cargasVisibles.add(marca)
+        propias.add(marca)
+      }
+      const terminar = () => {
+        cargasVisibles.delete(marca)
+        propias.delete(marca)
+      }
       // La misma consulta en camino se comparte (dos pantallas o un doble montaje).
       const miVersion = versionDe(clave)
       const pedido = pedirUnaVez(clave, guardable, cargar)
       pedido
         .then((datos) => {
+          terminar()
           if (!vivo || miGeneracion !== generacion || miVersion !== versionDe(clave)) return
           const vacio = forzado === 'vacio' || (esVacio ? esVacio(datos) : false)
           const estado = vacio ? 'vacio' : 'listo'
@@ -181,6 +197,7 @@ export function useDatos(cargar, deps = [], { clave: nombre, esVacio, cadaMs, en
           setRes({ clave, estado, datos, error: null })
         })
         .catch((error) => {
+          terminar()
           if (!vivo || miGeneracion !== generacion || miVersion !== versionDe(clave)) return
           // Un refresco fallido no deja datos viejos a la vista al volver a la pantalla.
           cacheDatos.delete(clave)
@@ -215,6 +232,7 @@ export function useDatos(cargar, deps = [], { clave: nombre, esVacio, cadaMs, en
     if (guardable) oyentes.add(alInvalidar)
     return () => {
       vivo = false
+      for (const marca of propias) cargasVisibles.delete(marca)
       clearInterval(timer)
       clearTimeout(pausa)
       if (enVivo) window.removeEventListener(EVENTO, alEvento)

@@ -7,6 +7,7 @@ import {
 } from '../../design-system/componentes/index.js'
 import { BotonVolver, Migas } from '../../components/BotonVolver'
 import { EstadoError } from '../../components/EstadoError'
+import { EsqueletoGrafica, EsqueletoLinea, EsqueletoTarjeta } from '../../components/Esqueleto'
 import { Modal } from '../../components/Modal'
 import { Pantalla } from '../../components/Pantalla'
 import { aviso as avisar } from '../../components/confirmacion'
@@ -161,6 +162,37 @@ function GraficasDetalle({ d, umbrales, lecturas, periodo }) {
   )
 }
 
+// Silueta del detalle completo mientras carga: ficha, tres gráficas (2/3) y sensores (1/3), igual que
+// la pantalla final, para que nada aparezca de golpe fuera del esqueleto.
+function EsqueletoDetalle() {
+  return (
+    <>
+      <Card>
+        <div className="ui-ficha ui-detalle-dispositivo__ficha" aria-busy="true" aria-label="Cargando dispositivo">
+          <Skeleton variant="circle" width={48} height={48} />
+          <div className="ui-detalle-dispositivo__identidad" style={{ gap: 8 }}>
+            <Skeleton width={220} height={18} />
+            <Skeleton width={320} height={12} />
+          </div>
+        </div>
+      </Card>
+      <div className="ui-fila ui-detalle-cuerpo">
+        <div className="ui-detalle-graficas ui-detalle-graficas--n3">
+          {['TEMP', 'HUM', 'AIRE'].map((v) => (
+            <Card key={v} className="nc-grow">
+              <EsqueletoLinea ancho="30%" alto={14} />
+              <EsqueletoGrafica alto={120} />
+            </Card>
+          ))}
+        </div>
+        <div className="ui-col">
+          <EsqueletoTarjeta lineas={8} className="nc-grow" />
+        </div>
+      </div>
+    </>
+  )
+}
+
 export function DetalleDispositivo() {
   const { num: numDisp } = useParams()
   const navegar = useNavigate()
@@ -203,9 +235,9 @@ export function DetalleDispositivo() {
         eyebrow={MIGA}
         titulo="Detalle de dispositivo"
         volver={VOLVER}
-        cifras={{ principal: { etiqueta: 'Cargando', valor: '--.-', tonoValor: 'apagado' } }}
+        cifras={{ cargando: true, principal: { etiqueta: 'Cargando', valor: '--.-', tonoValor: 'apagado' }, cifras: ['c1', 'c2', 'c3', 'c4'].map((etiqueta) => ({ etiqueta })) }}
       >
-        <Skeleton variant="card" />
+        <EsqueletoDetalle />
       </Pantalla>
     )
   }

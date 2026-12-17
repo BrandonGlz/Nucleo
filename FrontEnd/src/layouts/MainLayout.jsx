@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { Avatar, Icon, IconButton, Logo, LogoMark } from '../design-system/componentes/index.js'
 import { AgenteProvider } from '../context/AgenteContext'
@@ -9,6 +9,7 @@ import { NicoProvider } from '../context/NicoContext'
 import { MenuMovilContext, useEsMovil, useMenuMovil } from '../hooks/useMenuMovil'
 import { useIndicadorMenu } from '../hooks/useIndicadorMenu'
 import { useAperturaQuieta } from '../hooks/useAperturaQuieta'
+import { EsqueletoBloque, EsqueletoLinea, EsqueletoTarjeta } from '../components/Esqueleto'
 import { modulos, puedeVer } from '../features'
 import { actualizarVisible } from '../navegacion/historial'
 import { limiteAlerta, nombreCompleto, ROL, tituloAlerta, valorAlerta } from '../utils/convertir'
@@ -33,6 +34,22 @@ function guardarCompacto(v) {
   } catch {
     // sin almacenamiento (modo privado): solo dura esta visita
   }
+}
+
+// Mientras baja el código de un módulo al recargar la página: la silueta común (encabezado, banda de
+// cifras y una tarjeta) en lugar de un blanco. Al navegar no se ve: el Suspense es estable y la
+// transición de React Router deja el módulo anterior hasta que el nuevo está listo.
+function EsperaModulo() {
+  return (
+    <div className="ui-cargando-seccion ui-espera-modulo" aria-busy="true" aria-label="Cargando módulo">
+      <div className="ui-espera-modulo__cabeza">
+        <EsqueletoLinea ancho="18%" alto={12} />
+        <EsqueletoLinea ancho="32%" alto={26} />
+      </div>
+      <EsqueletoBloque alto={96} />
+      <EsqueletoTarjeta lineas={6} className="nc-grow" />
+    </div>
+  )
 }
 
 // Alerta crítica pendiente más reciente: se ve en todas las pantallas, sobre la tarjeta del usuario.
@@ -114,6 +131,22 @@ function MenuLateral() {
     }, 80)
     temporizadores.current.set(m.ruta, timer)
   }
+  // En reposo, tras entrar, se baja el código de todos los módulos del menú (sin sus datos): abrir
+  // uno nunca espera por su trozo de JS.
+  useEffect(() => {
+    if (!usuario?.num) return undefined
+    const pedir = () => {
+      for (const m of modulos) {
+        if (m.seccion && puedeVer(m, rol, usuario) && m.Pagina?.cargar) m.Pagina.cargar().catch(() => {})
+      }
+    }
+    if (typeof requestIdleCallback === 'function') {
+      const id = requestIdleCallback(pedir, { timeout: 4000 })
+      return () => cancelIdleCallback(id)
+    }
+    const id = setTimeout(pedir, 1500)
+    return () => clearTimeout(id)
+  }, [usuario, rol])
   // Cada sesión estrena su lista de módulos precargados; al desmontar se cancelan los pendientes.
   useEffect(() => {
     const pendientes = temporizadores.current
@@ -123,7 +156,27 @@ function MenuLateral() {
       pendientes.clear()
     }
   }, [usuario?.num])
+  // Durante la transición del ancho del menú, las gráficas no se redibujan en cada cuadro (useWidth de
+  // nc-lib espera «nucleo:menu-listo»): así el menú se mueve fluido aun en equipos lentos.
+  const fin = useRef(0)
   const alternar = () => {
+    const raiz = document.documentElement
+    const menu = cajaMenu.current
+    const terminar = () => {
+      clearTimeout(fin.current)
+      menu?.removeEventListener('transitionend', alTerminar)
+      raiz.removeAttribute('data-menu-animando')
+      window.dispatchEvent(new Event('nucleo:menu-listo'))
+    }
+    function alTerminar(e) {
+      if (e.target === menu && e.propertyName === 'width') terminar()
+    }
+    if (menu && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      raiz.setAttribute('data-menu-animando', '')
+      menu.addEventListener('transitionend', alTerminar)
+      clearTimeout(fin.current)
+      fin.current = setTimeout(terminar, 400)
+    }
     guardarCompacto(!compacto)
     setCompacto(!compacto)
   }
@@ -256,7 +309,9 @@ export function MainLayout() {
                 />
               )}
               <main ref={principal} className="app__main">
-                <Outlet />
+                <Suspense fallback={<EsperaModulo />}>
+                  <Outlet />
+                </Suspense>
               </main>
               <BurbujaNico />
             </div>
