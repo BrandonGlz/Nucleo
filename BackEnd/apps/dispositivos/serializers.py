@@ -1,9 +1,17 @@
+from django.db import transaction
 from django.utils import timezone
 from rest_framework import serializers
+from rest_framework.exceptions import PermissionDenied
 
 from apps.dispositivos import firmware
-from apps.dispositivos.models import HORAS_VIDA_SENSOR, Dispositivo, Sensor
+from apps.dispositivos.models import (
+    HORAS_VIDA_SENSOR,
+    Dispositivo,
+    DispositivoEncargado,
+    Sensor,
+)
 from apps.usuarios.fotos import url_foto
+from apps.usuarios.models import Usuario
 from common import roles
 from common.scoping import areas_visibles, dispositivos_visibles
 from common.serializers import ValoresPorDefectoDeBaseMixin
@@ -77,8 +85,37 @@ class SensorSerializer(serializers.ModelSerializer):
         return dispositivo
 
 
+def _encargados_de(dispositivo):
+    """Usuarios encargados en orden de asignación (usa el prefetch de la vista si existe)."""
+    if hasattr(dispositivo, "_asignaciones_para_api"):
+        filas = dispositivo._asignaciones_para_api
+    else:
+        filas = list(
+            dispositivo.asignaciones_encargado.select_related("usuario__rol").order_by(
+                "fecha_asignacion", "num"
+            )
+        )
+    return [fila.usuario for fila in filas]
+
+
+def _usuario_encargado_valido(usuario, area, organizacion_id):
+    """Mensaje de error si el usuario no puede ser encargado del área, o ``None``."""
+    if usuario.rol_id not in (roles.OPERADOR, roles.SUPERVISOR):
+        return "El usuario debe ser operador o supervisor."
+    if usuario.estado_usuario_id != roles.USUARIO_ACTIVO:
+        return "El encargado no está activo."
+    if usuario.organizacion_id != organizacion_id:
+        return "El encargado no pertenece a la organización."
+    if area is not None and usuario.area_id != area.pk:
+        return "El encargado no pertenece al área del dispositivo."
+    return None
+
+
 class DispositivoSerializer(ValoresPorDefectoDeBaseMixin, serializers.ModelSerializer):
     sensores = SensorSerializer(many=True, read_only=True)
+    encargados = serializers.SerializerMethodField()
+    # Compatibilidad con la app y los clientes anteriores: el primero de encargados.
+    operador = serializers.SerializerMethodField()
     operador_nombre = serializers.SerializerMethodField()
     operador_foto = serializers.SerializerMethodField()
     # Versión de firmware publicada para la actualización remota (null si no hay ninguna): con
@@ -93,6 +130,7 @@ class DispositivoSerializer(ValoresPorDefectoDeBaseMixin, serializers.ModelSeria
             "num",
             "area",
             "estado_dispositivo",
+            "encargados",
             "operador",
             "registrado_por",
             "nombre",
@@ -125,6 +163,8 @@ class DispositivoSerializer(ValoresPorDefectoDeBaseMixin, serializers.ModelSeria
             "version_firmware",
             "version_reportada_en",
             "puente_ia",
+            "encargados",
+            "operador",
             "operador_nombre",
             "operador_foto",
         ]
@@ -133,13 +173,30 @@ class DispositivoSerializer(ValoresPorDefectoDeBaseMixin, serializers.ModelSeria
         reportado = dispositivo.intervalo_reportado_seg
         return reportado is not None and reportado != dispositivo.intervalo_muestreo_seg
 
+    def get_encargados(self, dispositivo):
+        return [
+            {
+                "num": usuario.pk,
+                "nombre": usuario.get_full_name(),
+                "foto_url": url_foto(usuario),
+                "rol": usuario.rol_id,
+            }
+            for usuario in _encargados_de(dispositivo)
+        ]
+
+    def get_operador(self, dispositivo):
+        encargados = _encargados_de(dispositivo)
+        return encargados[0].pk if encargados else None
+
     def get_operador_nombre(self, dispositivo):
-        return dispositivo.operador.get_full_name() if dispositivo.operador_id else ""
+        encargados = _encargados_de(dispositivo)
+        return encargados[0].get_full_name() if encargados else ""
 
     def get_operador_foto(self, dispositivo):
         # La foto viaja con el dispositivo: el detalle no debe pedir /usuarios/ solo por el avatar
         # (ANALISTA y OPER no pueden listar usuarios y recibían 403).
-        return url_foto(dispositivo.operador) if dispositivo.operador_id else None
+        encargados = _encargados_de(dispositivo)
+        return url_foto(encargados[0]) if encargados else None
 
     def get_version_firmware_publicada(self, dispositivo):
         # Se lee una vez por respuesta (es un archivo), no una por dispositivo de la lista.
@@ -149,7 +206,14 @@ class DispositivoSerializer(ValoresPorDefectoDeBaseMixin, serializers.ModelSeria
         return cache[0]
 
     def validate_area(self, area):
-        if not areas_visibles(self.context["request"].user).filter(pk=area.pk).exists():
+        actor = self.context["request"].user
+        if (
+            self.instance is not None
+            and actor.rol_id == roles.SUPERVISOR
+            and area.pk != self.instance.area_id
+        ):
+            raise PermissionDenied("El supervisor no puede mover dispositivos de área.")
+        if not areas_visibles(actor).filter(pk=area.pk).exists():
             raise serializers.ValidationError("El área no existe o no está a su alcance.")
         return area
 
@@ -157,6 +221,33 @@ class DispositivoSerializer(ValoresPorDefectoDeBaseMixin, serializers.ModelSeria
         if not 5 <= valor <= 120:
             raise serializers.ValidationError("El intervalo debe estar entre 5 y 120 segundos.")
         return valor
+
+    def _leer_usuarios(self, valor, clave):
+        """Convierte una lista de nums (o un num suelto en el campo legado) en usuarios."""
+        if valor is None:
+            return []
+        if clave == "operador":
+            valores = [] if valor == "" else [valor]
+        else:
+            if not isinstance(valor, (list, tuple)):
+                raise serializers.ValidationError(
+                    {clave: ["Envía una lista de números de usuario."]}
+                )
+            valores = list(valor)
+        vistos = []
+        for elemento in valores:
+            if isinstance(elemento, bool):
+                raise serializers.ValidationError({clave: ["Envía números de usuario válidos."]})
+            if isinstance(elemento, str) and elemento.isdigit():
+                elemento = int(elemento)
+            if not isinstance(elemento, int):
+                raise serializers.ValidationError({clave: ["Envía números de usuario válidos."]})
+            if elemento not in vistos:
+                vistos.append(elemento)
+        usuarios = {u.pk: u for u in Usuario.objects.filter(pk__in=vistos)}
+        if len(usuarios) != len(vistos):
+            raise serializers.ValidationError({clave: ["Algún usuario no existe."]})
+        return [usuarios[pk] for pk in vistos]
 
     def validate(self, datos):
         actor = self.context["request"].user
@@ -166,22 +257,75 @@ class DispositivoSerializer(ValoresPorDefectoDeBaseMixin, serializers.ModelSeria
             raise serializers.ValidationError(
                 {"nombre": "Solo el administrador puede cambiar el nombre del dispositivo."}
             )
-        if actor.rol_id == roles.SUPERVISOR:
-            # El supervisor solo ajusta el intervalo de muestreo.
-            prohibidos = set(datos) - {"intervalo_muestreo_seg"}
-            if self.instance is None or prohibidos:
-                raise serializers.ValidationError(
-                    "Un supervisor solo puede modificar el intervalo de muestreo."
-                )
-        operador = datos.get("operador")
         area = datos.get("area") or (self.instance.area if self.instance else None)
-        if operador is not None:
-            if operador.rol_id != roles.OPERADOR:
-                raise serializers.ValidationError({"operador": "El usuario no es un operador."})
-            if operador.estado_usuario_id != roles.USUARIO_ACTIVO:
-                raise serializers.ValidationError({"operador": "El operador no está activo."})
-            if operador.organizacion_id != actor.organizacion_id or (
-                area and operador.area_id != area.pk
-            ):
-                raise serializers.ValidationError({"operador": "El operador no pertenece al área."})
+        if actor.rol_id == roles.SUPERVISOR:
+            if self.instance is None:
+                raise PermissionDenied("Un supervisor no puede crear dispositivos.")
+            # El supervisor solo ajusta el intervalo y los encargados de los equipos de su área.
+            if "area" in datos:
+                if datos["area"].pk != self.instance.area_id:
+                    raise PermissionDenied("El supervisor no puede mover dispositivos de área.")
+                datos.pop("area")
+            prohibidos = set(datos) - {"intervalo_muestreo_seg"}
+            if prohibidos:
+                raise serializers.ValidationError(
+                    "Un supervisor solo puede modificar el intervalo de muestreo y los encargados."
+                )
+
+        self._encargados_solicitados = None
+        inicial = getattr(self, "initial_data", {}) or {}
+        tiene_encargados = "encargados" in inicial
+        tiene_operador = "operador" in inicial
+        if tiene_encargados and tiene_operador:
+            raise serializers.ValidationError(
+                {"encargados": ["Envía encargados u operador, no ambos campos."]}
+            )
+        if tiene_encargados or tiene_operador:
+            clave = "encargados" if tiene_encargados else "operador"
+            valor = inicial.get(clave)
+            usuarios = self._leer_usuarios(valor, clave)
+            # Un PATCH legado con operador null quita a todos los encargados.
+            if clave == "operador" and valor is None:
+                usuarios = []
+            organizacion_id = area.organizacion_id if area is not None else actor.organizacion_id
+            for usuario in usuarios:
+                error = _usuario_encargado_valido(usuario, area, organizacion_id)
+                if error:
+                    raise serializers.ValidationError({clave: [error]})
+            self._encargados_solicitados = [u.pk for u in usuarios]
         return datos
+
+    def _guardar_encargados(self, dispositivo, usuarios):
+        dispositivo.asignaciones_encargado.all().delete()
+        for usuario in usuarios:
+            DispositivoEncargado.objects.create(
+                dispositivo=dispositivo,
+                usuario=usuario,
+            )
+        if hasattr(dispositivo, "_asignaciones_para_api"):
+            delattr(dispositivo, "_asignaciones_para_api")
+
+    @transaction.atomic
+    def create(self, datos):
+        dispositivo = super().create(datos)
+        if self._encargados_solicitados is not None:
+            por_num = {
+                u.pk: u for u in Usuario.objects.filter(pk__in=self._encargados_solicitados)
+            }
+            self._guardar_encargados(
+                dispositivo,
+                [por_num[pk] for pk in self._encargados_solicitados],
+            )
+        return dispositivo
+
+    @transaction.atomic
+    def update(self, instancia, datos):
+        dispositivo = super().update(instancia, datos)
+        if self._encargados_solicitados is not None:
+            usuarios = list(Usuario.objects.filter(pk__in=self._encargados_solicitados))
+            por_num = {u.pk: u for u in usuarios}
+            self._guardar_encargados(
+                dispositivo,
+                [por_num[pk] for pk in self._encargados_solicitados],
+            )
+        return dispositivo

@@ -281,3 +281,27 @@
 .ui-sensor__danger {
   color: var(--danger);
 }
+
+/* Encargados del dispositivo en la ficha: todos con avatar, nombre y rol, sin recortar. */
+.ui-detalle-encargados {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.ui-detalle-encargados li { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.ui-detalle-encargados li > .nc-avatar { flex: none; }
+.ui-detalle-encargados li > strong {
+  overflow: hidden;
+  max-width: 180px;
+  font-size: 14px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ui-detalle-encargados li > .ui-ficha__rol { flex: none; font-size: 13px; }
+@container contenido (max-width: 528px) {
+  .ui-dato--encargados { grid-column: 1 / -1; }
+}

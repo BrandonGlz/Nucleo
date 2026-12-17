@@ -281,7 +281,9 @@ export function UsuariosPage() {
               </thead>
               <tbody>
                 {lista.map((u) => {
-                  const disp = datos.dispositivos.find((d) => d.operador === u.num)
+                  // Un usuario puede ser encargado de varios núcleos: se muestra el primero y cuántos más.
+                  const suyos = datos.dispositivos.filter((d) => (d.encargados ?? []).some((e) => (e?.num ?? e) === u.num))
+                  const textoDisp = suyos.length ? suyos[0].nombre + (suyos.length > 1 ? ` +${suyos.length - 1}` : '') : null
                   const area = datos.areas.find((a) => a.num === u.area)?.nombre ?? 'Todas las áreas'
                   const activo = u.estado_usuario === 'ACT'
                   return (
@@ -306,7 +308,7 @@ export function UsuariosPage() {
                         </div>
                       </td>
                       <td className="ui-usuarios__tabla__area" title={area}>{area}</td>
-                      <td className="ui-usuarios__tabla__dispositivo" title={disp?.nombre ?? 'Sin dispositivo'}>{disp ? disp.nombre : '—'}</td>
+                      <td className="ui-usuarios__tabla__dispositivo" title={suyos.length ? suyos.map((d) => d.nombre).join(', ') : 'Sin dispositivo'}>{textoDisp ?? '—'}</td>
                       <td className="ui-usuarios__tabla__estado">
                         <Badge tone={activo ? 'success' : 'offline'} dot>
                           {activo ? 'Activo' : u.estado_usuario === 'BLQ' ? 'Bloqueado' : 'Inactivo'}

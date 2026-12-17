@@ -123,7 +123,7 @@ FrontEnd/
 El menú lateral se agrupa en Monitoreo (Panel, Dispositivos, Histórico, Alertas),
 Análisis (Reportes y Analítica para ADMIN, SUPER y ANALISTA; Nico AI), Configuración (Umbrales;
 Usuarios para ADMIN y SUPER; **Cargar firmware** solo para ADMIN) y Organización (`/organizacion`, pestañas Empresa | Áreas | Núcleos | Tipos con
-la asignación de dispositivos, operador y ESP de Nico, y los tipos de área; `/areas` redirige con `navegacion/Redirigir.jsx`). El administrador de plataforma solo ve
+la asignación de dispositivos, encargados y ESP de Nico, y los tipos de área; `/areas` redirige con `navegacion/Redirigir.jsx`). El administrador de plataforma solo ve
 Plataforma › Organizaciones (`puedeVer` / `inicioDe`). Auditoría e Integraciones se mudaron a la
 consola de administración. Histórico y Alertas tienen **Exportar CSV** con los filtros de la
 pantalla. `/dispositivos/:num`, `/perfil`, `/notificaciones` y `/solicitudes/:num` (ADMIN y
@@ -748,7 +748,9 @@ componentes con `utils/convertir.js`.
   `cambiarNombreDispositivo`, `cambiarIntervaloDispositivo`, `cambiarEstadoDispositivo`,
   `darDeBajaDispositivo`, `cambiarAreaDispositivo`, `cambiarOperadorDispositivo`,
   `registrarAcondicionamiento`, `registrarCambioSensor` (invalidan `dispositivos` y, cuando aplica,
-  `areas`/`organizacion`); y `crearFormato`, `actualizarFormato`, `archivarFormato`,
+  `areas`/`organizacion`); la pantalla de Organización › Núcleos también llama a
+  `invalidar('org-')` y `invalidar('cat-dispositivos')` después de guardar encargados o mover
+  núcleos; y `crearFormato`, `actualizarFormato`, `archivarFormato`,
   `duplicarFormato`, `predeterminadoFormato`, `areasFormato` (`formatos-reporte`). Si una página
   prefiere hacerlo a mano tras su mutación, llame a `invalidarCatalogo('<nombre>')`.
 - **Precarga desde el menú:** cada módulo puede tener `features/<módulo>/precarga.js` exportando

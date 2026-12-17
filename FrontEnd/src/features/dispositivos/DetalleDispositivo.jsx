@@ -38,12 +38,9 @@ async function cargar(numDisp) {
     dispositivosApi.detalle(numDisp),
     dispositivosApi.ultimasLecturas(numDisp),
   ])
-  // El nombre y la foto del operador ya vienen en el dispositivo: no se pide /usuarios/,
+  // Los encargados (nombre y foto) ya vienen en el dispositivo: no se pide /usuarios/,
   // que ANALISTA y OPER no pueden listar (regla 27).
-  const operador = d.operador
-    ? { nombre: d.operador_nombre || 'Operador', foto_url: d.operador_foto || undefined }
-    : null
-  return { d, lecturas, operador }
+  return { d, lecturas }
 }
 
 // Cifras: la variable en peor estado como principal y el resto a la derecha.
@@ -235,14 +232,15 @@ export function DetalleDispositivo() {
         eyebrow={MIGA}
         titulo="Detalle de dispositivo"
         volver={VOLVER}
-        cifras={{ cargando: true, principal: { etiqueta: 'Cargando', valor: '--.-', tonoValor: 'apagado' }, cifras: ['c1', 'c2', 'c3', 'c4'].map((etiqueta) => ({ etiqueta })) }}
+        cifras={{ cargando: true, principal: { etiqueta: 'Medición', valor: '--.-', tonoValor: 'apagado' }, cifras: ['c1', 'c2', 'c3', 'c4'].map((etiqueta) => ({ etiqueta })) }}
       >
         <EsqueletoDetalle />
       </Pantalla>
     )
   }
 
-  const { d, umbrales, area, operador } = datos
+  const { d, umbrales, area } = datos
+  const encargados = d.encargados ?? []
   const sinConexion = !enLinea(d) || estadoForzado() === 'sinConexion'
   const editable = puedeEditar(rol) && !sinConexion
   const valorIntervalo = intervalo ?? String(d.intervalo_muestreo_seg)
@@ -347,18 +345,22 @@ export function DetalleDispositivo() {
               <span className="ui-eyebrow">Última lectura</span>
               <strong>{haceCuanto(d.ultima_conexion)}</strong>
             </div>
-            <div className="ui-dato">
-              <span className="ui-eyebrow">Asignado a</span>
-              {operador ? (
-                <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                  <Avatar name={operador.nombre} src={fotoDe(operador)} size={24} />
-                  <strong style={{ fontSize: 14 }}>{operador.nombre}</strong>
-                  <span className="ui-muted ui-ficha__rol" style={{ fontSize: 13 }}>
-                    · Operador
-                  </span>
-                </div>
+            <div className="ui-dato ui-dato--encargados">
+              <span className="ui-eyebrow">Encargados</span>
+              {encargados.length ? (
+                <ul className="ui-detalle-encargados">
+                  {encargados.map((persona) => (
+                    <li key={persona.num}>
+                      <Avatar name={persona.nombre} src={fotoDe(persona)} size={24} />
+                      <strong title={persona.nombre}>{persona.nombre}</strong>
+                      <span className="ui-muted ui-ficha__rol">
+                        · {persona.rol === 'SUPER' ? 'Supervisor' : 'Operador'}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
               ) : (
-                <strong>Sin operador</strong>
+                <strong>Sin encargados</strong>
               )}
             </div>
           </div>

@@ -176,13 +176,13 @@ class TiposDeAreaModeloTests(PruebaBase):
             sorted(globales.values_list("nombre", flat=True)),
             sorted(
                 [
-                    "Almacén",
-                    "Aula o guardería",
-                    "Consultorio",
                     "Cuarto frío",
+                    "Escuela",
+                    "Guardería",
                     "Laboratorio",
                     "Oficina",
-                    "Producción",
+                    "Producción de moldeo",
+                    "Servidores",
                 ]
             ),
         )
@@ -192,11 +192,14 @@ class TiposDeAreaModeloTests(PruebaBase):
                 ["AIRE", "HUM", "TEMP"],
                 tipo.nombre,
             )
+            self.assertTrue(tipo.descripcion)
 
     def test_la_migracion_del_catalogo_es_idempotente(self):
-        migracion = importlib.import_module("apps.umbrales.migrations.0003_catalogo_tipos_area")
+        migracion = importlib.import_module(
+            "apps.umbrales.migrations.0004_catalogo_tipos_area_globales"
+        )
         antes = (TipoArea.objects.count(), RangoTipoArea.objects.count())
-        migracion.cargar_tipos(django_apps, None)
+        migracion.actualizar_catalogo(django_apps, None)
         self.assertEqual((TipoArea.objects.count(), RangoTipoArea.objects.count()), antes)
 
     def test_el_nombre_es_unico_por_organizacion_y_entre_los_globales(self):
@@ -695,3 +698,311 @@ class HerenciaDeTiposDeAreaTests(PruebaBase):
         self.e.umbral_temp.refresh_from_db()
         self.assertFalse(self.e.umbral_temp.personalizado)
         self.assertEqual(limites_del_umbral(self.e.umbral_temp), limites_de(tipo, "TEMP"))
+
+class MigracionCatalogoGlobalTests(PruebaBase):
+    """La migración de datos mueve áreas, copia tipos propios y recalcula solo los heredados."""
+
+    def setUp(self):
+        from apps.organizaciones.models import Area
+
+        self.e = Escenario()
+        self.otro = Escenario("b")
+        # Dejar el catálogo anterior como estaba antes de la migración.
+        TipoArea.objects.filter(organizacion__isnull=True).delete()
+        migracion_vieja = importlib.import_module(
+            "apps.umbrales.migrations.0003_catalogo_tipos_area"
+        )
+        migracion_vieja.cargar_tipos(django_apps, None)
+        self.migracion = importlib.import_module(
+            "apps.umbrales.migrations.0004_catalogo_tipos_area_globales"
+        )
+
+        def global_viejo(nombre):
+            return TipoArea.objects.get(organizacion__isnull=True, nombre=nombre)
+
+        self.area_aula = Area.objects.create(
+            organizacion=self.e.organizacion,
+            nombre="Aula 1",
+            tipo=global_viejo("Aula o guardería"),
+        )
+        self.area_prod = Area.objects.create(
+            organizacion=self.e.organizacion,
+            nombre="Planta",
+            tipo=global_viejo("Producción"),
+        )
+        self.area_cons = Area.objects.create(
+            organizacion=self.e.organizacion,
+            nombre="Consultorio 1",
+            tipo=global_viejo("Consultorio"),
+        )
+        self.area_alm = Area.objects.create(
+            organizacion=self.e.organizacion,
+            nombre="Bodega",
+            tipo=global_viejo("Almacén"),
+        )
+        self.area_cons_otra = Area.objects.create(
+            organizacion=self.otro.organizacion,
+            nombre="Consultorio b",
+            tipo=global_viejo("Consultorio"),
+        )
+        self.disp_aula = Dispositivo.objects.create(
+            area=self.area_aula,
+            nombre="Nodo aula",
+            codigo_mqtt="MIG-AULA",
+            registrado_por=self.e.admin,
+        )
+        self.disp_prod = Dispositivo.objects.create(
+            area=self.area_prod,
+            nombre="Nodo planta",
+            codigo_mqtt="MIG-PROD",
+            registrado_por=self.e.admin,
+        )
+        self.disp_cons = Dispositivo.objects.create(
+            area=self.area_cons,
+            nombre="Nodo consultorio",
+            codigo_mqtt="MIG-CONS",
+            registrado_por=self.e.admin,
+        )
+        # Heredados con los rangos viejos del tipo.
+        self.umbral_hum = Umbral.objects.create(
+            dispositivo=self.disp_aula,
+            variable_id="HUM",
+            configurado_por=self.e.admin,
+            personalizado=False,
+            peligro_min=30,
+            advertencia_min=35,
+            advertencia_max=57,
+            peligro_max=60,
+        )
+        self.personalizado = Umbral.objects.create(
+            dispositivo=self.disp_aula,
+            variable_id="TEMP",
+            configurado_por=self.e.admin,
+            personalizado=True,
+            peligro_min=10,
+            advertencia_min=12,
+            advertencia_max=20,
+            peligro_max=22,
+        )
+        self.umbral_prod = Umbral.objects.create(
+            dispositivo=self.disp_prod,
+            variable_id="TEMP",
+            configurado_por=self.e.admin,
+            personalizado=False,
+            peligro_min=18,
+            advertencia_min=20,
+            advertencia_max=Decimal("26.5"),
+            peligro_max=28,
+        )
+        self.umbral_cons = Umbral.objects.create(
+            dispositivo=self.disp_cons,
+            variable_id="TEMP",
+            configurado_por=self.e.admin,
+            personalizado=False,
+            peligro_min=19,
+            advertencia_min=21,
+            advertencia_max=25,
+            peligro_max=27,
+        )
+
+    def test_mueve_areas_crea_copias_y_recalcula_solo_los_heredados(self):
+        self.migracion.actualizar_catalogo(django_apps, None)
+
+        nombres = sorted(
+            TipoArea.objects.filter(organizacion__isnull=True).values_list("nombre", flat=True)
+        )
+        self.assertEqual(
+            nombres,
+            sorted(
+                [
+                    "Cuarto frío",
+                    "Escuela",
+                    "Guardería",
+                    "Laboratorio",
+                    "Oficina",
+                    "Producción de moldeo",
+                    "Servidores",
+                ]
+            ),
+        )
+        self.assertEqual(
+            TipoArea.objects.filter(
+                organizacion__isnull=True,
+                nombre__in=["Aula o guardería", "Producción", "Consultorio", "Almacén"],
+            ).count(),
+            0,
+        )
+        rangos_esperados = {
+            "Escuela": (
+                ("TEMP", (18, 20, 26, 28)),
+                ("HUM", (30, 35, 60, 65)),
+                ("AIRE", (0, 0, 900, 1000)),
+            ),
+            "Guardería": (
+                ("TEMP", (20, 21, 25, 27)),
+                ("HUM", (35, 40, 55, 60)),
+                ("AIRE", (0, 0, 800, 1000)),
+            ),
+            "Oficina": (
+                ("TEMP", (18, 20, 26, 28)),
+                ("HUM", (30, 35, 60, 65)),
+                ("AIRE", (0, 0, 900, 1000)),
+            ),
+            "Laboratorio": (
+                ("TEMP", (16, 18, 24, 26)),
+                ("HUM", (35, 38, 57, 60)),
+                ("AIRE", (0, 0, 900, 1000)),
+            ),
+            "Servidores": (
+                ("TEMP", (15, 18, 27, 32)),
+                ("HUM", (20, 30, 60, 70)),
+                ("AIRE", (0, 0, 1000, 1500)),
+            ),
+            "Cuarto frío": (
+                ("TEMP", (0, 2, 8, 10)),
+                ("HUM", (40, 50, 70, 80)),
+                ("AIRE", (0, 0, 1000, 1500)),
+            ),
+            "Producción de moldeo": (
+                ("TEMP", (16, 18, 28, 32)),
+                ("HUM", (30, 40, 60, 70)),
+                ("AIRE", (0, 0, 1000, 1500)),
+            ),
+        }
+        for nombre, esperados in rangos_esperados.items():
+            tipo = TipoArea.objects.get(organizacion__isnull=True, nombre=nombre)
+            for variable, limites in esperados:
+                self.assertEqual(
+                    tuple(Decimal(v) for v in limites_de(tipo, variable)),
+                    tuple(Decimal(str(v)) for v in limites),
+                    (nombre, variable),
+                )
+
+        self.area_aula.refresh_from_db()
+        self.assertEqual(self.area_aula.tipo.nombre, "Escuela")
+        self.area_prod.refresh_from_db()
+        self.assertEqual(self.area_prod.tipo.nombre, "Producción de moldeo")
+
+        # Copias propias con los mismos rangos que el global viejo.
+        for area, organizacion in (
+            (self.area_cons, self.e.organizacion),
+            (self.area_cons_otra, self.otro.organizacion),
+        ):
+            area.refresh_from_db()
+            self.assertEqual(area.tipo.nombre, "Consultorio")
+            self.assertEqual(area.tipo.organizacion_id, organizacion.pk)
+            self.assertEqual(limites_de(area.tipo, "TEMP"), (19, 21, 25, 27))
+            self.assertEqual(limites_de(area.tipo, "AIRE"), (0, 0, 1000, 1500))
+        self.area_alm.refresh_from_db()
+        self.assertEqual(self.area_alm.tipo.nombre, "Almacén")
+        self.assertEqual(self.area_alm.tipo.organizacion_id, self.e.organizacion.pk)
+        self.assertEqual(limites_de(self.area_alm.tipo, "TEMP"), (10, 15, 30, 35))
+        # La organización sin áreas de Almacén no recibe copia.
+        self.assertFalse(
+            TipoArea.objects.filter(organizacion=self.otro.organizacion, nombre="Almacén").exists()
+        )
+
+        self.umbral_hum.refresh_from_db()
+        self.assertEqual(limites_del_umbral(self.umbral_hum), (30, 35, 60, 65))
+        self.assertFalse(self.umbral_hum.personalizado)
+        # Se crea el umbral heredado que faltaba (AIRE) y no se toca el personalizado.
+        aire = Umbral.objects.get(dispositivo=self.disp_aula, variable_id="AIRE")
+        self.assertEqual(limites_del_umbral(aire), (0, 0, 900, 1000))
+        self.assertFalse(aire.personalizado)
+        self.personalizado.refresh_from_db()
+        self.assertEqual(limites_del_umbral(self.personalizado), (10, 12, 20, 22))
+        self.assertTrue(self.personalizado.personalizado)
+        self.umbral_prod.refresh_from_db()
+        self.assertEqual(limites_del_umbral(self.umbral_prod), (16, 18, 28, 32))
+        self.assertFalse(self.umbral_prod.personalizado)
+        self.umbral_cons.refresh_from_db()
+        self.assertEqual(limites_del_umbral(self.umbral_cons), (19, 21, 25, 27))
+
+        # Volver a correrla no duplica copias ni tipos.
+        antes = (TipoArea.objects.count(), RangoTipoArea.objects.count())
+        self.migracion.actualizar_catalogo(django_apps, None)
+        self.assertEqual((TipoArea.objects.count(), RangoTipoArea.objects.count()), antes)
+
+    def test_el_reverso_restaura_el_catalogo_y_las_areas(self):
+        self.migracion.actualizar_catalogo(django_apps, None)
+        self.migracion.restaurar_catalogo(django_apps, None)
+        nombres = sorted(
+            TipoArea.objects.filter(organizacion__isnull=True).values_list("nombre", flat=True)
+        )
+        self.assertEqual(
+            nombres,
+            sorted(
+                [
+                    "Almacén",
+                    "Aula o guardería",
+                    "Consultorio",
+                    "Cuarto frío",
+                    "Laboratorio",
+                    "Oficina",
+                    "Producción",
+                ]
+            ),
+        )
+        self.area_aula.refresh_from_db()
+        self.assertEqual(self.area_aula.tipo.nombre, "Aula o guardería")
+        self.area_prod.refresh_from_db()
+        self.assertEqual(self.area_prod.tipo.nombre, "Producción")
+        self.area_cons.refresh_from_db()
+        self.assertIsNone(self.area_cons.tipo.organizacion_id)
+        self.assertEqual(self.area_cons.tipo.nombre, "Consultorio")
+        self.assertFalse(
+            TipoArea.objects.filter(organizacion=self.e.organizacion, nombre="Consultorio").exists()
+        )
+        self.umbral_hum.refresh_from_db()
+        self.assertEqual(limites_del_umbral(self.umbral_hum), (30, 35, 57, 60))
+        self.personalizado.refresh_from_db()
+        self.assertEqual(limites_del_umbral(self.personalizado), (10, 12, 20, 22))
+
+    def test_no_pisa_un_tipo_propio_con_el_mismo_nombre_y_el_reverso_lo_conserva(self):
+        from apps.organizaciones.models import Area
+
+        # La otra organización ya tenía un «Consultorio» propio con otros rangos.
+        propio = TipoArea.objects.create(
+            organizacion=self.otro.organizacion, nombre="Consultorio", descripcion="Nuestro"
+        )
+        RangoTipoArea.objects.create(
+            tipo_area=propio,
+            variable_id="TEMP",
+            peligro_min=5,
+            advertencia_min=6,
+            advertencia_max=7,
+            peligro_max=8,
+        )
+        self.migracion.actualizar_catalogo(django_apps, None)
+
+        self.area_cons_otra.refresh_from_db()
+        self.assertEqual(self.area_cons_otra.tipo.nombre, "Consultorio (Núcleo)")
+        self.assertEqual(self.area_cons_otra.tipo.organizacion_id, self.otro.organizacion.pk)
+        self.assertEqual(limites_de(self.area_cons_otra.tipo, "TEMP"), (19, 21, 25, 27))
+        self.assertEqual(limites_de(propio, "TEMP"), (5, 6, 7, 8))
+
+        # Áreas creadas después de la migración con los tipos nuevos.
+        bebes = Area.objects.create(
+            organizacion=self.e.organizacion,
+            nombre="Sala bebés",
+            tipo=TipoArea.objects.get(organizacion__isnull=True, nombre="Guardería"),
+        )
+        site = Area.objects.create(
+            organizacion=self.e.organizacion,
+            nombre="Site",
+            tipo=TipoArea.objects.get(organizacion__isnull=True, nombre="Servidores"),
+        )
+        self.migracion.restaurar_catalogo(django_apps, None)
+
+        self.assertTrue(TipoArea.objects.filter(pk=propio.pk).exists())
+        self.assertFalse(
+            TipoArea.objects.filter(
+                organizacion=self.otro.organizacion, nombre="Consultorio (Núcleo)"
+            ).exists()
+        )
+        self.area_cons_otra.refresh_from_db()
+        self.assertIsNone(self.area_cons_otra.tipo.organizacion_id)
+        bebes.refresh_from_db()
+        self.assertEqual(bebes.tipo.nombre, "Aula o guardería")
+        site.refresh_from_db()
+        self.assertEqual(site.tipo.nombre, "Servidores")

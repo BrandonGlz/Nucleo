@@ -136,7 +136,7 @@ cuenta cuya organización esté suspendida o dada de baja). Además:
   primer administrador, y recibe 403 en el resto de las rutas.
 - **ADMIN:** toda su organización.
 - **SUPER y ANALISTA:** su área, si tienen una asignada.
-- **OPER:** únicamente el dispositivo que tiene asignado.
+- **OPER:** únicamente los dispositivos en los que está como **encargado**.
 
 Un recurso fuera del alcance responde 404; una acción no permitida para el rol
 responde 403.
@@ -179,6 +179,15 @@ Organizaciones y usuarios
 │                                           respuesta del PATCH trae herencia = {dispositivos,
 │                                           umbrales, personalizados} con lo que cambió y lo que se
 │                                           conservó. Un SUPER solo cambia puente_nico (lo demás 403)
+├── POST /areas/{num}/asignar-dispositivos/  Solo ADMIN de la organización: {dispositivos: [nums]}
+│                                           mueve varios dispositivos a esa área de una vez. Rechaza
+│                                           con 400 {dispositivos: [...]} si la lista está vacía, no
+│                                           son números o hay equipos de otra organización; 404 si
+│                                           el área no es de la organización. Al mover, quita los
+│                                           encargados que no pertenecen al área destino, recalcula
+│                                           los umbrales heredados con el tipo del área y publica su
+│                                           configuración. → 200 {area, dispositivos: [Dispositivo
+│                                           serializado]}.
 ├── GET  /areas/{num}/alcance-tipo/?tipo={num}
 │                                           ADMIN: cuántos dispositivos y umbrales cambiarían si el
 │                                           área toma ese tipo, y cuántos umbrales personalizados
@@ -226,17 +235,36 @@ Organizaciones y usuarios
 Dispositivos
 ├── /dispositivos/                          Alta y baja: ADMIN; PATCH del nombre: solo ADMIN;
 │                                           PATCH del intervalo: ADMIN y SUPER;
-│                                           PATCH del área y del operador: ADMIN (el operador debe
-│                                           ser un OPER activo del área; al mover de área se quita);
+│                                           PATCH del área: solo ADMIN (al mover de área se quitan los
+│                                           encargados que no son del área destino); un SUPER que
+│                                           intenta cambiar el área recibe 403;
+│                                           PATCH de encargados: ADMIN y SUPER de sus áreas
+│                                           (lista de nums; los usuarios deben ser OPER o SUPER
+│                                           activos de la misma organización y del área del
+│                                           dispositivo; [] los quita). Se conserva compatibilidad:
+│                                           PATCH operador (num|null) equivale a encargados [num]
+│                                           o [];
 │                                           estados LINEA, CALENT, SINCONEX, BATBAJA, MANT, BAJA;
-│                                           solo lectura: puente_ia (lo marca la consola al
-│                                           flashear el ESP de Nico), operador_nombre, operador_foto,
-│                                           version_firmware y version_reportada_en (las informa el
-│                                           ESP en /puente/firmware/) y version_firmware_publicada
-│                                           (null si no hay ninguna); voltaje_bateria e
-│                                           intervalo_reportado_seg (del mensaje del ESP, firmware
-│                                           1.1.5+) y configuracion_pendiente (el ESP mide con otro
-│                                           intervalo: su configuración se le reenvía sola)
+│                                           Item: {num, area, estado_dispositivo, encargados:
+│                                           [{num, nombre, foto_url, rol}], operador (num del
+│                                           primer encargado|null), operador_nombre, operador_foto
+│                                           (compatibilidad: siempre el primero), registrado_por,
+│                                           nombre, codigo_mqtt, intervalo_muestreo_seg,
+│                                           nivel_bateria, voltaje_bateria, intervalo_reportado_seg,
+│                                           configuracion_pendiente, puente_ia, ultima_conexion,
+│                                           ultimo_arranque, fecha_alta, version_firmware,
+│                                           version_reportada_en, version_firmware_publicada y
+│                                           sensores}. Solo lectura: puente_ia (lo marca la consola
+│                                           al flashear el ESP de Nico), operador, operador_nombre,
+│                                           operador_foto, encargados, version_firmware y
+│                                           version_reportada_en (las informa el ESP en
+│                                           /puente/firmware/) y version_firmware_publicada (null si
+│                                           no hay ninguna); voltaje_bateria e intervalo_reportado_seg
+│                                           (del mensaje del ESP, firmware 1.1.5+) y
+│                                           configuracion_pendiente (el ESP mide con otro intervalo:
+│                                           su configuración se le reenvía sola). Los encargados
+│                                           reciben alertas, correo, push y avisos, y ven el
+│                                           dispositivo en su alcance;
 │                                           PATCH del estado_dispositivo a MANT (mantenimiento) o
 │                                           SINCONEX (reactivar): solo ADMIN (lo usa el menú «…» de
 │                                           Dispositivos); DELETE lo deja en BAJA
@@ -483,15 +511,26 @@ La migración que agrega `personalizado` deja **todos los umbrales existentes** 
 asigne un tipo. El catálogo global se carga en una migración de datos con estos valores
 (advertencia mín–máx / peligro mín–máx):
 
-| Tipo | Temperatura °C | Humedad %HR | Aire ppm | Criterio |
+| Tipo | Temperatura °C | Humedad %HR | Aire ppm | Descripción |
 |---|---|---|---|---|
-| Almacén | 15–30 / 10–35 | 30–70 / 20–80 | 0–1000 / 0–1500 | Operativo: almacenamiento sin ocupación permanente |
-| Laboratorio | 18–24 / 16–26 | 38–57 / 35–60 | 0–900 / 0–1000 | ASHRAE 55 (confort) y 62.1 (ventilación); coincide con los umbrales demo |
-| Aula o guardería | 20–26 / 18–28 | 35–57 / 30–60 | 0–900 / 0–1000 | ASHRAE 55 y 62.1; ocupación infantil |
-| Oficina | 20–26 / 18–28 | 35–60 / 30–65 | 0–900 / 0–1000 | ASHRAE 55 (confort de oficina) y 62.1 |
-| Producción | 20–26.5 / 18–28 | 35–60 / 30–65 | 0–900 / 0–1000 | Operativo de planta; coincide con los umbrales demo de Moldeo |
-| Consultorio | 21–25 / 19–27 | 40–60 / 30–70 | 0–1000 / 0–1500 | ASHRAE 55 y 62.1 para atención a personas |
-| Cuarto frío | 2–8 / 0–10 | 50–70 / 40–80 | 0–1000 / 0–1500 | NOM-251-SSA1-2009 (cadena fría: refrigerado 0–4 °C) |
+| Escuela | 20–26 / 18–28 | 35–60 / 30–65 | 900/1000 | Aulas y espacios escolares. |
+| Guardería | 21–25 / 20–27 | 40–55 / 35–60 | 800/1000 | Estancias infantiles. |
+| Oficina | 20–26 / 18–28 | 35–60 / 30–65 | 900/1000 | Espacios de trabajo administrativo. |
+| Laboratorio | 18–24 / 16–26 | 38–57 / 35–60 | 900/1000 | Laboratorios y salas limpias. |
+| Servidores | 18–27 / 15–32 | 30–60 / 20–70 | 1000/1500 | Salas de servidores. |
+| Cuarto frío | 2–8 / 0–10 | 50–70 / 40–80 | 1000/1500 | Cámaras y cuartos refrigerados. |
+| Producción de moldeo | 18–28 / 16–32 | 40–60 / 30–70 | 1000/1500 | Naves y líneas de producción de moldeo. |
+
+La migración de datos `umbrales/0004_catalogo_tipos_area_globales.py` actualiza el catálogo:
+«Aula o guardería» pasa sus áreas a «Escuela» y se borra; «Producción» se renombra a
+«Producción de moldeo»; «Consultorio» y «Almacén» se copian como tipo propio en cada organización
+que tenía áreas con ellos (si la organización ya tenía un tipo propio con ese nombre y otros
+rangos, la copia se llama «Consultorio (Núcleo)» / «Almacén (Núcleo)» para no pisarlo) y se
+borran los globales. Los umbrales no personalizados se recalculan
+con los rangos del nuevo tipo; los personalizados no se tocan. El aire se expresa como
+advertencia/peligro ppm (los mínimos son 0/0). El reverso devuelve las áreas de «Escuela» y «Guardería» a «Aula
+o guardería», conserva «Servidores» si alguna área lo usa y solo borra las copias propias
+idénticas al global.
 
 Los roles ADMIN, SUPER, ANALISTA y OPER leen los tipos; solo el ADMIN crea, edita, archiva,
 duplica y asigna tipos, y el alcance es siempre su organización (los globales se ven, no se

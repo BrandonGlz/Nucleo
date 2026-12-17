@@ -172,16 +172,16 @@ configura otro motor.
 - `common/permissions.py` define `PermisoPorRol`: cada vista declara qué roles
   leen, qué roles escriben y qué roles ejecutan cada acción especial.
 - `common/scoping.py` aísla los datos. Toda consulta parte de la organización del
-  usuario; además el operador solo ve su dispositivo asignado y el supervisor y el
-  analista con área solo ven su área.
+  usuario; además el operador solo ve los dispositivos en los que está como encargado y el
+  supervisor y el analista con área solo ven su área.
 
 ```text
 Rol            Lo que hace
 ├── ADMINPLAT  Equipo Núcleo: alta, suspensión y baja de organizaciones; sin datos de ellas
 ├── ADMIN      Gestiona áreas, usuarios, dispositivos, sensores y umbrales de su organización
-├── SUPER      Gestiona operadores de su área, intervalo de muestreo, umbrales y alertas
+├── SUPER      Gestiona operadores de su área, encargados de los dispositivos de su área, intervalo de muestreo, umbrales y alertas
 ├── ANALISTA   Consulta histórico y genera reportes
-└── OPER       Consulta en tiempo real su dispositivo asignado
+└── OPER       Consulta en tiempo real los dispositivos en los que está como encargado
 ```
 
 El administrador de plataforma da de alta, suspende y da de baja las organizaciones
@@ -212,7 +212,7 @@ broker (`apps/mediciones/mqtt.py`, patrón Singleton). Por cada mensaje:
    una nueva. Si la lectura llegó rezagada (más de 10 minutos, `RETRASO_AVISO`), la
    alerta se registra con una observación y sin notificaciones.
 5. Reciben correo los responsables del dispositivo en su organización: los supervisores
-   de su área, los administradores y el operador asignado (solo usuarios activos). Con
+   de su área, los administradores y TODOS los encargados (solo usuarios activos). Con
    `NUCLEO_PUSH_HABILITADO` también se envía push a sus teléfonos registrados
    (`apps/alertas/notificaciones.py` llama a la API de Expo y borra el teléfono si Expo
    responde `DeviceNotRegistered`; un fallo nunca interrumpe la ingesta).
@@ -258,7 +258,7 @@ nunca interrumpen a quien los llama (punto de guardado y registro en el log):
 ```text
 DISPOSITIVO  sin conexión (ADVERTENCIA, marcar_sin_conexion), vuelve a conectarse (INFO) y batería
              baja (ADVERTENCIA, al pasar a BATBAJA) en la ingesta → administradores de la
-             organización, supervisores del área y operador asignado; ruta /dispositivos/<num>
+             organización, supervisores del área y todos los encargados; ruta /dispositivos/<num>
 USUARIO      alta (API y solicitud aprobada), baja o bloqueo, reactivación y cambio de rol o área
              → administradores de la organización salvo quien lo hizo; cambio de rol o área
              también al propio usuario (ruta /perfil); los demás, /usuarios

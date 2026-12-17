@@ -46,9 +46,9 @@ export async function cambiarArea(num, area) {
   if (USAR_MOCKS) return mock.actualizarDispositivo(num, { area })
   return pedir(DISPOSITIVO(num), { metodo: 'PATCH', cuerpo: { area } })
 }
-export async function cambiarOperador(num, operador) {
-  if (USAR_MOCKS) return mock.actualizarDispositivo(num, { operador })
-  return pedir(DISPOSITIVO(num), { metodo: 'PATCH', cuerpo: { operador } })
+export async function cambiarEncargados(num, encargados) {
+  if (USAR_MOCKS) return mock.actualizarDispositivo(num, { encargados })
+  return pedir(DISPOSITIVO(num), { metodo: 'PATCH', cuerpo: { encargados } })
 }
 // Acondicionamiento de 48 h del CCS811: fechas de inicio y fin (YYYY-MM-DD). ADMIN y SUPER.
 export async function registrarAcondicionamiento(sensor, { inicio, fin }) {

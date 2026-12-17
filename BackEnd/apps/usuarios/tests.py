@@ -316,7 +316,7 @@ class TelefonosPushTests(PruebaBase):
         TelefonoPush.objects.create(
             usuario=self.e.operador, token_expo="ExponentPushToken[1]", plataforma="IOS"
         )
-        self.e.operador.dispositivos_asignados.update(operador=None)
+        self.e.operador.asignaciones_dispositivo.all().delete()
         self.e.operador.delete()
         self.assertFalse(TelefonoPush.objects.exists())
 

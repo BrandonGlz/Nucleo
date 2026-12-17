@@ -1,6 +1,7 @@
 import {
   AREA,
   AREA_ALCANCE_TIPO,
+  AREA_ASIGNAR_DISPOSITIVOS,
   AREAS,
   ORGANIZACION,
   ORGANIZACION_LOGO,
@@ -72,6 +73,11 @@ export async function eliminarArea(num) {
 export async function alcanceAreaTipo(num, tipo) {
   if (USAR_MOCKS) return mock.alcanceAreaTipo(num, tipo)
   return pedir(AREA_ALCANCE_TIPO(num), { params: { tipo } })
+}
+// Mueve varios dispositivos a un área de una vez (solo ADMIN).
+export async function asignarDispositivosArea(num, dispositivos) {
+  if (USAR_MOCKS) return mock.asignarDispositivosArea(num, dispositivos)
+  return pedir(AREA_ASIGNAR_DISPOSITIVOS(num), { metodo: 'POST', cuerpo: { dispositivos } })
 }
 // Tipos de área: el catálogo global de Núcleo y los propios de la organización.
 export async function tiposArea(params) {

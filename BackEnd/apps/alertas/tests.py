@@ -348,3 +348,47 @@ class PushExpoTests(PruebaBase):
             envios = services.destinatarios(self.e.dispositivo)
             self.assertEqual(post.call_count, 0)
         self.assertEqual([c for _, c, _ in envios], ["CORREO", "CORREO", "CORREO"])
+
+class DestinatariosDeEncargadosTests(PruebaBase):
+    """Todos los encargados activos reciben la alerta por correo y push."""
+
+    def setUp(self):
+        self.e = Escenario()
+        self.oper2 = self.e.usuario("OPER", "oper-encargado")
+        self.inactivo = self.e.usuario("OPER", "oper-inactivo")
+        self.e.dispositivo.asignaciones_encargado.all().delete()
+        for usuario in (self.e.operador, self.oper2, self.inactivo):
+            self.e.dispositivo.encargados.add(usuario)
+        self.inactivo.estado_usuario_id = "INA"
+        self.inactivo.save(update_fields=["estado_usuario"])
+
+    def test_envia_a_todos_los_encargados_activos_y_conserva_sus_push(self):
+        from django.test import override_settings
+
+        from apps.alertas import services
+
+        telefono = TelefonoPush.objects.create(
+            usuario=self.oper2,
+            token_expo="ExponentPushToken[encargado]",
+            plataforma="ANDROID",
+        )
+        with override_settings(NUCLEO_PUSH_HABILITADO=True):
+            envios = services.destinatarios(self.e.dispositivo)
+        correos = {u.pk for u, canal, _ in envios if canal == "CORREO"}
+        self.assertEqual(
+            correos,
+            {
+                self.e.admin.pk,
+                self.e.supervisor.pk,
+                self.e.operador.pk,
+                self.oper2.pk,
+            },
+        )
+        self.assertNotIn(self.inactivo.pk, correos)
+        pushes = [
+            (u.pk, t.pk)
+            for u, canal, t in envios
+            if canal == "PUSH" and t is not None
+        ]
+        self.assertIn((self.oper2.pk, telefono.pk), pushes)
+

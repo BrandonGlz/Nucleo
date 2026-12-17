@@ -281,7 +281,6 @@ class Command(BaseCommand):
                 area=self.areas[area],
                 nombre=nombre,
                 codigo_mqtt=codigo,
-                operador=self.usuarios.get(operador),
                 registrado_por=admin,
                 intervalo_muestreo_seg=intervalo,
                 fecha_alta=self.ahora - timedelta(days=self.dias + 1),
@@ -291,6 +290,8 @@ class Command(BaseCommand):
                 estado_dispositivo_id=estado,
                 puente_ia=codigo in PUENTES_IA,
             )
+            if self.usuarios.get(operador) is not None:
+                dispositivo.encargados.add(self.usuarios[operador])
             for modelo, funcion in SENSORES:
                 Sensor.objects.create(
                     dispositivo=dispositivo,
@@ -429,11 +430,11 @@ class Command(BaseCommand):
                         fecha_envio=envio,
                     )
                 )
-            if dispositivo.operador_id:
+            for encargado in dispositivo.encargados.all():
                 notificaciones.append(
                     Notificacion(
                         alerta=alerta,
-                        usuario_id=dispositivo.operador_id,
+                        usuario_id=encargado.pk,
                         canal="PUSH",
                         estado_envio="ENVIADA",
                         fecha_envio=envio,

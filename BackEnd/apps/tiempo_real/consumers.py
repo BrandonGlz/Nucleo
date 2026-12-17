@@ -34,7 +34,8 @@ class PanelConsumer(AsyncJsonWebsocketConsumer):
     """Se conecta con ``/ws/panel/?token=<token de la API>``.
 
     La conexión recibe solo los eventos de su organización que su rol puede ver: el
-    operador, los de su dispositivo; el supervisor y el analista con área, los de su área;
+    operador, los de los dispositivos de los que es encargado; el supervisor y el
+    analista con área, los de su área;
     el administrador, todos. Además se une al grupo personal ``usuario.<num>``, por donde
     llegan sus avisos de la campana (``aviso.nuevo``). La caducidad del token se revisa al
     conectar.
@@ -82,7 +83,7 @@ class PanelConsumer(AsyncJsonWebsocketConsumer):
     def _en_alcance(self, evento):
         usuario = self.usuario
         if usuario.rol_id == roles.OPERADOR:
-            return evento["operador"] == usuario.pk
+            return usuario.pk in evento.get("encargados", ())
         if usuario.rol_id in (roles.SUPERVISOR, roles.ANALISTA) and usuario.area_id:
             return evento["area"] == usuario.area_id
         return True

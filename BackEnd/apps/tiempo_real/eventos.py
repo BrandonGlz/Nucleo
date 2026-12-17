@@ -36,7 +36,7 @@ def grupo_de_sesion(sesion_num):
     return f"sesion.{sesion_num}"
 
 
-def _enviar(organizacion_num, tipo, area_num, operador_num, datos):
+def _enviar(organizacion_num, tipo, area_num, encargados, datos):
     capa = get_channel_layer()
     if capa is None:
         return
@@ -47,12 +47,17 @@ def _enviar(organizacion_num, tipo, area_num, operador_num, datos):
                 "type": "evento",
                 "tipo": tipo,
                 "area": area_num,
-                "operador": operador_num,
+                "encargados": encargados,
                 "datos": datos,
             },
         )
     except Exception:
         logger.exception("No se pudo publicar el evento %s", tipo)
+
+
+def _encargados(dispositivo):
+    """Números de todos los encargados del dispositivo (cada OPER encargado recibe el evento)."""
+    return list(dispositivo.encargados.values_list("pk", flat=True))
 
 
 def _datos_alerta(alerta):
@@ -75,8 +80,8 @@ def alerta(alerta, tipo):
     """Publica una alerta (nueva, atendida o descartada) al confirmarse la transacción."""
     dispositivo = alerta.umbral.dispositivo
     organizacion = dispositivo.area.organizacion_id
-    area, operador, datos = dispositivo.area_id, dispositivo.operador_id, _datos_alerta(alerta)
-    transaction.on_commit(lambda: _enviar(organizacion, tipo, area, operador, datos))
+    area, encargados, datos = dispositivo.area_id, _encargados(dispositivo), _datos_alerta(alerta)
+    transaction.on_commit(lambda: _enviar(organizacion, tipo, area, encargados, datos))
 
 
 def estado_dispositivo(dispositivo):
@@ -91,8 +96,10 @@ def estado_dispositivo(dispositivo):
         ),
     }
     organizacion = dispositivo.area.organizacion_id
-    area, operador = dispositivo.area_id, dispositivo.operador_id
-    transaction.on_commit(lambda: _enviar(organizacion, DISPOSITIVO_ESTADO, area, operador, datos))
+    area, encargados = dispositivo.area_id, _encargados(dispositivo)
+    transaction.on_commit(
+        lambda: _enviar(organizacion, DISPOSITIVO_ESTADO, area, encargados, datos)
+    )
 
 
 def _enviar_aviso(usuario_num, datos):

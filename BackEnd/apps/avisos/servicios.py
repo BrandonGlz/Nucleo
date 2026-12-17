@@ -125,11 +125,14 @@ def administradores(organizacion_id, excepto=None):
 
 
 def responsables_de(dispositivo):
-    """Administradores de la organización, supervisores del área y el operador asignado."""
+    """Administradores de la organización, supervisores del área y todos los encargados."""
     organizacion_id = dispositivo.area.organizacion_id
     filtro = Q(rol_id=roles.ADMIN) | Q(rol_id=roles.SUPERVISOR, area_id=dispositivo.area_id)
-    if dispositivo.operador_id:
-        filtro |= Q(pk=dispositivo.operador_id)
+    encargados = list(
+        dispositivo.asignaciones_encargado.values_list("usuario_id", flat=True)
+    )
+    if encargados:
+        filtro |= Q(pk__in=encargados)
     return list(_activos(organizacion_id).filter(filtro).order_by("pk"))
 
 

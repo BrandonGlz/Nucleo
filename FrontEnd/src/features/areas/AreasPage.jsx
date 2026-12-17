@@ -13,14 +13,13 @@ import { Modal } from '../../components/Modal'
 import { Pantalla } from '../../components/Pantalla'
 import { PestanasAdaptables } from '../../components/PestanasAdaptables'
 import { useSesion } from '../../context/SesionContext'
-import { useDatos } from '../../hooks/useDatos'
+import { invalidar, useDatos } from '../../hooks/useDatos'
 import {
   actualizarArea,
   actualizarOrganizacion,
   actualizarTipoArea,
   archivarTipoArea,
   cambiarAreaDispositivo,
-  cambiarOperadorDispositivo,
   crearArea,
   crearTipoArea,
   duplicarTipoArea,
@@ -31,8 +30,9 @@ import {
   useDispositivosCat,
   useOrganizacionCat,
 } from '../../hooks/useCatalogos'
+import * as dispositivosApi from '../../services/dispositivos'
 import * as organizacionesApi from '../../services/organizaciones'
-import { ESTADO_DISPOSITIVO, enLinea, nombreCompleto, pagina } from '../../utils/convertir'
+import { ESTADO_DISPOSITIVO, ROL, enLinea, nombreCompleto, pagina } from '../../utils/convertir'
 import { fotoDe, logoDe } from '../../utils/foto'
 import { cargarUsuariosTipos, conUsuariosDe } from './datos'
 import { DuplicarTipo, EditorTipo, TiposTab } from './TiposArea'
@@ -50,11 +50,13 @@ const sinAcentos = (texto) =>
   String(texto ?? '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
 const estadoDeDispositivo = (codigo) =>
   ESTADO_DISPOSITIVO[codigo] ?? { status: 'offline', label: codigo || 'Sin conexión' }
-const nombreDeOperador = (dispositivo, usuarios) => {
-  if (dispositivo.operador_nombre) return dispositivo.operador_nombre
-  const operador = usuarios.find((u) => u.num === dispositivo.operador)
-  return operador ? nombreCompleto(operador) : dispositivo.operador ? 'Operador' : ''
-}
+// Los encargados vienen con el dispositivo (nombre, foto y rol): no hace falta cruzar con /usuarios/.
+const encargadosDe = (dispositivo) => dispositivo.encargados ?? []
+const nombresDeEncargados = (dispositivo) =>
+  encargadosDe(dispositivo)
+    .map((e) => e.nombre)
+    .filter(Boolean)
+    .join(', ')
 const CAMPOS_EMPRESA = [
   ['nombre', 'Nombre de la empresa'],
   ['dir_calle', 'Calle'],
@@ -629,7 +631,7 @@ function HojaMuestra({ org }) {
 
 // Pestaña Áreas: una tarjeta por área. Arriba el nombre con tipo y conteos en una línea; abajo, con
 // separadores, quién la supervisa y qué ESP de Nico la atiende.
-function TarjetasAreas({ datos, editable, editar, eliminar, rol }) {
+function TarjetasAreas({ datos, editable, editar, eliminar, rol, agregarNucleos }) {
   const cuentaDispositivos = (area) => {
     if (['ADMIN', 'SUPER', 'ANALISTA'].includes(rol)) {
       return datos.dispositivos.filter((d) => d.area === area.num).length
@@ -727,6 +729,19 @@ function TarjetasAreas({ datos, editable, editar, eliminar, rol }) {
                       </dd>
                     </div>
                   </dl>
+                  {editable && (
+                    <div className="ui-area-card__pie">
+                      <Button
+                        variant="secondary"
+                        size="sm"
+                        icon="plus"
+                        aria-label={`Agregar núcleos a ${area.nombre}`}
+                        onClick={() => agregarNucleos(area)}
+                      >
+                        Agregar núcleos
+                      </Button>
+                    </div>
+                  )}
                 </article>
               )
             })}
@@ -742,48 +757,285 @@ function TarjetasAreas({ datos, editable, editar, eliminar, rol }) {
   )
 }
 
-const operadoresActivos = (usuarios, area) =>
-  usuarios.filter((u) => u.rol === 'OPER' && u.estado_usuario === 'ACT' && u.area === area)
+const encargadosCandidatos = (usuarios, area) =>
+  usuarios.filter(
+    (u) => ['OPER', 'SUPER'].includes(u.rol) && u.estado_usuario === 'ACT' && u.area === area,
+  )
 
-// Edición de un núcleo desde su fila. El ADMIN cambia área, operador y ESP de Nico; el SUPER solo el
-// ESP de Nico de sus áreas (área y operador se muestran como texto).
-function AsignarNucleo({ dispositivo, datos, editable, puedePuente, cerrar, guardar }) {
-  const operadorOriginal = dispositivo.operador ?? null
+// Resumen de encargados en la fila de un núcleo: hasta tres avatares y los nombres (con title).
+function EncargadosResumen({ dispositivo }) {
+  const encargados = encargadosDe(dispositivo)
+  const nombres = nombresDeEncargados(dispositivo)
+  if (!encargados.length) {
+    return (
+      <span className="ui-nucleos__texto ui-muted" title="Sin encargados">
+        Sin encargados
+      </span>
+    )
+  }
+  return (
+    <span className="ui-nucleos__encargados-texto" title={nombres}>
+      <span className="ui-encargados__avatares" aria-hidden="true">
+        {encargados.slice(0, 3).map((e) => (
+          <Avatar key={e.num} name={e.nombre} src={fotoDe(e)} size={22} />
+        ))}
+      </span>
+      <span className="ui-nucleos__texto">{nombres}</span>
+    </span>
+  )
+}
+
+// Selector múltiple de OPER y SUPER activos del área (checklist con avatares y rol).
+function SelectorEncargados({ usuarios, area, valor, onChange }) {
+  const activos = encargadosCandidatos(usuarios, area)
+  const extras = valor
+    .filter((num) => !activos.some((u) => u.num === num))
+    .map((num) => {
+      const u = usuarios.find((x) => x.num === num)
+      return u
+        ? { num: u.num, nombre: nombreCompleto(u), rol: u.rol, foto_url: u.foto_url, inactivo: true }
+        : { num, nombre: 'Usuario', rol: 'OPER', foto_url: null, inactivo: true }
+    })
+  const opciones = [
+    ...activos.map((u) => ({
+      num: u.num,
+      nombre: nombreCompleto(u),
+      rol: u.rol,
+      foto_url: u.foto_url,
+      inactivo: false,
+    })),
+    ...extras,
+  ]
+  const alternar = (num) =>
+    onChange(valor.includes(num) ? valor.filter((n) => n !== num) : [...valor, num])
+  return (
+    <fieldset className="ui-encargados-selector">
+      <legend>Encargados</legend>
+      {opciones.length ? (
+        <ul className="ui-encargados-selector__lista">
+          {opciones.map((persona) => (
+            <li key={persona.num}>
+              <label className="ui-org-casilla ui-encargados-opcion">
+                <input
+                  type="checkbox"
+                  checked={valor.includes(persona.num)}
+                  onChange={() => alternar(persona.num)}
+                />
+                <Avatar name={persona.nombre} src={fotoDe(persona)} size={28} />
+                <span className="ui-encargados-opcion__texto">
+                  <strong>{persona.nombre}</strong>
+                  <small>
+                    {ROL[persona.rol] ?? persona.rol}
+                    {persona.inactivo ? ' · no disponible en esta área' : ''}
+                  </small>
+                </span>
+              </label>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="ui-asignar__nota">No hay operadores ni supervisores activos en esta área.</p>
+      )}
+      <p className="ui-asignar__nota">
+        Reciben las alertas y avisos del núcleo.
+      </p>
+    </fieldset>
+  )
+}
+
+// Modal «Agregar núcleos» de la tarjeta de un área: buscador y casillas de los ESP de la organización.
+function AgregarNucleos({ area, datos, cerrar, agregar }) {
+  const [busqueda, setBusqueda] = useState('')
+  const [seleccion, setSeleccion] = useState([])
+  const [enviando, setEnviando] = useState(false)
+  const [error, setError] = useState('')
+  const areasPorNum = useMemo(
+    () => new Map(datos.areas.map((a) => [a.num, a])),
+    [datos.areas],
+  )
+  const dispositivos = useMemo(() => {
+    const texto = sinAcentos(busqueda.trim())
+    return [...datos.dispositivos]
+      .sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'))
+      .filter((d) => {
+        if (!texto) return true
+        const nombreArea = areasPorNum.get(d.area)?.nombre ?? ''
+        return sinAcentos(
+          [d.nombre, d.codigo_mqtt, nombreArea, nombresDeEncargados(d)].join(' '),
+        ).includes(texto)
+      })
+  }, [datos.dispositivos, areasPorNum, busqueda])
+  const alternar = (num) =>
+    setSeleccion((actual) =>
+      actual.includes(num) ? actual.filter((n) => n !== num) : [...actual, num],
+    )
+  const enviar = async () => {
+    setEnviando(true)
+    setError('')
+    try {
+      await agregar(area, seleccion)
+      cerrar()
+    } catch (e) {
+      setError(e?.datos?.dispositivos?.[0] ?? 'No se pudieron agregar los núcleos. Intenta de nuevo.')
+      setEnviando(false)
+    }
+  }
+  return (
+    <Modal
+      titulo={`Agregar núcleos a ${area.nombre}`}
+      sub="Elige los ESP de la organización que quieres en esta área."
+      cerrar={cerrar}
+      tamano="mediano"
+      acciones={
+        <Button
+          icon="plus"
+          disabled={!seleccion.length || enviando}
+          onClick={enviar}
+        >
+          {enviando
+            ? 'Agregando…'
+            : seleccion.length
+              ? `Agregar ${seleccion.length} ${seleccion.length === 1 ? 'núcleo' : 'núcleos'}`
+              : 'Agregar núcleos'}
+        </Button>
+      }
+    >
+      <div className="ui-agregar-nucleos">
+        <Buscador
+          valor={busqueda}
+          cambiar={setBusqueda}
+          placeholder="Buscar núcleo, código o área…"
+          ancho="100%"
+          size="sm"
+        />
+        {error && (
+          <p className="ui-agregar-nucleos__error" role="alert">
+            {error}
+          </p>
+        )}
+        {dispositivos.length ? (
+          <ul className="ui-agregar-nucleos__lista">
+            {dispositivos.map((dispositivo) => {
+              const enArea = dispositivo.area === area.num
+              const origen = areasPorNum.get(dispositivo.area)?.nombre || 'otra área'
+              const marcado = enArea || seleccion.includes(dispositivo.num)
+              return (
+                <li key={dispositivo.num}>
+                  <label className={`ui-agregar-nucleos__fila${enArea ? ' is-actual' : ''}`}>
+                    <input
+                      type="checkbox"
+                      checked={marcado}
+                      disabled={enArea}
+                      onChange={() => alternar(dispositivo.num)}
+                    />
+                    <IconCircle name="cpu" size="sm" />
+                    <span className="ui-agregar-nucleos__nombre">
+                      <strong title={dispositivo.nombre}>{dispositivo.nombre}</strong>
+                      <small title={dispositivo.codigo_mqtt}>{dispositivo.codigo_mqtt}</small>
+                    </span>
+                    <span className="ui-agregar-nucleos__nota">
+                      {enArea ? 'Ya está en esta área' : `se moverá de ${origen}`}
+                    </span>
+                  </label>
+                </li>
+              )
+            })}
+          </ul>
+        ) : (
+          <p className="ui-muted ui-agregar-nucleos__vacio">
+            No hay núcleos que coincidan con la búsqueda.
+          </p>
+        )}
+      </div>
+    </Modal>
+  )
+}
+
+// Modal para agregar, quitar o cambiar encargados de un núcleo.
+function EncargadosNucleo({ dispositivo, datos, cerrar, guardar }) {
+  const area = datos.areas.find((a) => a.num === dispositivo.area)
+  const inicial = useMemo(
+    () => encargadosDe(dispositivo).map((e) => e.num),
+    [dispositivo],
+  )
+  const [valor, setValor] = useState(inicial)
+  const [enviando, setEnviando] = useState(false)
+  const [error, setError] = useState('')
+  const cambiado = valor.join(',') !== inicial.join(',')
+  const enviar = async () => {
+    setEnviando(true)
+    setError('')
+    try {
+      await guardar(valor)
+      cerrar()
+    } catch (e) {
+      setError(e?.datos?.encargados?.[0] ?? 'No se pudieron guardar los encargados. Intenta de nuevo.')
+      setEnviando(false)
+    }
+  }
+  return (
+    <Modal
+      titulo={`Encargados de ${dispositivo.nombre}`}
+      sub={`${dispositivo.codigo_mqtt} · ${area?.nombre || 'Sin área'}`}
+      cerrar={cerrar}
+      tamano="mediano"
+      acciones={
+        <Button icon="circle-check" disabled={!cambiado || enviando} onClick={enviar}>
+          {enviando ? 'Guardando…' : 'Guardar'}
+        </Button>
+      }
+    >
+      <div className="ui-asignar">
+        {error && (
+          <p className="ui-asignar__err" role="alert">
+            {error}
+          </p>
+        )}
+        <SelectorEncargados
+          usuarios={datos.usuarios}
+          area={dispositivo.area}
+          valor={valor}
+          onChange={setValor}
+        />
+      </div>
+    </Modal>
+  )
+}
+
+// Edición de un núcleo desde su fila. El ADMIN cambia área, encargados y ESP de Nico; el SUPER solo
+// encargados y el ESP de Nico de sus áreas.
+function AsignarNucleo({ dispositivo, datos, editable, puedePuente, puedeEncargados, cerrar, guardar }) {
+  const encargadosOriginales = encargadosDe(dispositivo).map((e) => e.num)
   const [f, setF] = useState(() => {
     const area = datos.areas.find((a) => a.num === dispositivo.area)
-    return { area: dispositivo.area, operador: operadorOriginal ?? '', esp: area?.puente_nico === dispositivo.num }
+    return {
+      area: dispositivo.area,
+      encargados: encargadosOriginales,
+      esp: area?.puente_nico === dispositivo.num,
+    }
   })
   const [enviando, setEnviando] = useState(false)
   const area = datos.areas.find((a) => a.num === f.area)
-  const activos = operadoresActivos(datos.usuarios, f.area)
-  const nombreOperador = nombreDeOperador(dispositivo, datos.usuarios)
-  const opcionesOperador = [
-    { value: '', label: activos.length ? 'Sin operador' : 'Sin operadores activos' },
-    ...activos.map((u) => ({ value: u.num, label: nombreCompleto(u) })),
-  ]
-  // El operador actual puede estar inactivo: se muestra para no quitarlo sin querer.
-  if (f.area === dispositivo.area && operadorOriginal && !activos.some((u) => u.num === operadorOriginal)) {
-    opcionesOperador.push({ value: operadorOriginal, label: `${nombreOperador || 'Operador'} (no activo)` })
-  }
   const espActual = area?.puente_nico === dispositivo.num
   const puedeEsp = Boolean(dispositivo.puente_ia && area && puedePuente(area))
   const otroEsp = area?.puente_nico && !espActual ? area.puente_nico_nombre : ''
 
   const cambiarArea = (valor) => {
     const num = Number(valor)
-    const sigue = operadoresActivos(datos.usuarios, num).some((u) => u.num === Number(f.operador))
     const destino = datos.areas.find((a) => a.num === num)
+    const validos = new Set(encargadosCandidatos(datos.usuarios, num).map((u) => u.num))
     setF({
       area: num,
-      operador: num === dispositivo.area ? (operadorOriginal ?? '') : sigue ? f.operador : '',
+      encargados: num === dispositivo.area ? encargadosOriginales : f.encargados.filter((n) => validos.has(n)),
       esp: destino?.puente_nico === dispositivo.num,
     })
   }
 
   const cambios = {}
   if (editable && f.area !== dispositivo.area) cambios.area = f.area
-  const operadorNuevo = f.operador === '' ? null : Number(f.operador)
-  if (editable && operadorNuevo !== operadorOriginal) cambios.operador = operadorNuevo
+  if (puedeEncargados && f.encargados.join(',') !== encargadosOriginales.join(',')) {
+    cambios.encargados = f.encargados
+  }
   if (puedeEsp && f.esp !== espActual) cambios.esp = f.esp
   const hayCambios = Object.keys(cambios).length > 0
 
@@ -792,10 +1044,13 @@ function AsignarNucleo({ dispositivo, datos, editable, puedePuente, cerrar, guar
     await guardar(dispositivo, cambios)
   }
 
+  const encargadosActuales = encargadosDe(dispositivo)
+  const encargadosNombres = nombresDeEncargados(dispositivo)
+
   return (
     <Modal
       titulo={`Asignar ${dispositivo.nombre}`}
-      sub={`${dispositivo.codigo_mqtt} · ${editable ? 'Área, operador y ESP de Nico' : 'ESP de Nico de tu área'}`}
+      sub={`${dispositivo.codigo_mqtt} · ${editable ? 'Área, encargados y ESP de Nico' : 'Encargados y ESP de Nico de tu área'}`}
       cerrar={cerrar}
       tamano="mediano"
       acciones={
@@ -806,37 +1061,47 @@ function AsignarNucleo({ dispositivo, datos, editable, puedePuente, cerrar, guar
     >
       <div className="ui-asignar">
         {editable ? (
-          <div className="ui-grid-2">
-            <Desplegable
-              label="Área"
-              icon="map-pin"
-              value={f.area}
-              onChange={cambiarArea}
-              options={datos.areas.map((a) => ({ value: a.num, label: a.nombre }))}
-            />
-            <Desplegable
-              label="Operador"
-              icon="user"
-              value={f.operador}
-              onChange={(valor) => setF({ ...f, operador: valor === '' ? '' : Number(valor) })}
-              options={opcionesOperador}
-            />
-          </div>
+          <Desplegable
+            label="Área"
+            icon="map-pin"
+            value={f.area}
+            onChange={cambiarArea}
+            options={datos.areas.map((a) => ({ value: a.num, label: a.nombre }))}
+          />
         ) : (
           <dl className="ui-asignar__datos">
             <div>
               <dt>Área</dt>
               <dd>{area?.nombre || '—'}</dd>
             </div>
+          </dl>
+        )}
+        {puedeEncargados ? (
+          <SelectorEncargados
+            usuarios={datos.usuarios}
+            area={f.area}
+            valor={f.encargados}
+            onChange={(valor) => setF({ ...f, encargados: valor })}
+          />
+        ) : (
+          <dl className="ui-asignar__datos">
             <div>
-              <dt>Operador</dt>
-              <dd className={nombreOperador ? undefined : 'ui-muted'}>{nombreOperador || 'Sin operador'}</dd>
+              <dt>Encargados</dt>
+              <dd className={encargadosActuales.length ? undefined : 'ui-muted'}>
+                {encargadosNombres || 'Sin encargados'}
+              </dd>
             </div>
           </dl>
         )}
-        {editable && cambios.area !== undefined && dispositivo.operador && operadorNuevo === null && (
-          <p className="ui-asignar__nota">El operador actual es de otra área: el núcleo queda sin operador.</p>
-        )}
+        {editable &&
+          cambios.area !== undefined &&
+          encargadosOriginales.some(
+            (num) => !encargadosCandidatos(datos.usuarios, f.area).some((u) => u.num === num),
+          ) && (
+            <p className="ui-asignar__nota">
+              Los encargados que no son del área nueva se quitan al mover el núcleo.
+            </p>
+          )}
         {puedeEsp ? (
           <label className="ui-org-casilla">
             <input type="checkbox" checked={f.esp} onChange={(e) => setF({ ...f, esp: e.target.checked })} />
@@ -851,7 +1116,9 @@ function AsignarNucleo({ dispositivo, datos, editable, puedePuente, cerrar, guar
           </label>
         ) : (
           <p className="ui-asignar__nota">
-            {dispositivo.puente_ia ? 'Solo el administrador o el supervisor del área eligen su ESP de Nico.' : 'Este núcleo no puede ser ESP de Nico.'}
+            {dispositivo.puente_ia
+              ? 'Solo el administrador o el supervisor del área eligen su ESP de Nico.'
+              : 'Este núcleo no puede ser ESP de Nico.'}
           </p>
         )}
       </div>
@@ -859,10 +1126,11 @@ function AsignarNucleo({ dispositivo, datos, editable, puedePuente, cerrar, guar
   )
 }
 
-// Pestaña Núcleos: lista en texto plano (dispositivo, área, operador y estado) con un botón de
-// edición por fila que abre «Asignar». Los filtros van en el encabezado de la tarjeta.
+// Pestaña Núcleos: lista en texto plano (dispositivo, área, encargados y estado) con controles
+// para editar el núcleo y sus encargados. Los filtros van en el encabezado de la tarjeta.
 function NucleosTab({
-  datos, filtrados, areaFiltro, setAreaFiltro, busqueda, setBusqueda, puedeEditar, editar, guardando,
+  datos, filtrados, areaFiltro, setAreaFiltro, busqueda, setBusqueda, puedeEditar, editar,
+  puedeEncargados, editarEncargados, guardando,
 }) {
   const areasPorNum = new Map(datos.areas.map((area) => [area.num, area]))
   const nombreArea = areaFiltro ? areasPorNum.get(Number(areaFiltro))?.nombre : 'Todas las áreas'
@@ -901,7 +1169,7 @@ function NucleosTab({
               <tr>
                 <th className="ui-nucleos-col--dispositivo">Dispositivo</th>
                 <th className="ui-nucleos-col--area">Área</th>
-                <th className="ui-nucleos-col--operador">Operador</th>
+                <th className="ui-nucleos-col--encargados">Encargados</th>
                 <th className="ui-nucleos-col--estado">Estado</th>
                 {conAccion && <th className="ui-nucleos-col--accion" aria-label="Acciones" />}
               </tr>
@@ -910,7 +1178,6 @@ function NucleosTab({
               {filtrados.map((dispositivo) => {
                 const area = areasPorNum.get(dispositivo.area)
                 const estado = estadoDeDispositivo(dispositivo.estado_dispositivo)
-                const operador = nombreDeOperador(dispositivo, datos.usuarios)
                 const esEsp = area?.puente_nico === dispositivo.num
                 return (
                   <tr key={dispositivo.num}>
@@ -937,13 +1204,20 @@ function NucleosTab({
                         )}
                       </span>
                     </td>
-                    <td className="ui-nucleos-col--operador">
-                      <span
-                        className={operador ? 'ui-nucleos__texto' : 'ui-nucleos__texto ui-muted'}
-                        title={operador || 'Sin operador'}
-                      >
-                        {operador || 'Sin operador'}
-                      </span>
+                    <td className="ui-nucleos-col--encargados">
+                      <div className="ui-nucleos__encargados">
+                        <EncargadosResumen dispositivo={dispositivo} />
+                        {puedeEncargados(dispositivo) && (
+                          <IconButton
+                            variant="ghost"
+                            size="sm"
+                            icon="users"
+                            label={`Editar encargados de ${dispositivo.nombre}`}
+                            disabled={guardando === dispositivo.num}
+                            onClick={() => editarEncargados(dispositivo)}
+                          />
+                        )}
+                      </div>
                     </td>
                     <td className="ui-nucleos-col--estado">
                       <span className="ui-nucleos__estado" title={estado.label}>
@@ -986,7 +1260,7 @@ function NucleosTab({
 
 // Esqueleto con la forma de la pestaña pedida: el contenido de la tarjeta principal (la barra de
 // secciones ya está arriba, en TarjetaSecciones).
-function EsqueletoOrganizacion({ pestana }) {
+function EsqueletoOrganizacion({ pestana, conAgregarNucleos }) {
   if (pestana === 'nucleos') {
     return (
       <>
@@ -997,7 +1271,7 @@ function EsqueletoOrganizacion({ pestana }) {
           </span>
         </div>
         <EsqueletoTabla
-          etiquetas={['Dispositivo', 'Área', 'Operador', 'Estado']}
+          etiquetas={['Dispositivo', 'Área', 'Encargados', 'Estado']}
           filas={6}
           anchos={['54%', '62%', '58%', '44%']}
           primera="doble"
@@ -1017,12 +1291,26 @@ function EsqueletoOrganizacion({ pestana }) {
         <div className="ui-areas-grid">
           {[0, 1, 2].map((n) => (
             <div key={n} className="ui-area-card">
-              <span className="ui-esqueleto-lineas">
-                <Skeleton width="56%" height={15} />
-                <Skeleton width="82%" height={12} />
-              </span>
+              <div className="ui-area-card__cabeza">
+                <span className="ui-esqueleto-lineas">
+                  <Skeleton width="56%" height={15} />
+                  <Skeleton width="82%" height={12} />
+                </span>
+              </div>
               <Skeleton width="70%" height={13} />
-              <Skeleton width="60%" height={13} />
+              <div className="ui-area-card__datos">
+                {['Supervisor', 'ESP de Nico'].map((fila) => (
+                  <div key={fila} className="ui-area-card__fila">
+                    <Skeleton width={72} height={13} />
+                    <Skeleton width="40%" height={24} />
+                  </div>
+                ))}
+              </div>
+              {conAgregarNucleos && (
+                <div className="ui-area-card__pie">
+                  <Skeleton width="100%" height={36} />
+                </div>
+              )}
             </div>
           ))}
         </div>
@@ -1115,6 +1403,8 @@ export function AreasPage() {
   const esSupervisor = rol === 'SUPER'
   const conUsuarios = conUsuariosDe(rol)
   const puedePuente = (area) => editable || (esSupervisor && usuario?.area === area.num)
+  const puedeEncargados = (dispositivo) =>
+    editable || (esSupervisor && usuario?.area === dispositivo.area)
   const orgCat = useOrganizacionCat()
   const areasCat = useAreasCat()
   const dispCat = useDispositivosCat()
@@ -1155,15 +1445,19 @@ export function AreasPage() {
   const [areaFiltro, setAreaFiltro] = useState('')
   const org = datos?.organizacion
   // La fila lleva «Asignar» si hay algo que la cuenta pueda cambiar: todo para el ADMIN; para el
-  // SUPER, solo el ESP de Nico de los núcleos de su área que pueden serlo.
-  const puedeEditarNucleo = (dispositivo) => {
-    if (editable) return true
-    const area = datos?.areas.find((a) => a.num === dispositivo.area)
-    return Boolean(dispositivo.puente_ia && area && puedePuente(area))
-  }
+  // SUPER de esa área, sus encargados (y el ESP de Nico si el núcleo puede serlo).
+  const puedeEditarNucleo = (dispositivo) =>
+    editable || (esSupervisor && usuario?.area === dispositivo.area)
 
   // El aviso flota (Toast) para que la pantalla no cambie de alto al guardar.
   const avisar = (texto, tono = 'neutral') => aviso(texto, tono === 'danger' ? { tipo: 'error' } : undefined)
+  const invalidarTrasGuardar = () => {
+    invalidar('org-')
+    invalidar('cat-dispositivos')
+    invalidar('cat-areas')
+    invalidar('cat-umbrales')
+    invalidar('dispositivo')
+  }
 
   const cambiarPestana = (id) => {
     if (!CLAVES_PESTANA.has(id)) return
@@ -1174,8 +1468,8 @@ export function AreasPage() {
   }
 
   // Guarda lo elegido en «Asignar»: primero el área (si el núcleo era el ESP de Nico de la anterior,
-  // esa área queda sin ESP), luego el operador y al final el ESP de Nico de su área. Un solo aviso
-  // cuenta todo; si un paso falla, lo ya guardado se conserva en pantalla.
+  // esa área queda sin ESP), luego los encargados y al final el ESP de Nico de su área. Un solo
+  // aviso cuenta todo; si un paso falla, lo ya guardado se conserva en pantalla.
   const guardarNucleo = async (dispositivo, cambios) => {
     setGuardando(dispositivo.num)
     let actual = dispositivo
@@ -1191,10 +1485,12 @@ export function AreasPage() {
       if (cambios.area !== undefined && cambios.area !== actual.area) {
         const anterior = areasNuevas.find((a) => a.num === actual.area)
         const eraEsp = anterior?.puente_nico === actual.num
-        const teniaOperador = Boolean(actual.operador)
+        const teniaEncargados = encargadosDe(actual).length > 0
         actual = await cambiarAreaDispositivo(actual.num, cambios.area)
         partes.push(`ahora está en ${areasNuevas.find((a) => a.num === cambios.area)?.nombre}`)
-        if (teniaOperador && !actual.operador) partes.push('se quitó el operador de otra área')
+        if (teniaEncargados && !encargadosDe(actual).length) {
+          partes.push('se quitaron los encargados de otra área')
+        }
         if (eraEsp) {
           try {
             reemplazar(await actualizarArea(anterior.num, { puente_nico: null }))
@@ -1204,9 +1500,17 @@ export function AreasPage() {
           }
         }
       }
-      if (cambios.operador !== undefined && cambios.operador !== (actual.operador ?? null)) {
-        actual = await cambiarOperadorDispositivo(actual.num, cambios.operador)
-        partes.push(cambios.operador ? `${actual.operador_nombre || 'el operador'} quedó asignado` : 'se quitó el operador')
+      if (cambios.encargados !== undefined) {
+        const actuales = encargadosDe(actual).map((e) => e.num)
+        if (cambios.encargados.join(',') !== actuales.join(',')) {
+          actual = await dispositivosApi.cambiarEncargados(actual.num, cambios.encargados)
+          const nuevos = encargadosDe(actual)
+          partes.push(
+            nuevos.length
+              ? `encargados: ${nuevos.map((e) => e.nombre).join(', ')}`
+              : 'se quitaron los encargados',
+          )
+        }
       }
       const area = areasNuevas.find((a) => a.num === actual.area)
       if (cambios.esp !== undefined && area && puedePuente(area) && cambios.esp !== (area.puente_nico === actual.num)) {
@@ -1214,16 +1518,46 @@ export function AreasPage() {
         partes.push(cambios.esp ? `es el ESP de Nico de ${area.nombre}` : `${area.nombre} quedó sin ESP de Nico`)
       }
     } catch (e) {
-      fallo = e.datos?.area?.[0] ?? e.datos?.operador?.[0] ?? e.datos?.puente_nico?.[0] ?? 'no se pudo guardar todo; intenta de nuevo'
+      fallo = e.datos?.area?.[0] ?? e.datos?.encargados?.[0] ?? e.datos?.puente_nico?.[0] ?? 'no se pudo guardar todo; intenta de nuevo'
     } finally {
       const final = actual
       actualizarDispositivos((lista) => lista.map((d) => (d.num === final.num ? final : d)))
       if (cambiadas.size) actualizarAreas((lista) => lista.map((a) => cambiadas.get(a.num) ?? a))
+      invalidarTrasGuardar()
       setGuardando(null)
       setModal(null)
     }
     const texto = [...partes, fallo].filter(Boolean).join('; ')
     if (texto) avisar(`${dispositivo.nombre}: ${texto}.`, fallo ? 'danger' : 'success')
+  }
+
+  // Cambia solo los encargados desde el modal de la lista de núcleos.
+  const guardarEncargados = async (dispositivo, encargados) => {
+    setGuardando(dispositivo.num)
+    try {
+      const actual = await dispositivosApi.cambiarEncargados(dispositivo.num, encargados)
+      actualizarDispositivos((lista) => lista.map((d) => (d.num === actual.num ? actual : d)))
+      invalidarTrasGuardar()
+      const nombres = encargadosDe(actual).map((e) => e.nombre)
+      avisar(
+        `${dispositivo.nombre}: ${nombres.length ? `encargados: ${nombres.join(', ')}` : 'sin encargados'}.`,
+        'success',
+      )
+      return actual
+    } finally {
+      setGuardando(null)
+    }
+  }
+
+  // Mueve varios ESP a un área desde el modal de su tarjeta.
+  const agregarNucleos = async (area, numeros) => {
+    const respuesta = await organizacionesApi.asignarDispositivosArea(area.num, numeros)
+    const porNum = new Map(respuesta.dispositivos.map((d) => [d.num, d]))
+    actualizarDispositivos((lista) => lista.map((d) => porNum.get(d.num) ?? d))
+    invalidarTrasGuardar()
+    const n = numeros.length
+    avisar(`${n} ${n === 1 ? 'núcleo agregado' : 'núcleos agregados'} a ${area.nombre}.`, 'success')
+    return respuesta
   }
 
   // Guarda un tipo propio; antes avisa cuántos umbrales cambiarían si se editan sus rangos.
@@ -1330,7 +1664,7 @@ export function AreasPage() {
   // Tipos distintos asignados a las áreas: la pestaña Tipos cuenta los activos y Empresa lo que
   // falta configurar (sin tipo, supervisor o ESP de Nico), así que la banda no repite ninguno.
   const tiposEnUso = new Set(areas.map((a) => a.tipo).filter(Boolean)).size
-  const sinOperador = dispositivos.filter((d) => !d.operador).length
+  const sinEncargados = dispositivos.filter((d) => !encargadosDe(d).length).length
   const activos = usuarios.filter((u) => u.estado_usuario === 'ACT').length
   const activa = org?.estado === 'ACTIVA'
 
@@ -1347,36 +1681,60 @@ export function AreasPage() {
           { etiqueta: 'Núcleos', valor: dispositivos.length, sub: `${enLineaTotal} en línea`, tono: 'verde' },
           ...(conUsuarios ? [{ etiqueta: 'Usuarios', valor: usuarios.length, sub: `${activos} activos` }] : []),
           {
-            etiqueta: 'Sin operador',
-            valor: sinOperador,
-            sub: sinOperador === 1 ? 'núcleo por asignar' : 'núcleos por asignar',
+            etiqueta: 'Sin encargados',
+            valor: sinEncargados,
+            sub: sinEncargados === 1 ? 'núcleo por asignar' : 'núcleos por asignar',
           },
         ],
       }
     : {
         cargando: true,
         principal: { etiqueta: 'Organización', titulo: '—', sub: '—', tonoSub: 'apagado' },
-        cifras: ['Áreas', 'Núcleos', ...(conUsuarios ? ['Usuarios'] : []), 'Sin operador'].map((etiqueta) => ({ etiqueta, valor: '—', tono: 'apagado' })),
+        cifras: ['Áreas', 'Núcleos', ...(conUsuarios ? ['Usuarios'] : []), 'Sin encargados'].map((etiqueta) => ({ etiqueta, valor: '—', tono: 'apagado' })),
       }
 
   const filtrados = dispositivos.filter((d) => {
     if (areaFiltro && d.area !== Number(areaFiltro)) return false
     if (!busqueda) return true
     const texto = sinAcentos(
-      [d.nombre, d.codigo_mqtt, areas.find((a) => a.num === d.area)?.nombre, nombreDeOperador(d, usuarios)]
+      [d.nombre, d.codigo_mqtt, areas.find((a) => a.num === d.area)?.nombre, nombresDeEncargados(d)]
         .filter(Boolean)
         .join(' '),
     )
     return texto.includes(sinAcentos(busqueda))
   })
 
-  const accion = listo
+  // La acción del encabezado se pinta desde el esqueleto (con loading) para que su ancho no
+  // desplace la cabecera al llegar los datos.
+  const conAccion = listo || estado === 'cargando'
+  const accion = conAccion
     ? pestana === 'areas' && editable
-      ? <Button icon="plus" onClick={() => setModal({ tipo: 'area' })}>Agregar área</Button>
+      ? (
+          <Button icon="plus" loading={!listo} onClick={() => setModal({ tipo: 'area' })}>
+            Agregar área
+          </Button>
+        )
       : pestana === 'tipos' && editable
-        ? <Button icon="plus" onClick={() => setModal({ tipo: 'tipo-area', tipoArea: null })}>Agregar tipo</Button>
+        ? (
+            <Button
+              icon="plus"
+              loading={!listo}
+              onClick={() => setModal({ tipo: 'tipo-area', tipoArea: null })}
+            >
+              Agregar tipo
+            </Button>
+          )
         : pestana === 'empresa' && editable
-          ? <Button variant="secondary" icon="pencil" onClick={() => setModal({ tipo: 'empresa' })}>Editar datos</Button>
+          ? (
+              <Button
+                variant="secondary"
+                icon="pencil"
+                loading={!listo}
+                onClick={() => setModal({ tipo: 'empresa' })}
+              >
+                Editar datos
+              </Button>
+            )
           : undefined
     : undefined
 
@@ -1419,7 +1777,7 @@ export function AreasPage() {
               : null
           }
         >
-          {!listo && <EsqueletoOrganizacion pestana={pestana} />}
+          {!listo && <EsqueletoOrganizacion pestana={pestana} conAgregarNucleos={editable} />}
           {listo && pestana === 'empresa' && (
             <DatosEmpresa org={org} areas={datos.areas} irA={cambiarPestana} />
           )}
@@ -1430,6 +1788,7 @@ export function AreasPage() {
               rol={rol}
               editar={(area) => setModal({ tipo: 'area', area })}
               eliminar={(area) => setModal({ tipo: 'eliminar', area })}
+              agregarNucleos={(area) => setModal({ tipo: 'agregar-nucleos', area })}
             />
           )}
           {listo && pestana === 'nucleos' && (
@@ -1442,6 +1801,8 @@ export function AreasPage() {
               setBusqueda={setBusqueda}
               puedeEditar={puedeEditarNucleo}
               editar={(dispositivo) => setModal({ tipo: 'nucleo', dispositivo })}
+              puedeEncargados={puedeEncargados}
+              editarEncargados={(dispositivo) => setModal({ tipo: 'encargados', dispositivo })}
               guardando={guardando}
             />
           )}
@@ -1512,8 +1873,25 @@ export function AreasPage() {
           datos={datos}
           editable={editable}
           puedePuente={puedePuente}
+          puedeEncargados={puedeEncargados(modal.dispositivo)}
           cerrar={() => setModal(null)}
           guardar={guardarNucleo}
+        />
+      )}
+      {modal?.tipo === 'encargados' && (
+        <EncargadosNucleo
+          dispositivo={modal.dispositivo}
+          datos={datos}
+          cerrar={() => setModal(null)}
+          guardar={(numeros) => guardarEncargados(modal.dispositivo, numeros)}
+        />
+      )}
+      {modal?.tipo === 'agregar-nucleos' && (
+        <AgregarNucleos
+          area={modal.area}
+          datos={datos}
+          cerrar={() => setModal(null)}
+          agregar={agregarNucleos}
         />
       )}
       {modal?.tipo === 'eliminar' && (

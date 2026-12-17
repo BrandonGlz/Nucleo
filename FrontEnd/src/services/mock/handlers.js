@@ -499,6 +499,42 @@ export async function eliminarArea(num) {
   db.areas.splice(i, 1)
   return null
 }
+// Mueve varios dispositivos a un área de una vez (POST /areas/{num}/asignar-dispositivos/).
+export async function asignarDispositivosArea(num, dispositivos) {
+  await esperar()
+  const area = db.areas.find((a) => a.num === Number(num)) ?? noEncontrado()
+  if (!Array.isArray(dispositivos) || !dispositivos.length) {
+    throw new ApiError('La API respondió con el estado 400.', 400, {
+      dispositivos: ['Envía una lista con al menos un dispositivo.'],
+    })
+  }
+  const nums = []
+  for (const valor of dispositivos) {
+    const n = Number(valor)
+    if (!Number.isInteger(n) || typeof valor === 'boolean') {
+      throw new ApiError('La API respondió con el estado 400.', 400, {
+        dispositivos: ['Envía números de dispositivo válidos.'],
+      })
+    }
+    if (!nums.includes(n)) nums.push(n)
+  }
+  const movidos = nums.map((n) => db.dispositivos.find((d) => d.num === n) ?? noEncontrado())
+  let toco = false
+  for (const d of movidos) {
+    if (d.area !== area.num) {
+      const anterior = db.areas.find((a) => a.num === d.area)
+      if (anterior?.puente_nico === d.num) anterior.puente_nico = null
+      d.area = area.num
+      d.encargados = (d.encargados ?? []).filter(
+        (uid) => db.usuarios.find((u) => u.num === uid)?.area === area.num,
+      )
+      d.operador = d.encargados[0] ?? null
+      toco = true
+    }
+  }
+  if (toco) aplicarTipo(area)
+  return copia({ area: area.num, dispositivos: movidos.map(conEncargados) })
+}
 export async function usuarios() {
   await esperar()
   return pagina(copia(db.usuarios))
@@ -522,24 +558,64 @@ export async function actualizarUsuario(num, cambios) {
 }
 
 // Dispositivos
-const conOperadorNombre = (dispositivo) => {
-  const operador = db.usuarios.find((u) => u.num === dispositivo.operador)
+const nombresUsuario = (u) => `${u.nombre} ${u.primer_apellido}`.trim()
+const conEncargados = (dispositivo) => {
+  const encargados = (dispositivo.encargados ?? [])
+    .map((num) => db.usuarios.find((u) => u.num === num))
+    .filter(Boolean)
+    .map((u) => ({
+      num: u.num,
+      nombre: nombresUsuario(u),
+      foto_url: u.foto_url ?? null,
+      rol: u.rol,
+    }))
+  const primero = encargados[0] ?? null
   return {
     ...dispositivo,
-    operador_nombre: operador ? `${operador.nombre} ${operador.primer_apellido}` : '',
+    encargados,
+    operador: primero?.num ?? null,
+    operador_nombre: primero?.nombre ?? '',
+    operador_foto: primero?.foto_url ?? null,
   }
+}
+const errorEncargados = (clave, mensaje) => {
+  throw new ApiError('La API respondió con el estado 400.', 400, { [clave]: [mensaje] })
+}
+const validarEncargados = (valores, area, clave) => {
+  if (!Array.isArray(valores)) errorEncargados(clave, 'Envía una lista de números de usuario.')
+  const nums = []
+  for (const valor of valores) {
+    const n = Number(valor)
+    if (!Number.isInteger(n) || typeof valor === 'boolean') {
+      errorEncargados(clave, 'Envía números de usuario válidos.')
+    }
+    if (!nums.includes(n)) nums.push(n)
+  }
+  for (const num of nums) {
+    const usuario = db.usuarios.find((u) => u.num === num)
+    if (!usuario) errorEncargados(clave, 'Algún usuario no existe.')
+    if (!['OPER', 'SUPER'].includes(usuario.rol)) {
+      errorEncargados(clave, 'El usuario debe ser operador o supervisor.')
+    }
+    if (usuario.estado_usuario !== 'ACT') errorEncargados(clave, 'El encargado no está activo.')
+    if (usuario.organizacion !== 1) {
+      errorEncargados(clave, 'El encargado no pertenece a la organización.')
+    }
+    if (usuario.area !== area) errorEncargados(clave, 'El encargado no pertenece al área del dispositivo.')
+  }
+  return nums
 }
 
 export async function dispositivos() {
   await esperar()
   iniciarVivo()
-  return pagina(copia(db.dispositivos.map(conOperadorNombre)))
+  return pagina(copia(db.dispositivos.map(conEncargados)))
 }
 export async function dispositivo(num) {
   await esperar()
   iniciarVivo()
   const dispositivo = db.dispositivos.find((d) => d.num === Number(num)) ?? noEncontrado()
-  return copia(conOperadorNombre(dispositivo))
+  return copia(conEncargados(dispositivo))
 }
 export async function actualizarSensor(num, cambios) {
   await esperar()
@@ -551,22 +627,35 @@ export async function actualizarDispositivo(num, cambios) {
   await esperar()
   const d = db.dispositivos.find((x) => x.num === Number(num)) ?? noEncontrado()
   if (cambios.area != null) {
-    if (!db.areas.some((a) => a.num === Number(cambios.area))) throw new ApiError('La API respondió con el estado 400.', 400)
-    d.area = Number(cambios.area)
-    // El operador asignado debe ser del área: al mover el dispositivo se le quita.
-    const op = db.usuarios.find((u) => u.num === d.operador)
-    if (op && op.area !== d.area) d.operador = null
-    aplicarTipo(db.areas.find((a) => a.num === d.area))
-  }
-  if ('operador' in cambios) {
-    const operador = cambios.operador == null ? null : db.usuarios.find((u) => u.num === Number(cambios.operador))
-    if (operador && (operador.rol !== 'OPER' || operador.estado_usuario !== 'ACT' || operador.area !== d.area)) {
-      throw new ApiError('La API respondió con el estado 400.', 400, {
-        operador: ['El operador no pertenece al área.'],
-      })
+    const destino = db.areas.find((a) => a.num === Number(cambios.area))
+    if (!destino) throw new ApiError('La API respondió con el estado 400.', 400)
+    if (d.area !== destino.num) {
+      const anterior = db.areas.find((a) => a.num === d.area)
+      if (anterior?.puente_nico === d.num) anterior.puente_nico = null
+      d.area = destino.num
+      // Los encargados deben ser del área: al mover se quitan los de otras áreas.
+      d.encargados = (d.encargados ?? []).filter(
+        (uid) => db.usuarios.find((u) => u.num === uid)?.area === d.area,
+      )
+      aplicarTipo(destino)
     }
-    d.operador = operador?.num ?? null
   }
+  const tieneEncargados = 'encargados' in cambios
+  const tieneOperador = 'operador' in cambios
+  if (tieneEncargados && tieneOperador) {
+    errorEncargados('encargados', 'Envía encargados u operador, no ambos campos.')
+  }
+  if (tieneEncargados || tieneOperador) {
+    const clave = tieneEncargados ? 'encargados' : 'operador'
+    if (clave === 'operador') {
+      d.encargados = cambios.operador == null || cambios.operador === ''
+        ? []
+        : validarEncargados([Number(cambios.operador)], d.area, clave)
+    } else {
+      d.encargados = validarEncargados(cambios.encargados, d.area, clave)
+    }
+  }
+  d.operador = (d.encargados ?? [])[0] ?? null
   if (cambios.intervalo_muestreo_seg != null) {
     const s = Number(cambios.intervalo_muestreo_seg)
     if (!(s >= 5 && s <= 120)) {
@@ -580,7 +669,7 @@ export async function actualizarDispositivo(num, cambios) {
     if (!nombre) throw new ApiError('La API respondió con el estado 400.', 400, { nombre: ['Este campo no puede estar vacío.'] })
     d.nombre = nombre
   }
-  return copia(conOperadorNombre(d))
+  return copia(conEncargados(d))
 }
 export async function ultimasLecturas(num) {
   await esperar()

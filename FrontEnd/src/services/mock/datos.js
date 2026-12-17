@@ -76,11 +76,11 @@ const TIPO_GLOBAL = (num, nombre, descripcion, temp, hum, aire) => ({
 
 export const tiposArea = [
   TIPO_GLOBAL(1, 'Oficina', 'Espacios de trabajo administrativo con ocupación continua.', [18, 20, 26, 28], [30, 35, 60, 65], [0, 0, 900, 1000]),
-  TIPO_GLOBAL(2, 'Aula o guardería', 'Aulas, estancias infantiles y comedores con ocupación infantil.', [18, 20, 26, 28], [30, 35, 57, 60], [0, 0, 900, 1000]),
+  TIPO_GLOBAL(2, 'Escuela', 'Aulas y espacios escolares con ocupación de estudiantes.', [18, 20, 26, 28], [30, 35, 60, 65], [0, 0, 900, 1000]),
   TIPO_GLOBAL(3, 'Laboratorio', 'Laboratorios y salas limpias con control de calidad.', [16, 18, 24, 26], [35, 38, 57, 60], [0, 0, 900, 1000]),
-  TIPO_GLOBAL(4, 'Consultorio', 'Consultorios y áreas de atención a pacientes.', [19, 21, 25, 27], [30, 40, 60, 70], [0, 0, 1000, 1500]),
-  TIPO_GLOBAL(5, 'Producción', 'Naves y líneas de producción con operación continua.', [18, 20, 26.5, 28], [30, 35, 60, 65], [0, 0, 900, 1000]),
-  TIPO_GLOBAL(6, 'Almacén', 'Bodegas y almacenes sin ocupación permanente.', [10, 15, 30, 35], [20, 30, 70, 80], [0, 0, 1000, 1500]),
+  TIPO_GLOBAL(4, 'Guardería', 'Estancias infantiles y guarderías con ocupación de niños pequeños.', [20, 21, 25, 27], [35, 40, 55, 60], [0, 0, 800, 1000]),
+  TIPO_GLOBAL(5, 'Producción de moldeo', 'Naves y líneas de producción de moldeo con operación continua.', [16, 18, 28, 32], [30, 40, 60, 70], [0, 0, 1000, 1500]),
+  TIPO_GLOBAL(6, 'Servidores', 'Salas de servidores y equipos con control térmico estricto.', [15, 18, 27, 32], [20, 30, 60, 70], [0, 0, 1000, 1500]),
   TIPO_GLOBAL(7, 'Cuarto frío', 'Cámaras y cuartos refrigerados para insumos y alimentos.', [0, 2, 8, 10], [40, 50, 70, 80], [0, 0, 1000, 1500]),
   {
     num: 8, organizacion: 1, organizacion_nombre: 'Grupo Altamira', global: false, activo: true,
@@ -90,10 +90,10 @@ export const tiposArea = [
 ]
 
 export const areas = [
-  // Producción, Laboratorio y Aula: sus umbrales ya coinciden con el tipo del área.
+  // Moldeo, Laboratorio y Guardería: sus umbrales ya coinciden con el tipo del área.
   { num: 1, organizacion: 1, nombre: 'Moldeo', descripcion: 'Línea 1 · Línea 2 · Línea 3 · Almacén', puente_nico: 1, tipo: 5 },
   { num: 2, organizacion: 1, nombre: 'Laboratorio', descripcion: 'Sala limpia · Esclusa · Bodega fría · Control de calidad', puente_nico: 5, tipo: 3 },
-  { num: 3, organizacion: 1, nombre: 'Guardería', descripcion: 'Aula 1 · Aula 3 · Comedor · Patio techado', puente_nico: null, tipo: 2 },
+  { num: 3, organizacion: 1, nombre: 'Guardería', descripcion: 'Aula 1 · Aula 3 · Comedor · Patio techado', puente_nico: null, tipo: 4 },
   // Área del reporte de estrés R-0099; el resto de los datos no cambia. Queda sin tipo para ver el selector vacío.
   { num: 4, organizacion: 1, nombre: 'Docencia 1', descripcion: 'Laboratorio norte · Docencia vespertina · Sala de cómputo', puente_nico: null, tipo: null },
 ]
@@ -119,21 +119,21 @@ export const usuarios = [
   U(9, 1, 'OPER', 'Jorge', 'Ramírez', 'Luna', 'INA', 82 * DIA),
 ]
 
-// [num, area, nombre, codigo_mqtt, bateria, segundos desde la última conexión, intervalo, estado, operador,
-//  temperatura, humedad, aire]
+// [num, area, nombre, codigo_mqtt, bateria, segundos desde la última conexión, intervalo, estado,
+//  encargados (nums de usuario), temperatura, humedad, aire]
 const DISP = [
-  [1, 1, 'Núcleo T-01', 'NC-0341', 86, 12, 30, 'LINEA', 6, 23.6, 46.0, 780],
-  [2, 1, 'Núcleo T-02', 'NC-0342', 64, 9, 30, 'LINEA', null, 27.8, 49.0, 860],
-  [3, 1, 'Núcleo T-03', 'NC-0343', 78, 6, 30, 'LINEA', null, 24.0, 48.5, 820],
-  [4, 1, 'Núcleo T-04', 'NC-0344', 52, 15, 60, 'LINEA', null, 21.8, 50.1, 820],
-  [5, 2, 'Núcleo L-07', 'NC-0417', 22, 4, 15, 'LINEA', 7, 19.9, 71.0, 360],
-  [6, 2, 'Núcleo L-08', 'NC-0418', 70, 3, 15, 'LINEA', null, 20.5, 44.0, 400],
-  [7, 2, 'Núcleo L-09', 'NC-0419', 88, 5, 30, 'LINEA', null, 19.0, 40.2, 380],
-  [8, 2, 'Núcleo L-10', 'NC-0420', 45, 8, 30, 'LINEA', null, 21.0, 45.3, 420],
-  [9, 3, 'Núcleo E-03', 'NC-0288', 91, 20, 60, 'LINEA', null, 22.5, 44.0, 600],
-  [10, 3, 'Núcleo E-04', 'NC-0289', 67, 11, 60, 'LINEA', null, 23.0, 47.0, 650],
-  [11, 3, 'Núcleo E-05', 'NC-0290', 8, 6 * MIN, 60, 'SINCONEX', 8, 22.8, 46.1, 410],
-  [12, 3, 'Núcleo E-06', 'NC-0291', 31, 2 * HORA, 60, 'SINCONEX', null, 21.2, 43.0, 500],
+  [1, 1, 'Núcleo T-01', 'NC-0341', 86, 12, 30, 'LINEA', [6], 23.6, 46.0, 780],
+  [2, 1, 'Núcleo T-02', 'NC-0342', 64, 9, 30, 'LINEA', [6, 3], 27.8, 49.0, 860],
+  [3, 1, 'Núcleo T-03', 'NC-0343', 78, 6, 30, 'LINEA', [], 24.0, 48.5, 820],
+  [4, 1, 'Núcleo T-04', 'NC-0344', 52, 15, 60, 'LINEA', [], 21.8, 50.1, 820],
+  [5, 2, 'Núcleo L-07', 'NC-0417', 22, 4, 15, 'LINEA', [7], 19.9, 71.0, 360],
+  [6, 2, 'Núcleo L-08', 'NC-0418', 70, 3, 15, 'LINEA', [], 20.5, 44.0, 400],
+  [7, 2, 'Núcleo L-09', 'NC-0419', 88, 5, 30, 'LINEA', [], 19.0, 40.2, 380],
+  [8, 2, 'Núcleo L-10', 'NC-0420', 45, 8, 30, 'LINEA', [7, 2], 21.0, 45.3, 420],
+  [9, 3, 'Núcleo E-03', 'NC-0288', 91, 20, 60, 'LINEA', [], 22.5, 44.0, 600],
+  [10, 3, 'Núcleo E-04', 'NC-0289', 67, 11, 60, 'LINEA', [], 23.0, 47.0, 650],
+  [11, 3, 'Núcleo E-05', 'NC-0290', 8, 6 * MIN, 60, 'SINCONEX', [8], 22.8, 46.1, 410],
+  [12, 3, 'Núcleo E-06', 'NC-0291', 31, 2 * HORA, 60, 'SINCONEX', [], 21.2, 43.0, 500],
 ]
 
 // Los mismos dos sensores que lleva cada ESP32 (sembrar_demo).
@@ -156,24 +156,28 @@ const puestaEnServicio = (disp, modelo) => {
 const FIRMWARE_PUBLICADO = '1.4.2'
 const versionDe = (num) => (num === 4 ? '1.3.0' : num === 12 ? null : FIRMWARE_PUBLICADO)
 
-export const dispositivos = DISP.map(([num, area, nombre, codigo, bat, seg, intervalo, estado, operador]) => ({
-  num, area, estado_dispositivo: estado, operador, registrado_por: 1, nombre, codigo_mqtt: codigo,
-  intervalo_muestreo_seg: intervalo, nivel_bateria: bat, ultima_conexion: hace(seg),
-  // Voltaje aproximado de una LiPo según su carga; el equipo 4 aún no recibe su configuración.
-  voltaje_bateria: bat == null ? null : (3.3 + 0.009 * bat).toFixed(3),
-  intervalo_reportado_seg: num === 4 ? 120 : intervalo, configuracion_pendiente: num === 4 && intervalo !== 120,
-  puente_ia: [1, 5, 11].includes(num),
-  ultimo_arranque: hace(3 * DIA), fecha_alta: '2026-08-10T16:00:00Z',
-  version_firmware: versionDe(num), version_reportada_en: versionDe(num) ? hace(seg + 2 * HORA) : null,
-  version_firmware_publicada: FIRMWARE_PUBLICADO,
-  sensores: SENSORES.map(([modelo, funcion], i) => ({
-    num: num * 10 + i, dispositivo: num, estado_sensor: estadoSensor(num, i), modelo, funcion,
-    inicio_acondicionamiento: modelo === 'CCS811' && num !== 3 ? '2026-08-08' : null,
-    fecha_acondicionamiento: modelo === 'CCS811' && num !== 3 ? '2026-08-10' : null,
-    fecha_calibracion: estadoSensor(num, i) === 'CALIB' ? '2026-03-03' : '2026-08-12',
-    fecha_puesta_servicio: puestaEnServicio(num, modelo),
-  })),
-}))
+export const dispositivos = DISP.map(([num, area, nombre, codigo, bat, seg, intervalo, estado, encargados]) => {
+  const lista = Array.isArray(encargados) ? encargados : encargados ? [encargados] : []
+  return {
+    num, area, estado_dispositivo: estado, encargados: lista, operador: lista[0] ?? null,
+    registrado_por: 1, nombre, codigo_mqtt: codigo,
+    intervalo_muestreo_seg: intervalo, nivel_bateria: bat, ultima_conexion: hace(seg),
+    // Voltaje aproximado de una LiPo según su carga; el equipo 4 aún no recibe su configuración.
+    voltaje_bateria: bat == null ? null : (3.3 + 0.009 * bat).toFixed(3),
+    intervalo_reportado_seg: num === 4 ? 120 : intervalo, configuracion_pendiente: num === 4 && intervalo !== 120,
+    puente_ia: [1, 5, 11].includes(num),
+    ultimo_arranque: hace(3 * DIA), fecha_alta: '2026-08-10T16:00:00Z',
+    version_firmware: versionDe(num), version_reportada_en: versionDe(num) ? hace(seg + 2 * HORA) : null,
+    version_firmware_publicada: FIRMWARE_PUBLICADO,
+    sensores: SENSORES.map(([modelo, funcion], i) => ({
+      num: num * 10 + i, dispositivo: num, estado_sensor: estadoSensor(num, i), modelo, funcion,
+      inicio_acondicionamiento: modelo === 'CCS811' && num !== 3 ? '2026-08-08' : null,
+      fecha_acondicionamiento: modelo === 'CCS811' && num !== 3 ? '2026-08-10' : null,
+      fecha_calibracion: estadoSensor(num, i) === 'CALIB' ? '2026-03-03' : '2026-08-12',
+      fecha_puesta_servicio: puestaEnServicio(num, modelo),
+    })),
+  }
+})
 
 // Última lectura de cada variable, por dispositivo. El mock las varía para simular el «en vivo».
 export const ultimas = Object.fromEntries(

@@ -196,7 +196,7 @@ def procesar_mensaje(datos):
         raise MensajeInvalido("lecturas debe ser una lista.")
 
     try:
-        dispositivo = Dispositivo.objects.select_related("area", "operador").get(codigo_mqtt=codigo)
+        dispositivo = Dispositivo.objects.select_related("area").get(codigo_mqtt=codigo)
     except Dispositivo.DoesNotExist:
         raise MensajeInvalido(f"Dispositivo desconocido: {codigo}.") from None
     if dispositivo.estado_dispositivo_id == roles.DISPOSITIVO_BAJA:

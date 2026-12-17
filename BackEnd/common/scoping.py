@@ -1,8 +1,8 @@
 """Aislamiento de datos: qué registros puede ver cada usuario.
 
 Toda la información cuelga de una organización. Dentro de ella, el rol acota
-más: el operador solo ve su dispositivo asignado y el supervisor y el analista
-con área asignada solo ven su área. El administrador de plataforma no pertenece a
+más: el operador solo ve los dispositivos donde está como encargado y el supervisor y el
+analista con área asignada solo ven su área. El administrador de plataforma no pertenece a
 ninguna organización, por lo que no ve dispositivos, sensores ni lecturas.
 """
 
@@ -22,7 +22,7 @@ def areas_visibles(usuario):
 def dispositivos_visibles(usuario):
     consulta = Dispositivo.objects.filter(area__organizacion_id=usuario.organizacion_id)
     if usuario.rol_id == roles.OPERADOR:
-        return consulta.filter(operador_id=usuario.pk)
+        return consulta.filter(encargados=usuario)
     if usuario.rol_id != roles.ADMIN and usuario.area_id:
         return consulta.filter(area_id=usuario.area_id)
     return consulta

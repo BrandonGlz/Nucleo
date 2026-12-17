@@ -21,7 +21,7 @@ def destinatarios(dispositivo):
     """Envíos de una alerta como tuplas ``(usuario, canal, telefono_push)``.
 
     Reciben la alerta los responsables del dispositivo dentro de su organización: los
-    supervisores de su área, los administradores de la organización y el operador asignado
+    supervisores de su área, los administradores de la organización y TODOS los encargados
     (solo usuarios activos). Cada uno recibe un correo y, cuando el canal push está
     habilitado, una notificación en cada teléfono que tenga registrado.
     """
@@ -35,14 +35,13 @@ def destinatarios(dispositivo):
         responsables.setdefault(usuario.pk, usuario)
     for usuario in base.filter(rol_id=roles.ADMIN).order_by("pk"):
         responsables.setdefault(usuario.pk, usuario)
-    operador = dispositivo.operador
-    if (
-        operador is not None
-        and operador.is_active
-        and operador.organizacion_id == organizacion_id
-        and operador.estado_usuario_id == roles.USUARIO_ACTIVO
+    for usuario in (
+        base.filter(
+            pk__in=dispositivo.asignaciones_encargado.values_list("usuario_id", flat=True)
+        )
+        .order_by("pk")
     ):
-        responsables.setdefault(operador.pk, operador)
+        responsables.setdefault(usuario.pk, usuario)
 
     envios = [(usuario, Notificacion.Canal.CORREO, None) for usuario in responsables.values()]
     if settings.NUCLEO_PUSH_HABILITADO:

@@ -8,9 +8,11 @@ from django.test import override_settings
 from django.utils import timezone
 
 from apps.avisos.models import Aviso
-from apps.dispositivos.models import AvisoVidaSensor, Dispositivo, Sensor
+from apps.dispositivos.models import AvisoVidaSensor, Dispositivo, DispositivoEncargado, Sensor
 from apps.dispositivos.services import marcar_sin_conexion, revisar_vida_sensores
 from apps.mediciones.models import Lectura
+from apps.organizaciones.models import TipoArea
+from apps.umbrales.models import RangoTipoArea, Umbral
 from common import roles
 from common.testing import Escenario, PruebaBase, cliente_de
 
@@ -401,12 +403,15 @@ class AsignacionDeOperadorTests(PruebaBase):
         self.assertEqual(r.status_code, 400, r.content)
         self.assertIn("operador", r.json())
 
-    def test_el_supervisor_no_cambia_area_ni_operador(self):
+    def test_el_supervisor_no_cambia_area_pero_si_encargados_de_su_area(self):
         supervisor = cliente_de(self.e.supervisor)
         r = supervisor.patch(self.url, {"area": self.e.otra_area.pk}, format="json")
-        self.assertEqual(r.status_code, 400, r.content)
+        self.assertEqual(r.status_code, 403, r.content)
+        self.e.dispositivo.refresh_from_db()
+        self.assertEqual(self.e.dispositivo.area, self.e.area)
         r = supervisor.patch(self.url, {"operador": self.e.operador.pk}, format="json")
-        self.assertEqual(r.status_code, 400, r.content)
+        self.assertEqual(r.status_code, 200, r.content)
+        self.assertEqual(r.json()["operador"], self.e.operador.pk)
 
 
 class FirmwareOTATests(PruebaBase):
@@ -711,3 +716,308 @@ class AvisosVidaSensorTests(PruebaBase):
         call_command("revisar_vida_sensores", stdout=salida)
         self.assertIn("Avisos de cambio de sensor creados: 3", salida.getvalue())
         self.assertEqual(len(self.avisos(self.e.admin)), 1)
+
+class EncargadosDeDispositivoTests(PruebaBase):
+    """Encargados múltiples: validación, permisos, alcance y compatibilidad de la API."""
+
+    def setUp(self):
+        self.e = Escenario()
+        self.url = f"/api/v1/dispositivos/{self.e.dispositivo.pk}/"
+        self.admin = cliente_de(self.e.admin)
+        self.supervisor = cliente_de(self.e.supervisor)
+        self.oper2 = self.e.usuario(roles.OPERADOR, "oper2")
+        self.super2 = self.e.usuario(roles.SUPERVISOR, "super2")
+
+    def test_admin_asigna_varios_y_el_primero_es_operador_legado(self):
+        r = self.admin.patch(
+            self.url,
+            {"encargados": [self.oper2.pk, self.super2.pk]},
+            format="json",
+        )
+        self.assertEqual(r.status_code, 200, r.content)
+        cuerpo = r.json()
+        self.assertEqual(
+            cuerpo["encargados"],
+            [
+                {
+                    "num": self.oper2.pk,
+                    "nombre": self.oper2.get_full_name(),
+                    "foto_url": None,
+                    "rol": roles.OPERADOR,
+                },
+                {
+                    "num": self.super2.pk,
+                    "nombre": self.super2.get_full_name(),
+                    "foto_url": None,
+                    "rol": roles.SUPERVISOR,
+                },
+            ],
+        )
+        self.assertEqual(cuerpo["operador"], self.oper2.pk)
+        self.assertEqual(cuerpo["operador_nombre"], self.oper2.get_full_name())
+        self.assertIsNone(cuerpo["operador_foto"])
+        filas = list(
+            self.e.dispositivo.asignaciones_encargado.order_by("fecha_asignacion", "num")
+        )
+        self.assertEqual([f.usuario_id for f in filas], [self.oper2.pk, self.super2.pk])
+        self.assertTrue(all(f.fecha_asignacion for f in filas))
+
+        self.oper2.foto = "fotos/0123456789abcdef0123456789abcdef.webp"
+        self.oper2.save(update_fields=["foto"])
+        r = self.admin.get(self.url)
+        self.assertEqual(
+            r.json()["encargados"][0]["foto_url"],
+            "/api/v1/fotos/0123456789abcdef0123456789abcdef.webp",
+        )
+        self.assertEqual(r.json()["operador_foto"], r.json()["encargados"][0]["foto_url"])
+
+    def test_quitar_todos_los_encargados_limpia_operador_legado(self):
+        r = self.admin.patch(self.url, {"encargados": []}, format="json")
+        self.assertEqual(r.status_code, 200, r.content)
+        self.assertEqual(r.json()["encargados"], [])
+        self.assertIsNone(r.json()["operador"])
+        self.assertEqual(r.json()["operador_nombre"], "")
+        self.assertFalse(self.e.dispositivo.asignaciones_encargado.exists())
+
+    def test_rechaza_encargados_inactivos_de_otro_rol_otra_area_u_organizacion(self):
+        inactivo = self.e.usuario(roles.OPERADOR, "inactivo-encargado")
+        inactivo.estado_usuario_id = roles.USUARIO_INACTIVO
+        inactivo.save(update_fields=["estado_usuario"])
+        ajeno = self.e.usuario(roles.OPERADOR, "ajeno-encargado", area=self.e.otra_area)
+        otro = Escenario("b")
+        casos = (
+            inactivo,
+            self.e.analista,
+            self.e.admin,
+            ajeno,
+            otro.operador,
+        )
+        for usuario in casos:
+            with self.subTest(usuario=usuario.pk):
+                r = self.admin.patch(
+                    self.url, {"encargados": [usuario.pk]}, format="json"
+                )
+                self.assertEqual(r.status_code, 400, r.content)
+                self.assertIn("encargados", r.json())
+        for cuerpo in ({"encargados": "x"}, {"encargados": [999999]}, {"encargados": [True]}):
+            with self.subTest(cuerpo=cuerpo):
+                r = self.admin.patch(self.url, cuerpo, format="json")
+                self.assertEqual(r.status_code, 400, r.content)
+                self.assertIn("encargados", r.json())
+        self.e.dispositivo.refresh_from_db()
+        self.assertEqual(self.e.dispositivo.operador, self.e.operador)
+
+    def test_legacy_operador_equivale_a_un_encargado_y_no_se_mezclan(self):
+        r = self.admin.patch(self.url, {"operador": self.oper2.pk}, format="json")
+        self.assertEqual(r.status_code, 200, r.content)
+        self.assertEqual(r.json()["operador"], self.oper2.pk)
+        self.assertEqual([u["num"] for u in r.json()["encargados"]], [self.oper2.pk])
+        r = self.admin.patch(
+            self.url,
+            {"operador": self.oper2.pk, "encargados": [self.oper2.pk]},
+            format="json",
+        )
+        self.assertEqual(r.status_code, 400, r.content)
+        self.assertIn("encargados", r.json())
+
+    def test_supervisor_propio_cambia_encargados_y_no_mueve_area(self):
+        r = self.supervisor.patch(
+            self.url, {"encargados": [self.oper2.pk, self.super2.pk]}, format="json"
+        )
+        self.assertEqual(r.status_code, 200, r.content)
+        self.assertEqual(r.json()["operador"], self.oper2.pk)
+        r = self.supervisor.patch(self.url, {"area": self.e.otra_area.pk}, format="json")
+        self.assertEqual(r.status_code, 403, r.content)
+        r = self.supervisor.patch(
+            self.url,
+            {"encargados": [self.e.usuario(roles.OPERADOR, "otra-area", area=self.e.otra_area).pk]},
+            format="json",
+        )
+        self.assertEqual(r.status_code, 400, r.content)
+        self.assertIn("encargados", r.json())
+
+    def test_supervisor_ajeno_no_ve_ni_cambia_el_dispositivo(self):
+        ajeno = self.e.usuario(roles.SUPERVISOR, "super-ajeno", area=self.e.otra_area)
+        cliente = cliente_de(ajeno)
+        self.assertEqual(cliente.get(self.url).status_code, 404)
+        r = cliente.patch(self.url, {"encargados": [self.e.operador.pk]}, format="json")
+        self.assertEqual(r.status_code, 404)
+
+    def test_analista_y_operador_no_modifican_y_operador_ve_solo_sus_encargados(self):
+        self.assertEqual(
+            cliente_de(self.e.analista)
+            .patch(self.url, {"encargados": []}, format="json")
+            .status_code,
+            403,
+        )
+        self.assertEqual(
+            cliente_de(self.e.operador)
+            .patch(self.url, {"encargados": []}, format="json")
+            .status_code,
+            403,
+        )
+        # oper2 queda encargado: ya ve el dispositivo; al quitarlo deja de verlo.
+        self.admin.patch(
+            self.url,
+            {"encargados": [self.e.operador.pk, self.oper2.pk]},
+            format="json",
+        )
+        for usuario in (self.e.operador, self.oper2):
+            r = cliente_de(usuario).get("/api/v1/dispositivos/")
+            self.assertEqual(r.status_code, 200)
+            self.assertEqual([d["num"] for d in r.json()["results"]], [self.e.dispositivo.pk])
+            self.assertEqual(
+                cliente_de(usuario).get(self.url).status_code, 200
+            )
+        no_asignado = self.e.usuario(roles.OPERADOR, "no-asignado")
+        self.assertEqual(cliente_de(no_asignado).get("/api/v1/dispositivos/").json()["results"], [])
+        self.assertEqual(cliente_de(no_asignado).get(self.url).status_code, 404)
+        self.admin.patch(self.url, {"encargados": [self.e.operador.pk]}, format="json")
+        self.assertEqual(cliente_de(self.oper2).get("/api/v1/dispositivos/").json()["results"], [])
+        self.assertEqual(cliente_de(self.oper2).get(self.url).status_code, 404)
+
+    def test_mover_de_area_quita_encargados_de_otra_area(self):
+        self.admin.patch(
+            self.url, {"encargados": [self.oper2.pk, self.super2.pk]}, format="json"
+        )
+        r = self.admin.patch(
+            self.url, {"area": self.e.otra_area.pk}, format="json"
+        )
+        self.assertEqual(r.status_code, 200, r.content)
+        self.assertEqual(r.json()["encargados"], [])
+        self.assertIsNone(r.json()["operador"])
+        self.assertFalse(self.e.dispositivo.asignaciones_encargado.exists())
+
+    def test_alta_de_dispositivo_con_encargados(self):
+        r = self.admin.post(
+            "/api/v1/dispositivos/",
+            {
+                "area": self.e.area.pk,
+                "nombre": "Nodo con encargados",
+                "codigo_mqtt": "NUC-ENC",
+                "encargados": [self.oper2.pk, self.super2.pk],
+            },
+            format="json",
+        )
+        self.assertEqual(r.status_code, 201, r.content)
+        self.assertEqual(r.json()["operador"], self.oper2.pk)
+        self.assertEqual(
+            [u["num"] for u in r.json()["encargados"]], [self.oper2.pk, self.super2.pk]
+        )
+
+    def test_encargados_aparecen_en_destinatarios_de_alertas_y_avisos(self):
+        from apps.alertas import services as alertas
+        from apps.avisos import servicios as avisos
+
+        self.admin.patch(
+            self.url,
+            {"encargados": [self.e.operador.pk, self.oper2.pk]},
+            format="json",
+        )
+        esperados = {
+            self.e.admin.pk,
+            self.e.supervisor.pk,
+            self.e.operador.pk,
+            self.oper2.pk,
+        }
+        ids_alertas = {u.pk for u, _, _ in alertas.destinatarios(self.e.dispositivo)}
+        self.assertTrue(esperados <= ids_alertas)
+        ids_avisos = {u.pk for u in avisos.responsables_de(self.e.dispositivo)}
+        self.assertTrue(esperados <= ids_avisos)
+
+
+class AsignarDispositivosPorAreaTests(PruebaBase):
+    """POST /areas/{num}/asignar-dispositivos/ mueve varios equipos de una vez."""
+
+    def setUp(self):
+        self.e = Escenario()
+        self.admin = cliente_de(self.e.admin)
+        self.url = f"/api/v1/areas/{self.e.otra_area.num}/asignar-dispositivos/"
+        self.otro = Escenario("b")
+        self.segundo = Dispositivo.objects.create(
+            area=self.e.area,
+            nombre="Nodo segundo",
+            codigo_mqtt="NUC-SEG",
+            registrado_por=self.e.admin,
+        )
+
+    def test_admin_mueve_varios_dispositivos_y_recalcula_umbrales_del_area(self):
+        tipo = TipoArea.objects.create(
+            organizacion=self.e.organizacion, nombre="destino-mover"
+        )
+        RangoTipoArea.objects.create(
+            tipo_area=tipo,
+            variable_id="TEMP",
+            peligro_min=5,
+            advertencia_min=6,
+            advertencia_max=7,
+            peligro_max=8,
+        )
+        self.e.otra_area.tipo = tipo
+        self.e.otra_area.save(update_fields=["tipo"])
+        self.e.umbral_temp.personalizado = False
+        self.e.umbral_temp.save(update_fields=["personalizado"])
+        r = self.admin.post(
+            self.url,
+            {"dispositivos": [self.e.dispositivo.pk, self.segundo.pk]},
+            format="json",
+        )
+        self.assertEqual(r.status_code, 200, r.content)
+        self.assertEqual(r.json()["area"], self.e.otra_area.num)
+        self.assertEqual(
+            {d["num"] for d in r.json()["dispositivos"]},
+            {self.e.dispositivo.pk, self.segundo.pk},
+        )
+        self.e.dispositivo.refresh_from_db()
+        self.segundo.refresh_from_db()
+        self.assertEqual(self.e.dispositivo.area, self.e.otra_area)
+        self.assertEqual(self.segundo.area, self.e.otra_area)
+        umbral = Umbral.objects.get(dispositivo=self.e.dispositivo, variable_id="TEMP")
+        self.assertEqual(
+            (
+                umbral.peligro_min,
+                umbral.advertencia_min,
+                umbral.advertencia_max,
+                umbral.peligro_max,
+            ),
+            (5, 6, 7, 8),
+        )
+        self.assertFalse(umbral.personalizado)
+
+    def test_mover_quita_encargados_que_no_son_del_area_destino(self):
+        self.e.dispositivo.asignaciones_encargado.all().delete()
+        DispositivoEncargado.objects.create(dispositivo=self.e.dispositivo, usuario=self.e.operador)
+        r = self.admin.post(
+            self.url, {"dispositivos": [self.e.dispositivo.pk]}, format="json"
+        )
+        self.assertEqual(r.status_code, 200, r.content)
+        self.assertEqual(r.json()["dispositivos"][0]["encargados"], [])
+        self.assertFalse(self.e.dispositivo.asignaciones_encargado.exists())
+
+    def test_solo_admin_y_respeta_la_organizacion(self):
+        for usuario in (self.e.supervisor, self.e.analista, self.e.operador):
+            with self.subTest(rol=usuario.rol_id):
+                r = cliente_de(usuario).post(
+                    self.url,
+                    {"dispositivos": [self.e.dispositivo.pk]},
+                    format="json",
+                )
+                self.assertEqual(r.status_code, 403, r.content)
+        r = self.admin.post(
+            f"/api/v1/areas/{self.otro.area.num}/asignar-dispositivos/",
+            {"dispositivos": [self.otro.dispositivo.pk]},
+            format="json",
+        )
+        self.assertEqual(r.status_code, 404)
+        r = self.admin.post(
+            self.url,
+            {"dispositivos": [self.otro.dispositivo.pk]},
+            format="json",
+        )
+        self.assertEqual(r.status_code, 400, r.content)
+        self.assertIn("dispositivos", r.json())
+        for cuerpo in ({"dispositivos": []}, {"dispositivos": "x"}, {"dispositivos": [True]}):
+            with self.subTest(cuerpo=cuerpo):
+                r = self.admin.post(self.url, cuerpo, format="json")
+                self.assertEqual(r.status_code, 400, r.content)
+                self.assertIn("dispositivos", r.json())

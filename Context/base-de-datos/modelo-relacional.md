@@ -26,7 +26,8 @@ organizacion ─┬─ area ─┬─ usuario ─┬─ rol, estado_usuario
               │        └─ dispositivo ─┬─ sensor ─┬─ estado_sensor
               │             │          │         └─ aviso_vida_sensor (cambio a las 20 000 h)
               │             │          ├─ umbral ─── variable_ambiental
-              │             │          └─ (operador y registrado_por → usuario)
+              │             │          ├─ dispositivo_encargado ─── usuario (varios por equipo)
+              │             │          └─ registrado_por → usuario
               │             └─ estado_dispositivo
               ├─ tipo_area ─── rango_tipo_area ─── variable_ambiental (global o propio;
               │                  los umbrales no personalizados heredan sus rangos)
@@ -69,11 +70,13 @@ variable_ambiental   TEMP (°C, −40 a 80), HUM (%HR, 0 a 100), AIRE (ppm, 0 a 
                      [codigo, nombre, unidad, rango_min, rango_max; CHECK rango_min < rango_max]
 ```
 
-Los tipos de área globales (Almacén, Laboratorio, Aula o guardería, Oficina, Producción,
-Consultorio y Cuarto frío, con un rango por variable) los carga la migración
-`umbrales/0003_catalogo_tipos_area.py`; los valores y su criterio están en el
+Los tipos de área globales vigentes (Escuela, Guardería, Oficina, Laboratorio, Servidores,
+Cuarto frío y Producción de moldeo, con un rango por variable) los carga la migración
+`umbrales/0003_catalogo_tipos_area.py` y los actualiza
+`umbrales/0004_catalogo_tipos_area_globales.py`; los valores están en el
 [contrato de la API](../api/contrato-api.md#tipos-de-área-y-herencia-de-umbrales). La migración
-`umbrales/0002_umbral_personalizado_rangotipoarea.py` deja todos los umbrales existentes con `personalizado = TRUE` y las áreas sin tipo.
+`umbrales/0002_umbral_personalizado_rangotipoarea.py` deja todos los umbrales existentes con `personalizado = TRUE` y las áreas sin tipo. La 0004 mueve las áreas de «Aula o guardería» a
+«Escuela», renombra «Producción» a «Producción de moldeo» y convierte «Consultorio» y «Almacén» en tipos propios por organización.
 
 ## Tablas de nucleo_db
 
@@ -107,13 +110,16 @@ usuario        num, organizacion_num (opcional), area_num (opcional), rol_codigo
 telefono_push  num, usuario_num, sesion_num (FK sesion, opcional, CASCADE),
                token_expo (único), plataforma, fecha_registro
                CHECK plataforma en ANDROID, IOS
-dispositivo    num, area_num, estado_dispositivo_codigo, operador_num (opcional),
-               registrado_por, nombre, codigo_mqtt (único), intervalo_muestreo_seg
+dispositivo    num, area_num, estado_dispositivo_codigo, registrado_por, nombre,
+               codigo_mqtt (único), intervalo_muestreo_seg
                (def. 30), nivel_bateria, voltaje_bateria, intervalo_reportado_seg, ultima_conexion, ultimo_arranque, recibe_ota
                (def. FALSE, la elige la consola de administración), puente_ia (def. FALSE: ESP32
                físico que sirve de llave de Nico AI), version_firmware y
                version_reportada_en (las informa el ESP al revisar la OTA), fecha_alta
                CHECK intervalo_muestreo_seg entre 5 y 120; CHECK nivel_bateria entre 0 y 100
+dispositivo_encargado
+               num, dispositivo_num (CASCADE), usuario_num (PROTECT), fecha_asignacion
+               UNIQUE (dispositivo_num, usuario_num); el primero por fecha es el operador de compatibilidad
 sensor         num, dispositivo_num, estado_sensor_codigo, modelo, funcion,
                inicio_acondicionamiento, fecha_acondicionamiento (fin de las 48 h del
                CCS811; la API exige al menos dos días entre ambas), fecha_calibracion,

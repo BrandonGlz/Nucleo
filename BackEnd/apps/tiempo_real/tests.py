@@ -261,6 +261,16 @@ class CanalEnVivoTests(PruebaTransaccional):
         self.assertIsNotNone(otro.pk)
         await self.cerrar_todo()
 
+    async def test_llega_a_cada_operador_encargado(self):
+        segundo = await sync_to_async(self.e.usuario)(roles.OPERADOR, "oper-encargado-2")
+        await sync_to_async(self.e.dispositivo.encargados.add)(segundo)
+        primero, _ = await self.conectar(self.e.operador)
+        otro, _ = await self.conectar(segundo)
+        await sync_to_async(self.ingestar)(mensaje(self.codigo, 29))
+        for canal in (primero, otro):
+            self.assertEqual((await canal.receive_json_from())["tipo"], "alerta.nueva")
+        await self.cerrar_todo()
+
     async def test_el_cambio_de_estado_del_dispositivo_se_publica(self):
         canal, _ = await self.conectar(self.e.supervisor)
         await sync_to_async(self.ingestar)(mensaje(self.codigo, aire_estabilizado=False))

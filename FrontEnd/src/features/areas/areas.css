@@ -244,9 +244,9 @@
   contain: paint;
 }
 .ui-nucleos__tabla .nc-table { table-layout: fixed; }
-.ui-nucleos__tabla .nc-table th.ui-nucleos-col--dispositivo { width: 34%; }
-.ui-nucleos__tabla .nc-table th.ui-nucleos-col--area { width: 22%; }
-.ui-nucleos__tabla .nc-table th.ui-nucleos-col--operador { width: 26%; }
+.ui-nucleos__tabla .nc-table th.ui-nucleos-col--dispositivo { width: 30%; }
+.ui-nucleos__tabla .nc-table th.ui-nucleos-col--area { width: 18%; }
+.ui-nucleos__tabla .nc-table th.ui-nucleos-col--encargados { width: 28%; }
 .ui-nucleos__tabla .nc-table th.ui-nucleos-col--accion { width: 52px; }
 .ui-nucleos__tabla .nc-table td.ui-nucleos-col--accion { padding-inline: 4px 8px; text-align: right; }
 .ui-nucleos__texto {
@@ -273,7 +273,30 @@
 /* 529–760 de contenido: el estado queda como punto de color (texto en title y para lectores). */
 @container contenido (min-width: 529px) and (max-width: 760px) {
   .ui-nucleos__estado-texto { display: none; }
-  .ui-nucleos__tabla .nc-table th.ui-nucleos-col--dispositivo { width: 36%; }
+  .ui-nucleos__tabla .nc-table th.ui-nucleos-col--dispositivo { width: 31%; }
+  .ui-nucleos__tabla .nc-table th.ui-nucleos-col--area { width: 20%; }
+  .ui-nucleos__tabla .nc-table th.ui-nucleos-col--encargados { width: 33%; }
+  .ui-nucleos__tabla .nc-table th.ui-nucleos-col--accion { width: 44px; }
+  .ui-nucleos__tabla .nc-table th,
+  .ui-nucleos__tabla .nc-table td { padding-inline: 8px; }
+  .ui-nucleos__tabla .nc-table td.ui-nucleos-col--encargados { padding-inline: 8px 4px; }
+  .ui-nucleos__tabla .nc-table th.ui-nucleos-col--estado,
+  .ui-nucleos__tabla .nc-table td.ui-nucleos-col--estado { padding-inline: 2px; }
+  .ui-nucleos__tabla .nc-table th.ui-nucleos-col--accion,
+  .ui-nucleos__tabla .nc-table td.ui-nucleos-col--accion { padding-inline: 2px; }
+  .ui-nucleos__tabla .nc-table__device { gap: 6px; }
+  .ui-nucleos__tabla .ui-nucleos__area { gap: 4px; }
+  .ui-nucleos__tabla .ui-nucleos__esp .nc-badge { padding-inline: 2px; }
+}
+/* En el ancho más chico de la tabla (≤620 de contenido) la insignia de Nico queda con su ícono
+   (title y texto accesible conservan «ESP de Nico») para que el nombre del área y los encargados quepan. */
+@container contenido (max-width: 620px) {
+  .ui-nucleos__tabla .ui-nucleos__esp .nc-badge > span[aria-hidden='true'] { display: none; }
+}
+/* Tabla angosta (529–620): sin avatares de encargados para que los nombres no se recorten (el title
+   los lista completos); en tarjetas (≤528) vuelven porque la fila ocupa todo el ancho. */
+@container contenido (min-width: 529px) and (max-width: 620px) {
+  .ui-nucleos__tabla .ui-encargados__avatares { display: none; }
 }
 
 /* Diálogo «Asignar». */
@@ -596,4 +619,136 @@
   color: var(--text-muted);
   font-size: 12px;
   line-height: 16px;
+}
+
+/* ── Encargados múltiples y «Agregar núcleos» ─────────────────────────────────────────────── */
+.ui-area-card__pie { display: flex; padding-bottom: 8px; }
+.ui-area-card__pie .nc-btn { width: 100%; }
+
+.ui-nucleos__encargados {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+  max-width: 100%;
+}
+.ui-nucleos__encargados > .nc-iconbtn { flex: none; }
+.ui-nucleos__encargados > .ui-nucleos__texto { flex: 1 1 auto; min-width: 0; }
+.ui-nucleos__encargados-texto {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+.ui-nucleos__encargados-texto > .ui-nucleos__texto { flex: 1 1 auto; min-width: 0; }
+.ui-encargados__avatares { display: inline-flex; flex: none; align-items: center; }
+.ui-encargados__avatares > .nc-avatar { flex: none; box-shadow: 0 0 0 2px var(--surface); }
+.ui-encargados__avatares > .nc-avatar + .nc-avatar { margin-left: -7px; }
+
+.ui-encargados-selector {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.ui-encargados-selector > legend {
+  margin: 0 0 2px;
+  padding: 0;
+  color: var(--text-secondary);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 18px;
+}
+.ui-encargados-selector__lista {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: min(260px, 38vh);
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+.ui-encargados-opcion {
+  align-items: center;
+  padding: 8px 10px;
+  gap: 10px;
+  border-radius: 10px;
+  font-size: 13px;
+}
+.ui-encargados-opcion > .nc-avatar { flex: none; }
+.ui-encargados-opcion__texto { display: flex; flex: 1 1 auto; flex-direction: column; gap: 1px; min-width: 0; }
+.ui-encargados-opcion__texto strong {
+  overflow: hidden;
+  color: var(--text-primary);
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 20px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ui-encargados-opcion__texto small { margin-top: 0; }
+
+.ui-agregar-nucleos { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.ui-agregar-nucleos__error,
+.ui-asignar__err { margin: 0; color: var(--danger); font-size: 13px; line-height: 18px; }
+.ui-agregar-nucleos__lista {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  max-height: min(380px, 44vh);
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+.ui-agregar-nucleos__fila {
+  display: grid;
+  grid-template-columns: auto auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: var(--surface-muted);
+  cursor: pointer;
+}
+.ui-agregar-nucleos__fila.is-actual { cursor: default; }
+.ui-agregar-nucleos__fila input {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  accent-color: var(--accent-secondary);
+}
+.ui-agregar-nucleos__nombre { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.ui-agregar-nucleos__nombre strong,
+.ui-agregar-nucleos__nombre small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ui-agregar-nucleos__nombre strong { color: var(--text-primary); font-size: 14px; font-weight: 600; line-height: 20px; }
+.ui-agregar-nucleos__nombre small { color: var(--text-muted); font-size: 12px; line-height: 16px; }
+.ui-agregar-nucleos__nota {
+  max-width: 150px;
+  color: var(--text-muted);
+  font-size: 12px;
+  line-height: 16px;
+  text-align: right;
+}
+.ui-agregar-nucleos__vacio { margin: 8px 0; font-size: 13px; }
+@media (max-width: 480px) {
+  .ui-agregar-nucleos__fila { grid-template-columns: auto auto minmax(0, 1fr); }
+  .ui-agregar-nucleos__nota { grid-column: 2 / -1; max-width: none; text-align: left; }
+}
+/* En tarjetas (≤528 de contenido) los encargados ocupan el renglón completo para que los nombres
+   se lean enteros y el control quede al final, como en la tabla; área y estado comparten renglón. */
+@container contenido (max-width: 528px) {
+  .ui-nucleos__tabla .ui-tabla-tarjetas tbody tr { grid-auto-flow: row dense; }
+  .ui-nucleos__tabla td.ui-nucleos-col--encargados { grid-column: 1 / -1; }
+  .ui-nucleos__tabla td.ui-nucleos-col--encargados > .ui-nucleos__encargados { width: 100%; }
 }

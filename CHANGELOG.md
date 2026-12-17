@@ -45,6 +45,12 @@ Los 12 criterios del SRS que faltan (75 de 87 cumplidos, 86 %); detalle y criter
 
 ### Agregado
 
+- **Varios encargados por núcleo y 7 tipos de área** (2026-12-16): cada dispositivo tiene varios encargados
+  (OPER o SUPER de su área), que reciben sus alertas, push, avisos y eventos en vivo; la API conserva
+  `operador`/`operador_nombre` (el primero) para la app instalada. Organización › Áreas agrega núcleos a un área
+  («se moverá de …») y cambia los encargados de cada núcleo (ADMIN; SUPER solo en sus áreas, sin moverlos).
+  El catálogo global queda en Escuela, Guardería, Oficina, Laboratorio, Servidores, Cuarto frío y Producción
+  de moldeo; Consultorio y Almacén pasan a tipos propios de quien los usaba, sin que ninguna área pierda rangos.
 - **Cargar firmware en la web** (2026-12-15, solo ADMIN): la página `/firmware` graba por USB (Web
   Serial, Chrome o Edge) un ESP32 de su organización con la misma lógica de la consola: instalación
   completa, solo actualizar Núcleo o solo la llave de Nico AI, con avance y registro. En Dispositivos

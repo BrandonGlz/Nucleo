@@ -1,13 +1,15 @@
+from django.db.models import Prefetch
 from rest_framework import viewsets
 from rest_framework.decorators import action
 from rest_framework.response import Response
 
-from apps.dispositivos.models import Sensor
+from apps.dispositivos.models import DispositivoEncargado, Sensor
 from apps.dispositivos.serializers import DispositivoSerializer, SensorSerializer
 from apps.dispositivos.services import publicar_configuracion_al_confirmar
 from apps.integraciones.autenticacion import con_token_api
 from apps.mediciones import consultas
 from apps.mediciones.serializers import UltimaLecturaAlcanceSerializer, UltimaLecturaSerializer
+from apps.organizaciones.models import Area
 from apps.tiempo_real import eventos
 from apps.umbrales import herencia
 from common import roles
@@ -26,10 +28,17 @@ class DispositivoViewSet(viewsets.ModelViewSet):
     roles_acciones = {"destroy": (roles.ADMIN,), "create": (roles.ADMIN,)}
 
     def get_queryset(self):
+        asignaciones = Prefetch(
+            "asignaciones_encargado",
+            queryset=DispositivoEncargado.objects.select_related("usuario__rol").order_by(
+                "fecha_asignacion", "num"
+            ),
+            to_attr="_asignaciones_para_api",
+        )
         return (
             dispositivos_visibles(self.request.user)
-            .select_related("area", "estado_dispositivo", "operador")
-            .prefetch_related("sensores")
+            .select_related("area", "estado_dispositivo")
+            .prefetch_related("sensores", asignaciones)
         )
 
     def perform_create(self, serializer):
@@ -44,11 +53,16 @@ class DispositivoViewSet(viewsets.ModelViewSet):
 
     def perform_update(self, serializer):
         estado_anterior = serializer.instance.estado_dispositivo_id
+        area_anterior = serializer.instance.area_id
         dispositivo = serializer.save()
-        # El operador debe ser del área del dispositivo: al moverlo de área se le quita.
-        if dispositivo.operador_id and dispositivo.operador.area_id != dispositivo.area_id:
-            dispositivo.operador = None
-            dispositivo.save(update_fields=["operador"])
+        # Los encargados deben ser del área: al mover de área se quitan los ajenos.
+        dispositivo.asignaciones_encargado.exclude(usuario__area_id=dispositivo.area_id).delete()
+        if hasattr(dispositivo, "_asignaciones_para_api"):
+            delattr(dispositivo, "_asignaciones_para_api")
+        if dispositivo.area_id != area_anterior:
+            Area.objects.filter(pk=area_anterior, puente_nico_id=dispositivo.pk).update(
+                puente_nico=None
+            )
         aplicado = {"umbrales": 0}
         if dispositivo.area.tipo_id:
             aplicado = herencia.aplicar_tipo_area(
@@ -62,8 +76,8 @@ class DispositivoViewSet(viewsets.ModelViewSet):
     def perform_destroy(self, instancia):
         """La baja conserva el historial: el dispositivo queda "Dado de baja"."""
         instancia.estado_dispositivo_id = roles.DISPOSITIVO_BAJA
-        instancia.operador = None
-        instancia.save(update_fields=["estado_dispositivo", "operador"])
+        instancia.asignaciones_encargado.all().delete()
+        instancia.save(update_fields=["estado_dispositivo"])
         eventos.estado_dispositivo(instancia)
 
     @action(detail=True, methods=["get"], url_path="ultimas-lecturas")

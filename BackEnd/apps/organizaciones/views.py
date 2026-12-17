@@ -8,8 +8,11 @@ from rest_framework.exceptions import NotFound, PermissionDenied
 from rest_framework.parsers import MultiPartParser
 from rest_framework.response import Response
 
+from apps.dispositivos.models import Dispositivo
+from apps.dispositivos.serializers import DispositivoSerializer
+from apps.dispositivos.services import publicar_configuracion_al_confirmar
 from apps.organizaciones import logos
-from apps.organizaciones.models import Organizacion, TipoArea
+from apps.organizaciones.models import Area, Organizacion, TipoArea
 from apps.organizaciones.serializers import (
     AlcanceTipoAreaSerializer,
     AreaSerializer,
@@ -234,7 +237,10 @@ class AreaViewSet(viewsets.ModelViewSet):
     permission_classes = [PermisoPorRol]
     # El supervisor solo cambia el ESP de Nico de sus áreas; crear y borrar sigue siendo del ADMIN.
     roles_escritura = (roles.ADMIN, roles.SUPERVISOR)
-    roles_acciones = {"alcance_tipo": (roles.ADMIN,)}
+    roles_acciones = {
+        "alcance_tipo": (roles.ADMIN,),
+        "asignar_dispositivos": (roles.ADMIN,),
+    }
 
     def get_queryset(self):
         return areas_visibles(self.request.user).select_related("puente_nico", "tipo")
@@ -290,6 +296,66 @@ class AreaViewSet(viewsets.ModelViewSet):
                 "personalizados": plan["personalizados"],
             }
         )
+
+    @action(detail=True, methods=["post"], url_path="asignar-dispositivos")
+    def asignar_dispositivos(self, request, pk=None):
+        """PATCH masivo: mueve varios ESP a esta área (solo ADMIN)."""
+        area = self.get_object()
+        valores = request.data.get("dispositivos")
+        if not isinstance(valores, list) or not valores:
+            raise serializers.ValidationError(
+                {"dispositivos": ["Envía una lista con al menos un dispositivo."]}
+            )
+        nums = []
+        for valor in valores:
+            if isinstance(valor, bool):
+                raise serializers.ValidationError(
+                    {"dispositivos": ["Envía números de dispositivo válidos."]}
+                )
+            if isinstance(valor, str) and valor.isdigit():
+                valor = int(valor)
+            if not isinstance(valor, int):
+                raise serializers.ValidationError(
+                    {"dispositivos": ["Envía números de dispositivo válidos."]}
+                )
+            if valor not in nums:
+                nums.append(valor)
+        organizacion_id = request.user.organizacion_id
+        movidos = []
+        with transaction.atomic():
+            dispositivos = {
+                d.pk: d
+                for d in Dispositivo.objects.select_for_update()
+                .filter(pk__in=nums, area__organizacion_id=organizacion_id)
+                .select_related("area")
+            }
+            if len(dispositivos) != len(nums):
+                raise serializers.ValidationError(
+                    {"dispositivos": ["Algún dispositivo no existe o no es de la organización."]}
+                )
+            for num in nums:
+                dispositivo = dispositivos[num]
+                anterior = dispositivo.area_id
+                if anterior != area.pk:
+                    Area.objects.filter(pk=anterior, puente_nico_id=dispositivo.pk).update(
+                        puente_nico=None
+                    )
+                    dispositivo.area = area
+                    dispositivo.save(update_fields=["area"])
+                # Un encargado debe ser del área: al mover se quitan los de otras áreas.
+                dispositivo.asignaciones_encargado.exclude(usuario__area_id=area.pk).delete()
+                if hasattr(dispositivo, "_asignaciones_para_api"):
+                    delattr(dispositivo, "_asignaciones_para_api")
+                aplicado = {"umbrales": 0}
+                if area.tipo_id:
+                    aplicado = herencia.aplicar_tipo_area(
+                        area, request.user, dispositivos=[dispositivo]
+                    )
+                if not aplicado["umbrales"]:
+                    publicar_configuracion_al_confirmar(dispositivo)
+                movidos.append(dispositivo)
+        datos = DispositivoSerializer(movidos, many=True, context={"request": request}).data
+        return Response({"area": area.num, "dispositivos": datos})
 
     def create(self, request, *args, **kwargs):
         if request.user.rol_id != roles.ADMIN:

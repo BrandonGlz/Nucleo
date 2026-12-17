@@ -156,13 +156,6 @@ export async function cambiarAreaDispositivo(num, area) {
   return r
 }
 
-export async function cambiarOperadorDispositivo(num, operador) {
-  const r = await dispositivosApi.cambiarOperador(num, operador)
-  invalidarCatalogo('dispositivos')
-  invalidarCatalogo('areas')
-  return r
-}
-
 export async function registrarAcondicionamiento(sensor, datos) {
   const r = await dispositivosApi.registrarAcondicionamiento(sensor, datos)
   invalidarCatalogo('dispositivos')

@@ -12,12 +12,34 @@ DIAS_VIDA_SENSOR = 833
 DIAS_AVISO_SENSOR = 30
 
 
+_SIN_TOCAR = object()
+
+
+class DispositivoManager(models.Manager):
+    """Crea dispositivos aceptando ``operador`` por compatibilidad con el código existente.
+
+    El campo antiguo ya no existe: el operador se guarda como el primer encargado. Este
+    puente evita romper pruebas y llamadas internas que aún usan ``operador=`` al crear.
+    """
+
+    def create(self, **kwargs):
+        operador = kwargs.pop("operador", _SIN_TOCAR)
+        operador_id = kwargs.pop("operador_id", _SIN_TOCAR)
+        dispositivo = super().create(**kwargs)
+        if operador is not _SIN_TOCAR:
+            dispositivo.operador = operador
+        elif operador_id is not _SIN_TOCAR:
+            dispositivo._asignar_operador_legacy(operador_id)
+        return dispositivo
+
+
 class Dispositivo(models.Model):
     """Dispositivo instalado en un área.
 
     Guarda su código MQTT (client id y tópico), su intervalo de muestreo y los estados que
     se derivan de sus lecturas: última conexión, batería y último arranque (inicio de los
-    20 minutos de calentamiento del CCS811).
+    20 minutos de calentamiento del CCS811). Los encargados son usuarios OPER o SUPER del
+    área; el primero conserva la compatibilidad con los campos antiguos ``operador``.
     """
 
     num = models.AutoField(primary_key=True)
@@ -35,12 +57,10 @@ class Dispositivo(models.Model):
         related_name="dispositivos",
         default=roles.DISPOSITIVO_SIN_CONEXION,
     )
-    operador = models.ForeignKey(
+    encargados = models.ManyToManyField(
         "usuarios.Usuario",
-        on_delete=models.PROTECT,
-        db_column="operador_num",
+        through="DispositivoEncargado",
         related_name="dispositivos_asignados",
-        null=True,
         blank=True,
     )
     registrado_por = models.ForeignKey(
@@ -89,12 +109,108 @@ class Dispositivo(models.Model):
             ),
         ]
 
+    objects = DispositivoManager()
+
     def __str__(self):
         return f"{self.nombre} [{self.codigo_mqtt}]"
 
     @property
     def organizacion_id(self):
         return self.area.organizacion_id
+
+    def _asignar_operador_legacy(self, usuario):
+        """Deja a una sola persona como encargada (equivalente al antiguo operador)."""
+        pk = getattr(usuario, "pk", usuario)
+        if self.pk is None:
+            self._operador_pendiente = None if isinstance(pk, int) else usuario
+            self._operador_pendiente_id = pk
+            return
+        DispositivoEncargado.objects.filter(dispositivo_id=self.pk).delete()
+        if pk is not None:
+            DispositivoEncargado.objects.create(dispositivo_id=self.pk, usuario_id=pk)
+
+    @property
+    def operador(self):
+        """Primer encargado (compatibilidad con la API y el código anterior)."""
+        if self.pk is None:
+            return self.__dict__.get("_operador_pendiente")
+        fila = (
+            DispositivoEncargado.objects.filter(dispositivo_id=self.pk)
+            .select_related("usuario")
+            .order_by("fecha_asignacion", "num")
+            .first()
+        )
+        return fila.usuario if fila is not None else None
+
+    @operador.setter
+    def operador(self, usuario):
+        self._asignar_operador_legacy(usuario)
+
+    @property
+    def operador_id(self):
+        if self.pk is None:
+            return self.__dict__.get("_operador_pendiente_id")
+        return (
+            DispositivoEncargado.objects.filter(dispositivo_id=self.pk)
+            .order_by("fecha_asignacion", "num")
+            .values_list("usuario_id", flat=True)
+            .first()
+        )
+
+    def save(self, *args, **kwargs):
+        # Soportar save(update_fields=["operador"]) de código legado sin tocar un campo inexistente.
+        update_fields = kwargs.get("update_fields")
+        if update_fields is not None and "operador" in update_fields:
+            kwargs["update_fields"] = [campo for campo in update_fields if campo != "operador"]
+            if not kwargs["update_fields"]:
+                self._aplicar_operador_pendiente()
+                return
+        super().save(*args, **kwargs)
+        self._aplicar_operador_pendiente()
+
+    def _aplicar_operador_pendiente(self):
+        if self.pk is None or "_operador_pendiente_id" not in self.__dict__:
+            return
+        pendiente_id = self.__dict__.pop("_operador_pendiente_id", None)
+        self.__dict__.pop("_operador_pendiente", None)
+        if pendiente_id is not None:
+            DispositivoEncargado.objects.get_or_create(
+                dispositivo_id=self.pk, usuario_id=pendiente_id
+            )
+
+
+class DispositivoEncargado(models.Model):
+    """Asignación de una persona como encargada de un dispositivo (tabla propia de la M2M)."""
+
+    num = models.AutoField(primary_key=True)
+    dispositivo = models.ForeignKey(
+        Dispositivo,
+        on_delete=models.CASCADE,
+        db_column="dispositivo_num",
+        related_name="asignaciones_encargado",
+    )
+    usuario = models.ForeignKey(
+        "usuarios.Usuario",
+        on_delete=models.PROTECT,
+        db_column="usuario_num",
+        related_name="asignaciones_dispositivo",
+    )
+    fecha_asignacion = models.DateTimeField(db_default=Now(), editable=False)
+
+    class Meta:
+        db_table = "dispositivo_encargado"
+        ordering = ["dispositivo", "fecha_asignacion", "num"]
+        verbose_name = "encargado de dispositivo"
+        verbose_name_plural = "encargados de dispositivo"
+        constraints = [
+            models.UniqueConstraint(
+                fields=["dispositivo", "usuario"],
+                name="uq_dispositivo_encargado",
+            ),
+        ]
+
+    def __str__(self):
+        return f"{self.dispositivo} · {self.usuario}"
 
 
 class Sensor(models.Model):
