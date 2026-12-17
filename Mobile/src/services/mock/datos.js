@@ -1,6 +1,6 @@
 // Datos de ejemplo con la forma exacta del contrato (Context/api/contrato-api.md) y los nombres
 // del modelo relacional. Salen de renderVals() de Docs/Mockups/fuente/pantallas/MobileScreen.dc.html:
-// hay una cuenta de cada rol; los operadores Luis Ortega (Núcleo T-01) y Diana Ríos (Núcleo L-07).
+// hay una cuenta de cada rol; los operadores Luis Ortega (encargado de Núcleo T-01 y T-02) y Diana Ríos (Núcleo L-07).
 // Las fechas se calculan a partir del momento en que abre la app para que «hace 12 s» sea real.
 
 const AHORA = Date.now()
@@ -27,7 +27,7 @@ export const areas = [
 
 const U = (num, area, rol, nombre, primer, segundo, estado = 'ACT') => ({
   num, organizacion: 1, area, rol, estado_usuario: estado, nombre, primer_apellido: primer,
-  segundo_apellido: segundo,
+  segundo_apellido: segundo, foto_url: null,
   correo: `${nombre}.${primer}`.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '') + '@grupoaltamira.mx',
   telefono: '', ultimo_acceso: hace(2 * MIN), fecha_registro: '2026-08-02T16:00:00Z',
   // Los operadores usan el agente IA solo si un administrador o supervisor se lo permite.
@@ -56,23 +56,34 @@ const SENSORES = [
   ['DHT22', 'Temperatura y humedad'],
   ['CCS811', 'eCO₂ y compuestos orgánicos'],
 ]
-const D = (num, area, operador, nombre, codigo, bateria, intervalo) => ({
-  num, area, estado_dispositivo: 'LINEA', operador, registrado_por: 1, nombre,
-  codigo_mqtt: codigo, intervalo_muestreo_seg: intervalo, nivel_bateria: bateria, ultima_conexion: hace(12),
-  puente_ia: true,
-  ultimo_arranque: hace(3 * DIA), fecha_alta: '2026-08-10T16:00:00Z',
-  sensores: SENSORES.map(([modelo, funcion], i) => ({
-    num: num * 10 + i, dispositivo: num, estado_sensor: 'OPERA', modelo, funcion,
-    fecha_acondicionamiento: '2026-08-10', fecha_calibracion: '2026-08-12',
-  })),
-})
+const encargado = (num) => {
+  const u = usuarios.find((x) => x.num === num)
+  return { num: u.num, nombre: `${u.nombre} ${u.primer_apellido}`, foto_url: u.foto_url ?? null, rol: u.rol }
+}
+const D = (num, area, encargadosNums, nombre, codigo, bateria, intervalo) => {
+  const encargados = (Array.isArray(encargadosNums) ? encargadosNums : [encargadosNums]).filter((n) => n != null).map(encargado)
+  return {
+    num, area, estado_dispositivo: 'LINEA', encargados, registrado_por: 1, nombre,
+    // Compatibilidad del contrato: el primero de encargados.
+    operador: encargados[0]?.num ?? null, operador_nombre: encargados[0]?.nombre ?? '', operador_foto: encargados[0]?.foto_url ?? null,
+    codigo_mqtt: codigo, intervalo_muestreo_seg: intervalo, nivel_bateria: bateria, ultima_conexion: hace(12),
+    puente_ia: true,
+    ultimo_arranque: hace(3 * DIA), fecha_alta: '2026-08-10T16:00:00Z',
+    sensores: SENSORES.map(([modelo, funcion], i) => ({
+      num: num * 10 + i, dispositivo: num, estado_sensor: 'OPERA', modelo, funcion,
+      fecha_acondicionamiento: '2026-08-10', fecha_calibracion: '2026-08-12',
+    })),
+  }
+}
 export const dispositivos = [
-  D(1, 1, 6, 'Núcleo T-01', 'NC-0341', 86, 30),
-  D(5, 2, 7, 'Núcleo L-07', 'NC-0417', 22, 15),
+  // Luis (6) es encargado de dos equipos de Moldeo; Mariana (3) comparte el T-01 como SUPER.
+  D(1, 1, [6, 3], 'Núcleo T-01', 'NC-0341', 86, 30),
+  D(2, 1, [6], 'Núcleo T-02', 'NC-0342', 64, 30),
+  D(5, 2, [7], 'Núcleo L-07', 'NC-0417', 22, 15),
 ]
 
 // Última lectura de cada variable, por dispositivo. El mock las varía para simular el «en vivo».
-const LECTURAS = { 1: [24.3, 48.2, 780], 5: [19.9, 71.0, 360] }
+const LECTURAS = { 1: [24.3, 48.2, 780], 2: [24.9, 47.0, 760], 5: [19.9, 71.0, 360] }
 export const ultimas = Object.fromEntries(
   Object.entries(LECTURAS).map(([num, [t, h, a]]) => [
     num,
@@ -90,6 +101,7 @@ export const ultimas = Object.fromEntries(
 // Umbrales por dispositivo: peligro_min ≤ advertencia_min < advertencia_max ≤ peligro_max.
 const LIMITES = {
   1: { TEMP: [18, 20, 26, 28], HUM: [30, 35, 60, 65], AIRE: [0, 0, 900, 1000] },
+  2: { TEMP: [18, 20, 26, 28], HUM: [30, 35, 60, 65], AIRE: [0, 0, 900, 1000] },
   5: { TEMP: [16, 18, 24, 26], HUM: [35, 38, 57, 60], AIRE: [0, 0, 900, 1000] },
 }
 export const umbrales = dispositivos.flatMap((d) =>

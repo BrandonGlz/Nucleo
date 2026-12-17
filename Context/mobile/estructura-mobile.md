@@ -254,11 +254,20 @@ perfil de la web. «¿Olvidaste tu contraseña?» pide el enlace por correo
   pasado, Últimos 7 días → `?desde=&hasta=`); el botón lleva un punto cuando hay filtros activos y
   «Limpiar» los quita sin tocar la búsqueda. Las tarjetas son compactas: título «formato · área», una
   línea discreta con periodo y fecha de generación, insignia de estado solo si no está listo
-  (Generando…, Falló o Archivado) y resumen de máximo 2 líneas (o el error si falló); tocar la
-  tarjeta abre el PDF, que se descarga y se abre con el menú de compartir. El menú **«⋯»** de cada
-  tarjeta abre **«Historial de envíos»** en una hoja (`envios`: fecha, origen, quién, destinatarios,
-  resultado y error). Arriba tiene las pestañas **Reportes | Tableros** (de sección, con ícono, en la
-  zona oscura). Un aviso de reporte siempre entra por «Reportes».
+  (Generando…, Falló o Archivado) y resumen de máximo 2 líneas (o el error si falló). Tocar la
+  tarjeta abre el **informe en la app** (`InformeVista.jsx`, `GraficasInforme.js`, `informe.js`;
+  plantilla según `formato_plantilla`, un formato propio se ve como Operativo detallado) con
+  la misma composición y gráficas que el PDF y la web: Ejecutivo en dos bloques (resumen, medidor,
+  cifras clave y variables; tendencias con banda y fuera de rango en rojo, barras con meta, mapa de
+  calor hora × día y hallazgos) y una hoja esencial para Cumplimiento, Operativo detallado e
+  Incidentes. Sin tablas densas: el anexo de lecturas/incidentes se muestra como lista de tarjetas
+  compactas, un renglón por variable con su unidad (la tabla completa va en el PDF). Los reportes
+  viejos sin `cumplimiento.graficas` muestran sus tendencias desde `cifras.series`. El botón
+  atrás de Android cierra el informe y vuelve a la lista. La cabecera (botón neutro) y el menú
+  **«⋯»** tienen **«Abrir PDF»** (se descarga y se comparte con el menú del teléfono); el «⋯» conserva **«Historial de envíos»**
+  (`envios`: fecha, origen, quién, destinatarios, resultado y error). Arriba tiene las pestañas
+  **Reportes | Tableros** (de sección, con ícono, en la zona oscura). Un aviso de reporte siempre
+  entra por «Reportes».
 - **Tableros de Analítica** (pestaña «Tableros» y pantalla `TableroAnalitica`, solo consulta):
   - La lista muestra los tableros de la organización (★ en el predeterminado), con nombre y
     descripción; el buscador filtra por ambos. Las plantillas se crean o duplican desde la web.
@@ -417,7 +426,7 @@ cercanas (Notificaciones llegaba a ~4 600 nodos).
 `services/actualizacion.js` y `modules/actualizacion/AvisoActualizacion.jsx` leen
 `https://app.bynucleo.com/version.json` (lo publica `deploy/compilar_apk.sh`: `version`,
 `versionCode`, `versionCodeMinimo`, `apk`, `tamano`, `sha256`, `fecha`) y lo comparan con el
-`versionCode` instalado. Revisan al abrir y al volver al frente, como mucho cada 6 h; si la consulta
+`versionCode` instalado. Revisan al abrir y al volver al frente, como mucho cada 15 min (6 h hasta la 0.2.29); si la consulta
 falla, reintentan en la siguiente apertura.
 
 - **Opcional** (hay una más nueva): hoja «Hay una nueva versión de Núcleo» con «Actualizar» y «Más

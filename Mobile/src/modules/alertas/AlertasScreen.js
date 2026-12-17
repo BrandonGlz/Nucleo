@@ -1,4 +1,4 @@
-import { memo, useCallback, useEffect, useRef, useState } from 'react'
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Animated, PanResponder, Pressable, StyleSheet, View } from 'react-native'
 import { EstadoError, EstadoVacio } from '../../components/EstadoError'
 import { Pantalla } from '../../components/Pantalla'
@@ -6,7 +6,7 @@ import { Aparece, Icon, IconCircle, Input, Segmentado, Skeleton, T } from '../..
 import { useAnimaciones } from '../../context/PreferenciasContext'
 import { useSesion } from '../../context/SesionContext'
 import { useTema } from '../../context/TemaContext'
-import { pendientesDe, useOperador } from '../../hooks/useOperador'
+import { useOperador } from '../../hooks/useOperador'
 import { useResolver } from './HojaResolver'
 import { ESTADO_ALERTA, NIVEL_ALERTA, tituloAlerta, valorAlerta, VARIABLE } from '../../utils/convertir'
 import { diaRelativo, haceCuanto } from '../../utils/formato'
@@ -114,6 +114,38 @@ export const TarjetaAlerta = memo(function TarjetaAlerta({ a, onPress }) {
   )
 })
 
+const FilaAlerta = memo(function FilaAlerta({ a, indice, activo, abrirResolver, onPress }) {
+  return (
+    <Aparece indice={indice}>
+      <Deslizable activo={activo} alResolver={(accion) => abrirResolver(a, accion)}>
+        <TarjetaAlerta a={a} onPress={onPress} />
+      </Deslizable>
+    </Aparece>
+  )
+})
+
+// Misma silueta de la banda de cifras: número grande, «pendientes» y las dos píldoras.
+function EsqueletoCifras() {
+  return (
+    <>
+      <View style={[s.fila14, { alignItems: 'flex-end' }]}>
+        <Skeleton width={146} height={104} style={{ borderRadius: 16 }} />
+        <View style={{ paddingBottom: 14 }}>
+          <Skeleton width={112} height={24} />
+        </View>
+      </View>
+      <View style={s.gravedad}>
+        {[0, 1].map((i) => (
+          <View key={i} style={s.pildora}>
+            <Skeleton width={8} height={8} round />
+            <Skeleton width={i ? 104 : 64} height={16} />
+          </View>
+        ))}
+      </View>
+    </>
+  )
+}
+
 // Misma tarjeta que la alerta real: ícono, título, detalle y punto de pendiente.
 function EsqueletoAlerta() {
   const { c } = useTema()
@@ -130,53 +162,85 @@ function EsqueletoAlerta() {
   )
 }
 
-// Alertas: el operador ve las de su dispositivo; las demás cuentas, todas las de su alcance (como en
+// Alertas: el operador ve las de todos los dispositivos que tiene a cargo; las demás cuentas, todas las de su alcance (como en
 // la web). El administrador y el supervisor las atienden o descartan deslizando la tarjeta.
 export function AlertasScreen({ navigation }) {
   const { c } = useTema()
   const { usuario } = useSesion()
   const oper = usuario.rol === 'OPER'
-  const { estado, datos: op, reintentar, refrescar } = useOperador()
+  const { estado, datos: op, reintentar } = useOperador()
   const [filtro, setFiltro] = useState('todas')
   const [buscar, setBuscar] = useState('')
   const resolver = puedeResolver(usuario)
-  const { abrir: abrirResolver, hoja } = useResolver(refrescar)
+  const { abrir: abrirResolver, hoja } = useResolver()
   const abrirDetalle = useCallback((num) => navigation.navigate('DetalleAlerta', { num }), [navigation])
-  const alertas = [...(op?.alertas ?? [])].sort((x, y) => (x.fecha_hora < y.fecha_hora ? 1 : -1))
-  const criticas = alertas.filter((a) => a.estado === 'PENDIENTE' && a.nivel === 'PELIGRO').length
-  const advertencias = alertas.filter((a) => a.estado === 'PENDIENTE' && a.nivel === 'ADVERTENCIA').length
-  const pendientes = pendientesDe(op).length
-  const atendidas = alertas.filter((a) => a.estado === 'ATENDIDA').length
-  const descartadas = alertas.filter((a) => a.estado === 'DESCARTADA').length
+  const alertas = useMemo(() => [...(op?.alertas ?? [])].sort((x, y) => (x.fecha_hora < y.fecha_hora ? 1 : -1)), [op?.alertas])
+  const {
+    criticas,
+    advertencias,
+    pendientes,
+    atendidas,
+    descartadas,
+  } = useMemo(() => {
+    let criticas_ = 0
+    let advertencias_ = 0
+    let pendientes_ = 0
+    let atendidas_ = 0
+    let descartadas_ = 0
+    for (const a of alertas) {
+      if (a.estado === 'PENDIENTE') {
+        pendientes_++
+        if (a.nivel === 'PELIGRO') criticas_++
+        else if (a.nivel === 'ADVERTENCIA') advertencias_++
+      } else if (a.estado === 'ATENDIDA') atendidas_++
+      else if (a.estado === 'DESCARTADA') descartadas_++
+    }
+    return { criticas: criticas_, advertencias: advertencias_, pendientes: pendientes_, atendidas: atendidas_, descartadas: descartadas_ }
+  }, [alertas])
   const vacio = estado === 'listo' && alertas.length === 0
   const q = buscar.trim().toLowerCase()
-  const visibles = alertas
-    .filter(FILTROS.find(([k]) => k === filtro)[2])
-    .filter((a) => !q || `${tituloAlerta(a)} ${a.dispositivo_nombre} ${VARIABLE[a.variable]?.etiqueta ?? ''}`.toLowerCase().includes(q))
+  const visibles = useMemo(
+    () =>
+      alertas
+        .filter(FILTROS.find(([k]) => k === filtro)[2])
+        .filter((a) => !q || `${tituloAlerta(a)} ${a.dispositivo_nombre} ${VARIABLE[a.variable]?.etiqueta ?? ''}`.toLowerCase().includes(q)),
+    [alertas, filtro, q],
+  )
   // Lista plana (encabezado de día + alerta) para que el FlatList de Pantalla dibuje solo las filas cercanas.
-  const filas = []
-  let anterior
-  for (const a of visibles) {
-    const g = grupoDe(a.fecha_hora)
-    if (g !== anterior) filas.push({ id: `g-${g}`, encabezado: g })
-    filas.push({ id: a.num, a, i: g === anterior ? filas.at(-1).i + 1 : 0 })
-    anterior = g
-  }
-  filas.forEach((f, k) => {
-    f.ultimo = !filas[k + 1] || !!filas[k + 1].encabezado
-  })
-  const renderFila = ({ item: f }) =>
-    f.encabezado ? (
-      <T mayus color={c.textMuted} style={{ paddingTop: 4 }}>
-        {f.encabezado}
-      </T>
-    ) : (
-      <Aparece key={`${filtro}-${f.a.num}`} indice={f.i}>
-        <Deslizable activo={resolver && f.a.estado === 'PENDIENTE'} alResolver={(accion) => abrirResolver(f.a, accion)}>
-          <TarjetaAlerta a={f.a} onPress={abrirDetalle} />
-        </Deslizable>
-      </Aparece>
-    )
+  const filas = useMemo(() => {
+    const salida = []
+    let anterior
+    for (const a of visibles) {
+      const g = grupoDe(a.fecha_hora)
+      if (g !== anterior) salida.push({ id: `g-${g}`, encabezado: g })
+      salida.push({ id: a.num, a, i: g === anterior ? salida.at(-1).i + 1 : 0 })
+      anterior = g
+    }
+    salida.forEach((f, k) => {
+      f.ultimo = !salida[k + 1] || !!salida[k + 1].encabezado
+    })
+    return salida
+  }, [visibles])
+  const claveFila = useCallback((f) => `${filtro}-${f.id}`, [filtro])
+  const renderFila = useCallback(
+    ({ item: f }) =>
+      f.encabezado ? (
+        <T mayus color={c.textMuted} style={{ paddingTop: 4 }}>
+          {f.encabezado}
+        </T>
+      ) : (
+        <FilaAlerta
+          key={`${filtro}-${f.a.num}`}
+          a={f.a}
+          indice={f.i}
+          activo={resolver && f.a.estado === 'PENDIENTE'}
+          abrirResolver={abrirResolver}
+          onPress={abrirDetalle}
+        />
+      ),
+    [c.textMuted, filtro, resolver, abrirResolver, abrirDetalle],
+  )
+  const espacioFila = useCallback((f) => (f.encabezado || !f.ultimo ? 8 : 10), [])
 
   const zona = (
     <>
@@ -185,11 +249,11 @@ export function AlertasScreen({ navigation }) {
           Alertas
         </T>
         <T size={12} color={colors.dark.textMuted} style={{ paddingBottom: 8 }}>
-          {!oper ? 'Todos tus dispositivos' : op?.dispositivo ? `${op.dispositivo.nombre} · ${op.area?.nombre ?? ''}${op.area?.tipo_area_nombre ? ` · ${op.area.tipo_area_nombre}` : ''}` : ' '}
+          {!oper || (op?.dispositivos?.length ?? 0) > 1 ? 'Todos tus dispositivos' : op?.dispositivo ? `${op.dispositivo.nombre} · ${op.area?.nombre ?? ''}${op.area?.tipo_area_nombre ? ` · ${op.area.tipo_area_nombre}` : ''}` : ' '}
         </T>
       </View>
       {estado === 'cargando' ? (
-        <Skeleton height={96} width={180} />
+        <EsqueletoCifras />
       ) : estado === 'error' ? (
         <View style={[s.fila14, { paddingTop: 8, paddingBottom: 4 }]}>
           <View style={[s.check, { backgroundColor: colors.dark.dangerSoft }]}>
@@ -253,8 +317,8 @@ export function AlertasScreen({ navigation }) {
       lista={{
         data: estado === 'listo' && !vacio ? filas : [],
         renderItem: renderFila,
-        keyExtractor: (f) => `${filtro}-${f.id}`,
-        espacio: (f) => (f.encabezado || !f.ultimo ? 8 : 10),
+        keyExtractor: claveFila,
+        espacio: espacioFila,
         pie:
           estado === 'listo' && !vacio ? (
             <View style={{ gap: 14 }}>
@@ -282,9 +346,11 @@ export function AlertasScreen({ navigation }) {
         <EstadoError onReintentar={reintentar} />
       ) : (
         <>
-          {!vacio && estado !== 'cargando' && (
+          {estado === 'cargando' ? (
+            <Skeleton height={44} style={{ borderRadius: 999 }} />
+          ) : !vacio ? (
             <Input icon="search" placeholder="Buscar alertas…" value={buscar} onChangeText={setBuscar} accessibilityLabel="Buscar alertas" />
-          )}
+          ) : null}
           {/* Filtro (no sección): segmentado de ancho completo, nombre arriba y número abajo; el número es
               neutro y verde solo en «Pendientes», que es lo que pide actuar. */}
           <Segmentado

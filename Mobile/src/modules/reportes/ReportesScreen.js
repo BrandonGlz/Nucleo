@@ -1,5 +1,5 @@
 import { memo, useCallback, useEffect, useRef, useState } from 'react'
-import { ActivityIndicator, Alert, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native'
+import { ActivityIndicator, Alert, BackHandler, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native'
 import { Alerta } from '../../components/Alerta'
 import { Cabecera } from '../../components/Cabecera'
 import { EstadoError, EstadoVacio } from '../../components/EstadoError'
@@ -14,6 +14,7 @@ import { CLAVES_DATOS } from '../../utils/claveDatos.mjs'
 import { cuando, fechaLarga, hora, periodo } from '../../utils/formato'
 import { colors } from '../../theme'
 import { ListaTableros } from './tableros/ListaTableros'
+import { InformeVista } from './InformeVista'
 
 const ORIGEN = {
   MANUAL: { icono: 'user', texto: 'Manual' },
@@ -83,7 +84,7 @@ function EsqueletoReporte() {
   )
 }
 
-const TarjetaReporte = memo(function TarjetaReporte({ r, resaltar, abriendo, onPdf, onOpciones }) {
+const TarjetaReporte = memo(function TarjetaReporte({ r, resaltar, abriendo, onAbrir, onOpciones }) {
   const { c } = useTema()
   const titulo = r.tituloCorto || r.titulo || `Reporte R-${String(r.num).padStart(4, '0')}`
   const est = estadoDe(r)
@@ -101,10 +102,10 @@ const TarjetaReporte = memo(function TarjetaReporte({ r, resaltar, abriendo, onP
         ? `Reporte ${titulo}, generándose`
         : `Abrir PDF de ${titulo}. ${meta}.`
   return (
-    <View style={[s.tarjeta, { backgroundColor: c.surface }, resaltar && { borderWidth: 2, borderColor: c.accent }]}>
+    <View style={[s.tarjeta, { backgroundColor: resaltar ? c.accentSoft : c.surface }]}>
       <View style={s.filaTarjeta}>
         <Pressable
-          onPress={() => onPdf(r.num)}
+          onPress={() => onAbrir(r)}
           disabled={abriendo}
           accessibilityRole="button"
           accessibilityLabel={etiqueta}
@@ -205,7 +206,7 @@ function HojaFiltros({ visible, origen, periodo, onOrigen, onPeriodo, onLimpiar,
 
 // Menú «⋯» de cada tarjeta: la acción de consulta es el historial de envíos. El menú espera a
 // terminar de bajar antes de abrir la hoja de envíos para no apilar dos modales en Android.
-function HojaAcciones({ reporte, onCerrar, onEnvios }) {
+function HojaAcciones({ reporte, onCerrar, onEnvios, onPdf }) {
   const { c } = useTema()
   const [ultimo, setUltimo] = useState(reporte)
   const [elegido, setElegido] = useState(null)
@@ -228,6 +229,20 @@ function HojaAcciones({ reporte, onCerrar, onEnvios }) {
       <T size={12} lh={17} color={c.textMuted} numberOfLines={2}>
         {r ? `${r.tituloCorto || r.titulo || ''} · ${periodo(r.periodo_inicio, r.periodo_fin)}` : ''}
       </T>
+      <Button
+        variant="secondary"
+        size="md"
+        icon="download"
+        block
+        disabled={!r || !listo(r)}
+        accessibilityLabel="Abrir PDF del reporte"
+        onPress={() => {
+          onCerrar()
+          if (r) onPdf(r)
+        }}
+      >
+        Abrir PDF
+      </Button>
       <Button
         variant="secondary"
         size="md"
@@ -259,6 +274,8 @@ export function ReportesScreen({ navigation, route }) {
   const [periodo, setPeriodo] = useState('todos')
   const [filtrosAbiertos, setFiltrosAbiertos] = useState(false)
   const [menu, setMenu] = useState(null)
+  // Reporte abierto en el informe (null = la lista).
+  const [vista, setVista] = useState(null)
   // La app busca y filtra en la API, igual que la web: `q` y `origen` van al servidor,
   // que devuelve solo lo que coincide (con sus acentos y su paginación).
   const busquedaApi = useTextoConEspera(busqueda.trim())
@@ -275,6 +292,7 @@ export function ReportesScreen({ navigation, route }) {
     setPeriodo('todos')
     setFiltrosAbiertos(false)
     setMenu(null)
+    setVista(null)
     /* eslint-enable react/set-state-in-effect */
   }, [resaltado, aviso])
   const { estado, datos, reintentar } = useDatos(
@@ -315,28 +333,48 @@ export function ReportesScreen({ navigation, route }) {
     }
   }
 
-  const abrir = useCallback((num) => {
-    const reporte = (datos ?? []).find((r) => r.num === num)
-    setAvisoPdf(null)
+  const avisar = useCallback((tono, titulo, texto) => {
     // En web el aviso va arriba de la lista; en nativo Alert.alert sí muestra el diálogo.
-    const avisar = (tono, titulo, texto) => {
-      if (Platform.OS === 'web') setAvisoPdf({ tono, titulo, texto })
-      else Alert.alert(titulo, texto)
-    }
+    if (Platform.OS === 'web') setAvisoPdf({ tono, titulo, texto })
+    else Alert.alert(titulo, texto)
+  }, [])
+
+  // Un reporte que se genera o que falló no tiene informe ni PDF: se avisa y no se abre.
+  const disponible = useCallback((reporte) => {
+    setAvisoPdf(null)
     if (reporte?.estado === 'GENERANDO') {
       avisar('warning', 'Generando…', 'El reporte todavía se está generando. Inténtalo en unos segundos.')
-      return
+      return false
     }
     if (reporte?.estado === 'FALLO') {
       avisar('danger', 'No se pudo generar', reporte.error || 'Vuelve a pedirlo desde la web o a Nico AI.')
-      return
+      return false
     }
-    setAbriendo(num)
+    return !!reporte
+  }, [avisar])
+
+  const abrirInforme = useCallback((reporte) => {
+    if (disponible(reporte)) setVista(reporte)
+  }, [disponible])
+
+  // El botón atrás de Android cierra el informe y vuelve a la lista (no sale de Reportes).
+  useEffect(() => {
+    if (!vista) return undefined
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      setVista(null)
+      return true
+    })
+    return () => sub.remove()
+  }, [vista])
+
+  const abrirPdf = useCallback((reporte) => {
+    if (!disponible(reporte)) return
+    setAbriendo(reporte.num)
     reportesApi
-      .abrirPdf(num)
+      .abrirPdf(reporte.num)
       .catch((e) => avisar('danger', 'No se pudo abrir el PDF', e?.message || 'Revisa tu conexión e inténtalo de nuevo.'))
       .finally(() => setAbriendo(null))
-  }, [datos])
+  }, [avisar, disponible])
 
   // La zona oscura solo lleva lo que identifica la pantalla (título y secciones); la búsqueda y los
   // filtros van en la hoja, junto a la lista que filtran.
@@ -396,6 +434,18 @@ export function ReportesScreen({ navigation, route }) {
       <Input icon="search" placeholder="Buscar tablero…" value={busquedaTableros} onChangeText={setBusquedaTableros} autoCapitalize="none" accessibilityLabel="Buscar tablero" />
     )
 
+  if (vista) {
+    return (
+      <InformeVista
+        reporte={vista}
+        onVolver={() => setVista(null)}
+        onPdf={() => abrirPdf(vista)}
+        abriendo={abriendo === vista.num}
+        aviso={avisoPdf}
+      />
+    )
+  }
+
   return (
     <Pantalla
       zona={zona}
@@ -407,7 +457,7 @@ export function ReportesScreen({ navigation, route }) {
         data: pestana === 'reportes' && estado !== 'error' && estado !== 'vacio' && datos ? datos : [],
         renderItem: ({ item: r, index }) => (
           <Aparece indice={index}>
-            <TarjetaReporte r={r} resaltar={r.num === resaltado} abriendo={abriendo === r.num} onPdf={abrir} onOpciones={setMenu} />
+            <TarjetaReporte r={r} resaltar={r.num === resaltado} abriendo={abriendo === r.num} onAbrir={abrirInforme} onOpciones={setMenu} />
           </Aparece>
         ),
         keyExtractor: (r) => String(r.num),
@@ -466,7 +516,7 @@ export function ReportesScreen({ navigation, route }) {
             }}
             onCerrar={() => setFiltrosAbiertos(false)}
           />
-          <HojaAcciones reporte={menu} onCerrar={() => setMenu(null)} onEnvios={setEnvios} />
+          <HojaAcciones reporte={menu} onCerrar={() => setMenu(null)} onEnvios={setEnvios} onPdf={abrirPdf} />
           <HojaEnvios reporte={envios} onCerrar={() => setEnvios(null)} />
         </>
       )}

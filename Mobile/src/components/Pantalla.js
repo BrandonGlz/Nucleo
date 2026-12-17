@@ -1,4 +1,4 @@
-import { Children, useEffect, useRef, useState } from 'react'
+import { Children, useCallback, useEffect, useRef, useState } from 'react'
 import { useIsFocused } from '@react-navigation/native'
 import { Animated, Easing, FlatList, RefreshControl, ScrollView, StyleSheet, View } from 'react-native'
 import { StatusBar } from 'expo-status-bar'
@@ -128,9 +128,28 @@ export function Pantalla({ zona, deco = 'anillos', pestanas = true, compacta, re
       {hijo}
     </Animated.View>
   ))
+  // Estables aunque Pantalla se vuelva a dibujar (p. ej. al abrir una hoja): FlatList no rehace
+  // las filas visibles si sus datos y `renderItem` no cambiaron.
+  const espacioLista = lista?.espacio ?? 8
+  const renderFilaLista = lista?.renderItem
+  const huecoDe = useCallback(
+    (fila, i) => (typeof espacioLista === 'function' ? espacioLista(fila, i) : espacioLista),
+    [espacioLista],
+  )
+  const renderItemContenedor = useCallback(
+    ({ item, index }) => (
+      // Cada fila se extiende 1 px bajo la siguiente: con pantallas de escala fraccionaria quedaba una
+      // costura oscura (el fondo de la zona) entre filas.
+      <View style={{ backgroundColor: c.background, paddingHorizontal: 16, paddingBottom: huecoDe(item, index) + 1, marginBottom: -1, zIndex: 1 }}>
+        {renderFilaLista({ item, index })}
+      </View>
+    ),
+    [c.background, huecoDe, renderFilaLista],
+  )
   if (lista) {
-    const { data, renderItem, keyExtractor, espacio = 8, pie: pieLista, ...resto } = lista
-    const huecoDe = (fila, i) => (typeof espacio === 'function' ? espacio(fila, i) : espacio)
+    // `renderItem` y `espacio` ya van en `renderItemContenedor`: fuera de `resto`, o el
+    // `{...resto}` de abajo volvería a poner la fila sin su contenedor (fondo, márgenes y hueco).
+    const { data, keyExtractor, pie: pieLista, renderItem: _fila, espacio: _espacio, ...resto } = lista
     const gap = compacta ? 12 : 14
     return (
       <View style={{ flex: 1, backgroundColor: marca.tinta }}>
@@ -143,13 +162,7 @@ export function Pantalla({ zona, deco = 'anillos', pestanas = true, compacta, re
           refreshControl={refresco}
           data={data}
           keyExtractor={keyExtractor}
-          renderItem={({ item, index }) => (
-            // Cada fila se extiende 1 px bajo la siguiente: con pantallas de escala fraccionaria quedaba una
-            // costura oscura (el fondo de la zona) entre filas.
-            <View style={{ backgroundColor: c.background, paddingHorizontal: 16, paddingBottom: huecoDe(item, index) + 1, marginBottom: -1, zIndex: 1 }}>
-              {renderItem({ item, index })}
-            </View>
-          )}
+          renderItem={renderItemContenedor}
           initialNumToRender={6}
           maxToRenderPerBatch={6}
           windowSize={5}

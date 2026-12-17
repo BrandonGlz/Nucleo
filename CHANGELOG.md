@@ -24,7 +24,7 @@ Cada componente conserva su propio número porque se publica por separado.
 | Componente | Versión actual |
 | --- | --- |
 | Proyecto | 0.9.0 |
-| App Android | 0.2.29 (código 41) |
+| App Android | 0.2.30 (código 42) |
 | Firmware del ESP32 | 1.1.6 |
 | Web | 0.1.0 |
 | API | 0.1.0 |
@@ -173,6 +173,10 @@ Los 12 criterios del SRS que faltan (75 de 87 cumplidos, 86 %); detalle y criter
   pie del login con enlaces, marca y versión.
 - La burbuja de Nico (web hasta 900 px y app) solo aparece cuando hay un motivo y su globo dice cuál.
 - App Android 0.2.27 (código 39): controles, movimiento, esqueletos y gráficas con el estilo nuevo.
+- App Android 0.2.30 (código 42): varios encargados por núcleo (verlos y, ADMIN o SUPER del área, cambiarlos desde el
+  Panel; el operador ve todos sus núcleos y sus alertas), informe de reportes igual al PDF con las gráficas nuevas,
+  precarga y caché al entrar, esqueletos completos, listas y gráficas más ligeras, selección sin línea verde y aviso de
+  actualización revisado cada 15 min.
 - App Android 0.2.29 (código 41): selectores sin raya, filtros segmentados en Alertas y
   Notificaciones, tableros en rejilla, Reportes compacto con hoja de Filtros, inicio de Nico, Panel e
   Histórico más limpios, detalle de una sola variable y sin la tarjeta «Estado de la API».

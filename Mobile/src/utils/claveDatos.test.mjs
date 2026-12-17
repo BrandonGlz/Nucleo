@@ -30,6 +30,28 @@ test('las claves del catálogo son válidas y no se repiten', () => {
   assert.equal(new Set(valores).size, valores.length)
 })
 
+test('cada precarga declara una clave del catálogo', () => {
+  const raiz = new URL('..', import.meta.url).pathname
+  const archivos = []
+  const recorrer = (dir) => {
+    for (const n of readdirSync(dir)) {
+      const ruta = join(dir, n)
+      if (statSync(ruta).isDirectory()) recorrer(ruta)
+      else if (/\.(js|jsx)$/.test(n)) archivos.push(ruta)
+    }
+  }
+  recorrer(raiz)
+  let total = 0
+  for (const ruta of archivos) {
+    const codigo = readFileSync(ruta, 'utf8')
+    for (const m of codigo.matchAll(/precargar\(\s*[^,]*CLAVES_DATOS\.(\w+)/g)) {
+      assert.ok(m[1] in CLAVES_DATOS, `${ruta}: clave desconocida ${m[1]}`)
+      total += 1
+    }
+  }
+  assert.ok(total >= 3, `se esperaban al menos 3 precargas declaradas y hay ${total}`)
+})
+
 test('cada llamada a useDatos declara una clave del catálogo y ninguna se usa dos veces', () => {
   const raiz = new URL('..', import.meta.url).pathname
   const archivos = []

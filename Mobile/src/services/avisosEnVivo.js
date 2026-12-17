@@ -7,9 +7,11 @@ import { pagina } from '../utils/convertir'
 // como leído en una pantalla se refleja en la otra sin volver a pedirlo.
 let avisos = []
 let conteo = 0
+let listaCargada = false
+let conteoCargado = false
 let notifs = { usuario: null, firma: '', filas: [], cargada: false }
 const oyentes = new Set()
-const estado = () => ({ avisos, conteo, notifs })
+const estado = () => ({ avisos, conteo, listaCargada, conteoCargado, notifs })
 const avisar = () => oyentes.forEach((f) => f(estado()))
 
 export const avisosActuales = () => avisos
@@ -51,15 +53,28 @@ export function recargarAvisos() {
     .then(async ([r, c]) => {
       if (deEsta !== generacion) return
       const total = c?.no_leidos ?? 0
-      cambiarConteo(total)
-      cambiarAvisos(pagina(r))
+      conteo = Math.max(0, Number(total) || 0)
+      avisos = pagina(r)
+      listaCargada = true
+      conteoCargado = true
+      avisar()
       if (total > 50) {
         const completo = await avisosApi.lista({ page_size: Math.min(1000, Math.max(total, r?.count ?? 0)) })
-        if (deEsta === generacion) cambiarAvisos(pagina(completo))
+        if (deEsta === generacion) {
+          avisos = pagina(completo)
+          avisar()
+        }
       }
       if (deEsta === generacion) ultimaLista = Date.now()
     })
-    .catch(() => {})
+    .catch(() => {
+      // Si falla, la campana no se queda en el esqueleto para siempre: se muestra lo que haya
+      // (las alertas siguen llegando por `operador`) y el siguiente intento la completa.
+      if (deEsta !== generacion || (listaCargada && conteoCargado)) return
+      listaCargada = true
+      conteoCargado = true
+      avisar()
+    })
     .finally(() => {
       if (pidiendoLista === consulta) pidiendoLista = null
     })
@@ -72,7 +87,11 @@ export function recargarConteo() {
   const deEsta = generacion
   const consulta = avisosApi
     .conteo()
-    .then((c) => deEsta === generacion && cambiarConteo(c?.no_leidos ?? 0))
+    .then((c) => {
+      if (deEsta !== generacion) return
+      conteoCargado = true
+      cambiarConteo(c?.no_leidos ?? 0)
+    })
     .catch(() => {})
     .finally(() => {
       if (pidiendoConteo === consulta) pidiendoConteo = null
@@ -85,7 +104,7 @@ export function recargarConteo() {
 // Para los demás se guardan una vez por cuenta y conjunto de alertas.
 export function cargarNotifs(usuarioNum, organizacion, admin, firma) {
   if (!organizacion || admin) {
-    if (notifs.usuario !== (usuarioNum ?? null) || notifs.filas.length || notifs.cargada) {
+    if (notifs.usuario !== (usuarioNum ?? null) || notifs.filas.length || !notifs.cargada) {
       notifs = { usuario: usuarioNum ?? null, firma: '', filas: [], cargada: true }
       avisar()
     }
@@ -101,7 +120,13 @@ export function cargarNotifs(usuarioNum, organizacion, admin, firma) {
       notifs = { usuario: usuarioNum, firma, filas: pagina(r), cargada: true }
       avisar()
     })
-    .catch(() => {})
+    .catch(() => {
+      // Si la consulta falla no se queda en el esqueleto: se muestra lo que haya de las alertas.
+      if (deEsta === generacion && notifs.usuario !== usuarioNum) {
+        notifs = { usuario: usuarioNum, firma, filas: [], cargada: true }
+        avisar()
+      }
+    })
     .finally(() => {
       if (pidiendoNotifs === consulta) pidiendoNotifs = null
     })
@@ -129,6 +154,8 @@ export const olvidarAvisos = () => {
   ultimaLista = 0
   avisos = []
   conteo = 0
+  listaCargada = false
+  conteoCargado = false
   notifs = { usuario: null, firma: '', filas: [], cargada: false }
   avisar()
 }

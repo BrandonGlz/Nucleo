@@ -1,6 +1,6 @@
 // Aviso de actualización de la app: compara el versionCode instalado con el que publica
 // deploy/compilar_apk.sh en version.json (junto al index.html de app.bynucleo.com).
-// - Revisa al abrir y al volver al frente, como mucho una vez cada 6 h.
+// - Revisa al abrir y al volver al frente, como mucho una vez cada 15 min.
 // - «Más tarde» la pospone hasta el día siguiente (solo si no es obligatoria).
 // - Descarga la APK con progreso, comprueba su sha256 y abre el instalador de Android.
 // En Expo web no hay instalador: abre la página de descarga.
@@ -18,7 +18,7 @@ export const PAGINA_DESCARGA = 'https://app.bynucleo.com/'
 // EXPO_PUBLIC_VERSION_URL (es el banco de pruebas: sin él no existe el archivo y no se pide nada).
 const URL_VERSION =
   process.env.EXPO_PUBLIC_VERSION_URL || (Platform.OS === 'web' ? null : `${PAGINA_DESCARGA}version.json`)
-const CADA_MS = 6 * 3600 * 1000
+const CADA_MS = 15 * 60 * 1000 // 15 min (antes 6 h; con builds seguidas el aviso tardaba horas)
 const ESPERA_MS = 8000
 const CLAVE_CONSULTA = 'nucleo.actualizacion.consulta'
 const CLAVE_POSPUESTA = 'nucleo.actualizacion.pospuesta'
@@ -78,7 +78,7 @@ export async function leerVersionPublicada() {
 }
 
 // Última versión publicada que se conoce (guardada en la consulta anterior): al abrir se puede
-// avisar de ella sin esperar a la consulta de 6 h. Una actualización obligatoria no se salta
+// avisar de ella sin esperar a la siguiente consulta. Una actualización obligatoria no se salta
 // cerrando y reabriendo la app; una opcional respeta el «Más tarde» hasta el día siguiente.
 export async function actualizacionConocida() {
   if (Platform.OS === 'ios') return null
@@ -121,7 +121,7 @@ export async function revisarActualizacion({ forzar = false } = {}) {
   try {
     const publicada = await leerVersionPublicada()
     // Solo una consulta lograda cuenta como hecha: si falla, se reintenta en la siguiente
-    // apertura o al volver al frente, no hasta dentro de 6 h.
+    // apertura o al volver al frente, no hasta dentro de 15 min.
     AsyncStorage.setItem(CLAVE_CONSULTA, String(ahora)).catch(() => {})
     if (publicada.versionCode <= instalada.codigo) {
       AsyncStorage.removeItem(CLAVE_VERSION).catch(() => {})

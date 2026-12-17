@@ -13,6 +13,7 @@ export const CLAVES_DATOS = Object.freeze({
   tablerosLista: 'tableros-lista',
   tableroCatalogos: 'tablero-catalogos',
   reportesLista: 'reportes-lista',
+  usuarios: 'usuarios',
 })
 
 const CLAVE_VALIDA = /^[a-z][a-z0-9-]{1,47}$/

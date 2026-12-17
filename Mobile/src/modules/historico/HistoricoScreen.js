@@ -11,6 +11,7 @@ import { useTema } from '../../context/TemaContext'
 import { useDatos } from '../../hooks/useDatos'
 import { esLecturaVieja, lecturaDe, textoUltimaLectura, umbralDe, useOperador } from '../../hooks/useOperador'
 import { espacioBurbuja, useBurbujaVisible } from '../agente/BurbujaNico'
+import { cargarSerieHistorico, depsHistoricoSerie } from '../../services/consultas'
 import * as lecturasApi from '../../services/lecturas'
 import { UNIDAD, VARIABLE } from '../../utils/convertir'
 import { fechaCorta, periodo } from '../../utils/formato'
@@ -100,12 +101,8 @@ export function HistoricoScreen({ navigation, route }) {
   // Sin lecturas en el periodo elegido se muestra el último periodo con datos (`ultima` = su fin, como
   // en el Panel); un rango fijo de Nico se respeta tal cual.
   const serie = useDatos(
-    () => {
-      if (!d) return new Promise(() => {})
-      if (fijo) return lecturasApi.serie(d.num, variable, { intervalo: rango.intervalo, desde: fijo.desde, hasta: fijo.hasta }).then((puntos) => ({ puntos, ultima: null }))
-      return lecturasApi.serieConDatos(d.num, variable, { ms: rango.ms, intervalo: rango.intervalo, ultima: lectura?.fecha_hora })
-    },
-    [d?.num, variable, rangoId, fijo?.desde, fijo?.hasta],
+    () => cargarSerieHistorico(d, variable, rangoId, fijo, lectura),
+    depsHistoricoSerie(d, variable, rangoId, fijo),
     { clave: CLAVES_DATOS.historicoSerie },
   )
   // Mientras cambia el periodo no se usa la serie anterior: la tarjeta muestra su esqueleto y
@@ -116,15 +113,18 @@ export function HistoricoScreen({ navigation, route }) {
   // Solo números finitos (un promedio vacío no debe dar NaN en las cifras ni en la gráfica); el
   // resumen es el mismo del subtítulo: promedio ponderado por muestras, mínimo y máximo reales.
   const datos = useMemo(() => prepararPuntos(puntos), [puntos])
-  const r = resumenDe(datos)
+  const r = useMemo(() => resumenDe(datos), [datos])
   const minimo = r?.min ?? null
   const maximo = r?.max ?? null
   const prom = r?.prom ?? null
-  const enRango = (v) => (u?.advertencia_min == null || v >= Number(u.advertencia_min)) && (u?.advertencia_max == null || v <= Number(u.advertencia_max))
-  const dentro = datos.length > 0 && u ? Math.round((datos.filter((x) => enRango(x.prom)).length / datos.length) * 100) : null
+  const dentro = useMemo(() => {
+    if (!datos.length || !u) return null
+    const enRango = (v) => (u.advertencia_min == null || v >= Number(u.advertencia_min)) && (u.advertencia_max == null || v <= Number(u.advertencia_max))
+    return Math.round((datos.filter((x) => enRango(x.prom)).length / datos.length) * 100)
+  }, [datos, u])
   // Un color por variable también en la cifra: la temperatura toma el de la escala en su valor.
-  const col = coloresGrafica(c, oscuro)
-  const lim = limitesDe(u)
+  const col = useMemo(() => coloresGrafica(c, oscuro), [c, oscuro])
+  const lim = useMemo(() => limitesDe(u), [u])
   const colorCifra = prom == null ? c.textPrimary : variable === 'TEMP' ? colorEscala(prom, lim ? lim.pmin : prom - 1, lim ? lim.pmax : prom + 1, col.escala) : col.variable[variable]
   const varios = (op?.dispositivos?.length ?? 0) > 1
 
@@ -171,7 +171,7 @@ export function HistoricoScreen({ navigation, route }) {
           {d ? `${d.nombre} · ${op.area?.nombre ?? ''}${op.area?.tipo_area_nombre ? ` · ${op.area.tipo_area_nombre}` : ''}` : ' '}
         </T>
       )}
-      {op.area?.descripcion ? (
+      {op?.area?.descripcion ? (
         <T size={11} lh={15} color={colors.dark.textMuted}>
           {op.area.descripcion}
         </T>
@@ -254,10 +254,14 @@ export function HistoricoScreen({ navigation, route }) {
                 <>
                   <View onLayout={alto.medirCabecera}>
                     <View style={[s.entre, { paddingHorizontal: 4, paddingBottom: 8, alignItems: 'baseline' }]}>
-                      <T peso={800} size={26} lh={30} num color={colorCifra} style={{ letterSpacing: -0.8 }}>
-                        {prom == null ? '—' : prom.toFixed(dec)}
-                        <T peso={600} size={13} color={c.textMuted}>{` ${unidad} promedio`}</T>
-                      </T>
+                      {puntos ? (
+                        <T peso={800} size={26} lh={30} num color={colorCifra} style={{ letterSpacing: -0.8 }}>
+                          {prom == null ? '—' : prom.toFixed(dec)}
+                          <T peso={600} size={13} color={c.textMuted}>{` ${unidad} promedio`}</T>
+                        </T>
+                      ) : (
+                        <Skeleton width={176} height={30} />
+                      )}
                       {puntos?.length ? (
                         <T size={12} color={hasta ? c.warning : c.textMuted}>
                           {hasta ? textoHasta(hasta) : `${fechaCorta(puntos[0].periodo)} – ${fechaCorta(puntos.at(-1).periodo)}`}

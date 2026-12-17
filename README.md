@@ -97,7 +97,7 @@ misma guía.
   ve la versión de firmware de cada equipo y lo pone en mantenimiento o lo da de baja. Guarda en caché lo que ya consultó y lo precarga al pasar por el
   menú, así que los módulos abren al instante; si no hay datos se ve su esqueleto. Se instala como app (PWA),
   abre sin red mostrando «Sin conexión» y avisa con una alerta cuando el sitio entra en mantenimiento.
-- **App Android (0.2.29):** dispositivo en vivo, alertas, histórico, Nico AI (con voz y una burbuja
+- **App Android (0.2.30):** dispositivo en vivo, alertas, histórico, Nico AI (con voz y una burbuja
   flotante que solo aparece cuando hay un motivo), reportes (con historial de envíos y tableros de
   Analítica) y perfil con foto, con notificaciones push; muestra la última lectura de los equipos sin
   conexión, avisa del mantenimiento y de cada versión nueva.

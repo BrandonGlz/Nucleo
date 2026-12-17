@@ -1,5 +1,5 @@
 import AsyncStorage from '@react-native-async-storage/async-storage'
-import { useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useSesion } from '../context/SesionContext'
 import * as alertasApi from '../services/alertas'
 import * as avisosApi from '../services/avisos'
@@ -14,6 +14,8 @@ import {
   recargarAvisos,
   recargarConteo,
 } from '../services/avisosEnVivo'
+import { CLAVES_DATOS } from '../utils/claveDatos.mjs'
+import { invalidar } from './useDatos'
 import { useOperador } from './useOperador'
 
 // Centro de avisos de la app (campana del Panel), con las mismas reglas que la web:
@@ -28,7 +30,7 @@ AsyncStorage.multiRemove(['nucleo.avisosVistos', 'nucleo.avisosLeidos']).catch((
 
 export function useAvisos() {
   const { usuario } = useSesion()
-  const { datos, refrescar } = useOperador()
+  const { estado: estadoOperador, datos } = useOperador()
   const [compartido, setCompartido] = useState(estadoAvisos)
   const admin = usuario?.rol === 'ADMIN'
   const alertas = datos?.alertas
@@ -73,18 +75,29 @@ export function useAvisos() {
       .filter(Boolean)
   }, [alertas, filasNotifs, admin])
 
-  const deSistema = compartido.avisos.map((v) => ({
-    id: `v-${v.num}`,
-    tipo: 'aviso',
-    fecha: v.fecha_hora,
-    aviso: v,
-    nuevo: !v.leido,
-  }))
-  const lista = [...deAlertas, ...deSistema].sort((x, y) => (x.fecha < y.fecha ? 1 : -1))
-  const sinLeer = deAlertas.filter((x) => x.nuevo).length + avisosSinLeer
+  const deSistema = useMemo(
+    () =>
+      compartido.avisos.map((v) => ({
+        id: `v-${v.num}`,
+        tipo: 'aviso',
+        fecha: v.fecha_hora,
+        aviso: v,
+        nuevo: !v.leido,
+      })),
+    [compartido.avisos],
+  )
+  const lista = useMemo(
+    () => [...deAlertas, ...deSistema].sort((x, y) => (x.fecha < y.fecha ? 1 : -1)),
+    [deAlertas, deSistema],
+  )
+  const sinLeer = useMemo(
+    () => deAlertas.filter((x) => x.nuevo).length + avisosSinLeer,
+    [deAlertas, avisosSinLeer],
+  )
 
-  // Los avisos se marcan de inmediato; las alertas se marcan en la API y se refresca el dato.
-  const marcarLeido = (x) => {
+  // Los avisos se marcan de inmediato; las alertas se marcan en la API y se invalida `operador`
+  // para que las alertas montadas se refresquen en silencio.
+  const marcarLeido = useCallback((x) => {
     if (!x?.nuevo) return
     if (x.aviso) {
       cambiarAvisos(avisosActuales().map((v) => (v.num === x.aviso.num ? { ...v, leido: true } : v)))
@@ -94,18 +107,33 @@ export function useAvisos() {
         .then(recargarConteo)
         .catch(recargarConteo)
     } else {
-      alertasApi.marcarLeidas([x.alerta.num]).then(refrescar).catch(() => {})
+      alertasApi
+        .marcarLeidas([x.alerta.num])
+        .then(() => invalidar(CLAVES_DATOS.operador))
+        .catch(() => {})
     }
-  }
+  }, [])
 
-  const marcarTodo = () => {
+  const marcarTodo = useCallback(() => {
     if (avisosActuales().some((v) => !v.leido)) {
       cambiarAvisos(avisosActuales().map((v) => ({ ...v, leido: true })))
       avisosApi.marcarLeidos().catch(recargarConteo)
     }
     cambiarConteo(0)
-    alertasApi.marcarLeidas().then(refrescar).catch(() => {})
-  }
+    alertasApi
+      .marcarLeidas()
+      .then(() => invalidar(CLAVES_DATOS.operador))
+      .catch(() => {})
+  }, [])
 
-  return { avisos: lista, sinLeer, marcarLeido, marcarTodo }
+  // Antes de la primera respuesta (alertas, avisos, conteo y notificaciones) no se muestra «0 sin
+  // leer» ni un vacío falso: las pantallas pintan su esqueleto con `cargando`.
+  const necesitaNotifs = Boolean(usuario?.organizacion) && !admin
+  const cargando =
+    (estadoOperador === 'cargando' && !datos) ||
+    !compartido.listaCargada ||
+    !compartido.conteoCargado ||
+    (necesitaNotifs && !compartido.notifs.cargada)
+
+  return { avisos: lista, sinLeer, marcarLeido, marcarTodo, cargando }
 }

@@ -18,3 +18,10 @@ export async function cambiarNombre(num, nombre) {
   if (USAR_MOCKS) return mock.actualizarDispositivo(num, { nombre })
   return pedir(DISPOSITIVO(num), { metodo: 'PATCH', cuerpo: { nombre } })
 }
+// Encargados del dispositivo: lista de nums de usuarios OPER o SUPER activos del área (`[]` los quita).
+// ADMIN cambia cualquiera; SUPER solo los de su área. Un usuario no válido responde 400 con el
+// motivo en `datos.encargados[0]`.
+export async function cambiarEncargados(num, encargados) {
+  if (USAR_MOCKS) return mock.actualizarDispositivo(num, { encargados })
+  return pedir(DISPOSITIVO(num), { metodo: 'PATCH', cuerpo: { encargados } })
+}

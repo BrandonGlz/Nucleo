@@ -39,7 +39,7 @@ export function BuscadorOpciones({ valor, onCambiar, placeholder = 'Buscar…' }
 }
 
 // Fila de una opción: ícono circular, contenido (`children`, con textos de una línea) y check si es la
-// elegida. Borde sutil; solo la elegida lleva el verde suave y el borde de acento.
+// elegida. Borde sutil; la elegida solo lleva el fondo verde suave y su check (sin borde de acento).
 export function FilaOpcion({ icono, activo, onPress, accessibilityLabel, children }) {
   const { c } = useTema()
   const { manejadores, estilo } = usePresion(0.98)
@@ -51,7 +51,7 @@ export function FilaOpcion({ icono, activo, onPress, accessibilityLabel, childre
       onPress={onPress}
       {...manejadores}
     >
-      <Animated.View style={[s.fila, { backgroundColor: activo ? c.accentSoft : c.surface, borderColor: activo ? c.accent : c.border }, estilo]}>
+      <Animated.View style={[s.fila, { backgroundColor: activo ? c.accentSoft : c.surface, borderColor: c.border }, estilo]}>
         <IconCircle name={icono} size="sm" tone={activo ? 'accent' : 'neutral'} />
         <View style={s.contenido}>{children}</View>
         {activo ? <Icon name="check" size={20} color={c.success} /> : null}

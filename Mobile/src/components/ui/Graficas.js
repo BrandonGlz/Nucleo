@@ -1,4 +1,4 @@
-import { useEffect, useId, useState } from 'react'
+import { memo, useEffect, useId, useMemo, useState } from 'react'
 import { View } from 'react-native'
 import Svg, { Circle, Defs, G, Line, LinearGradient, Path, Rect, Stop, Text as SvgText } from 'react-native-svg'
 import { useTema } from '../../context/TemaContext'
@@ -99,9 +99,78 @@ export function escalaBonita(bajo, alto, pasos, fijoMin, fijoMax) {
   return { mn, mx, ticks }
 }
 
-export function TrendChart({ data: crudos = [], unit = '', threshold: umbral, min, max, height = 200, activeIndex, decimals = 1, tooltip = true }) {
-  const data = crudos.filter((d) => finito(d?.value) != null)
-  const threshold = { min: finito(umbral?.min), max: finito(umbral?.max) }
+function xDe(i, data, W, padL, padR) {
+  const iw = Math.max(10, W - padL - padR)
+  return padL + (data.length > 1 ? (i / (data.length - 1)) * iw : iw / 2)
+}
+
+function yDe(v, mn, mx, padT, ih) {
+  return padT + ih - ((v - mn) / (mx - mn || 1)) * ih
+}
+
+// Capa fija de la gráfica (ejes, umbral y curva), memorizada: mover el cursor solo redibuja la capa
+// de encima.
+const CuerpoTrend = memo(function CuerpoTrend({ data, threshold, unit, W, H, padL, padR, padT, ih, mn, mx, ticks, pts, linea, c, id }) {
+  const ejes = { fill: c.textMuted, fontSize: 10, fontFamily: font[500] }
+  const iw = Math.max(10, W - padL - padR)
+  const cada = Math.max(1, Math.ceil(data.length / Math.max(2, Math.floor(iw / 56))))
+  const Y = (v) => yDe(v, mn, mx, padT, ih)
+  // Etiquetas de umbral por fuera de su línea (Máx arriba, Mín abajo), salvo que así se salgan del
+  // área de la gráfica (p. ej. un umbral en el borde de la escala): entonces van por dentro.
+  const yEtiqueta = (k) => {
+    const y = Y(threshold[k])
+    if (k === 'max') return y - 22 < 0 ? y + 4 : y - 22
+    return y + 22 > padT + ih ? y - 22 : y + 4
+  }
+  return (
+    <>
+      <Defs>
+        <LinearGradient id={`ta${id}`} x1="0" y1="0" x2="0" y2="1">
+          <Stop offset="0" stopColor={c.chartArea} stopOpacity={0.32} />
+          <Stop offset="1" stopColor={c.chartArea} stopOpacity={0} />
+        </LinearGradient>
+      </Defs>
+      {ticks.map((tv, i) => (
+        <G key={`g${i}`}>
+          <Line x1={padL} x2={W - padR} y1={Y(tv)} y2={Y(tv)} stroke={c.chartGrid} strokeDasharray="2 4" />
+          <SvgText x={padL - 8} y={Y(tv) + 4} textAnchor="end" {...ejes}>
+            {fmt(tv, 0)}
+          </SvgText>
+        </G>
+      ))}
+      {data.map((d, i) =>
+        i % cada === 0 && d.label ? (
+          <SvgText key={`x${i}`} x={xDe(i, data, W, padL, padR)} y={H - 6} textAnchor="middle" {...ejes}>
+            {d.label}
+          </SvgText>
+        ) : null,
+      )}
+      {[
+        ['max', c.danger, c.dangerSoft, 'Máx'],
+        ['min', c.warning, c.warningSoft, 'Mín'],
+      ].map(([k, linea_, fondo, txt]) =>
+        threshold[k] != null ? (
+          <G key={k}>
+            <Line x1={padL} x2={W - padR} y1={Y(threshold[k])} y2={Y(threshold[k])} stroke={linea_} strokeWidth={1.5} strokeDasharray="6 5" />
+            <Rect x={W - padR - 86} y={yEtiqueta(k)} width={86} height={18} rx={9} fill={fondo} />
+            <SvgText x={W - padR - 43} y={yEtiqueta(k) + 13} textAnchor="middle" fill={linea_} fontSize={10} fontFamily={font[700]}>
+              {`${txt} ${fmt(threshold[k])} ${unit}`}
+            </SvgText>
+          </G>
+        ) : null,
+      )}
+      <Path d={`${linea} L${pts[pts.length - 1][0]} ${padT + ih} L${pts[0][0]} ${padT + ih} Z`} fill={`url(#ta${id})`} />
+      <Path d={linea} fill="none" stroke={c.chartLine} strokeWidth={3} strokeLinecap="round" />
+    </>
+  )
+})
+
+export const TrendChart = memo(function TrendChart({ data: crudos = [], unit = '', threshold: umbral, min, max, height = 200, activeIndex, decimals = 1, tooltip = true }) {
+  const data = useMemo(() => crudos.filter((d) => finito(d?.value) != null), [crudos])
+  const threshold = useMemo(
+    () => ({ min: finito(umbral?.min), max: finito(umbral?.max) }),
+    [umbral?.min, umbral?.max],
+  )
   const { c } = useTema()
   const id = useId().replace(/:/g, '')
   const [W, setW] = useState(0)
@@ -112,31 +181,27 @@ export function TrendChart({ data: crudos = [], unit = '', threshold: umbral, mi
   const padR = 12
   const padT = 16
   const padB = 26
-  const vals = data.map((d) => d.value)
-  const todos = vals.concat([threshold.max, threshold.min].filter((v) => v != null))
-  const { mn, mx, ticks } = escalaBonita(Math.min(...todos), Math.max(...todos), 4, min, max)
   const iw = Math.max(10, W - padL - padR)
   const ih = H - padT - padB
-  const X = (i) => padL + (data.length > 1 ? (i / (data.length - 1)) * iw : iw / 2)
-  const Y = (v) => padT + ih - ((v - mn) / (mx - mn || 1)) * ih
-  const pts = data.map((d, i) => [+X(i).toFixed(1), +Y(d.value).toFixed(1)])
-  const linea = suave(pts)
+  const { mn, mx, ticks } = useMemo(() => {
+    const vals = data.map((d) => d.value)
+    const todos = vals.concat([threshold.max, threshold.min].filter((v) => v != null))
+    return escalaBonita(Math.min(...todos), Math.max(...todos), 4, min, max)
+  }, [data, threshold, min, max])
+  const pts = useMemo(
+    () => data.map((d, i) => [+xDe(i, data, W, padL, padR).toFixed(1), +yDe(d.value, mn, mx, padT, ih).toFixed(1)]),
+    [data, W, mn, mx, padT, ih, padL, padR],
+  )
+  const linea = useMemo(() => suave(pts), [pts])
+  const X = (i) => xDe(i, data, W, padL, padR)
+  const Y = (v) => yDe(v, mn, mx, padT, ih)
   const hi = Math.max(0, Math.min(data.length - 1, hover))
   const cur = data[hi]
-  const cada = Math.max(1, Math.ceil(data.length / Math.max(2, Math.floor(iw / 56))))
   const estado = (v) =>
     (threshold.max != null && v > threshold.max) || (threshold.min != null && v < threshold.min) ? 'critical' : 'normal'
   const mover = (x) => {
     const i = Math.round(((x - padL) / iw) * (data.length - 1))
     setHover(Math.max(0, Math.min(data.length - 1, i)))
-  }
-  const ejes = { fill: c.textMuted, fontSize: 10, fontFamily: font[500] }
-  // Etiquetas de umbral por fuera de su línea (Máx arriba, Mín abajo), salvo que así se salgan del
-  // área de la gráfica (p. ej. un umbral en el borde de la escala): entonces van por dentro.
-  const yEtiqueta = (k) => {
-    const y = Y(threshold[k])
-    if (k === 'max') return y - 22 < 0 ? y + 4 : y - 22
-    return y + 22 > padT + ih ? y - 22 : y + 4
   }
   const tipX = cur ? X(hi) : 0
   const izquierda = tipX > W - 140
@@ -157,52 +222,18 @@ export function TrendChart({ data: crudos = [], unit = '', threshold: umbral, mi
         </View>
       )}
       {listo && W > 0 && data.length > 0 && (
-        <Svg width={W} height={H} pointerEvents="none">
-          <Defs>
-            <LinearGradient id={`ta${id}`} x1="0" y1="0" x2="0" y2="1">
-              <Stop offset="0" stopColor={c.chartArea} stopOpacity={0.32} />
-              <Stop offset="1" stopColor={c.chartArea} stopOpacity={0} />
-            </LinearGradient>
-          </Defs>
-          {ticks.map((tv, i) => (
-            <G key={`g${i}`}>
-              <Line x1={padL} x2={W - padR} y1={Y(tv)} y2={Y(tv)} stroke={c.chartGrid} strokeDasharray="2 4" />
-              <SvgText x={padL - 8} y={Y(tv) + 4} textAnchor="end" {...ejes}>
-                {fmt(tv, 0)}
-              </SvgText>
-            </G>
-          ))}
-          {data.map((d, i) =>
-            i % cada === 0 && d.label ? (
-              <SvgText key={`x${i}`} x={X(i)} y={H - 6} textAnchor="middle" {...ejes}>
-                {d.label}
-              </SvgText>
-            ) : null,
-          )}
-          {[
-            ['max', c.danger, c.dangerSoft, 'Máx'],
-            ['min', c.warning, c.warningSoft, 'Mín'],
-          ].map(([k, linea_, fondo, txt]) =>
-            threshold[k] != null ? (
-              <G key={k}>
-                <Line x1={padL} x2={W - padR} y1={Y(threshold[k])} y2={Y(threshold[k])} stroke={linea_} strokeWidth={1.5} strokeDasharray="6 5" />
-                <Rect x={W - padR - 86} y={yEtiqueta(k)} width={86} height={18} rx={9} fill={fondo} />
-                <SvgText x={W - padR - 43} y={yEtiqueta(k) + 13} textAnchor="middle" fill={linea_} fontSize={10} fontFamily={font[700]}>
-                  {`${txt} ${fmt(threshold[k])} ${unit}`}
-                </SvgText>
-              </G>
-            ) : null,
-          )}
-          <Path d={`${linea} L${pts[pts.length - 1][0]} ${padT + ih} L${pts[0][0]} ${padT + ih} Z`} fill={`url(#ta${id})`} />
-          <Path d={linea} fill="none" stroke={c.chartLine} strokeWidth={3} strokeLinecap="round" />
+        <>
+          <Svg width={W} height={H} pointerEvents="none">
+            <CuerpoTrend data={data} threshold={threshold} unit={unit} W={W} H={H} padL={padL} padR={padR} padT={padT} ih={ih} mn={mn} mx={mx} ticks={ticks} pts={pts} linea={linea} c={c} id={id} />
+          </Svg>
           {cur && (
-            <>
+            <Svg width={W} height={H} pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0 }}>
               <Line x1={tipX} x2={tipX} y1={padT} y2={padT + ih} stroke={c.textMuted} strokeDasharray="3 3" />
               <Circle cx={tipX} cy={Y(cur.value)} r={7} fill={c.chartLine} opacity={0.2} />
               <Circle cx={tipX} cy={Y(cur.value)} r={4.5} fill={c.surface} stroke={c.chartLine} strokeWidth={3} />
-            </>
+            </Svg>
           )}
-        </Svg>
+        </>
       )}
       {W > 0 && cur && tooltip && (
         <View
@@ -238,4 +269,4 @@ export function TrendChart({ data: crudos = [], unit = '', threshold: umbral, mi
       )}
     </View>
   )
-}
+})

@@ -1,9 +1,11 @@
-import { useState } from 'react'
+import { useCallback, useState } from 'react'
 import { Platform, StyleSheet, TextInput, useWindowDimensions, View } from 'react-native'
 import { HojaInferior } from '../../components/HojaInferior'
 import { Button, Icon, T } from '../../components/ui'
 import { useTema } from '../../context/TemaContext'
+import { invalidar } from '../../hooks/useDatos'
 import * as alertasApi from '../../services/alertas'
+import { CLAVES_DATOS } from '../../utils/claveDatos.mjs'
 import { tituloAlerta } from '../../utils/convertir'
 import { conAlfa, control, font, radius } from '../../theme'
 
@@ -92,12 +94,20 @@ function HojaResolver({ solicitud, alCerrar, alTerminar }) {
     setError(null)
     try {
       await alertasApi.resolver(pedido.a.num, pedido.accion, limpia)
+      // Las alertas viven en `operador` y el detalle abierto en `detalleAlerta`: se invalidan para
+      // que las pantallas montadas se refresquen en silencio tras guardar.
+      invalidar(CLAVES_DATOS.operador)
+      invalidar(CLAVES_DATOS.detalleAlerta)
       alCerrar()
       alTerminar?.(pedido, true)
     } catch (e) {
       setError(mensajeError(e))
       // Si alguien más la resolvió, la lista se pone al día.
-      if (e?.status === 409) alTerminar?.(pedido, false)
+      if (e?.status === 409) {
+        invalidar(CLAVES_DATOS.operador)
+        invalidar(CLAVES_DATOS.detalleAlerta)
+        alTerminar?.(pedido, false)
+      }
     } finally {
       setEnviando(false)
     }
@@ -197,8 +207,9 @@ function HojaResolver({ solicitud, alCerrar, alTerminar }) {
 // pantalla. `alTerminar` se llama al guardar (para refrescar los datos).
 export function useResolver(alTerminar) {
   const [pedido, setPedido] = useState(null)
-  const abrir = (a, accion) => setPedido({ a, accion })
-  const hoja = <HojaResolver solicitud={pedido} alCerrar={() => setPedido(null)} alTerminar={alTerminar} />
+  const abrir = useCallback((a, accion) => setPedido({ a, accion }), [])
+  const cerrar = useCallback(() => setPedido(null), [])
+  const hoja = <HojaResolver solicitud={pedido} alCerrar={cerrar} alTerminar={alTerminar} />
   return { abrir, hoja }
 }
 

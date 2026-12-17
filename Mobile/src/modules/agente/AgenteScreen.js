@@ -43,13 +43,14 @@ const ROLES_REPORTE = ['ADMIN', 'SUPER', 'ANALISTA']
 const VIA = { IA: 'Redactada con IA', ENRUTADA: 'Interpretada con IA', BANCO: 'Aprendida de tus reacciones' }
 // Conversaciones recientes: se guardan en el teléfono (las 50 últimas de la cuenta).
 const MAX_CONVERSACIONES = 50
+const SIN_AREAS = []
 const claveConversaciones = (usuario) => `nucleo.conversaciones.${usuario}`
 // Cada alcance tiene su propio hilo: no se mezclan las respuestas del dispositivo con las del área.
 const claveDeConversacion = (conv) =>
   conv.alcance === 'AREA' ? `a:${conv.area ?? ''}` : conv.alcance === 'ORGANIZACION' ? 'org' : `d:${conv.dispositivo}`
 
-// Nico AI en la app: hay un agente por dispositivo. El operador habla con el de su dispositivo;
-// las demás cuentas lo eligen en un select. Solo aparece para las cuentas autorizadas.
+// Nico AI en la app: hay un agente por dispositivo. El operador habla con el de su dispositivo (si
+// tiene varios a cargo, elige entre ellos); las demás cuentas eligen dispositivo, área u organización. Solo aparece para las cuentas autorizadas.
 // Con el teclado abierto el campo sube sobre él y la conversación se recorre al final.
 // Un código como «T-04» o «NC-0501» no se parte al final de la línea: se pegan sus partes con un
 // unidor de palabras invisible (U+2060).
@@ -135,7 +136,7 @@ export function AgenteScreen({ navigation, route }) {
   // Con el puente encendido, solo responde el agente cuyo ESP32 está conectado. El servidor
   // decide quién puede usarlo sin él (`disponibles`): el administrador, en modo de pruebas.
   const [puente, setPuente] = useState({ puente: false, activos: [], disponibles: [] })
-  const { estado: estadoOp, datos: op, refrescar, reintentar } = useOperador()
+  const { estado: estadoOp, datos: op, reintentar } = useOperador()
   const dispositivos = op?.dispositivos ?? []
   // Las áreas vienen con los datos del operador (una sola consulta): traen tipo y descripción.
   const areas = op?.areas ?? []
@@ -479,7 +480,6 @@ export function AgenteScreen({ navigation, route }) {
     }
   }
   const resolver = useResolver((pedido, ok) => {
-    refrescar()
     if (!ok) return
     const { a, accion } = pedido ?? {}
     if (!a || !d) return
@@ -555,10 +555,12 @@ export function AgenteScreen({ navigation, route }) {
             </T>
           )}
         </View>
-          {usuario.rol !== 'OPER' && !teclado && (dispositivos.length > 1 || areas.length > 0) && (
+          {/* El operador solo elige entre sus dispositivos (si tiene varios a cargo); las demás
+              cuentas, también entre áreas y la organización. */}
+          {!teclado && (usuario.rol === 'OPER' ? dispositivos.length > 1 : dispositivos.length > 1 || areas.length > 0) && (
             <SelectorAlcance
               dispositivos={dispositivos}
-              areas={areas}
+              areas={usuario.rol === 'OPER' ? SIN_AREAS : areas}
               alcance={alcance}
               area={areaActual}
               valor={d?.num}

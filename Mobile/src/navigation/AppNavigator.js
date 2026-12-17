@@ -9,6 +9,7 @@ import { useAnimaciones } from '../context/PreferenciasContext'
 import { useSesion } from '../context/SesionContext'
 import { useTema } from '../context/TemaContext'
 import { OperadorProvider, pendientesDe, useOperador } from '../hooks/useOperador'
+import { PrecargaDatos } from '../hooks/usePrecarga'
 import { AvisoActualizacion } from '../modules/actualizacion/AvisoActualizacion'
 import { BurbujaNico } from '../modules/agente/BurbujaNico'
 import { alTocar } from '../services/notificaciones'
@@ -132,6 +133,7 @@ export function AppNavigator() {
     <>
       {usuario ? (
         <OperadorProvider usuario={usuario}>
+          <PrecargaDatos />
           <NavigationContainer ref={navegacion} theme={tema}>
             {pilas}
           </NavigationContainer>

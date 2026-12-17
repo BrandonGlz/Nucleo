@@ -10,6 +10,7 @@ import { escucharPanel } from '../services/tiempoReal'
 import * as umbralesApi from '../services/umbrales'
 import * as lecturasApi from '../services/lecturas'
 import { enLinea, pagina, UNIDAD } from '../utils/convertir'
+import { esEncargadoDe } from '../utils/encargados.mjs'
 import { cuando } from '../utils/formato'
 import { alTerminarMantenimiento } from '../utils/mantenimiento.mjs'
 import { CLAVES_DATOS } from '../utils/claveDatos.mjs'
@@ -41,13 +42,16 @@ async function completarLecturas(dispositivo, lecturas) {
 }
 
 // Datos de la app: el dispositivo a la vista con su área, las últimas lecturas y umbrales, y las alertas.
-// El operador ve su dispositivo asignado y sus alertas. Las demás cuentas eligen entre los dispositivos
-// que les tocan (por defecto, el primero de su área) y ven todas las alertas a su alcance, como en la web.
+// El operador ve los dispositivos de los que es encargado (pueden ser varios: elige entre ellos) y las
+// alertas de todos ellos. Las demás cuentas eligen entre los dispositivos que les tocan (por defecto,
+// uno del que sean encargadas o el primero de su área) y ven todas las alertas a su alcance, como en la web.
 export async function cargarOperador(usuario, elegido) {
   if (!usuario?.organizacion) return SIN_DATOS
   const oper = usuario.rol === 'OPER'
   const todos = pagina(await dispositivosApi.lista())
-  const propios = todos.filter((d) => d.operador === usuario.num)
+  // La API ya limita al operador a sus dispositivos; se filtra igual por `encargados` (nunca por el
+  // campo legado `operador`, que solo trae al primero).
+  const propios = todos.filter((d) => esEncargadoDe(d, usuario.num))
   const dispositivos = oper && propios.length ? propios : todos
   const dispositivo =
     dispositivos.find((d) => d.num === elegido) ??
@@ -56,15 +60,17 @@ export async function cargarOperador(usuario, elegido) {
     dispositivos[0] ??
     null
   if (!dispositivo) return SIN_DATOS
+  const nums = new Set(dispositivos.map((d) => d.num))
   // Todas las áreas (no solo la del equipo): el selector muestra el tipo y la descripción de cada
   // una, y los umbrales dicen si vienen del tipo del área o si se personalizaron.
   const [areas, lecturas, umbrales, alertas] = await Promise.all([
     organizacionesApi.areas().then((r) => r?.results ?? r ?? []).catch(() => []),
     dispositivosApi.ultimasLecturasAlcance({ dispositivo: dispositivo.num }).then((r) => completarLecturas(dispositivo, r)),
     umbralesApi.lista(dispositivo.num).then(pagina),
-    oper
-      ? alertasApi.lista({ dispositivo: dispositivo.num }).then((r) => pagina(r).filter((a) => a.dispositivo === dispositivo.num))
-      : alertasApi.lista({ page_size: 1000 }).then(pagina),
+    alertasApi
+      .lista({ page_size: 1000 })
+      .then(pagina)
+      .then((r) => (oper ? r.filter((a) => nums.has(a.dispositivo)) : r)),
   ])
   const area = areas.find((a) => a.num === dispositivo.area) ?? null
   return { dispositivo, dispositivos, areas, area, lecturas, umbrales, alertas }

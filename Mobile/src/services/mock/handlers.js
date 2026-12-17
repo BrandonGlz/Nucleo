@@ -108,11 +108,13 @@ export async function usuarios(params = {}) {
   return pagina(copia(db.usuarios.filter((u) => (!params.rol || u.rol === params.rol) && (!params.area || u.area === Number(params.area)))))
 }
 
-// Dispositivos: el operador solo ve el suyo.
+// Dispositivos: como la API, el operador solo ve los que tiene a cargo (`encargados`).
 export async function dispositivos() {
   await esperar()
   iniciarVivo()
-  return pagina(copia(db.dispositivos))
+  const yo = usuarioEnSesion()
+  const visibles = yo?.rol === 'OPER' ? db.dispositivos.filter((d) => d.encargados.some((e) => e.num === yo.num)) : db.dispositivos
+  return pagina(copia(visibles))
 }
 export async function dispositivo(num) {
   await esperar()
@@ -141,6 +143,42 @@ export async function actualizarDispositivo(num, cambios) {
     const nombre = String(cambios.nombre).trim()
     if (!nombre) throw new ApiError('La API respondió con el estado 400.', 400, { nombre: ['Este campo no puede estar vacío.'] })
     d.nombre = nombre
+  }
+  if (cambios.encargados != null) {
+    if (!Array.isArray(cambios.encargados)) {
+      throw new ApiError('La API respondió con el estado 400.', 400, { encargados: ['Envía una lista de números de usuario.'] })
+    }
+    const vistos = []
+    for (const valor of cambios.encargados) {
+      if (typeof valor === 'boolean' || !Number.isInteger(Number(valor))) {
+        throw new ApiError('La API respondió con el estado 400.', 400, { encargados: ['Envía números de usuario válidos.'] })
+      }
+      const n = Number(valor)
+      if (!vistos.includes(n)) vistos.push(n)
+    }
+    const area = db.areas.find((a) => a.num === d.area)
+    const lista = []
+    for (const n of vistos) {
+      const u = db.usuarios.find((x) => x.num === n)
+      if (!u) throw new ApiError('La API respondió con el estado 400.', 400, { encargados: ['Algún usuario no existe.'] })
+      if (!['OPER', 'SUPER'].includes(u.rol)) {
+        throw new ApiError('La API respondió con el estado 400.', 400, { encargados: ['El usuario debe ser operador o supervisor.'] })
+      }
+      if (u.estado_usuario !== 'ACT') {
+        throw new ApiError('La API respondió con el estado 400.', 400, { encargados: ['El encargado no está activo.'] })
+      }
+      if (u.organizacion !== area?.organizacion) {
+        throw new ApiError('La API respondió con el estado 400.', 400, { encargados: ['El encargado no pertenece a la organización.'] })
+      }
+      if (u.area !== d.area) {
+        throw new ApiError('La API respondió con el estado 400.', 400, { encargados: ['El encargado no pertenece al área del dispositivo.'] })
+      }
+      lista.push({ num: u.num, nombre: `${u.nombre} ${u.primer_apellido}`, foto_url: u.foto_url ?? null, rol: u.rol })
+    }
+    d.encargados = lista
+    d.operador = lista[0]?.num ?? null
+    d.operador_nombre = lista[0]?.nombre ?? ''
+    d.operador_foto = lista[0]?.foto_url ?? null
   }
   return copia(d)
 }

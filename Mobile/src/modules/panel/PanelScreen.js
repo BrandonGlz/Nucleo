@@ -1,7 +1,8 @@
-import { useEffect, useMemo, useState } from 'react'
+import { memo, useCallback, useEffect, useMemo, useState } from 'react'
 import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { Alerta } from '../../components/Alerta'
+import { EncargadosLinea } from '../../components/Encargados'
 import { EstadoError, EstadoVacio } from '../../components/EstadoError'
 import { BarraRango } from '../../components/BarraRango'
 import { HojaInferior } from '../../components/HojaInferior'
@@ -12,10 +13,12 @@ import { GraficaVariable, SparklineVariable, textoHasta } from '../../components
 import { Avatar, Button, Icon, IconButton, Input, Skeleton, T, Tabs } from '../../components/ui'
 import { useSesion } from '../../context/SesionContext'
 import { espacioBurbuja, useBurbujaVisible } from '../agente/BurbujaNico'
+import { HojaEncargados } from './HojaEncargados'
 import { TemaFijo, useTema } from '../../context/TemaContext'
 import { useAvisos } from '../../hooks/useAvisos'
 import { fuenteFoto } from '../../services/auth'
-import { useDatos } from '../../hooks/useDatos'
+import { cargarSeriesPanel, depsPanelSerie } from '../../services/consultas'
+import { invalidar, useDatos } from '../../hooks/useDatos'
 import { lecturaDe, textoUltimaLectura, umbralDe, useOperador } from '../../hooks/useOperador'
 import { ESTADO_FORZADO } from '../../services/mock/handlers'
 import { USAR_MOCKS } from '../../services/config'
@@ -25,6 +28,7 @@ import { enLinea, ESTADO_DISPOSITIVO, escala, nivelLectura, posicion, UNIDAD, VA
 import { cuando, hoyTexto, num } from '../../utils/formato'
 import { CLAVES_DATOS } from '../../utils/claveDatos.mjs'
 import { prepararPuntos, textoResumen } from '../../utils/graficas.mjs'
+import { puedeEditarEncargados } from '../../utils/encargados.mjs'
 import { colors, marca } from '../../theme'
 
 const TONO_ZONA = { normal: marca.verde, warning: colors.dark.warning, critical: colors.dark.danger }
@@ -60,33 +64,77 @@ function Equipo({ punto, icono, children }) {
   )
 }
 
-// Área del equipo con su tipo y descripción. Para que el Panel quepa sin desplazarse la
-// descripción va en un renglón con «…»; tocarla la muestra completa (y otra vez la recoge).
-function AreaEquipo({ area }) {
+// Área del equipo con su tipo y descripción, y a la derecha del nombre del área los encargados
+// (`derecha`): van en el mismo renglón para no restarle alto a la gráfica (el Panel cabe sin
+// desplazarse a 360 y en el A56). Para que quepa, la descripción va en un renglón con «…»; tocarla
+// la muestra completa (y otra vez la recoge).
+function AreaEquipo({ area, derecha }) {
   const [completa, setCompleta] = useState(false)
-  if (!area) return null
-  const titulo = `${area.nombre}${area.tipo_area_nombre ? ` · ${area.tipo_area_nombre}` : ''}`
-  const linea = (
-    <T size={12} lh={16} color="rgba(243,245,242,0.7)" numberOfLines={1}>
-      {titulo}
-    </T>
+  const titulo = area ? `${area.nombre}${area.tipo_area_nombre ? ` · ${area.tipo_area_nombre}` : ''}` : ''
+  const fila = (
+    <View style={[s.fila6, { minHeight: 16 }]}>
+      {titulo ? (
+        <T size={12} lh={16} color="rgba(243,245,242,0.7)" numberOfLines={1} style={{ flexShrink: 1 }}>
+          {titulo}
+        </T>
+      ) : null}
+      {derecha ? <View style={{ flex: 1, minWidth: 0 }}>{derecha}</View> : null}
+    </View>
   )
-  if (!area.descripcion) return linea
+  if (!area?.descripcion) return fila
   return (
-    <Pressable
-      onPress={() => setCompleta((x) => !x)}
-      accessibilityRole="button"
-      accessibilityLabel={`${titulo}. ${area.descripcion}`}
-      accessibilityHint={completa ? 'Recoge la descripción del área.' : 'Muestra la descripción completa del área.'}
-      accessibilityState={{ expanded: completa }}
-      hitSlop={6}
-      style={({ pressed }) => [{ gap: 1 }, pressed && { opacity: 0.7 }]}
-    >
-      {linea}
-      <T size={11} lh={15} color="rgba(243,245,242,0.55)" numberOfLines={completa ? undefined : 1}>
-        {area.descripcion}
-      </T>
-    </Pressable>
+    <View style={{ gap: 1 }}>
+      {fila}
+      <Pressable
+        onPress={() => setCompleta((x) => !x)}
+        accessibilityRole="button"
+        accessibilityLabel={`${titulo}. ${area.descripcion}`}
+        accessibilityHint={completa ? 'Recoge la descripción del área.' : 'Muestra la descripción completa del área.'}
+        accessibilityState={{ expanded: completa }}
+        hitSlop={6}
+        style={({ pressed }) => pressed && { opacity: 0.7 }}
+      >
+        <T size={11} lh={15} color="rgba(243,245,242,0.55)" numberOfLines={completa ? undefined : 1}>
+          {area.descripcion}
+        </T>
+      </Pressable>
+    </View>
+  )
+}
+
+// Silueta de la zona mientras llega la primera respuesta: rótulo del equipo, área, encargados, cifra
+// y barra. Mismas alturas de línea y controles que la pieza real; cada lápiz solo se reserva para
+// quien puede usarlo (renombrar: ADMIN; encargados: ADMIN y SUPER con área).
+function EsqueletoDatosPanel({ gigante = 88, puedeRenombrar, puedeEncargados }) {
+  return (
+    <>
+      <View style={{ gap: 4 }}>
+        <View style={s.fila6}>
+          <Skeleton width={8} height={8} round />
+          <Skeleton width={150} height={16} />
+          {puedeRenombrar ? <Skeleton width={16} height={16} style={{ marginLeft: 'auto' }} /> : null}
+        </View>
+        {/* Área a la izquierda y encargados a la derecha, en el mismo renglón que la pieza real. */}
+        <View style={s.fila6}>
+          <Skeleton width={96} height={16} />
+          <View style={[s.fila6, { flex: 1, justifyContent: 'flex-end' }]}>
+            <Skeleton width={16} height={16} round />
+            <Skeleton width={96} height={16} />
+            {puedeEncargados ? <Skeleton width={16} height={16} /> : null}
+          </View>
+        </View>
+        <Skeleton width={176} height={15} />
+        <Skeleton width={Math.min(230, Math.round(gigante * 2.2))} height={gigante} style={{ borderRadius: 16, marginTop: 2 }} />
+      </View>
+      <View style={{ gap: 8 }}>
+        <Skeleton height={10} style={{ borderRadius: 99 }} />
+        <View style={s.entre}>
+          <Skeleton width={42} height={16} />
+          <Skeleton width={150} height={16} />
+          <Skeleton width={42} height={16} />
+        </View>
+      </View>
+    </>
   )
 }
 
@@ -106,7 +154,7 @@ function Renombrar({ onPress }) {
   )
 }
 
-function ZonaPanel({ usuario, op, estado, sinConexion, onAvisos, puedeRenombrar, alRenombrar, gigante = 88 }) {
+function ZonaPanel({ usuario, op, estado, sinConexion, onAvisos, puedeRenombrar, alRenombrar, puedeEncargados, alEditarEncargados, gigante = 88 }) {
   const { c } = useTema()
   const { width, fontScale } = useWindowDimensions()
   const { sinLeer } = useAvisos()
@@ -141,16 +189,13 @@ function ZonaPanel({ usuario, op, estado, sinConexion, onAvisos, puedeRenombrar,
           <T mayus color={c.textMuted}>
             Sin dispositivo
           </T>
+        ) : estado === 'cargando' ? (
+          <EsqueletoDatosPanel gigante={gigante} puedeRenombrar={puedeRenombrar} puedeEncargados={puedeEncargados} />
         ) : (
           <>
-            <View style={{ gap: 4 }}>
-              <T mayus color={c.textMuted}>
-                {estado === 'error' ? 'Sin datos' : 'Conectando…'}
-              </T>
-              <T peso={800} size={gigante} lh={gigante + 2} num style={[s.gigante, { color: 'rgba(243,245,242,0.16)' }]}>
-                --.-
-              </T>
-            </View>
+            <T mayus color={c.textMuted}>
+              Sin datos
+            </T>
             <BarraRango />
           </>
         )}
@@ -168,7 +213,10 @@ function ZonaPanel({ usuario, op, estado, sinConexion, onAvisos, puedeRenombrar,
             </View>
             {puedeRenombrar && <Renombrar onPress={alRenombrar} />}
           </View>
-          <AreaEquipo area={op.area} />
+          <AreaEquipo
+          area={op.area}
+          derecha={<EncargadosLinea encargados={d.encargados} editable={puedeEncargados} onEditar={alEditarEncargados} />}
+        />
           <T peso={800} size={gigante} lh={gigante + 2} num style={[s.gigante, { color: 'rgba(243,245,242,0.42)' }]}>
             {num(l?.valor)}
             <T peso={800} size={32} color="rgba(243,245,242,0.42)">{` ${UNIDAD.TEMP}`}</T>
@@ -202,7 +250,10 @@ function ZonaPanel({ usuario, op, estado, sinConexion, onAvisos, puedeRenombrar,
           </View>
           {puedeRenombrar && <Renombrar onPress={alRenombrar} />}
         </View>
-        <AreaEquipo area={op.area} />
+        <AreaEquipo
+          area={op.area}
+          derecha={<EncargadosLinea encargados={d.encargados} editable={puedeEncargados} onEditar={alEditarEncargados} />}
+        />
         <T peso={800} size={gigante} lh={gigante + 2} num style={s.gigante}>
           {temp}
           <T peso={800} size={32} color={color} style={{ letterSpacing: -0.6 }}>{` ${UNIDAD.TEMP}`}</T>
@@ -228,7 +279,7 @@ function ZonaPanel({ usuario, op, estado, sinConexion, onAvisos, puedeRenombrar,
 
 // Mosaico de una variable: verde (humedad), tinta (aire) o apagado sin conexión. En pantallas bajas
 // (`bajo`) la cifra y la sparkline se achican; `extra` agranda la sparkline cuando sobra alto.
-function Mosaico({ variable, lectura, puntos, umbral, tipo, sinConexion, desde, cargando, onPress, bajo, extra = 0 }) {
+const Mosaico = memo(function Mosaico({ variable, lectura, puntos, umbral, tipo, sinConexion, desde, cargando, onPress, bajo, extra = 0 }) {
   const { c, oscuro } = useTema()
   const { width } = useWindowDimensions()
   // En 320 px la cifra de humedad con su unidad no cabe en la tarjeta y la unidad brinca de renglón.
@@ -244,7 +295,7 @@ function Mosaico({ variable, lectura, puntos, umbral, tipo, sinConexion, desde, 
   const anchoSerie = width >= 600 ? 200 : 128
   const contenido = (
     <Pressable
-      onPress={onPress}
+      onPress={() => onPress(variable)}
       accessibilityRole="button"
       accessibilityLabel={`${info.etiqueta}: ver detalle`}
       style={({ pressed }) => [
@@ -290,7 +341,7 @@ function Mosaico({ variable, lectura, puntos, umbral, tipo, sinConexion, desde, 
   if (tinta) return <TemaFijo tema="dark">{contenido}</TemaFijo>
   if (verde) return <TemaFijo tema="light">{contenido}</TemaFijo>
   return contenido
-}
+})
 
 // Gráfica de temperatura: últimas 24 h o 7 días, por hora, con el degradado anclado al umbral. Sin
 // datos recientes, el periodo elegido que termina en la última lectura guardada (`ultima` en 24 h; en
@@ -335,9 +386,13 @@ function GraficaTemp({ serie, ultima, fechaUltima, dispositivo, umbral, cargando
         />
       </View>
       <View style={s.resumen}>
-        <T size={11} color={c.textSecondary} numberOfLines={1} num style={{ flexShrink: 1 }}>
-          {cargandoVista ? 'Cargando lecturas…' : resumen}
-        </T>
+        {cargandoVista ? (
+          <Skeleton width="62%" height={16} />
+        ) : (
+          <T size={11} color={c.textSecondary} numberOfLines={1} num style={{ flexShrink: 1 }}>
+            {resumen}
+          </T>
+        )}
         {!cargandoVista && fecha ? (
           <T size={11} color={c.textMuted} numberOfLines={1}>
             {fecha}
@@ -506,21 +561,28 @@ function useAltoGrafica(conSparkline) {
 
 export function PanelScreen({ navigation }) {
   const { usuario } = useSesion()
-  const { estado, datos: op, reintentar, refrescar } = useOperador()
+  const { estado, datos: op, reintentar } = useOperador()
   const d = op?.dispositivo
   const [renombrando, setRenombrando] = useState(false)
   const [nombreBorrador, setNombreBorrador] = useState('')
   const [errorNombre, setErrorNombre] = useState('')
   const [guardandoNombre, setGuardandoNombre] = useState(false)
-  const [avisoNombre, setAvisoNombre] = useState(false)
+  const [editandoEncargados, setEditandoEncargados] = useState(false)
+  // Aviso de guardado (nombre o encargados) que se va solo a los 4 s.
+  const [aviso, setAviso] = useState('')
   useEffect(() => {
-    if (!avisoNombre) return undefined
-    const t = setTimeout(() => setAvisoNombre(false), 4000)
+    if (!aviso) return undefined
+    const t = setTimeout(() => setAviso(''), 4000)
     return () => clearTimeout(t)
-  }, [avisoNombre])
+  }, [aviso])
+  // Lápiz de encargados: ADMIN siempre; SUPER solo en los equipos de su área. Mientras carga, el
+  // esqueleto lo reserva para el ADMIN y para el SUPER con área (su alcance es su área).
+  const puedeEncargados = d
+    ? puedeEditarEncargados(usuario, d)
+    : usuario.rol === 'ADMIN' || (usuario.rol === 'SUPER' && usuario.area != null)
   const series = useDatos(
-    () => (d ? Promise.all(['TEMP', 'HUM', 'AIRE'].map((v) => lecturasApi.serieConDatos(d.num, v, { ultima: lecturaDe(op, v)?.fecha_hora }))) : new Promise(() => {})),
-    [d?.num, d?.ultima_conexion],
+    () => (d ? cargarSeriesPanel(d, op?.lecturas ?? []) : new Promise(() => {})),
+    depsPanelSerie(d),
     { clave: CLAVES_DATOS.panelSerie },
   )
   const sinConexion = (USAR_MOCKS && ESTADO_FORZADO === 'sinConexion') || (d && !enLinea(d))
@@ -529,10 +591,10 @@ export function PanelScreen({ navigation }) {
   const cargando = estado === 'cargando' && !op
   const seriesCargando = series.estado === 'cargando' && !series.datos
   const [sT, sH, sA] = series.datos ?? []
-  const ver = (variable) => navigation.navigate('Variable', { variable })
+  const ver = useCallback((variable) => navigation.navigate('Variable', { variable }), [navigation])
 
   const abrirRenombrar = () => {
-    setAvisoNombre(false)
+    setAviso('')
     setNombreBorrador(d?.nombre ?? '')
     setErrorNombre('')
     setGuardandoNombre(false)
@@ -551,8 +613,8 @@ export function PanelScreen({ navigation }) {
       await dispositivosApi.cambiarNombre(d.num, limpio)
       setRenombrando(false)
       setGuardandoNombre(false)
-      setAvisoNombre(true)
-      refrescar()
+      setAviso('Nombre guardado.')
+      invalidar(CLAVES_DATOS.operador)
     } catch (e) {
       setErrorNombre(e?.datos?.nombre?.[0] ?? 'No se pudo guardar el nombre.')
       setGuardandoNombre(false)
@@ -564,7 +626,10 @@ export function PanelScreen({ navigation }) {
       <Pantalla
         zona={
           <View onLayout={alto.medirZona} style={{ gap: 12 }}>
-            <ZonaPanel usuario={usuario} op={op} estado={estado} sinConexion={sinConexion} onAvisos={() => navigation.navigate('Notificaciones')} puedeRenombrar={usuario.rol === 'ADMIN'} alRenombrar={abrirRenombrar} gigante={alto.bajo ? (sinConexion ? 56 : 72) : 88} />
+            <ZonaPanel usuario={usuario} op={op} estado={estado} sinConexion={sinConexion} onAvisos={() => navigation.navigate('Notificaciones')} puedeRenombrar={usuario.rol === 'ADMIN'} alRenombrar={abrirRenombrar} puedeEncargados={puedeEncargados} alEditarEncargados={() => {
+                setAviso('')
+                setEditandoEncargados(true)
+              }} gigante={alto.bajo ? (sinConexion ? 56 : 72) : 88} />
           </View>
         }
         recargando={false}
@@ -587,11 +652,11 @@ export function PanelScreen({ navigation }) {
         ) : (
           <>
             <View onLayout={alto.medirArriba} style={{ gap: 12 }}>
-              {avisoNombre && <Alerta tono="success" titulo="Nombre guardado." />}
+              {aviso ? <Alerta tono="success" titulo={aviso} /> : null}
               <EstadoEquipo d={d} />
               <View style={s.dos}>
-                <Mosaico variable="HUM" tipo="verde" lectura={lecturaDe(op, 'HUM')} puntos={sH?.puntos} umbral={umbralDe(op, 'HUM')} sinConexion={sinConexion} desde={lecturaDe(op, 'HUM')?.fecha_hora} cargando={seriesCargando} onPress={() => ver('HUM')} bajo={alto.bajo} extra={alto.extra} />
-                <Mosaico variable="AIRE" tipo="tinta" lectura={lecturaDe(op, 'AIRE')} puntos={sA?.puntos} umbral={umbralDe(op, 'AIRE')} sinConexion={sinConexion} desde={lecturaDe(op, 'AIRE')?.fecha_hora} cargando={seriesCargando} onPress={() => ver('AIRE')} bajo={alto.bajo} extra={alto.extra} />
+                <Mosaico variable="HUM" tipo="verde" lectura={lecturaDe(op, 'HUM')} puntos={sH?.puntos} umbral={umbralDe(op, 'HUM')} sinConexion={sinConexion} desde={lecturaDe(op, 'HUM')?.fecha_hora} cargando={seriesCargando} onPress={ver} bajo={alto.bajo} extra={alto.extra} />
+                <Mosaico variable="AIRE" tipo="tinta" lectura={lecturaDe(op, 'AIRE')} puntos={sA?.puntos} umbral={umbralDe(op, 'AIRE')} sinConexion={sinConexion} desde={lecturaDe(op, 'AIRE')?.fecha_hora} cargando={seriesCargando} onPress={ver} bajo={alto.bajo} extra={alto.extra} />
               </View>
             </View>
             <GraficaTemp serie={sT?.puntos ?? SIN_PUNTOS} ultima={sT?.ultima} fechaUltima={lecturaDe(op, 'TEMP')?.fecha_hora} dispositivo={d.num} umbral={umbralDe(op, 'TEMP')} cargando={seriesCargando} onPress={() => ver('TEMP')} alto={alto.grafica} onLayout={alto.medirTarjeta} />
@@ -612,6 +677,14 @@ export function PanelScreen({ navigation }) {
         }}
         onGuardar={guardarNombre}
       />
+      {d && puedeEncargados ? (
+        <HojaEncargados
+          visible={editandoEncargados}
+          dispositivo={d}
+          onCerrar={() => setEditandoEncargados(false)}
+          alGuardar={() => setAviso('Encargados guardados.')}
+        />
+      ) : null}
     </>
   )
 }

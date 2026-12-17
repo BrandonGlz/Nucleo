@@ -188,7 +188,7 @@ const Cuerpo = memo(function Cuerpo({ m, col, idBase }) {
   )
 })
 
-export function GraficaVariable({ variable, puntos, umbral, intervalo = 'hora', alto = 170, cursor, vacio, nombre }) {
+export const GraficaVariable = memo(function GraficaVariable({ variable, puntos, umbral, intervalo = 'hora', alto = 170, cursor, vacio, nombre }) {
   const { c, oscuro } = useTema()
   const idBase = useId().replace(/:/g, '')
   const local = useCursor()
@@ -381,4 +381,4 @@ export function GraficaVariable({ variable, puntos, umbral, intervalo = 'hora', 
       )}
     </View>
   )
-}
+})

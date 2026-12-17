@@ -7,7 +7,7 @@ import { HojaInferior } from '../../components/HojaInferior'
 import { Pantalla } from '../../components/Pantalla'
 import { Aparece, Badge, Button, IconCircle, Skeleton, T } from '../../components/ui'
 import { useTema } from '../../context/TemaContext'
-import { useDatos } from '../../hooks/useDatos'
+import { invalidar, useDatos } from '../../hooks/useDatos'
 import * as auth from '../../services/auth'
 import { haceCuanto } from '../../utils/formato'
 import { CLAVES_DATOS } from '../../utils/claveDatos.mjs'
@@ -18,7 +18,7 @@ import { colors } from '../../theme'
 // La confirmación es una hoja propia: en la web Alert.alert no muestra nada.
 export function SesionesScreen({ navigation }) {
   const { c } = useTema()
-  const { estado, datos, reintentar, refrescar } = useDatos(() => auth.sesiones(), [], { clave: CLAVES_DATOS.sesiones })
+  const { estado, datos, reintentar } = useDatos(() => auth.sesiones(), [], { clave: CLAVES_DATOS.sesiones })
   const [cerrando, setCerrando] = useState(null)
   const [confirmar, setConfirmar] = useState(null)
   // La última sesión elegida se conserva mientras la hoja sale (280 ms), para que el texto no
@@ -47,7 +47,7 @@ export function SesionesScreen({ navigation }) {
       .cerrarSesion(x.num)
       .then(() => {
         setConfirmar(null)
-        refrescar()
+        invalidar(CLAVES_DATOS.sesiones)
       })
       .catch(() => setAviso('No se pudo cerrar. Revisa tu conexión e inténtalo de nuevo.'))
       .finally(() => setCerrando(null))

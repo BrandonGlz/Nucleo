@@ -1,4 +1,4 @@
-import { useId, useMemo } from 'react'
+import { memo, useId, useMemo } from 'react'
 import Svg, { Circle, Defs, LinearGradient, Path, Stop } from 'react-native-svg'
 import { useTema } from '../../context/TemaContext'
 import { limitesDe, nivelDato, prepararPuntos, suave } from '../../utils/graficas.mjs'
@@ -7,7 +7,7 @@ import { coloresGrafica } from './colores'
 // Línea pequeña sin ejes de las últimas 24 h de una variable (mosaicos del Panel): continua aunque
 // la serie tenga huecos (la gráfica grande ya marca los cortes), con el color de la variable o el
 // indicado (`color`) y el último punto del color de su nivel en el aire. Sin lecturas queda vacía.
-export function SparklineVariable({ variable, puntos, umbral, width = 128, height = 32, color }) {
+export const SparklineVariable = memo(function SparklineVariable({ variable, puntos, umbral, width = 128, height = 32, color }) {
   const { c, oscuro } = useTema()
   const id = useId().replace(/:/g, '')
   const col = coloresGrafica(c, oscuro)
@@ -46,4 +46,4 @@ export function SparklineVariable({ variable, puntos, umbral, width = 128, heigh
       <Circle cx={ultX} cy={ultY} r={3} fill={variable === 'AIRE' && m.nivel !== 'normal' ? col.nivel[m.nivel] : tinta} />
     </Svg>
   )
-}
+})

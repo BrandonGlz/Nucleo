@@ -7,11 +7,11 @@ import { useSesion } from '../../context/SesionContext'
 import { useTema } from '../../context/TemaContext'
 import { useDatos } from '../../hooks/useDatos'
 import { useOperador } from '../../hooks/useOperador'
+import { cargarPerfilExtra } from '../../services/consultas'
 import { activarPush } from '../../services/notificaciones'
-import * as organizacionesApi from '../../services/organizaciones'
 import { puedeVerReportes } from '../../services/reportes'
-import * as usuariosApi from '../../services/usuarios'
-import { nombreCompleto, pagina, ROL } from '../../utils/convertir'
+import { nombreCompleto, ROL } from '../../utils/convertir'
+import { resumenDispositivosAsignados } from '../../utils/encargados.mjs'
 import { CLAVES_DATOS } from '../../utils/claveDatos.mjs'
 import { marca } from '../../theme'
 import app from '../../../app.json'
@@ -96,7 +96,7 @@ function CorreoPerfil({ correo }) {
 export function PerfilScreen({ navigation }) {
   const { c, setTema, tema } = useTema()
   const { usuario, logout } = useSesion()
-  const { datos: op } = useOperador()
+  const { estado: estadoOp, datos: op } = useOperador()
   const { prefs, cambiar } = usePreferencias()
   const [saliendo, setSaliendo] = useState(false)
   // Datos de la cuenta según el rol. `usuario.area` es el área de la cuenta (la del supervisor es
@@ -104,31 +104,26 @@ export function PerfilScreen({ navigation }) {
   // /usuarios/ no filtra por ?rol ni ?area: al supervisor le devuelve los operadores de su área y al
   // administrador toda la organización; a operador y analista les responde 403, así que solo se
   // pide para el supervisor (y se filtra aquí por rol y área).
-  const extra = useDatos(
-    () =>
-      Promise.all([
-        usuario.organizacion ? organizacionesApi.propia(usuario.organizacion) : null,
-        usuario.area ? organizacionesApi.area(usuario.area).catch(() => null) : null,
-        usuario.rol !== 'SUPER' || !usuario.organizacion
-          ? []
-          : usuariosApi
-              .lista()
-              .then(pagina)
-              .catch(() => []),
-      ]),
-    [usuario.num],
-    { clave: CLAVES_DATOS.perfilExtra },
-  )
+  const extra = useDatos(() => cargarPerfilExtra(usuario), [usuario.num], { clave: CLAVES_DATOS.perfilExtra })
   const [org, areaPropia, gente = []] = extra.datos ?? []
   const cargandoExtra = !extra.datos && extra.estado === 'cargando'
+  const cargandoOp = estadoOp === 'cargando' && !op
   const delArea = (rol) => gente.filter((x) => x.rol === rol && x.area === usuario.area && x.num !== usuario.num && (x.estado_usuario ?? 'ACT') === 'ACT')
   const area = areaPropia?.nombre ?? (usuario.area && op?.area?.num === usuario.area ? op.area.nombre : null) ?? (usuario.rol === 'ADMIN' ? 'Toda la organización' : '—')
   const d = op?.dispositivo
+  const misDispositivos = usuario.rol === 'OPER' ? op?.dispositivos ?? [] : []
+  const resumenMios =
+    misDispositivos.length === 1
+      ? `${misDispositivos[0].nombre} · ${misDispositivos[0].codigo_mqtt}`
+      : resumenDispositivosAsignados(misDispositivos)
   const operadores = usuario.rol === 'SUPER' ? delArea('OPER') : []
   const filas = [
     { k: 'Correo', v: usuario.correo },
     { k: usuario.rol === 'SUPER' ? 'Área a cargo' : 'Área', v: area },
-    { k: usuario.rol === 'OPER' ? 'Dispositivo' : 'A la vista', v: d ? `${d.nombre} · ${d.codigo_mqtt}` : '—' },
+    // El operador puede tener varios dispositivos a cargo: «primero +N»; las demás cuentas, el que tienen a la vista.
+    usuario.rol === 'OPER'
+      ? { k: misDispositivos.length > 1 ? 'Dispositivos' : 'Dispositivo', v: resumenMios || '—' }
+      : { k: 'A la vista', v: d ? `${d.nombre} · ${d.codigo_mqtt}` : '—' },
     usuario.rol === 'SUPER' && extra.datos && {
       k: 'Operadores',
       v: operadores.length ? `${operadores.length} en tu área` : 'Sin operadores en tu área',
@@ -142,9 +137,20 @@ export function PerfilScreen({ navigation }) {
       <T peso={700} size={28} lh={34} style={{ marginTop: 8, letterSpacing: -0.8 }}>
         {nombre}
       </T>
-      <T size={13} color="#B4BAB6">
-        {usuario.organizacion ? `${ROL[usuario.rol]} · ${org?.nombre ?? '…'}` : ROL[usuario.rol]}
-      </T>
+      {usuario.organizacion ? (
+        cargandoExtra && !org ? (
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+            <T size={13} color="#B4BAB6">{`${ROL[usuario.rol]} ·`}</T>
+            <Skeleton width={104} height={18} />
+          </View>
+        ) : (
+          <T size={13} color="#B4BAB6">
+            {`${ROL[usuario.rol]} · ${org?.nombre ?? '…'}`}
+          </T>
+        )
+      ) : (
+        <T size={13} color="#B4BAB6">{ROL[usuario.rol]}</T>
+      )}
       {area !== '—' && (
         <View style={s.area}>
           <T peso={700} size={12} color={marca.tinta}>
@@ -174,10 +180,10 @@ export function PerfilScreen({ navigation }) {
               </T>
               {f.k === 'Correo' ? (
                 <CorreoPerfil correo={usuario.correo} />
-              ) : cargandoExtra && f.v === '—' ? (
+              ) : (cargandoExtra || (cargandoOp && (f.k === 'Dispositivo' || f.k === 'Dispositivos' || f.k === 'A la vista'))) && f.v === '—' ? (
                 // Mientras llegan el área y el dispositivo: línea con la forma del dato, no un guion.
                 <View style={{ flex: 1, alignItems: 'flex-end' }}>
-                  <Skeleton width={110} height={13} />
+                  <Skeleton width={110} height={18} />
                 </View>
               ) : (
                 <T peso={600} size={13} lh={18} style={{ flex: 1, textAlign: 'right' }} color={f.verde ? c.success : undefined}>

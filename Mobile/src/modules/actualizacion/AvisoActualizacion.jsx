@@ -36,7 +36,7 @@ export function AvisoActualizacion({ soloObligatoria = false }) {
   // mientras se revisa, la respuesta no vuelve a abrirla.
   const revision = useRef(0)
 
-  // Al abrir y al volver al frente; el servicio limita a una consulta cada 6 h. Primero se mira lo
+  // Al abrir y al volver al frente; el servicio limita a una consulta cada 15 min. Primero se mira lo
   // que ya se sabía (una actualización obligatoria no espera a la consulta), luego la red.
   useEffect(() => {
     let vivo = true

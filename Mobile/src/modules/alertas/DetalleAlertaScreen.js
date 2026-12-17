@@ -1,3 +1,4 @@
+import { useMemo } from 'react'
 import { StyleSheet, View } from 'react-native'
 import { BarraRango } from '../../components/BarraRango'
 import { Cabecera } from '../../components/Cabecera'
@@ -34,29 +35,80 @@ async function cargarDetalle(num_) {
 // Detalle de una alerta: valor que la disparó, curva alrededor del evento y línea de tiempo.
 export function DetalleAlertaScreen({ navigation, route }) {
   const { c } = useTema()
-  const { datos: op, refrescar: refrescarOp } = useOperador()
+  const { datos: op } = useOperador()
   const { usuario } = useSesion()
   const oper = usuario?.rol === 'OPER'
   const resolver = puedeResolver(usuario)
-  const { estado, datos, reintentar, refrescar } = useDatos(
+  const { estado, datos, reintentar } = useDatos(
     () => cargarDetalle(route.params.num),
     [route.params.num],
     { clave: CLAVES_DATOS.detalleAlerta },
   )
-  const { abrir: abrirResolver, hoja } = useResolver(() => (refrescar(), refrescarOp()))
+  const { abrir: abrirResolver, hoja } = useResolver()
   const a = datos?.a
   const volver = <Cabecera titulo="Alerta" onVolver={() => navigation.goBack()} />
+  const datosGrafica = useMemo(
+    () =>
+      (datos?.serie ?? []).map((p, i) => ({
+        label: i % 2 ? '' : hora(p.periodo),
+        time: cuando(p.periodo, ' · '),
+        value: Number(p.promedio),
+      })),
+    [datos?.serie],
+  )
+  const limiteGrafica = a ? Number(a.nivel === 'PELIGRO' ? a.peligro_max : a.advertencia_max) : null
+  const umbralGrafica = useMemo(
+    () => (limiteGrafica == null ? undefined : { max: limiteGrafica }),
+    [limiteGrafica],
+  )
 
   if (!a) {
     return (
-      <Pantalla pestanas={false} deco="alerta" zona={<>{volver}<Skeleton height={180} style={{ opacity: 0.2 }} /></>}>
+      <Pantalla
+        pestanas={false}
+        deco="alerta"
+        zona={
+          <>
+            {volver}
+            <View style={s.badges}>
+              <Skeleton width={92} height={24} style={{ borderRadius: 999 }} />
+              <Skeleton width={76} height={24} style={{ borderRadius: 999 }} />
+            </View>
+            <View style={{ gap: 2 }}>
+              <Skeleton width="72%" height={26} />
+              <Skeleton width="92%" height={18} />
+              <Skeleton width="58%" height={15} />
+            </View>
+            <Skeleton width={196} height={100} />
+            <View style={{ gap: 8 }}>
+              <Skeleton height={10} style={{ borderRadius: 99 }} />
+              <View style={s.entre}>
+                <Skeleton width={86} height={16} />
+                <Skeleton width={126} height={16} />
+              </View>
+            </View>
+          </>
+        }
+      >
         {estado === 'error' ? (
           <EstadoError onReintentar={reintentar} />
         ) : (
           // Misma forma que el detalle: gráfica y línea de tiempo.
           <>
             <Skeleton height={190} style={{ borderRadius: 24 }} />
-            <Skeleton height={150} style={{ borderRadius: 24 }} />
+            <View style={{ gap: 10, padding: 16, borderRadius: 24, backgroundColor: c.surface }}>
+              <Skeleton width={96} height={16} />
+              {[0, 1, 2].map((i) => (
+                <View key={i} style={s.filaEsqueleto}>
+                  <Skeleton width={32} height={32} round />
+                  <View style={{ flex: 1, gap: 6 }}>
+                    <Skeleton width="58%" height={13} />
+                    <Skeleton width="78%" height={11} />
+                  </View>
+                  <Skeleton width={32} height={11} />
+                </View>
+              ))}
+            </View>
           </>
         )}
       </Pantalla>
@@ -139,10 +191,10 @@ export function DetalleAlertaScreen({ navigation, route }) {
     <Pantalla pestanas={false} deco="alerta" zona={zona}>
       <Card padding="sm">
         <TrendChart
-          data={datos.serie.map((p, i) => ({ label: i % 2 ? '' : hora(p.periodo), time: cuando(p.periodo, ' · '), value: Number(p.promedio) }))}
+          data={datosGrafica}
           unit={a.unidad}
           decimals={dec}
-          threshold={{ max: limite }}
+          threshold={umbralGrafica}
           activeIndex={4}
           height={150}
         />
@@ -191,4 +243,5 @@ const s = StyleSheet.create({
   botones: { flexDirection: 'row', gap: 10 },
   nota: { gap: 8, padding: 16, borderRadius: 24 },
   linea: { gap: 4, paddingVertical: 8, paddingHorizontal: 16, borderRadius: 24 },
+  filaEsqueleto: { flexDirection: 'row', alignItems: 'center', gap: 12 },
 })
