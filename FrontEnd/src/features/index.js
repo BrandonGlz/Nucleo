@@ -27,6 +27,28 @@ const SolicitarAccesoPage = diferir(() => import('./acceso/SolicitarAccesoPage')
 const SolicitudPage = diferir(() => import('./solicitudes/SolicitudPage').then((m) => ({ default: m.SolicitudPage })))
 const UsuariosPage = diferir(() => import('./usuarios/UsuariosPage').then((m) => ({ default: m.UsuariosPage })))
 
+// `precarga`: archivo opcional `features/<módulo>/precarga.js` que exporta
+// `precargar(usuario)`. Se descubre con import.meta.glob para no fallar si el módulo aún no lo
+// tiene; MainLayout lo llama al pasar el mouse, enfocar o tocar un ítem del menú.
+const PRECARGAS = import.meta.glob('./*/precarga.js')
+const CARPETA_PRECARGA = {
+  '/panel': 'panel',
+  '/dispositivos': 'dispositivos',
+  '/mediciones': 'mediciones',
+  '/alertas': 'alertas',
+  '/reportes': 'reportes',
+  '/analitica': 'analitica',
+  '/umbrales': 'umbrales',
+  '/usuarios': 'usuarios',
+  '/organizacion': 'areas',
+  '/notificaciones': 'notificaciones',
+}
+const conPrecarga = (m) => {
+  const carpeta = CARPETA_PRECARGA[m.ruta]
+  const precarga = carpeta ? PRECARGAS[`./${carpeta}/precarga.js`] : null
+  return precarga ? { ...m, precarga } : m
+}
+
 // Registro único de módulos: App.jsx crea las rutas y MainLayout el menú a partir de esta lista.
 // seccion e icono los ubican en el menú lateral; sin seccion la ruta existe pero no aparece en él.
 // La auditoría y las integraciones viven en la consola de administración (admin.<dominio>).
@@ -56,7 +78,7 @@ export const modulos = [
   { ruta: '/solicitudes/:num', titulo: 'Solicitud de acceso', Pagina: SolicitudPage, roles: ['ADMIN', 'ADMINPLAT'] },
   { ruta: '/perfil', titulo: 'Mi perfil', Pagina: PerfilPage },
   { ruta: '/notificaciones', titulo: 'Notificaciones', Pagina: NotificacionesPage },
-]
+].map(conPrecarga)
 
 // `permiso(usuario)`: regla extra del módulo además del rol.
 export const puedeVer = (m, rol, usuario) =>

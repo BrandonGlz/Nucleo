@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import {
   Avatar, Badge, Button, Card, Icon, IconButton, IconCircle, Input, Skeleton, StatusBadge,
@@ -14,31 +14,30 @@ import { Pantalla } from '../../components/Pantalla'
 import { PestanasAdaptables } from '../../components/PestanasAdaptables'
 import { useSesion } from '../../context/SesionContext'
 import { useDatos } from '../../hooks/useDatos'
-import * as dispositivosApi from '../../services/dispositivos'
+import {
+  actualizarArea,
+  actualizarOrganizacion,
+  actualizarTipoArea,
+  archivarTipoArea,
+  cambiarAreaDispositivo,
+  cambiarOperadorDispositivo,
+  crearArea,
+  crearTipoArea,
+  duplicarTipoArea,
+  eliminarArea,
+  quitarLogoOrganizacion,
+  subirLogoOrganizacion,
+  useAreasCat,
+  useDispositivosCat,
+  useOrganizacionCat,
+} from '../../hooks/useCatalogos'
 import * as organizacionesApi from '../../services/organizaciones'
-import * as usuariosApi from '../../services/usuarios'
 import { ESTADO_DISPOSITIVO, enLinea, nombreCompleto, pagina } from '../../utils/convertir'
 import { fotoDe, logoDe } from '../../utils/foto'
+import { cargarUsuariosTipos, conUsuariosDe } from './datos'
 import { DuplicarTipo, EditorTipo, TiposTab } from './TiposArea'
 import { primerErrorDe } from './tiposArea'
 import './areas.css'
-
-async function cargar(conUsuarios = true) {
-  const [o, a, d, u, t] = await Promise.all([
-    organizacionesApi.propia(),
-    organizacionesApi.areas(),
-    dispositivosApi.lista(),
-    conUsuarios ? usuariosApi.lista() : Promise.resolve({ results: [] }),
-    organizacionesApi.tiposArea(),
-  ])
-  return {
-    organizacion: pagina(o)[0] ?? null,
-    areas: pagina(a),
-    dispositivos: pagina(d),
-    usuarios: pagina(u),
-    tipos: pagina(t),
-  }
-}
 
 const PESTANAS = [
   { id: 'empresa', label: 'Empresa' },
@@ -73,7 +72,7 @@ function EditarEmpresa({ org, cerrar, guardado, actualizarOrg, avisar }) {
     setEnviando(true)
     setError(null)
     try {
-      guardado(await organizacionesApi.actualizar(org.num, f))
+      guardado(await actualizarOrganizacion(org.num, f))
     } catch {
       setError('No se pudo guardar. Revisa los datos e intenta de nuevo.')
       setEnviando(false)
@@ -192,11 +191,11 @@ function EditarArea({ area, tipos, cerrar, guardada }) {
     try {
       guardada(
         await (area
-          ? organizacionesApi.actualizarArea(area.num, {
+          ? actualizarArea(area.num, {
               ...datos,
               ...(aplicarPersonalizados ? { aplicar_personalizados: true } : {}),
             })
-          : organizacionesApi.crearArea(datos)),
+          : crearArea(datos)),
       )
     } catch (e) {
       setAlcance(null)
@@ -284,7 +283,7 @@ function EliminarArea({ area, cerrar, eliminada }) {
   const enviar = async () => {
     setEnviando(true)
     try {
-      await organizacionesApi.eliminarArea(area.num)
+      await eliminarArea(area.num)
       eliminada(area.num)
     } catch (e) {
       setError(e.status === 409 ? 'El área todavía tiene dispositivos o usuarios.' : 'No se pudo eliminar. Intenta de nuevo.')
@@ -344,7 +343,7 @@ function MarcaReportes({ org, editable, guardada, avisar }) {
     if (archivo.size > LOGO_MAXIMO) return setError('El logo no puede pasar de 2 MB.')
     setEstado('logo')
     try {
-      guardada(await organizacionesApi.subirLogo(org.num, archivo))
+      guardada(await subirLogoOrganizacion(org.num, archivo))
       avisar('Logo actualizado.')
     } catch (err) {
       setError(mensajeLogo(err))
@@ -357,7 +356,7 @@ function MarcaReportes({ org, editable, guardada, avisar }) {
     setError('')
     setEstado('quitar')
     try {
-      guardada(await organizacionesApi.quitarLogo(org.num))
+      guardada(await quitarLogoOrganizacion(org.num))
       avisar('Logo quitado.')
     } catch (err) {
       setError(mensajeLogo(err))
@@ -374,7 +373,7 @@ function MarcaReportes({ org, editable, guardada, avisar }) {
     setError('')
     setEstado('color')
     try {
-      const nuevo = await organizacionesApi.actualizar(org.num, { color_reporte: valor })
+      const nuevo = await actualizarOrganizacion(org.num, { color_reporte: valor })
       guardada(nuevo)
       setColor(nuevo.color_reporte || VERDE_MARCA)
       avisar(valor ? 'Color de reportes actualizado.' : 'Color de reportes restablecido.')
@@ -1114,9 +1113,42 @@ export function AreasPage() {
   const pestana = CLAVES_PESTANA.has(searchParams.get('pestana')) ? searchParams.get('pestana') : 'empresa'
   const editable = rol === 'ADMIN'
   const esSupervisor = rol === 'SUPER'
-  const conUsuarios = ['ADMIN', 'SUPER'].includes(rol)
+  const conUsuarios = conUsuariosDe(rol)
   const puedePuente = (area) => editable || (esSupervisor && usuario?.area === area.num)
-  const { estado, datos, reintentar, actualizar } = useDatos(() => cargar(conUsuarios), [conUsuarios], { clave: 'org-areas' })
+  const orgCat = useOrganizacionCat()
+  const areasCat = useAreasCat()
+  const dispCat = useDispositivosCat()
+  const ut = useDatos(() => cargarUsuariosTipos(conUsuarios), [conUsuarios], { clave: 'org-usuarios-tipos' })
+  const fuentes = [orgCat, areasCat, dispCat, ut]
+  const conError = fuentes.some((q) => q.estado === 'error')
+  const cargando = fuentes.some((q) => q.estado === 'cargando' && !q.datos)
+  const estado = conError ? 'error' : cargando ? 'cargando' : 'listo'
+  const reintentar = () => {
+    for (const q of fuentes) if (q.estado === 'error') q.reintentar()
+  }
+  const datos = useMemo(() => {
+    if (estado !== 'listo') return null
+    return {
+      organizacion: pagina(orgCat.datos)[0] ?? null,
+      areas: pagina(areasCat.datos),
+      dispositivos: pagina(dispCat.datos),
+      usuarios: ut.datos?.usuarios ?? [],
+      tipos: ut.datos?.tipos ?? [],
+    }
+  }, [estado, orgCat.datos, areasCat.datos, dispCat.datos, ut.datos])
+  const conLista = (raw, lista) =>
+    Array.isArray(raw) ? lista : { ...(raw ?? {}), count: lista.length, results: lista }
+  const actualizarAreas = (fn) => areasCat.actualizar((raw) => conLista(raw, fn(pagina(raw))))
+  const actualizarDispositivos = (fn) => dispCat.actualizar((raw) => conLista(raw, fn(pagina(raw))))
+  const actualizarOrganizacionLocal = (o) =>
+    orgCat.actualizar((raw) => {
+      const lista = pagina(raw)
+      const actualizada = lista.some((x) => x.num === o.num)
+        ? lista.map((x) => (x.num === o.num ? o : x))
+        : [o, ...lista]
+      return conLista(raw, actualizada)
+    })
+  const actualizarTipos = (fn) => ut.actualizar((x) => ({ ...x, tipos: fn(x.tipos ?? []) }))
   const [modal, setModal] = useState(null)
   const [guardando, setGuardando] = useState(null)
   const [busqueda, setBusqueda] = useState('')
@@ -1160,12 +1192,12 @@ export function AreasPage() {
         const anterior = areasNuevas.find((a) => a.num === actual.area)
         const eraEsp = anterior?.puente_nico === actual.num
         const teniaOperador = Boolean(actual.operador)
-        actual = await dispositivosApi.cambiarArea(actual.num, cambios.area)
+        actual = await cambiarAreaDispositivo(actual.num, cambios.area)
         partes.push(`ahora está en ${areasNuevas.find((a) => a.num === cambios.area)?.nombre}`)
         if (teniaOperador && !actual.operador) partes.push('se quitó el operador de otra área')
         if (eraEsp) {
           try {
-            reemplazar(await organizacionesApi.actualizarArea(anterior.num, { puente_nico: null }))
+            reemplazar(await actualizarArea(anterior.num, { puente_nico: null }))
             partes.push(`${anterior.nombre} quedó sin ESP de Nico`)
           } catch {
             fallo = `no se pudo quitar el ESP de Nico de ${anterior.nombre}`
@@ -1173,23 +1205,20 @@ export function AreasPage() {
         }
       }
       if (cambios.operador !== undefined && cambios.operador !== (actual.operador ?? null)) {
-        actual = await dispositivosApi.cambiarOperador(actual.num, cambios.operador)
+        actual = await cambiarOperadorDispositivo(actual.num, cambios.operador)
         partes.push(cambios.operador ? `${actual.operador_nombre || 'el operador'} quedó asignado` : 'se quitó el operador')
       }
       const area = areasNuevas.find((a) => a.num === actual.area)
       if (cambios.esp !== undefined && area && puedePuente(area) && cambios.esp !== (area.puente_nico === actual.num)) {
-        reemplazar(await organizacionesApi.actualizarArea(area.num, { puente_nico: cambios.esp ? actual.num : null }))
+        reemplazar(await actualizarArea(area.num, { puente_nico: cambios.esp ? actual.num : null }))
         partes.push(cambios.esp ? `es el ESP de Nico de ${area.nombre}` : `${area.nombre} quedó sin ESP de Nico`)
       }
     } catch (e) {
       fallo = e.datos?.area?.[0] ?? e.datos?.operador?.[0] ?? e.datos?.puente_nico?.[0] ?? 'no se pudo guardar todo; intenta de nuevo'
     } finally {
       const final = actual
-      actualizar((x) => ({
-        ...x,
-        dispositivos: x.dispositivos.map((d) => (d.num === final.num ? final : d)),
-        areas: x.areas.map((a) => cambiadas.get(a.num) ?? a),
-      }))
+      actualizarDispositivos((lista) => lista.map((d) => (d.num === final.num ? final : d)))
+      if (cambiadas.size) actualizarAreas((lista) => lista.map((a) => cambiadas.get(a.num) ?? a))
       setGuardando(null)
       setModal(null)
     }
@@ -1225,14 +1254,13 @@ export function AreasPage() {
     }
     try {
       const guardado = actual
-        ? await organizacionesApi.actualizarTipoArea(actual.num, datosNuevos)
-        : await organizacionesApi.crearTipoArea(datosNuevos)
-      actualizar((x) => ({
-        ...x,
-        tipos: actual
-          ? x.tipos.map((t) => (t.num === guardado.num ? guardado : t))
-          : [...x.tipos, guardado],
-      }))
+        ? await actualizarTipoArea(actual.num, datosNuevos)
+        : await crearTipoArea(datosNuevos)
+      actualizarTipos((lista) =>
+        actual
+          ? lista.map((t) => (t.num === guardado.num ? guardado : t))
+          : [...lista, guardado],
+      )
       setModal(null)
       avisar(actual ? `${guardado.nombre} guardado.` : `${guardado.nombre} agregado.`, 'success')
       return { guardado: true }
@@ -1246,8 +1274,8 @@ export function AreasPage() {
 
   const duplicarTipo = async ({ nombre }) => {
     try {
-      const copia = await organizacionesApi.duplicarTipoArea(modal.tipoArea.num, { nombre })
-      actualizar((x) => ({ ...x, tipos: [...x.tipos, copia] }))
+      const copia = await duplicarTipoArea(modal.tipoArea.num, { nombre })
+      actualizarTipos((lista) => [...lista, copia])
       setModal(null)
       avisar(`${copia.nombre} agregado como tipo propio.`, 'success')
       return { guardado: true }
@@ -1270,11 +1298,10 @@ export function AreasPage() {
     })
     if (!ok) return
     try {
-      await organizacionesApi.archivarTipoArea(tipo.num)
-      actualizar((x) => ({
-        ...x,
-        tipos: x.tipos.map((t) => (t.num === tipo.num ? { ...t, activo: false } : t)),
-      }))
+      await archivarTipoArea(tipo.num)
+      actualizarTipos((lista) =>
+        lista.map((t) => (t.num === tipo.num ? { ...t, activo: false } : t)),
+      )
       avisar(`${tipo.nombre} archivado.`)
     } catch {
       avisar('No se pudo archivar el tipo. Intenta de nuevo.', 'danger')
@@ -1283,11 +1310,10 @@ export function AreasPage() {
 
   const restaurarTipo = async (tipo) => {
     try {
-      const restaurado = await organizacionesApi.actualizarTipoArea(tipo.num, { activo: true })
-      actualizar((x) => ({
-        ...x,
-        tipos: x.tipos.map((t) => (t.num === restaurado.num ? restaurado : t)),
-      }))
+      const restaurado = await actualizarTipoArea(tipo.num, { activo: true })
+      actualizarTipos((lista) =>
+        lista.map((t) => (t.num === restaurado.num ? restaurado : t)),
+      )
       avisar(`${restaurado.nombre} restaurado.`)
     } catch {
       avisar('No se pudo restaurar el tipo. Intenta de nuevo.', 'danger')
@@ -1447,9 +1473,9 @@ export function AreasPage() {
           org={org}
           cerrar={() => setModal(null)}
           avisar={avisar}
-          actualizarOrg={(o) => actualizar((x) => ({ ...x, organizacion: o }))}
+          actualizarOrg={(o) => actualizarOrganizacionLocal(o)}
           guardado={(o) => {
-            actualizar((x) => ({ ...x, organizacion: o }))
+            actualizarOrganizacionLocal(o)
             setModal(null)
             avisar('Datos de la empresa guardados.')
           }}
@@ -1461,10 +1487,9 @@ export function AreasPage() {
           tipos={tipos}
           cerrar={() => setModal(null)}
           guardada={({ herencia, ...a }) => {
-            actualizar((x) => ({
-              ...x,
-              areas: x.areas.some((y) => y.num === a.num) ? x.areas.map((y) => (y.num === a.num ? a : y)) : [...x.areas, a],
-            }))
+            actualizarAreas((lista) =>
+              lista.some((y) => y.num === a.num) ? lista.map((y) => (y.num === a.num ? a : y)) : [...lista, a],
+            )
             setModal(null)
             cambiarPestana('areas')
             const base = modal.area ? `${a.nombre} guardada.` : `${a.nombre} agregada.`
@@ -1474,7 +1499,7 @@ export function AreasPage() {
             if (cambioTipo) {
               organizacionesApi
                 .tiposArea()
-                .then((t) => actualizar((x) => ({ ...x, tipos: pagina(t) })))
+                .then((t) => actualizarTipos(() => pagina(t)))
                 .catch(() => {})
             }
           }}
@@ -1495,7 +1520,7 @@ export function AreasPage() {
           area={modal.area}
           cerrar={() => setModal(null)}
           eliminada={(num) => {
-            actualizar((x) => ({ ...x, areas: x.areas.filter((a) => a.num !== num) }))
+            actualizarAreas((lista) => lista.filter((a) => a.num !== num))
             setModal(null)
             avisar(`${modal.area.nombre} eliminada.`)
           }}

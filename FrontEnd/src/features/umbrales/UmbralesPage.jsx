@@ -9,40 +9,21 @@ import { aviso as avisar } from '../../components/confirmacion'
 import { Pantalla } from '../../components/Pantalla'
 import { useSesion } from '../../context/SesionContext'
 import { useDatos } from '../../hooks/useDatos'
+import {
+  guardarUmbral as guardarUmbralCat,
+  useDispositivosCat,
+  useUmbralesCat,
+  volverUmbralAlTipo,
+} from '../../hooks/useCatalogos'
 import * as dispositivosApi from '../../services/dispositivos'
-import * as lecturasApi from '../../services/lecturas'
-import * as umbralesApi from '../../services/umbrales'
-import * as usuariosApi from '../../services/usuarios'
 import { nivelLectura, nombreCorto, pagina, puedeEditar, RANGO_FISICO, rangoUmbral, UNIDAD, VARIABLE } from '../../utils/convertir'
 import { avisoUltima, haceCuanto, hora, num, puntoSerie } from '../../utils/formato'
+import { cargarSeries, cargarUsuarios, VARIABLES } from './datos'
 import './umbrales.css'
 
-const VARIABLES = ['TEMP', 'HUM', 'AIRE']
 const LIMITES = ['peligro_min', 'advertencia_min', 'advertencia_max', 'peligro_max']
 const ETIQUETA = { peligro_min: 'Peligro mín', advertencia_min: 'Advertencia mín', advertencia_max: 'Advertencia máx', peligro_max: 'Peligro máx' }
 const ESCALA = { TEMP: [0, 40, 0.5], HUM: [0, 100, 1], AIRE: [0, 3000, 50] }
-
-async function cargar(disp, rol) {
-  const [umb, lecturas, ...series] = await Promise.all([
-    umbralesApi.lista(disp),
-    dispositivosApi.ultimasLecturas(disp),
-    ...VARIABLES.map((v) => lecturasApi.serieConDatos(disp, v)),
-  ])
-  let usuarios = []
-  if (puedeEditar(rol)) {
-    try {
-      usuarios = pagina(await usuariosApi.lista())
-    } catch {
-      usuarios = []
-    }
-  }
-  return {
-    umbrales: pagina(umb),
-    lecturas,
-    series: Object.fromEntries(VARIABLES.map((v, i) => [v, series[i]])),
-    usuarios,
-  }
-}
 
 // Silueta de la pantalla cargada: tres tarjetas de variables y la vista previa.
 // La barra del dispositivo ya está en la página; solo faltan estas piezas.
@@ -146,14 +127,50 @@ export function UmbralesPage() {
   const { rol, organizacion } = useSesion()
   const editable = puedeEditar(rol)
   const [params, setParams] = useSearchParams()
-  const lista = useDatos(() => dispositivosApi.lista(), [], { clave: 'umbrales-lista' })
+  const lista = useDispositivosCat()
+  const umbralesCat = useUmbralesCat()
+  const lecturasQ = useDatos(() => dispositivosApi.ultimasLecturasAlcance(), [], { clave: 'umbrales-lecturas' })
+  const dispositivos = useMemo(() => pagina(lista.datos), [lista.datos])
   // Sin ?dispositivo= se muestra el primero del alcance del usuario (sigue cargando mientras llega la lista).
-  const disp = params.get('dispositivo') || String(pagina(lista.datos)[0]?.num ?? '')
-  const { estado, datos, reintentar, actualizar } = useDatos(
-    () => (disp ? cargar(disp, rol) : new Promise(() => {})),
-    [disp, rol],
+  const disp = params.get('dispositivo') || String(dispositivos[0]?.num ?? '')
+  const lecturasDisp = useMemo(
+    () => (lecturasQ.datos ?? []).filter((l) => l.dispositivo === Number(disp)),
+    [lecturasQ.datos, disp],
+  )
+  const lecturasListas = Boolean(lecturasQ.datos)
+  // Las series dependen de las últimas lecturas (para el rango con datos) y del dispositivo;
+  // cambian con `disp` o cuando llegan las lecturas por primera vez, no en cada refresco de fondo.
+  const equipo = useDatos(
+    () => (disp && lecturasListas ? cargarSeries(disp, lecturasDisp) : new Promise(() => {})),
+    [disp, lecturasListas],
     { clave: 'umbrales-equipo' },
   )
+  const usuariosQ = useDatos(() => cargarUsuarios(rol), [rol], { clave: 'umbrales-usuarios' })
+  const fuentes = [lista, umbralesCat, lecturasQ, equipo, usuariosQ]
+  const conError = fuentes.some((q) => q.estado === 'error')
+  const cargando = fuentes.some((q) => q.estado === 'cargando' && !q.datos)
+  const estado = conError ? 'error' : cargando ? 'cargando' : 'listo'
+  const reintentar = () => {
+    for (const q of fuentes) if (q.estado === 'error') q.reintentar()
+  }
+  const umbralesDispositivo = useMemo(
+    () => pagina(umbralesCat.datos).filter((u) => u.dispositivo === Number(disp)),
+    [umbralesCat.datos, disp],
+  )
+  const datos = useMemo(() => {
+    if (estado !== 'listo' || !equipo.datos || !usuariosQ.datos) return null
+    return {
+      umbrales: umbralesDispositivo,
+      lecturas: lecturasDisp,
+      series: equipo.datos.series,
+      usuarios: usuariosQ.datos.usuarios,
+    }
+  }, [estado, umbralesDispositivo, lecturasDisp, equipo.datos, usuariosQ.datos])
+  const reemplazarUmbrales = (nuevos) =>
+    umbralesCat.actualizar((raw) => {
+      const actuales = pagina(raw).map((u) => nuevos.find((n) => n.num === u.num) ?? u)
+      return Array.isArray(raw) ? actuales : { ...(raw ?? {}), results: actuales }
+    })
   const [borrador, setBorrador] = useState({})
   const [volviendo, setVolviendo] = useState(null)
   // La vista previa sigue a la última tarjeta tocada; las pestañas permiten cambiarla a mano.
@@ -187,7 +204,6 @@ export function UmbralesPage() {
     ? `${Number(uVista.advertencia_min)}–${Number(uVista.advertencia_max)} ${UNIDAD[vista]}`
     : '—'
 
-  const dispositivos = pagina(lista.datos)
   const actual = dispositivos.find((d) => d.num === Number(disp))
   const cambiados = datos ? datos.umbrales.filter((u) => LIMITES.some((k) => Number(borrador[u.variable]?.[k]) !== Number(u[k]))) : []
   const invalidos = Object.values(borrador).filter((u) => !ordenValido(u))
@@ -201,9 +217,9 @@ export function UmbralesPage() {
   const guardar = async () => {
     try {
       const nuevos = await Promise.all(
-        cambiados.map((u) => umbralesApi.guardar(u.num, Object.fromEntries(LIMITES.map((k) => [k, Number(borrador[u.variable][k]).toFixed(2)])))),
+        cambiados.map((u) => guardarUmbralCat(u.num, Object.fromEntries(LIMITES.map((k) => [k, Number(borrador[u.variable][k]).toFixed(2)])))),
       )
-      actualizar((d) => ({ ...d, umbrales: d.umbrales.map((u) => nuevos.find((n) => n.num === u.num) ?? u) }))
+      reemplazarUmbrales(nuevos)
       // El aviso flota (Toast): la barra no cambia de alto al guardar ni al fallar.
       avisar('Umbral guardado.')
     } catch {
@@ -217,11 +233,8 @@ export function UmbralesPage() {
     if (!umbral?.puede_volver || volviendo) return
     setVolviendo(variable)
     try {
-      const nuevo = await umbralesApi.volverAlTipo(umbral.num)
-      actualizar((d) => ({
-        ...d,
-        umbrales: d.umbrales.map((u) => (u.num === nuevo.num ? nuevo : u)),
-      }))
+      const nuevo = await volverUmbralAlTipo(umbral.num)
+      reemplazarUmbrales([nuevo])
       setBorrador((b) => ({ ...b, [variable]: { ...nuevo } }))
       avisar('Umbral devuelto a los del tipo.')
     } catch {

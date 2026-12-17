@@ -1,5 +1,5 @@
 /* eslint-disable react/set-state-in-effect -- el tablero y los filtros se inicializan al llegar la API */
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { busquedaReal } from '../../navegacion/busqueda'
 import { Button, Card, EmptyState, Input, Skeleton } from '../../design-system/componentes/index.js'
@@ -10,9 +10,8 @@ import { EstadoError } from '../../components/EstadoError'
 import { Pantalla } from '../../components/Pantalla'
 import { useSesion } from '../../context/SesionContext'
 import { useDatos } from '../../hooks/useDatos'
+import { useAreasCat, useDispositivosCat } from '../../hooks/useCatalogos'
 import { useEsMovil } from '../../hooks/useMenuMovil'
-import * as dispositivosApi from '../../services/dispositivos'
-import * as organizacionesApi from '../../services/organizaciones'
 import * as analiticaApi from '../../services/analitica'
 import { EVENTO, escucharPanel } from '../../services/tiempoReal'
 import { guardarArchivo } from '../../services/seguridad'
@@ -30,53 +29,84 @@ import { Impresion } from './Impresion'
 import { useEscena } from './useEscena'
 import { acomodar, clonar, nuevoIdPagina, nuevoIdTarjeta, opcionesIniciales, primerHueco } from './editorRejilla'
 import { generarPng, imprimirImagenes, nombrePng } from './exportar'
-import { PERIODOS_BARRA, filtrosDelTablero, leerUrl, parametrosUrl, rangoDePeriodo, variableElegida } from './datos'
+import { PERIODOS_BARRA, claveConsulta, filtrosDelTablero, leerUrl, parametrosUrl, rangoDePeriodo, variableElegida } from './datos'
 
 const TABLERO_EJECUTIVO = 'Ejecutivo'
 
-function useConsulta({ tarjetas, filtros, cruzado, activo, incluyeAhora, clavePagina, retraso = 0, enVivo = true, mantener = false }) {
-  const [res, setRes] = useState({ estado: 'cargando', datos: null, error: null })
-  const [vuelta, setVuelta] = useState(0)
+function useConsulta({ tarjetas, filtros, cruzado, activo, incluyeAhora, clavePagina, retraso = 0, enVivo = true }) {
   const sinCacheRef = useRef(false)
-  const tarjetasJson = JSON.stringify(tarjetas)
-  const filtrosJson = JSON.stringify(filtros)
-  const cruzadoJson = JSON.stringify(cruzado)
-  const claveRef = useRef(clavePagina ?? tarjetasJson)
+  const claveActual = claveConsulta({ activo, clavePagina, tarjetas, filtros, cruzado })
+  // En edición los cambios se juntan durante `retraso` ms antes de consultar; el resto del tiempo
+  // la clave es la de los datos actuales. La clave normalizada también identifica la caché.
+  const [pagado, setPagado] = useState(() => ({ clave: claveActual, tarjetas, filtros, cruzado }))
   useEffect(() => {
-    if (!activo || !tarjetas.length) return undefined
-    const control = new AbortController()
-    let vivo = true
-    let timer = null
-    const clave = clavePagina ?? tarjetasJson
-    const cambioPagina = claveRef.current !== clave
-    claveRef.current = clave
-    setRes((r) => ({
-      ...r,
-      estado: 'cargando',
-      datos: mantener ? r.datos : cambioPagina ? null : r.datos,
-      error: null,
-    }))
-    const consultar = () => {
+    if (!retraso) {
+      // eslint-disable-next-line react/set-state-in-effect
+      if (pagado.clave !== claveActual) setPagado({ clave: claveActual, tarjetas, filtros, cruzado })
+      return undefined
+    }
+    if (pagado.clave === claveActual) return undefined
+    const timer = setTimeout(() => setPagado({ clave: claveActual, tarjetas, filtros, cruzado }), retraso)
+    return () => clearTimeout(timer)
+  }, [claveActual, retraso, pagado.clave, tarjetas, filtros, cruzado])
+  const pendiente = Boolean(retraso) && pagado.clave !== claveActual
+  const usados = retraso ? pagado : { clave: claveActual, tarjetas, filtros, cruzado }
+  const consulta = useDatos(
+    () => {
       const sinCache = sinCacheRef.current
       sinCacheRef.current = false
-      analiticaApi
-        .consultar({ tarjetas, filtros, cruzado, signal: control.signal, sinCache })
-        .then((datos) => vivo && setRes({ estado: 'listo', datos, error: null }))
-        .catch((error) => {
-          if (error.name === 'AbortError') return
-          if (vivo) setRes((r) => ({ ...r, estado: 'error', error }))
-        })
+      if (!activo || !usados.tarjetas.length) return Promise.resolve(null)
+      return analiticaApi.consultar({
+        tarjetas: usados.tarjetas,
+        filtros: usados.filtros,
+        cruzado: usados.cruzado,
+        sinCache,
+      })
+    },
+    [usados.clave],
+    { clave: 'analitica-consulta' },
+  )
+  const { recargar, reintentar } = consulta
+  const [refrescando, setRefrescando] = useState(false)
+  // Mientras se recalcula con los mismos filtros se conservan las cifras de la página; al cambiar
+  // de tablero o página no se muestra lo del anterior.
+  const [ultimo, setUltimo] = useState({ clave: null, datos: null })
+  const datosVistos = useRef(consulta.datos)
+  const actualRef = useRef({ datos: consulta.datos, estado: consulta.estado })
+
+  useEffect(() => {
+    actualRef.current = { datos: consulta.datos, estado: consulta.estado }
+  }, [consulta.datos, consulta.estado])
+
+  useEffect(() => {
+    if (!consulta.datos || (consulta.estado !== 'listo' && consulta.estado !== 'vacio')) return
+    const clave = clavePagina ?? null
+    // eslint-disable-next-line react/set-state-in-effect
+    setUltimo((previo) =>
+      previo.datos === consulta.datos && previo.clave === clave
+        ? previo
+        : { clave, datos: consulta.datos },
+    )
+  }, [consulta.datos, consulta.estado, clavePagina])
+
+  useEffect(() => {
+    if (consulta.datos !== datosVistos.current || consulta.error) {
+      datosVistos.current = consulta.datos
+      if (refrescando) {
+        // eslint-disable-next-line react/set-state-in-effect
+        setRefrescando(false)
+      }
     }
-    if (retraso) timer = setTimeout(consultar, retraso)
-    else consultar()
-    return () => {
-      vivo = false
-      clearTimeout(timer)
-      control.abort()
-    }
-    // Las claves normalizadas evitan repetir la consulta por cambios de referencia.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [activo, tarjetasJson, filtrosJson, cruzadoJson, vuelta, clavePagina, retraso, mantener])
+  }, [consulta.datos, consulta.error, refrescando])
+
+  const refrescar = useCallback((opciones = {}) => {
+    sinCacheRef.current = Boolean(opciones?.sinCache)
+    datosVistos.current = actualRef.current.datos
+    setRefrescando(true)
+    if (actualRef.current.estado === 'error') reintentar()
+    else recargar()
+  }, [reintentar, recargar])
+
   useEffect(() => {
     if (!activo || !enVivo) return undefined
     const desuscribir = escucharPanel()
@@ -84,15 +114,15 @@ function useConsulta({ tarjetas, filtros, cruzado, activo, incluyeAhora, clavePa
     const alEvento = () => {
       if (document.visibilityState === 'hidden') return
       clearTimeout(timer)
-      timer = setTimeout(() => setVuelta((v) => v + 1), 5000)
+      timer = setTimeout(refrescar, 5000)
     }
     const alVolver = () => {
-      if (document.visibilityState === 'visible') setVuelta((v) => v + 1)
+      if (document.visibilityState === 'visible') refrescar()
     }
     window.addEventListener(EVENTO, alEvento)
     document.addEventListener('visibilitychange', alVolver)
     const intervalo = incluyeAhora ? setInterval(() => {
-      if (document.visibilityState !== 'hidden') setVuelta((v) => v + 1)
+      if (document.visibilityState !== 'hidden') refrescar()
     }, 60000) : null
     return () => {
       desuscribir()
@@ -101,13 +131,16 @@ function useConsulta({ tarjetas, filtros, cruzado, activo, incluyeAhora, clavePa
       window.removeEventListener(EVENTO, alEvento)
       document.removeEventListener('visibilitychange', alVolver)
     }
-  }, [activo, incluyeAhora, enVivo])
+  }, [activo, incluyeAhora, enVivo, refrescar])
+
+  const mismaPagina = (clavePagina ?? null) === ultimo.clave
+  const datosPagina = consulta.datos ?? (mismaPagina ? ultimo.datos : null)
+  const estado = pendiente || refrescando ? 'cargando' : consulta.estado
   return {
-    ...res,
-    refrescar: (opciones = {}) => {
-      sinCacheRef.current = Boolean(opciones.sinCache)
-      setVuelta((v) => v + 1)
-    },
+    estado,
+    datos: datosPagina,
+    error: consulta.error,
+    refrescar,
   }
 }
 
@@ -235,18 +268,15 @@ export function AnaliticaPage() {
   const location = useLocation()
 
   const tablerosConsulta = useDatos(() => analiticaApi.tableros({ archivados: verArchivados }).then(pagina), [verArchivados], { clave: 'analitica-tableros' })
-  const catalogos = useDatos(
-    () => Promise.all([organizacionesApi.areas(), dispositivosApi.lista()]).then(([areas, dispositivos]) => ({ areas: pagina(areas), dispositivos: pagina(dispositivos) })),
-    [],
-    { clave: 'analitica-catalogos' },
-  )
+  const areasCat = useAreasCat()
+  const dispositivosCat = useDispositivosCat()
   const tableros = useMemo(() => tablerosConsulta.datos || [], [tablerosConsulta.datos])
   // 7.3 · La lista y el selector solo muestran tableros de la organización. Las plantillas
   // viven únicamente en «Nuevo tablero › Empezar desde».
   const tablerosOrg = useMemo(() => tableros.filter((t) => !t.es_plantilla), [tableros])
   const plantillas = useMemo(() => tableros.filter((t) => t.es_plantilla), [tableros])
-  const areas = useMemo(() => catalogos.datos?.areas || [], [catalogos.datos])
-  const dispositivos = useMemo(() => catalogos.datos?.dispositivos || [], [catalogos.datos])
+  const areas = useMemo(() => pagina(areasCat.datos), [areasCat.datos])
+  const dispositivos = useMemo(() => pagina(dispositivosCat.datos), [dispositivosCat.datos])
   const tablero = tablerosOrg.find((t) => t.num === tableroNum)
   const paginas = tablero?.conf?.paginas || []
   const paginaActual = paginas.find((p) => p.id === paginaId) || paginas[0]
@@ -324,7 +354,6 @@ export function AnaliticaPage() {
     clavePagina: tablero ? `${tablero.num}:${paginaConsulta?.id}` : undefined,
     retraso: editando ? 400 : 0,
     enVivo: !editando,
-    mantener: editando,
   })
   const datosPagina = consulta.datos
   const generado = datosPagina?.generado || null

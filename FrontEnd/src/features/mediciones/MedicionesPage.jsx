@@ -6,17 +6,17 @@ import { Select } from '../../components/Desplegable'
 import { EsqueletoTabla } from '../../components/Esqueleto'
 import { EstadoError } from '../../components/EstadoError'
 import { Pantalla } from '../../components/Pantalla'
+import { useAreasCat, useDispositivosCat, useUmbralesCat } from '../../hooks/useCatalogos'
 import { useDatos } from '../../hooks/useDatos'
-import * as dispositivosApi from '../../services/dispositivos'
 import * as lecturasApi from '../../services/lecturas'
-import * as organizacionesApi from '../../services/organizaciones'
-import * as umbralesApi from '../../services/umbrales'
 import * as seguridad from '../../services/seguridad'
 import { LECTURAS_EXPORTAR } from '../../api'
 import { nivelLectura, pagina, rangoUmbral, UNIDAD, VARIABLE } from '../../utils/convertir'
 import { avisoUltima, fechaCorta, horaSeg, miles, num, puntoSerie } from '../../utils/formato'
 import { useSesion } from '../../context/SesionContext'
 import { aviso } from '../../components/confirmacion'
+import { cargarLecturas, paginaLecturas, paginaSiguiente } from './datos'
+import { ultimaLectura, useUltimasLecturas } from '../panel/ultimasLecturas'
 import './mediciones.css'
 
 // El estado usa los códigos de la API; el selector del encabezado habla con sus etiquetas.
@@ -30,46 +30,6 @@ const ESTADOS = [
   { value: 'warning', label: 'Advertencia' },
   { value: 'critical', label: 'Peligro' },
 ]
-
-async function cargarCatalogo() {
-  const [d, a] = await Promise.all([dispositivosApi.lista(), organizacionesApi.areas()])
-  return { dispositivos: pagina(d), areas: pagina(a) }
-}
-// Lecturas por página: 600 son unas 200 mediciones (temperatura, humedad y aire de cada momento).
-const TAMANO_PAGINA = 600
-const paginaLecturas = (disp, rango, page) =>
-  lecturasApi.lista({ dispositivo: disp, desde: rango.desde, hasta: rango.hasta, page_size: TAMANO_PAGINA, page })
-// La API pagina por momento (nunca parte uno entre páginas) y `next` puede saltarse una página
-// que quedaría vacía: la siguiente es la que indica `next`, no la actual + 1.
-function paginaSiguiente(r) {
-  if (!r?.next) return null
-  try {
-    return Number(new URL(r.next, window.location.origin).searchParams.get('page')) || null
-  } catch {
-    return null
-  }
-}
-
-// La serie solo alimenta las cifras clave (máximo, mínimo y promedio del periodo); la tabla
-// trae el histórico real del periodo por páginas («Cargar más»).
-async function cargarLecturas(disp, variable, periodo, rangoFijo = null) {
-  const rango = rangoFijo ?? (await lecturasApi.rangoConDatos(disp, variable, periodo))
-  const [serie, lect, umb] = await Promise.all([
-    lecturasApi.serie(disp, variable, rango),
-    paginaLecturas(disp, rango, 1),
-    umbralesApi.lista(disp),
-  ])
-  const lecturas = pagina(lect)
-  return {
-    serie,
-    rango,
-    lecturas,
-    total: lect?.count ?? lecturas.length,
-    siguiente: paginaSiguiente(lect),
-    umbrales: pagina(umb),
-    ultima: rango.ultima,
-  }
-}
 
 // Junta las lecturas de las tres variables que se midieron en el mismo momento en una fila.
 function filasPorMomento(lecturas) {
@@ -94,7 +54,16 @@ function estadoFila(fila, umbrales) {
 
 export function MedicionesPage() {
   const { organizacion } = useSesion()
-  const cat = useDatos(cargarCatalogo, [], { clave: 'mediciones-catalogo' })
+  // Catálogos compartidos + últimas lecturas del alcance, en paralelo al abrir la pantalla.
+  // Las últimas solo se usan para saltarse la consulta previa de rangoConDatos cuando ya caen
+  // dentro del periodo; no se refrescan en vivo aquí.
+  const dispCat = useDispositivosCat()
+  const areasCat = useAreasCat()
+  const umbCat = useUmbralesCat()
+  const ult = useUltimasLecturas({ cadaMs: null, enVivo: false })
+  const datosListos = Boolean(dispCat.datos && areasCat.datos && umbCat.datos && ult.datos)
+  const dispositivos = useMemo(() => (datosListos ? pagina(dispCat.datos) : []), [datosListos, dispCat.datos])
+  const areas = useMemo(() => (datosListos ? pagina(areasCat.datos) : []), [datosListos, areasCat.datos])
   const [params] = useSearchParams()
   // «Ver en Histórico» de Nico llega con el dispositivo y el rango exactos de la respuesta.
   const rangoFijo = useMemo(() => {
@@ -109,14 +78,24 @@ export function MedicionesPage() {
   const [estadoTabla, setEstadoTabla] = useState('')
   const [exportando, setExportando] = useState(false)
   const [cargandoMas, setCargandoMas] = useState(false)
-  const dispositivos = cat.datos?.dispositivos ?? []
   // Mientras no se elige uno, se muestra el primer dispositivo del alcance del usuario.
   const disp = elegido || String(dispositivos[0]?.num ?? '')
   const lect = useDatos(
-    () => (disp ? cargarLecturas(disp, variable, periodo, rangoFijo) : new Promise(() => {})),
+    () =>
+      disp
+        ? cargarLecturas(disp, variable, periodo, rangoFijo, ultimaLectura(ult.datos, disp, variable))
+        : new Promise(() => {}),
     [disp, variable, periodo, rangoFijo],
     { clave: 'mediciones-lecturas' },
   )
+  // Los umbrales del dispositivo salen del catálogo compartido; cambiar variable o periodo no
+  // vuelve a pedirlos.
+  const umbrales = useMemo(() => {
+    if (!datosListos || !disp) return []
+    return pagina(umbCat.datos).filter((u) => u.dispositivo === Number(disp))
+  }, [datosListos, umbCat.datos, disp])
+  const fuentes = [dispCat, areasCat, umbCat, ult]
+  const conError = fuentes.filter((f) => f.estado === 'error')
 
   // CSV del dispositivo, la variable y el periodo elegidos (GET /lecturas/exportar/).
   const exportar = async () => {
@@ -147,11 +126,10 @@ export function MedicionesPage() {
     }
   }
 
-  const areas = cat.datos?.areas ?? []
   const actual = dispositivos.find((d) => d.num === Number(disp))
   const info = VARIABLE[variable]
   const unidad = UNIDAD[variable]
-  const u = lect.datos?.umbrales.find((x) => x.variable === variable)
+  const u = umbrales.find((x) => x.variable === variable)
 
   // Nombre del dispositivo con su área al final cuando el usuario tiene más de una.
   const etiquetaDispositivo = (d) => {
@@ -187,7 +165,7 @@ export function MedicionesPage() {
   const q = busqueda.trim().toLowerCase()
   const filtrandoTabla = q !== '' || estadoTabla !== ''
   const filasVisibles = (vista?.filas ?? []).filter(
-    (f) => (!q || textoFila(f).toLowerCase().includes(q)) && (!estadoTabla || estadoFila(f, lect.datos?.umbrales) === estadoTabla),
+    (f) => (!q || textoFila(f).toLowerCase().includes(q)) && (!estadoTabla || estadoFila(f, umbrales) === estadoTabla),
   )
 
   const controlesVariable = (
@@ -235,7 +213,7 @@ export function MedicionesPage() {
 
   const filtros = (
     <div className="ui-panel-filtros">
-      {(dispositivos.length > 1 || cat.estado === 'cargando') && (
+      {(dispositivos.length > 1 || !datosListos) && (
         <Select
           icon="cpu"
           value={disp}
@@ -260,8 +238,13 @@ export function MedicionesPage() {
       acciones={filtros}
       cifras={cifras}
     >
-      {lect.estado === 'error' ? (
-        <EstadoError reintentar={lect.reintentar} />
+      {lect.estado === 'error' || conError.length ? (
+        <EstadoError
+          reintentar={() => {
+            lect.reintentar()
+            conError.forEach((f) => f.reintentar())
+          }}
+        />
       ) : (
         <Card className="nc-grow">
           <div className="nc-card__head ui-lecturas-cabeza" style={{ marginBottom: 12 }}>
@@ -306,7 +289,7 @@ export function MedicionesPage() {
               </li>
             )}
             {filasVisibles.map((f) => {
-              const peor = estadoFila(f, lect.datos.umbrales)
+              const peor = estadoFila(f, umbrales)
               const estado = STATUS[peor]
               return (
                 <li key={f.fecha_hora} className="ui-lectura">
@@ -346,7 +329,7 @@ export function MedicionesPage() {
                   </tr>
                 )}
                 {filasVisibles.map((f) => {
-                  const peor = estadoFila(f, lect.datos.umbrales)
+                  const peor = estadoFila(f, umbrales)
                   const resalta = (v) => (v === variable ? 'ui-num ui-strong' : 'ui-num')
                   return (
                     <tr key={f.fecha_hora}>

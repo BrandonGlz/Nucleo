@@ -38,6 +38,16 @@ export function rangoDePeriodo(periodo, { desde = '', hasta = '' } = {}, ahora =
   return null
 }
 
+// Clave normalizada de una consulta de Analítica: identifica la caché de useDatos.
+export const claveConsulta = ({ activo, clavePagina, tarjetas, filtros, cruzado }) =>
+  JSON.stringify([
+    activo ? 1 : 0,
+    clavePagina ?? null,
+    JSON.stringify(tarjetas),
+    JSON.stringify(filtros),
+    JSON.stringify(cruzado),
+  ])
+
 export const FILTROS_VACIOS = {
   periodo: null,
   areas: [],

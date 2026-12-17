@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import './detalleDispositivo.css'
 import {
@@ -11,12 +11,13 @@ import { Modal } from '../../components/Modal'
 import { Pantalla } from '../../components/Pantalla'
 import { aviso as avisar } from '../../components/confirmacion'
 import { useSesion } from '../../context/SesionContext'
+import {
+  cambiarIntervaloDispositivo, cambiarNombreDispositivo, useAreasCat, useUmbralesCat,
+} from '../../hooks/useCatalogos'
 import { estadoForzado, useDatos } from '../../hooks/useDatos'
 import { cargarNombres, olvidarNombres } from '../../navegacion/nombres'
 import * as dispositivosApi from '../../services/dispositivos'
 import * as lecturasApi from '../../services/lecturas'
-import * as organizacionesApi from '../../services/organizaciones'
-import * as umbralesApi from '../../services/umbrales'
 import { enLinea, nivelLectura, statusDispositivo, pagina, puedeEditar, rangoUmbral, VARIABLE } from '../../utils/convertir'
 import { haceCuanto, num } from '../../utils/formato'
 import { fotoDe } from '../../utils/foto'
@@ -30,18 +31,18 @@ const VOLVER = <BotonVolver a="/dispositivos" etiqueta="Volver a la página ante
 const haceCuantoBanda = (iso) => haceCuanto(iso).replace(/hace (\d+) (s|min|h)/, 'hace\u00a0$1\u00a0$2')
 
 async function cargar(numDisp) {
-  const [d, lecturas, umb, areas] = await Promise.all([
+  // Umbrales y áreas salen de los catálogos compartidos (useAreasCat/useUmbralesCat): aquí solo
+  // se piden el dispositivo y sus últimas lecturas, en paralelo.
+  const [d, lecturas] = await Promise.all([
     dispositivosApi.detalle(numDisp),
     dispositivosApi.ultimasLecturas(numDisp),
-    umbralesApi.lista(numDisp),
-    organizacionesApi.areas(),
   ])
   // El nombre y la foto del operador ya vienen en el dispositivo: no se pide /usuarios/,
   // que ANALISTA y OPER no pueden listar (regla 27).
   const operador = d.operador
     ? { nombre: d.operador_nombre || 'Operador', foto_url: d.operador_foto || undefined }
     : null
-  return { d, lecturas, umbrales: pagina(umb), area: pagina(areas).find((a) => a.num === d.area), operador }
+  return { d, lecturas, operador }
 }
 
 // Cifras: la variable en peor estado como principal y el resto a la derecha.
@@ -164,7 +165,17 @@ export function DetalleDispositivo() {
   const { num: numDisp } = useParams()
   const navegar = useNavigate()
   const { rol } = useSesion()
-  const { estado, datos, reintentar, actualizar } = useDatos(() => cargar(numDisp), [numDisp], { clave: 'dispositivo-detalle', cadaMs: 30000, enVivo: true })
+  const detalle = useDatos(() => cargar(numDisp), [numDisp], { clave: 'dispositivo-detalle', cadaMs: 30000, enVivo: true })
+  const areasCat = useAreasCat()
+  const umbCat = useUmbralesCat()
+  const conError = [areasCat, umbCat].filter((f) => f.estado === 'error')
+  const { actualizar } = detalle
+  const datos = useMemo(() => {
+    if (!detalle.datos || !areasCat.datos || !umbCat.datos) return null
+    const umbrales = pagina(umbCat.datos).filter((u) => u.dispositivo === Number(numDisp))
+    const area = pagina(areasCat.datos).find((a) => a.num === detalle.datos.d.area)
+    return { ...detalle.datos, umbrales, area }
+  }, [detalle.datos, areasCat.datos, umbCat.datos, numDisp])
   const [periodo, setPeriodo] = useState('Hoy')
   const [intervalo, setIntervalo] = useState(null)
   const [aviso, setAviso] = useState(null)
@@ -173,14 +184,20 @@ export function DetalleDispositivo() {
   const [errorNombre, setErrorNombre] = useState('')
   const [guardandoNombre, setGuardandoNombre] = useState(false)
 
-  if (estado === 'error') {
+  if (detalle.estado === 'error' || conError.length) {
     return (
       <Pantalla eyebrow={MIGA} titulo="Detalle de dispositivo" volver={VOLVER}>
-        <EstadoError reintentar={reintentar} titulo="No encontramos este dispositivo" />
+        <EstadoError
+          reintentar={() => {
+            if (detalle.estado === 'error') detalle.reintentar()
+            conError.forEach((f) => f.reintentar())
+          }}
+          titulo="No encontramos este dispositivo"
+        />
       </Pantalla>
     )
   }
-  if (estado === 'cargando' || !datos) {
+  if (detalle.estado === 'cargando' || !datos) {
     return (
       <Pantalla
         eyebrow={MIGA}
@@ -202,7 +219,8 @@ export function DetalleDispositivo() {
   const guardarIntervalo = async () => {
     setAviso(null)
     try {
-      const nuevo = await dispositivosApi.cambiarIntervalo(d.num, Number(valorIntervalo))
+      // El helper invalida el catálogo de dispositivos para que las demás pantallas lo refresquen.
+      const nuevo = await cambiarIntervaloDispositivo(d.num, Number(valorIntervalo))
       actualizar((x) => ({ ...x, d: { ...x.d, intervalo_muestreo_seg: nuevo.intervalo_muestreo_seg } }))
       setIntervalo(null)
       setAviso('Intervalo guardado.')
@@ -227,7 +245,8 @@ export function DetalleDispositivo() {
     setGuardandoNombre(true)
     setErrorNombre('')
     try {
-      const nuevo = await dispositivosApi.cambiarNombre(d.num, nombre)
+      // El helper invalida el catálogo de dispositivos para que la lista y los selectores tomen el nuevo nombre.
+      const nuevo = await cambiarNombreDispositivo(d.num, nombre)
       actualizar((x) => ({ ...x, d: { ...x.d, nombre: nuevo.nombre } }))
       setRenombrando(false)
       setGuardandoNombre(false)

@@ -57,7 +57,9 @@ FrontEnd/
 │   │                     # usuarios, areas, organizaciones, solicitudes, perfil y notificaciones
 │   ├── hooks/
 │   │   ├── useDatos.js        # (cargar, deps, { clave, … }) → { estado, datos, error, reintentar,
-│   │   │                      # recargar, actualizar }; caché por clave explícita (useDatos.test.mjs)
+│   │   │                      # recargar, actualizar }; caché por clave explícita (useDatos.test.mjs),
+│   │   │                      # precargar() e invalidar()
+│   │   ├── useCatalogos.js    # catálogos compartidos de la sesión (cat-*) y ayudas que los invalidan
 │   │   ├── useMonitoreo.js    # dispositivos + últimas lecturas + umbrales + alertas
 │   │   ├── useSalida.js       # useSalida (menús y listas) y useCierre (modales): animación de salida
 │   │   ├── useMenuMovil.js    # CONSULTA_MOVIL (max-width: 900px): menú lateral como cajón
@@ -679,7 +681,55 @@ componentes con `utils/convertir.js`.
   minúsculas, dígitos y guiones): no se deriva del texto de la función, que cambia al minificar. Sin
   clave válida no se guarda nada y en desarrollo avisa. La clave suma el usuario y los `deps`; una
   misma consulta en camino se comparte; se borra al cerrar sesión y con 401 o 4401 (nunca se ve el
-  dato de otra cuenta). `npm test` revisa que cada llamada a `useDatos` traiga una clave válida y que no se repita ninguna.
+  dato de otra cuenta). Guarda hasta 150 entradas en memoria. `npm test` revisa que cada llamada a
+  `useDatos` traiga una clave válida y que no se repita ninguna.
+- **Precargar e invalidar (`useDatos.js`):**
+  - `precargar(clave, cargar, deps = [], { usuario, esVacio } = {})`: si la clave (usuario + `clave` +
+    `deps`, la misma que calcula `useDatos`) no está en caché, pide y guarda; si ya está en camino
+    comparte la petición; nunca lanza el error (lo traga) y si la sesión se cerró mientras llegaba
+    no guarda nada. Devuelve una promesa con los datos (o `undefined` si falló o se descartó).
+  - `invalidar(prefijo)`: borra las entradas cuya parte `clave` empieza con el prefijo, descarta lo
+    que estaba en camino de esas claves y avisa a los `useDatos` montados con esas claves para que
+    recarguen en silencio (sin esqueleto). Ejemplo: `invalidar('cat-')`.
+- **Catálogos compartidos (`hooks/useCatalogos.js`):** viven toda la sesión con clave fija
+  `cat-<nombre>` y usan los servicios existentes:
+  - `useDispositivosCat()` → `dispositivosApi.lista()` (`cat-dispositivos`)
+  - `useAreasCat()` → `organizacionesApi.areas()` (`cat-areas`)
+  - `useUmbralesCat()` → `umbralesApi.lista()` (`cat-umbrales`)
+  - `useOrganizacionCat()` → `organizacionesApi.propia()` (`cat-organizacion`)
+  - `useFormatosReporteCat()` → `formatosApi.lista()` (`cat-formatos-reporte`)
+
+  Cada uno devuelve lo mismo que `useDatos` (`{ estado, datos, error, reintentar, recargar,
+  actualizar }`), con `datos` tal como lo entrega el servicio. **Regla: nunca vuelvas a pedir un
+  catálogo a mano ni con otro `useDatos`; usa `useCatalogos`.** Sus precargas son
+  `precargarDispositivos(usuario)`, `precargarAreas(usuario)`, `precargarUmbrales(usuario)`,
+  `precargarOrganizacion(usuario)` y `precargarFormatosReporte(usuario)` (llaman a `precargar` con la
+  misma clave). `invalidarCatalogo(nombre)` equivale a `invalidar('cat-' + nombre)`.
+
+  Invalidación automática: un evento `dispositivo.*` del canal en vivo (`nucleo:evento`) invalida
+  `dispositivos`. Tras una mutación, las páginas deben llamar a los helpers de `useCatalogos.js` en
+  lugar del servicio directo: `guardarUmbral`, `volverUmbralAlTipo` (invalidan `umbrales`);
+  `actualizarOrganizacion`, `subirLogoOrganizacion`, `quitarLogoOrganizacion` (invalidan
+  `organizacion`); `crearArea`, `actualizarArea`, `eliminarArea` (invalidan `areas` y `organizacion`;
+  `actualizarArea` con `tipo` también `umbrales`); `crearTipoArea`, `actualizarTipoArea`,
+  `archivarTipoArea` (invalidan `areas` y `umbrales`) y `duplicarTipoArea` (`areas`);
+  `cambiarNombreDispositivo`, `cambiarIntervaloDispositivo`, `cambiarEstadoDispositivo`,
+  `darDeBajaDispositivo`, `cambiarAreaDispositivo`, `cambiarOperadorDispositivo`,
+  `registrarAcondicionamiento`, `registrarCambioSensor` (invalidan `dispositivos` y, cuando aplica,
+  `areas`/`organizacion`); y `crearFormato`, `actualizarFormato`, `archivarFormato`,
+  `duplicarFormato`, `predeterminadoFormato`, `areasFormato` (`formatos-reporte`). Si una página
+  prefiere hacerlo a mano tras su mutación, llame a `invalidarCatalogo('<nombre>')`.
+- **Precarga desde el menú:** cada módulo puede tener `features/<módulo>/precarga.js` exportando
+  `precargar(usuario)`. `features/index.js` los descubre con `import.meta.glob('./*/precarga.js')`
+  (si el archivo no existe, el módulo simplemente no lleva `precarga` y no falla) y los expone como
+  `precarga` del módulo (`panel`, `mediciones`, `dispositivos`, `alertas`, `reportes`, `analitica`,
+  `areas` → `/organizacion`, `usuarios`, `umbrales`, `notificaciones`). En `MainLayout`, al pasar el
+  mouse (`onMouseEnter`), enfocar (`onFocus`) o tocar (`onTouchStart`) un ítem del menú se llama una
+  sola vez por sesión y por módulo, 80 ms después (el temporizador se cancela con `onMouseLeave` /
+  `onBlur`), `(await m.precarga()).precargar(usuario)` sin bloquear la navegación y tragando
+  cualquier error; en ese mismo momento se adelanta el trozo de la pantalla con `m.Pagina.cargar()`
+  (la misma descarga diferida de `features/index.js`). Una entrada recién precargada (≤ 5 s) se usa
+  en el primer montaje sin repetir la petición; a partir de ahí rige el refresco silencioso normal.
 - `services/tiempoReal.js` abre `/ws/panel/?token=` al entrar y reenvía cada evento como
   `nucleo:evento` en `window`. Con un evento de alerta se recargan la campana y el
   contador; Panel, Dispositivos y Detalle (`useDatos` con `enVivo`) vuelven a pedir sus

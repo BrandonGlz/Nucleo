@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Alert, Badge, Button, Card, IconCircle } from '../../design-system/componentes/index.js'
 import { Modal } from '../../components/Modal'
-import * as dispositivosApi from '../../services/dispositivos'
+import { registrarAcondicionamiento, registrarCambioSensor } from '../../hooks/useCatalogos'
 import { fechaLarga, haceCuanto, miles } from '../../utils/formato'
 
 // Estado de cada sensor: primero lo que se registró de él (falla o calibración pendiente) y luego si
@@ -106,7 +106,7 @@ function ModalAcondicionamiento({ sensor, cerrar, alGuardar }) {
     setEnviando(true)
     setErrorApi(null)
     try {
-      alGuardar(await dispositivosApi.registrarAcondicionamiento(sensor.num, { inicio, fin }))
+      alGuardar(await registrarAcondicionamiento(sensor.num, { inicio, fin }))
       cerrar()
     } catch (e) {
       const d = e?.datos ?? {}
@@ -149,7 +149,7 @@ function ModalCambioSensor({ sensor, cerrar, alGuardar }) {
     setEnviando(true)
     setErrorApi(null)
     try {
-      alGuardar(await dispositivosApi.registrarCambioSensor(sensor.num, fecha))
+      alGuardar(await registrarCambioSensor(sensor.num, fecha))
       cerrar()
     } catch (e) {
       setErrorApi(e?.datos?.fecha_puesta_servicio ?? 'No se pudo guardar el cambio de sensor.')

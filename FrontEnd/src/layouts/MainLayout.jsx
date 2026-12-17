@@ -84,6 +84,44 @@ function MenuLateral() {
   // Con 11 módulos o más (ADMIN, con «Cargar firmware») el menú se compacta en ventanas bajas (menu-lateral.css)
   const denso = visibles.length > 10
   const { caja: cajaMenu, clase: claseMenu, indicador } = useIndicadorMenu([pathname, compacto, movil, rutas])
+
+  // Precarga del módulo al pasar el mouse, enfocar o tocar su ítem: una vez por sesión y por
+  // módulo, 80 ms después (se cancela si el mouse sale antes) y sin bloquear la navegación.
+  const precargados = useRef(new Set())
+  const temporizadores = useRef(new Map())
+  const cancelarPrecarga = (ruta) => {
+    const timer = temporizadores.current.get(ruta)
+    if (timer) {
+      clearTimeout(timer)
+      temporizadores.current.delete(ruta)
+    }
+  }
+  const programarPrecarga = (m) => {
+    if (!m.precarga || precargados.current.has(m.ruta) || temporizadores.current.has(m.ruta)) return
+    const timer = setTimeout(async () => {
+      temporizadores.current.delete(m.ruta)
+      if (precargados.current.has(m.ruta)) return
+      precargados.current.add(m.ruta)
+      try {
+        // También se adelanta el trozo de la pantalla, para que al hacer clic no espere por él.
+        if (m.Pagina?.cargar) m.Pagina.cargar().catch(() => {})
+        const modulo = await m.precarga()
+        await modulo?.precargar?.(usuario)
+      } catch {
+        // Si el archivo de precarga no está o falla, el menú sigue funcionando igual.
+      }
+    }, 80)
+    temporizadores.current.set(m.ruta, timer)
+  }
+  // Cada sesión estrena su lista de módulos precargados; al desmontar se cancelan los pendientes.
+  useEffect(() => {
+    const pendientes = temporizadores.current
+    precargados.current = new Set()
+    return () => {
+      for (const timer of pendientes.values()) clearTimeout(timer)
+      pendientes.clear()
+    }
+  }, [usuario?.num])
   const alternar = () => {
     guardarCompacto(!compacto)
     setCompacto(!compacto)
@@ -126,6 +164,11 @@ function MenuLateral() {
                   <NavLink
                     to={m.ruta}
                     onClick={cerrar}
+                    onMouseEnter={() => programarPrecarga(m)}
+                    onMouseLeave={() => cancelarPrecarga(m.ruta)}
+                    onFocus={() => programarPrecarga(m)}
+                    onBlur={() => cancelarPrecarga(m.ruta)}
+                    onTouchStart={() => programarPrecarga(m)}
                     title={compacto ? m.titulo : undefined}
                     aria-label={compacto ? m.titulo : undefined}
                     className={({ isActive }) => `nc-navitem${isActive ? ' is-active' : ''}`}

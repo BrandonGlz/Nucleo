@@ -1,22 +1,22 @@
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { Card, EmptyState, PeriodFilter } from '../../design-system/componentes/index.js'
 import { Select } from '../../components/Desplegable'
 import { EstadoError } from '../../components/EstadoError'
 import { Pantalla } from '../../components/Pantalla'
 import { useAvisos } from '../../context/AvisosContext'
 import { useSesion } from '../../context/SesionContext'
+import { useAreasCat, useDispositivosCat, useUmbralesCat } from '../../hooks/useCatalogos'
 import { useDatos } from '../../hooks/useDatos'
-import { useMonitoreo } from '../../hooks/useMonitoreo'
-import * as lecturasApi from '../../services/lecturas'
-import { enLinea, nivelLectura, rangoUmbral, UNIDAD, VARIABLE } from '../../utils/convertir'
+import { enLinea, nivelLectura, pagina, rangoUmbral, UNIDAD, VARIABLE } from '../../utils/convertir'
 import { haceCuanto, hoyTexto, num } from '../../utils/formato'
+import { cargarHistorial } from './datos'
 import { TarjetaGrafica } from './GraficaPanel'
+import { conLecturas, useUltimasLecturas } from './ultimasLecturas'
 import { useCursorPanel } from './utilidadesGraficas'
 
 // Panel principal: franja de cifras del dispositivo elegido (temperatura con su rango, humedad y
 // aire) más el estado general (en línea y alertas pendientes), y debajo las gráficas del
 // historial de las tres variables con un único filtro de periodo.
-const VARIABLES = ['TEMP', 'HUM', 'AIRE']
 const PERIODO = { Hoy: 'hoy', '7 días': '7', '30 días': '30' }
 
 const CIFRAS_CARGANDO = {
@@ -102,17 +102,14 @@ function cifrasPanel({ dispositivos, umbrales }, alertas, d) {
   }
 }
 
-// Los umbrales ya vienen de useMonitoreo: aquí solo se piden las series.
-// `lecturas` son las últimas del dispositivo (ya traídas por el monitoreo): evitan preguntar la última de cada variable.
-async function cargarHistorial(disp, periodo, lecturas = []) {
-  const ultimaDe = (v) => lecturas.filter((l) => l.variable === v).map((l) => l.fecha_hora).filter(Boolean).sort().at(-1) ?? null
-  const series = await Promise.all(VARIABLES.map((v) => lecturasApi.serieConDatos(disp, v, periodo, ultimaDe(v))))
-  return Object.fromEntries(VARIABLES.map((v, i) => [v, series[i]]))
-}
-
+// Las gráficas solo piden sus series: dispositivos, áreas, umbrales y últimas lecturas salen de
+// los catálogos compartidos (useCatalogos) y de useUltimasLecturas.
 export function PanelPage() {
   const { usuario, organizacion } = useSesion()
-  const cat = useMonitoreo()
+  const dispCat = useDispositivosCat()
+  const areasCat = useAreasCat()
+  const umbCat = useUmbralesCat()
+  const ult = useUltimasLecturas()
   const { alertas, cargado: alertasListas } = useAvisos()
   const [elegido, setElegido] = useState('')
   const [periodo, setPeriodo] = useState('Hoy')
@@ -120,12 +117,27 @@ export function PanelPage() {
   const cursor = useCursorPanel()
   const clave = PERIODO[periodo]
 
-  const dispositivos = cat.datos?.dispositivos ?? []
+  // Todo lo que la pantalla necesita al abrir se pide en paralelo; hasta tenerlo completo no se
+  // elige dispositivo para no lanzar las series con datos a medias.
+  const datosListos = Boolean(dispCat.datos && areasCat.datos && umbCat.datos && ult.datos)
+  const datos = useMemo(() => {
+    if (!datosListos) return null
+    return {
+      dispositivos: conLecturas(pagina(dispCat.datos), ult.datos),
+      umbrales: pagina(umbCat.datos),
+      areas: pagina(areasCat.datos),
+    }
+  }, [datosListos, dispCat.datos, umbCat.datos, areasCat.datos, ult.datos])
+  const dispositivos = datos?.dispositivos ?? []
   // Mientras no se elige uno, se muestra el primero en línea (o el primero del alcance).
   const disp = elegido || String((dispositivos.find(enLinea) ?? dispositivos[0])?.num ?? '')
   const actual = dispositivos.find((d) => d.num === Number(disp))
-  const area = cat.datos?.areas.find((a) => a.num === actual?.area)
+  const area = datos?.areas.find((a) => a.num === actual?.area)
   const hist = useDatos(() => (disp ? cargarHistorial(disp, clave, actual?.lecturas) : new Promise(() => {})), [disp, clave], { clave: 'panel-historial' })
+
+  const fuentes = [dispCat, areasCat, umbCat, ult]
+  const conError = fuentes.filter((f) => f.estado === 'error')
+  const cargando = fuentes.some((f) => f.estado === 'cargando')
 
   const encabezado = {
     eyebrow: [organizacion, hoyTexto(), area?.nombre].filter(Boolean).join(' · '),
@@ -133,7 +145,7 @@ export function PanelPage() {
   }
   const filtros = (
     <div className="ui-panel-filtros">
-      {(dispositivos.length > 1 || cat.estado === 'cargando') && (
+      {(dispositivos.length > 1 || cargando) && (
         <Select
           icon="cpu"
           value={disp}
@@ -150,14 +162,19 @@ export function PanelPage() {
     </div>
   )
 
-  if (cat.estado === 'error' || hist.estado === 'error') {
+  if (conError.length || hist.estado === 'error') {
     return (
       <Pantalla {...encabezado}>
-        <EstadoError reintentar={cat.estado === 'error' ? cat.reintentar : hist.reintentar} />
+        <EstadoError
+          reintentar={() => {
+            conError.forEach((f) => f.reintentar())
+            if (hist.estado === 'error') hist.reintentar()
+          }}
+        />
       </Pantalla>
     )
   }
-  if (cat.datos && !dispositivos.length) {
+  if (datos && !dispositivos.length) {
     return (
       <Pantalla {...encabezado}>
         <Card className="nc-grow">
@@ -169,12 +186,12 @@ export function PanelPage() {
     )
   }
 
-  const datos = hist.estado === 'cargando' ? null : hist.datos
+  const series = hist.estado === 'cargando' ? null : hist.datos
   const grafica = (variable, className) => (
     <TarjetaGrafica
       variable={variable}
-      datos={datos?.[variable]}
-      umbral={cat.datos?.umbrales.find((u) => u.dispositivo === actual?.num && u.variable === variable)}
+      datos={series?.[variable]}
+      umbral={datos?.umbrales.find((u) => u.dispositivo === actual?.num && u.variable === variable)}
       dispositivo={actual}
       periodo={clave}
       cursor={cursor}
@@ -182,7 +199,7 @@ export function PanelPage() {
     />
   )
   return (
-    <Pantalla {...encabezado} acciones={filtros} cifras={actual && cat.datos ? cifrasPanel(cat.datos, alertasListas ? alertas : null, actual) : CIFRAS_CARGANDO}>
+    <Pantalla {...encabezado} acciones={filtros} cifras={actual && datos ? cifrasPanel(datos, alertasListas ? alertas : null, actual) : CIFRAS_CARGANDO}>
       {/* Temperatura arriba a todo el ancho; humedad y aire abajo, lado a lado */}
       <div className="ui-fila ui-gpanel-graficas">
         {grafica('TEMP', 'ui-gpanel-graficas__temp')}

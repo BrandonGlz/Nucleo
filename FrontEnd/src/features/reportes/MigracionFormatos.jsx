@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Button, Card } from '../../design-system/componentes/index.js'
-import * as formatosApi from '../../services/formatos'
+import { crearFormato } from '../../hooks/useCatalogos'
 
 const CLAVE_FORMATOS = 'nucleo.reportes.formatos'
 const CLAVE_WIDGETS = 'nucleo.reportes.widgets'
@@ -33,7 +33,7 @@ export async function subirFormatos(pendientes, formatos) {
     let nombre = usados.has(original) ? `${original} (importado)` : original
     let numero = 2
     while (usados.has(nombre)) nombre = `${original} (importado) (${numero++})`
-    subidos.push(await formatosApi.crear({ nombre, conf: formato.conf ?? {} }))
+    subidos.push(await crearFormato({ nombre, conf: formato.conf ?? {} }))
     usados.add(nombre)
   }
   return subidos

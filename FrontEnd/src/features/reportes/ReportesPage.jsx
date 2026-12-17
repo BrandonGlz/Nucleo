@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { RotateCcw } from 'lucide-react'
 import {
@@ -14,7 +14,14 @@ import { Modal } from '../../components/Modal'
 import { useSesion } from '../../context/SesionContext'
 import { useEsMovil } from '../../hooks/useMenuMovil'
 import { useDatos } from '../../hooks/useDatos'
+import {
+  areasFormato,
+  archivarFormato as archivarFormatoCat,
+  predeterminadoFormato,
+  useAreasCat,
+} from '../../hooks/useCatalogos'
 import { DURACION_SALIDA, useSalida } from '../../hooks/useSalida'
+import { cargarProgramaciones, cargarReportes, claveFiltros, FILTROS_VACIOS } from './datos'
 import { AsistenteReporte } from './AsistenteReporte'
 import { DashboardReporte, ListaTarjetas } from './DashboardReporte'
 import { EsperaReporte, HojaEsqueleto } from './EsperaReporte'
@@ -24,31 +31,10 @@ import { etiquetaFormato, useEdicion } from './personalizacion'
 import { ProveedorZoom, VisorHoja } from './VisorHoja'
 import { Pantalla } from '../../components/Pantalla'
 import * as formatosApi from '../../services/formatos'
-import * as organizacionesApi from '../../services/organizaciones'
 import * as reportesApi from '../../services/reportes'
 import { pagina } from '../../utils/convertir'
 import { fechaLarga, hora, periodo } from '../../utils/formato'
 import './reportes.css'
-
-async function cargar(filtros = {}) {
-  const params = {
-    q: filtros.q || undefined,
-    area: filtros.area || undefined,
-    formato: filtros.formato || undefined,
-    origen: filtros.origen || undefined,
-    archivados: filtros.archivados ? 1 : undefined,
-    ...rangoDeFiltro(filtros),
-  }
-  // La promesa de áreas se comparte: `/reportes/` arranca a la vez que `/areas/` y la
-  // resuelve `contexto()` cuando llega, sin encadenar una consulta detrás de la otra.
-  const areasPromesa = organizacionesApi.areas()
-  const [r, p, areasLista] = await Promise.all([
-    reportesApi.lista(params, areasPromesa),
-    reportesApi.programaciones(),
-    areasPromesa,
-  ])
-  return { reportes: pagina(r), programaciones: pagina(p), areas: pagina(areasLista) }
-}
 
 const ESTADO_REPORTE = {
   GENERANDO: { tone: 'warning', label: 'Generando…', icon: 'clock' },
@@ -66,27 +52,11 @@ const PESTANAS = [
 ]
 // Margen del visor alrededor de la hoja (px): el mismo que usa el cálculo de «Ajustar».
 const MARGEN_VISOR = 24
-const FILTROS_VACIOS = { q: '', area: '', formato: '', origen: '', archivados: false, periodo: '', desde: '', hasta: '' }
 const ETIQUETA_PERIODO = {
   mes: 'Este mes',
   anterior: 'Mes anterior',
   trimestre: 'Últimos 3 meses',
   rango: 'Rango',
-}
-// Rango de fechas del filtro; `hasta` va un día después para que el día elegido entre completo.
-function rangoDeFiltro(filtros) {
-  const hoy = new Date()
-  const inicioMes = (fecha) => new Date(fecha.getFullYear(), fecha.getMonth(), 1)
-  const sumarDias = (fecha, dias) => new Date(fecha.getFullYear(), fecha.getMonth(), fecha.getDate() + dias)
-  if (filtros.periodo === 'mes') return { desde: inicioMes(hoy).toISOString(), hasta: new Date(hoy.getFullYear(), hoy.getMonth() + 1, 1).toISOString() }
-  if (filtros.periodo === 'anterior') return { desde: new Date(hoy.getFullYear(), hoy.getMonth() - 1, 1).toISOString(), hasta: inicioMes(hoy).toISOString() }
-  if (filtros.periodo === 'trimestre') return { desde: new Date(hoy.getFullYear(), hoy.getMonth() - 2, 1).toISOString(), hasta: new Date(hoy.getFullYear(), hoy.getMonth() + 1, 1).toISOString() }
-  if (filtros.periodo === 'rango') {
-    const desde = filtros.desde ? new Date(`${filtros.desde}T00:00:00`) : null
-    const hasta = filtros.hasta ? sumarDias(new Date(`${filtros.hasta}T00:00:00`), 1) : null
-    return { ...(desde && { desde: desde.toISOString() }), ...(hasta && { hasta: hasta.toISOString() }) }
-  }
-  return {}
 }
 
 // El título guardado es «Formato · Lugar · periodo». La fila de la lista muestra el lugar como título y deja
@@ -237,7 +207,7 @@ function Filtros({ filtros, setFiltros, areas, formatos, cerrar, saliendo, canti
 }
 
 export function ReportesPage() {
-  const { organizacion, rol } = useSesion()
+  const { organizacion, rol, usuario } = useSesion()
   const movil = useEsMovil()
   const [filtros, setFiltros] = useState(FILTROS_VACIOS)
   const [panelFiltros, setPanelFiltros] = useState(false)
@@ -251,12 +221,33 @@ export function ReportesPage() {
     return () => clearTimeout(timer)
   }, [filtros.q, qAplicada])
   const filtrosCarga = { ...filtros, q: qAplicada }
-  const claveFiltros = JSON.stringify(filtrosCarga)
-  const { estado, datos, reintentar, recargar, actualizar } = useDatos(
-    () => cargar(filtrosCarga),
-    [claveFiltros],
+  const claveConsulta = claveFiltros(filtrosCarga)
+  const areasCat = useAreasCat()
+  const listas = useDatos(
+    () => cargarReportes(filtrosCarga, usuario),
+    [claveConsulta],
     { clave: 'reportes' },
   )
+  const programacionesCat = useDatos(() => cargarProgramaciones(), [], { clave: 'reportes-programaciones' })
+  const areas = useMemo(() => pagina(areasCat.datos), [areasCat.datos])
+  const fuentes = [listas, programacionesCat, areasCat]
+  const conError = fuentes.some((q) => q.estado === 'error')
+  const cargando = fuentes.some((q) => q.estado === 'cargando' && !q.datos)
+  const datos = useMemo(() => {
+    if (conError || cargando || !listas.datos || !programacionesCat.datos || !areasCat.datos) return null
+    return {
+      reportes: listas.datos,
+      programaciones: programacionesCat.datos,
+      areas,
+    }
+  }, [conError, cargando, listas.datos, programacionesCat.datos, areasCat.datos, areas])
+  const estado = conError ? 'error' : datos ? 'listo' : 'cargando'
+  const reintentar = () => {
+    for (const q of fuentes) if (q.estado === 'error') q.reintentar()
+  }
+  const recargar = listas.recargar
+  const actualizar = (fn) =>
+    listas.actualizar((lista) => fn({ reportes: lista ?? [], programaciones: programacionesCat.datos ?? [], areas }).reportes)
   const [params, setParams] = useSearchParams()
   const [elegido, setElegido] = useState(() => Number(params.get('reporte')) || null)
   const [vistaAbierta, setVistaAbierta] = useState(false)
@@ -300,8 +291,7 @@ export function ReportesPage() {
       return undefined
     }
     let vivo = true
-    reportesApi
-      .lista({ archivados: 1, q: String(num) })
+    cargarReportes({ ...FILTROS_VACIOS, q: String(num), archivados: true }, usuario)
       .then((lista) => {
         if (!vivo) return
         const encontrado = lista.find((r) => r.num === num)
@@ -422,7 +412,7 @@ export function ReportesPage() {
       aviso('No se pudo actualizar el formato. Intenta de nuevo.', { tipo: 'error' })
     }
   }
-  const hacerPredeterminado = () => accionFormato(() => formatosApi.predeterminado(ed.formato.num))
+  const hacerPredeterminado = () => accionFormato(() => predeterminadoFormato(ed.formato.num))
   const archivarFormato = async () => {
     const ok = await confirmar({
       titulo: 'Archivar formato',
@@ -431,14 +421,14 @@ export function ReportesPage() {
       peligro: true,
     })
     if (!ok) return
-    accionFormato(() => formatosApi.archivar(ed.formato.num))
+    accionFormato(() => archivarFormatoCat(ed.formato.num))
   }
   const abrirAreas = () => {
     setAreasElegidas(ed.formato.areasPredeterminado ?? [])
     setModalFormato('areas')
   }
   const guardarAreas = async () => {
-    await accionFormato(() => formatosApi.areas(ed.formato.num, areasElegidas))
+    await accionFormato(() => areasFormato(ed.formato.num, areasElegidas))
     setModalFormato(null)
   }
   const verVersiones = async () => {
@@ -803,7 +793,10 @@ export function ReportesPage() {
                       areas={datos.areas}
                       formatos={ed.formatos}
                       puedeEditar={puedeEditar}
-                      onCambio={recargar}
+                      onCambio={() => {
+                        recargar()
+                        programacionesCat.recargar()
+                      }}
                     />
                   </div>
                 ) : (

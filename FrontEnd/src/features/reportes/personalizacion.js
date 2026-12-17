@@ -1,5 +1,11 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { aviso } from '../../components/confirmacion'
+import {
+  actualizarFormato as actualizarFormatoCat,
+  crearFormato as crearFormatoCat,
+  duplicarFormato as duplicarFormatoCat,
+  useFormatosReporteCat,
+} from '../../hooks/useCatalogos'
 import * as formatosApi from '../../services/formatos'
 import * as reportesApi from '../../services/reportes'
 
@@ -437,13 +443,11 @@ const FORMATO_VACIO = {
 
 // Caché compartida por las vistas: los formatos viven en el servidor y se piden por la API.
 let cache = []
-let cacheLista = false
 
 // Carga (o recarga) los formatos desde la API y actualiza la caché compartida.
 export async function cargarFormatos() {
   const lista = (await formatosApi.lista()).map(prepararFormato)
   cache = lista
-  cacheLista = true
   return lista
 }
 
@@ -451,7 +455,6 @@ export async function cargarFormatos() {
 export const leerFormatos = () => ({ formatos: cache, porReporte: {} })
 export const guardarFormatos = (estado) => {
   cache = (estado.formatos ?? []).map(prepararFormato)
-  cacheLista = true
   window.dispatchEvent(new Event(EVENTO))
 }
 export const formatoDeReporte = (estado, num) =>
@@ -480,9 +483,13 @@ function reordenar(orden, id, destino, despues) {
 export function useEdicion(reporte) {
   const informe = reporte && typeof reporte === 'object' ? reporte : null
   const numReporte = informe?.num ?? (typeof reporte === 'number' ? reporte : null)
-  const [formatos, setFormatos] = useState(cache)
-  const [cargando, setCargando] = useState(!cacheLista)
-  const [error, setError] = useState(null)
+  const formatosCat = useFormatosReporteCat()
+  const formatos = useMemo(
+    () => (formatosCat.datos ?? []).map(prepararFormato),
+    [formatosCat.datos],
+  )
+  const cargando = formatosCat.estado === 'cargando'
+  const error = formatosCat.error
   const [activo, setActivo] = useState(null)
   const [borrador, setBorrador] = useState(null)
   const [modo, setModo] = useState('formato')
@@ -490,34 +497,17 @@ export function useEdicion(reporte) {
   const [arrastrando, setArrastrando] = useState(null)
   const [destino, setDestino] = useState(null)
 
-  const cargar = useCallback(async () => {
-    setCargando(true)
-    try {
-      const lista = await cargarFormatos()
-      setFormatos(lista)
-      setError(null)
-      return lista
-    } catch (e) {
-      setError(e)
-      return []
-    } finally {
-      setCargando(false)
-    }
-  }, [])
-
-  const recargar = useCallback(async () => {
-    const lista = await cargar()
-    window.dispatchEvent(new Event(EVENTO))
-    return lista
-  }, [cargar])
-
+  // Mantiene la caché de módulo que consulta el chat de Nico (`leerFormatos`).
   useEffect(() => {
-    // eslint-disable-next-line react/set-state-in-effect
-    cargar()
-    const alCambiar = () => cargar()
-    window.addEventListener(EVENTO, alCambiar)
-    return () => window.removeEventListener(EVENTO, alCambiar)
-  }, [cargar])
+    if (formatosCat.datos) cache = formatos
+  }, [formatos, formatosCat.datos])
+
+  const recargarFormatos = formatosCat.recargar
+  const recargar = useCallback(async () => {
+    recargarFormatos()
+    window.dispatchEvent(new Event(EVENTO))
+    return formatos
+  }, [recargarFormatos, formatos])
 
   // Al cambiar de reporte se vuelve a su formato, no al que se estaba editando.
   useEffect(() => {
@@ -645,9 +635,10 @@ export function useEdicion(reporte) {
   const guardar = async () => {
     if (!formato.num) return
     try {
-      await formatosApi.actualizar(formato.num, { conf: borrador })
+      const actualizado = await actualizarFormatoCat(formato.num, { conf: borrador })
+      formatosCat.actualizar((lista = []) => lista.map((f) => (f.num === actualizado.num ? actualizado : f)))
       if (informe?.num) await reportesApi.cambiarFormato(informe.num, formato.num)
-      await recargar()
+      window.dispatchEvent(new Event(EVENTO))
       setActivo(String(formato.num))
       cancelar()
       if (informe?.num) window.dispatchEvent(new Event('nucleo:reporte'))
@@ -670,9 +661,10 @@ export function useEdicion(reporte) {
   const duplicar = async () => {
     if (!formato.num) return null
     try {
-      const copia = await formatosApi.duplicar(formato.num)
-      const lista = await recargar()
-      const nueva = lista.find((f) => f.num === copia.num) ?? prepararFormato(copia)
+      const copia = await duplicarFormatoCat(formato.num)
+      const nueva = prepararFormato(copia)
+      formatosCat.actualizar((lista = []) => [...lista.filter((f) => f.num !== copia.num), copia])
+      window.dispatchEvent(new Event(EVENTO))
       if (informe?.num) {
         await reportesApi.cambiarFormato(informe.num, copia.num)
         window.dispatchEvent(new Event('nucleo:reporte'))
@@ -724,9 +716,10 @@ export function useEdicion(reporte) {
     },
     crearFormato: async (nombre) => {
       try {
-        const creado = await formatosApi.crear({ nombre, conf: borrador })
+        const creado = await crearFormatoCat({ nombre, conf: borrador })
+        formatosCat.actualizar((lista = []) => [...lista.filter((f) => f.num !== creado.num), creado])
         if (informe?.num) await reportesApi.cambiarFormato(informe.num, creado.num)
-        await recargar()
+        window.dispatchEvent(new Event(EVENTO))
         setActivo(creado.id)
         cancelar()
         if (informe?.num) window.dispatchEvent(new Event('nucleo:reporte'))

@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import {
   Avatar, Badge, Button, Card, Icon, IconButton, Input,
@@ -12,10 +12,14 @@ import { MenuAcciones } from '../../components/MenuAcciones'
 import { PestanasAdaptables } from '../../components/PestanasAdaptables'
 import { Pantalla } from '../../components/Pantalla'
 import { useSesion } from '../../context/SesionContext'
-import { useDatos } from '../../hooks/useDatos'
+import { invalidar, useDatos } from '../../hooks/useDatos'
+import {
+  invalidarCatalogo,
+  useAreasCat,
+  useDispositivosCat,
+  useOrganizacionCat,
+} from '../../hooks/useCatalogos'
 import { useCierre } from '../../hooks/useSalida'
-import * as dispositivosApi from '../../services/dispositivos'
-import * as organizacionesApi from '../../services/organizaciones'
 import * as usuariosApi from '../../services/usuarios'
 import { nombreCompleto, pagina, ROL, ROL_TONO } from '../../utils/convertir'
 import { haceCuanto } from '../../utils/formato'
@@ -31,16 +35,6 @@ const FILTROS = [
 ]
 const ROLES_ALTA = ['ADMIN', 'SUPER', 'ANALISTA', 'OPER']
 const sinAcentos = (t) => t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
-
-async function cargar() {
-  const [u, a, d, o] = await Promise.all([
-    usuariosApi.lista(),
-    organizacionesApi.areas(),
-    dispositivosApi.lista(),
-    organizacionesApi.propia(),
-  ])
-  return { usuarios: pagina(u), areas: pagina(a), dispositivos: pagina(d), organizacion: pagina(o)[0] }
-}
 
 // Alta y edición de un usuario. Con `usuario` edita; sin él, agrega.
 function FormUsuario({ usuario, areas, roles, cerrar, guardado }) {
@@ -126,7 +120,26 @@ function FormUsuario({ usuario, areas, roles, cerrar, guardado }) {
 
 export function UsuariosPage() {
   const { usuario: yo, rol } = useSesion()
-  const { estado, datos, reintentar, actualizar } = useDatos(cargar, [], { clave: 'usuarios' })
+  const usuariosQ = useDatos(() => usuariosApi.lista().then(pagina), [], { clave: 'usuarios' })
+  const areasCat = useAreasCat()
+  const dispCat = useDispositivosCat()
+  const orgCat = useOrganizacionCat()
+  const fuentes = [usuariosQ, areasCat, dispCat, orgCat]
+  const conError = fuentes.some((q) => q.estado === 'error')
+  const cargando = fuentes.some((q) => q.estado === 'cargando' && !q.datos)
+  const estado = conError ? 'error' : cargando ? 'cargando' : 'listo'
+  const reintentar = () => {
+    for (const q of fuentes) if (q.estado === 'error') q.reintentar()
+  }
+  const datos = useMemo(() => {
+    if (estado !== 'listo') return null
+    return {
+      usuarios: usuariosQ.datos ?? [],
+      areas: pagina(areasCat.datos),
+      dispositivos: pagina(dispCat.datos),
+      organizacion: pagina(orgCat.datos)[0],
+    }
+  }, [estado, usuariosQ.datos, areasCat.datos, dispCat.datos, orgCat.datos])
   // Filtros en la URL (?rol=&q=): al volver de una edición o recargar, la lista queda igual.
   const [params, setParams] = useSearchParams()
   const filtro = FILTROS.some(([id]) => id === params.get('rol')) ? params.get('rol') : 'todos'
@@ -154,7 +167,14 @@ export function UsuariosPage() {
   // Un supervisor no puede dar ni quitar el rol de administrador; solo gestiona operadores.
   const roles = rol === 'ADMIN' ? ROLES_ALTA : ['OPER']
 
-  const reemplazar = (u) => actualizar((d) => ({ ...d, usuarios: d.usuarios.map((x) => (x.num === u.num ? u : x)) }))
+  const invalidarTrasUsuario = () => {
+    invalidarCatalogo('areas')
+    invalidar('org-usuarios')
+  }
+  const reemplazar = (u) => {
+    usuariosQ.actualizar((lista = []) => lista.map((x) => (x.num === u.num ? u : x)))
+    invalidarTrasUsuario()
+  }
   const cambiar = async (u, cambios, mensaje) => {
     try {
       reemplazar(await usuariosApi.actualizar(u.num, cambios))
@@ -315,8 +335,12 @@ export function UsuariosPage() {
           roles={roles}
           cerrar={() => setModal(null)}
           guardado={(u) => {
-            if (modal.usuario) reemplazar(u)
-            else actualizar((d) => ({ ...d, usuarios: [...d.usuarios, u] }))
+            if (modal.usuario) {
+              reemplazar(u)
+            } else {
+              usuariosQ.actualizar((lista = []) => [...lista, u])
+              invalidarTrasUsuario()
+            }
             avisar(modal.usuario ? `${nombreCompleto(u)} guardado.` : `${nombreCompleto(u)} agregado.`)
             setModal(null)
           }}

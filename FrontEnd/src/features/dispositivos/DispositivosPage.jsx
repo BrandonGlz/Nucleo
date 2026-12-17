@@ -12,10 +12,12 @@ import { EstadoError } from '../../components/EstadoError'
 import { MenuAcciones } from '../../components/MenuAcciones'
 import { PestanasAdaptables } from '../../components/PestanasAdaptables'
 import { Pantalla } from '../../components/Pantalla'
-import { useMonitoreo } from '../../hooks/useMonitoreo'
-import * as dispositivosApi from '../../services/dispositivos'
-import { enLinea, nivelLectura, statusDispositivo, VARIABLE } from '../../utils/convertir'
+import {
+  cambiarEstadoDispositivo, darDeBajaDispositivo, useAreasCat, useDispositivosCat, useUmbralesCat,
+} from '../../hooks/useCatalogos'
+import { enLinea, nivelLectura, pagina, statusDispositivo, VARIABLE } from '../../utils/convertir'
 import { haceCuanto } from '../../utils/formato'
+import { conLecturas, useUltimasLecturas } from '../panel/ultimasLecturas'
 import './dispositivosAdmin.css'
 
 const VISTAS = [
@@ -170,7 +172,29 @@ export function DispositivosPage() {
       // Sin almacenamiento se recuerda solo en esta visita.
     }
   }
-  const { estado, datos, reintentar, recargar } = useMonitoreo({ esVacio: (d) => d.dispositivos.length === 0 })
+  // Catálogos compartidos y últimas lecturas en vivo: todos en paralelo al abrir la pantalla.
+  const dispCat = useDispositivosCat()
+  const areasCat = useAreasCat()
+  const umbCat = useUmbralesCat()
+  const ult = useUltimasLecturas()
+  const datosListos = Boolean(dispCat.datos && areasCat.datos && umbCat.datos && ult.datos)
+  const datos = datosListos
+    ? {
+        dispositivos: conLecturas(pagina(dispCat.datos), ult.datos),
+        umbrales: pagina(umbCat.datos),
+        areas: pagina(areasCat.datos),
+      }
+    : null
+  const fuentes = [dispCat, areasCat, umbCat, ult]
+  const conError = fuentes.filter((f) => f.estado === 'error')
+  const estado = conError.length
+    ? 'error'
+    : datosListos
+      ? datos.dispositivos.length === 0
+        ? 'vacio'
+        : 'listo'
+      : 'cargando'
+  const reintentar = () => conError.forEach((f) => f.reintentar())
 
   // Acciones del administrador sobre un equipo de su organización (la consola ofrece las mismas a
   // plataforma; la OTA masiva y quitarle o darle la actualización remota son de plataforma).
@@ -178,10 +202,11 @@ export function DispositivosPage() {
     const ok = await confirmar({ titulo, mensaje, confirmar: confirmarTexto, peligro })
     if (!ok) return
     try {
-      if (estadoNuevo === 'BAJA') await dispositivosApi.darDeBaja(d.num)
-      else await dispositivosApi.cambiarEstado(d.num, estadoNuevo)
+      // Los helpers de useCatalogos invalidan el catálogo de dispositivos (y áreas si es baja),
+      // así que las pantallas que los usan se refrescan solas sin volver a pedir todo.
+      if (estadoNuevo === 'BAJA') await darDeBajaDispositivo(d.num)
+      else await cambiarEstadoDispositivo(d.num, estadoNuevo)
       aviso(listo)
-      recargar()
     } catch {
       aviso(`No se pudo cambiar el estado de ${d.nombre}. Intenta de nuevo.`, { tipo: 'error' })
     }
