@@ -62,6 +62,7 @@ FrontEnd/
 │   │   ├── useCatalogos.js    # catálogos compartidos de la sesión (cat-*) y ayudas que los invalidan
 │   │   ├── useMonitoreo.js    # dispositivos + últimas lecturas + umbrales + alertas
 │   │   ├── useSalida.js       # useSalida (menús y listas) y useCierre (modales): animación de salida
+│   │   ├── useAperturaQuieta.js # al abrir un módulo termina sus animaciones de entrada (MainLayout)
 │   │   ├── useMenuMovil.js    # CONSULTA_MOVIL (max-width: 900px): menú lateral como cajón
 │   │   ├── useLatido.js       # GET /latido en producción: cada 15 s con la pestaña visible (detecta el
 │   │   │                      # mantenimiento) y cada minuto oculta con sesión (Caddy cuenta conectados)
@@ -526,6 +527,13 @@ los viejos sigue el mismo ritmo; las consolas conservan 120/200/320.
 | `--sombra-flota` | claro y oscuro | menús, listas, modales, tooltips y avisos (única sombra de capa flotante) |
 | `--skel-brillo` | blanco 70 % claro · 5,5 % oscuro | brillo del esqueleto |
 
+- Abrir un módulo no anima su contenido (decisión del usuario, 2026-12-16, como en TMO): sin caché se ve el
+  esqueleto y luego el contenido ya en su lugar; con caché, el contenido de una vez. `useAperturaQuieta` (en
+  `MainLayout`, por `pathname`) termina con `Animation.finish()` toda animación CSS de entrada que nace en `<main>`
+  hasta que no queda esqueleto (`.nc-skel`, `.ui-cargando-seccion`, `aria-busy` + `aria-label` «Cargando…») durante
+  3 cuadros (tope 5 s). Después, lo que cambia por interacción sí se anima (filas nuevas al filtrar o cambiar de
+  pestaña, detalle elegido, menús, modales). Las cascadas de `.app__main > *`, `.ui-fila > *` y filas siguen en CSS
+  para esas interacciones; no hace falta quitarlas módulo por módulo.
 - Solo `transform` y `opacity` se animan; color y fondo, con transición corta. `useSalida.DURACION_SALIDA` = 220 ms
   (= `--mov-base`). Con `prefers-reduced-motion` no hay animaciones, transiciones ni espera de salida.
 - Entradas: lista/menú/popover/aviso breve = fundido + desplazamiento de 6 px y escala 0,98 desde el botón

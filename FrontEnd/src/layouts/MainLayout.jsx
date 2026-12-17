@@ -8,6 +8,7 @@ import { BurbujaNico } from '../components/BurbujaNico'
 import { NicoProvider } from '../context/NicoContext'
 import { MenuMovilContext, useEsMovil, useMenuMovil } from '../hooks/useMenuMovil'
 import { useIndicadorMenu } from '../hooks/useIndicadorMenu'
+import { useAperturaQuieta } from '../hooks/useAperturaQuieta'
 import { modulos, puedeVer } from '../features'
 import { actualizarVisible } from '../navegacion/historial'
 import { limiteAlerta, nombreCompleto, ROL, tituloAlerta, valorAlerta } from '../utils/convertir'
@@ -221,6 +222,9 @@ export function MainLayout() {
   // Con sesión, la dirección visible lleva el nombre del dispositivo o tablero (ver historial.js).
   const ubicacion = useLocation()
   useEffect(() => actualizarVisible(), [ubicacion])
+
+  // Abrir un módulo no anima su contenido (esqueleto y luego el contenido en su lugar); dentro de él sí.
+  useAperturaQuieta(principal, ubicacion.pathname)
 
   // Tablas que en el celular se ven como tarjetas: cada celda lleva el nombre de su columna.
   useEffect(() => etiquetarTablas(principal.current), [])
