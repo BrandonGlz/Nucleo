@@ -107,6 +107,7 @@
     --cajon-tarjeta: clamp(6px, -14px + 3dvh, 10px);
     --cajon-usuario: clamp(6px, -14px + 3dvh, 12px);
     gap: 0;
+    border-radius: 0 var(--radius-lg) var(--radius-lg) 0;
     padding:
       var(--cajon-arriba)
       max(16px, env(safe-area-inset-right))

@@ -81,6 +81,70 @@
   }
 }
 
+/* Web principal: el menú es de la misma familia que las tarjetas del contenido (Context/frontend/
+   estructura-frontend.md › «Menú lateral»). Mismo fondo (--surface), filo de 1 px (--linea) y radio
+   (--radius-lg) que .nc-card, en claro y en oscuro; la banda negra de cifras queda como único acento oscuro.
+   Los tokens --sidebar* se redefinen en el propio menú para que todo lo de adentro (logo, botón de cerrar
+   del cajón, tarjeta del usuario, versión) los resuelva ya en la paleta de las tarjetas. Las consolas
+   (admin. y nicoai.) conservan el menú oscuro. */
+:where(html[data-sitio='principal']) .app > .nc-sidebar {
+  --sidebar: var(--surface);
+  --sidebar-text: var(--text-primary);
+  --sidebar-text-muted: var(--text-secondary);
+  --sidebar-hover: var(--superficie-2);
+  /* Filo como sombra interior: no suma ancho ni alto (el menú mide lo mismo que antes). */
+  box-shadow: inset 0 0 0 1px var(--linea);
+}
+/* El radio del cajón móvil (solo esquinas de la derecha) va en movil.css */
+@media (min-width: 901px) {
+  :where(html[data-sitio='principal']) .app > .nc-sidebar {
+    border-radius: var(--radius-lg);
+  }
+}
+:where(html[data-sitio='principal']) .app > .nc-sidebar .nc-sidebar__section,
+:where(html[data-sitio='principal']) .app > .nc-sidebar .ui-version {
+  color: var(--text-muted);
+}
+/* Compacto: la línea entre grupos ya no es blanca translúcida (invisible sobre el menú claro) */
+:where(html[data-sitio='principal']) .nc-sidebar.is-compacto .nc-sidebar__section {
+  background: var(--linea);
+}
+/* Tarjeta del usuario: como una sub-tarjeta (--superficie-2 con filo). El filo va como sombra interior
+   para no sumar alto al pie del menú. */
+:where(html[data-sitio='principal']) .app > .nc-sidebar .nc-sidebar__user {
+  box-shadow: inset 0 0 0 1px var(--linea);
+}
+
+/* Alerta crítica del pie, discreta: mismo fondo (--sidebar-hover), filo (--linea, sombra interior, sin
+   sumar alto) y radio que la tarjeta del usuario de abajo, para que las dos se vean como un par. Solo
+   el punto con el ícono y la cifra son rojos; el texto es el normal del menú. Sigue siendo
+   un botón con role="alert" que lleva a Alertas. */
+:where(html[data-sitio='principal']) .app > .nc-sidebar .ui-critica {
+  background: var(--sidebar-hover);
+  color: var(--text-primary);
+  box-shadow: inset 0 0 0 1px var(--linea);
+}
+:where(html[data-sitio='principal']) .app > .nc-sidebar .ui-critica:hover {
+  box-shadow: inset 0 0 0 1px var(--borde-fuerte);
+  filter: none;
+}
+:where(html[data-sitio='principal']) .app > .nc-sidebar .ui-critica > svg {
+  color: var(--text-muted);
+}
+:where(html[data-sitio='principal']) .app > .nc-sidebar .ui-critica__pulso {
+  background: var(--danger-soft);
+  color: var(--danger);
+}
+:where(html[data-sitio='principal']) .app > .nc-sidebar .ui-critica__num {
+  background: var(--danger);
+  color: var(--danger-contrast);
+  box-shadow: 0 0 0 2px var(--sidebar-hover);
+}
+:where(html[data-sitio='principal']) .app > .nc-sidebar .ui-critica__texto > span {
+  color: var(--text-secondary);
+  opacity: 1;
+}
+
 /* Nombre del usuario en un renglón (el completo está en el title de la tarjeta), a cualquier alto */
 @media (min-width: 901px) {
   :where(html[data-sitio='principal']) .app > .nc-sidebar.is-denso .nc-sidebar__user > div {

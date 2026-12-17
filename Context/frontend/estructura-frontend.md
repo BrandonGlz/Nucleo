@@ -554,6 +554,27 @@ líneas de 1 px de un solo tono y sin sombras en lo que no flota.
   conservan su sombra.
 - El encabezado de tabla usa la misma línea de 1 px en los dos temas (antes, 2 px verdes en claro).
 
+### Menú lateral de la web principal
+
+Decisión del usuario (2026-12-16): el menú es de la **misma familia que las tarjetas**, no un bloque oscuro aparte.
+Todo en `styles/menu-lateral.css` (y el radio del cajón en `styles/movil.css`), con `:where(html[data-sitio='principal'])`;
+las consolas `admin.` y `nicoai.` conservan su menú oscuro.
+
+| Pieza | Regla (web principal) | Tokens |
+| --- | --- | --- |
+| Menú | fondo, filo de 1 px y radio de `.nc-card` en claro y en oscuro (en claro ya no es negro); el cajón móvil lleva el radio solo en las esquinas de la derecha | `--surface`, `--linea`, `--radius-lg` |
+| Texto del menú | los tokens `--sidebar*` se redefinen en el propio `.nc-sidebar`, así logo, botón de cerrar y pie los resuelven solos: ítems `--text-secondary`, hover y tarjeta del usuario `--superficie-2`, títulos de grupo y versión `--text-muted` | `--sidebar`, `--sidebar-text`, `--sidebar-text-muted`, `--sidebar-hover` |
+| Ítem activo | sin cambios: la cápsula verde llena de siempre (`--accent` con `--accent-contrast`, el estilo global de selección), sin barra lateral ni tinte (decisión del usuario) | `--accent`, `--accent-contrast` |
+| Tarjeta del usuario | sub-tarjeta: `--superficie-2` con filo `--linea` como sombra interior (no suma alto) | `--superficie-2`, `--linea` |
+| Alerta crítica del pie | mismo fondo (`--superficie-2`), filo (`--linea`, no rojo) y radio que la tarjeta del usuario, para que las dos se vean como un par (decisión del usuario), punto rojo (`--danger-soft` con el ícono en `--danger`, aro que crece y se desvanece), texto normal y cifra en `--danger`; sigue siendo un botón `role="alert"` a `/alertas` | `--linea`, `--danger`, `--danger-soft`, `--danger-contrast` |
+
+- El indicador (`useIndicadorMenu`) sigue igual en la web principal y en las consolas: la píldora verde se desliza
+  entre módulos (también entre grupos) con solo `transform`/`opacity`, respeta `prefers-reduced-motion` y los títulos
+  de grupo que cruza pasan a `--accent-contrast` (`is-cruzado`).
+- El filo del menú, la tarjeta del usuario y la alerta es una sombra interior (`inset 0 0 0 1px var(--linea)`): no suma ancho ni alto. No cambian las medidas ni la compactación por alto (`is-denso`, ventanas bajas).
+- Contraste AA medido (texto ≥ 4,5:1) en claro y oscuro: ítems, ítem activo (`--accent-contrast` sobre `--accent`), títulos de grupo, versión,
+  usuario, contador, alerta y su cifra.
+
 ## Consolas por dominio
 
 `main.jsx` elige la aplicación por el host; las dos son de la misma web compilada, se descargan
