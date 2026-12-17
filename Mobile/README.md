@@ -16,10 +16,12 @@ simulados.
 - **Panel:** temperatura en vivo con su rango (el número cuenta hasta su valor y el punto «en
   vivo» late), humedad y aire con su tendencia, el estado del equipo (conexión, última lectura y
   batería), las barras de temperatura de 24 h o 7 días y las alertas recientes. La campana abre
-  las notificaciones. Tiene variantes para cargando y sin conexión.
-- **Detalle de variable:** medidor en vivo, mínimo, promedio y máximo, y la gráfica de
-  24 h con el umbral (solo lectura). Se abre al tocar cualquier variable del Panel.
-- **Alertas:** cuántas hay pendientes (críticas y advertencias), buscador, filtros y la lista
+  las notificaciones. Tiene variantes para cargando y sin conexión: un equipo sin conexión muestra su última lectura
+  registrada. Cabe sin desplazarse.
+- **Detalle de variable:** una sola variable con su medidor en vivo, mínimo, promedio y máximo, y la
+  gráfica de 24 h con el umbral (solo lectura). Se abre al tocar cualquier variable del Panel.
+- **Alertas:** cuántas hay pendientes (críticas y advertencias), buscador, filtro segmentado
+  (Todas · Pendientes · Atendidas · Descartadas) y la lista
   agrupada por día. El administrador y el supervisor atienden una alerta deslizándola a la
   izquierda o la descartan deslizándola a la derecha (también desde su detalle); el operador
   solo las consulta.
@@ -35,24 +37,34 @@ simulados.
   abre las 50 últimas guardadas en el teléfono (nueva, buscador, renombrar y borrar). Supervisores, analistas y
   administradores también le piden reportes: el resumen aparece en el chat, con el PDF
   (se abre con el menú de compartir del teléfono) y el enlace al reporte en la web.
-- **Reportes** (ADMIN, SUPER y ANALISTA, desde Mi perfil o un aviso): tarjetas con periodo,
-  origen y cifras, filtros por origen y periodo, el PDF con el menú de compartir y «Envíos» con
-  el historial de correos del reporte (destinatarios, resultado y error).
-  La pestaña **Tableros** muestra los tableros de Analítica de la organización (solo consulta):
-  periodo, filtros, páginas, filtro cruzado tocando una gráfica, hallazgos y datos en vivo.
-- **Notificaciones:** cada alerta nueva y cada alerta atendida o descartada, con «sin leer» y
-  «Marcar todo como leído» (lo leído se guarda en el teléfono).
+- **Reportes** (ADMIN, SUPER y ANALISTA, desde Mi perfil o un aviso): buscador, un botón «Filtros»
+  que abre una hoja (origen y periodo), tarjetas compactas con periodo, origen y cifras, el PDF con el
+  menú de compartir y, en su «⋯», el historial de correos del reporte (destinatarios, resultado y error).
+  La pestaña **Tableros** muestra los tableros de Analítica de la organización (solo consulta) en una
+  rejilla para el teléfono: periodo, filtros, páginas, filtro cruzado tocando una gráfica, hallazgos y
+  datos en vivo.
+- **Notificaciones:** cada alerta nueva y cada alerta atendida o descartada, y los avisos de
+  dispositivos, usuarios, reportes y Nico, con filtro segmentado (Todas · Sin leer · Alertas · Sistema) y «Marcar
+  todo como leído». Lo leído se guarda en el servidor por persona: se ve igual en la web.
 - **Mi perfil:** foto (galería o cámara, vista previa en círculo; se reduce a 1024 px antes de
   subirla), cuenta y supervisor; preferencias guardadas en el teléfono (reducir
   animaciones, push, sonido en alertas de peligro y tema claro, oscuro o del sistema);
-  seguridad (sesiones abiertas, que se pueden cerrar, y cambio de contraseña); diagnóstico de
-  la API y cierre de sesión.
+  seguridad (sesiones abiertas, que se pueden cerrar, y cambio de contraseña) y cierre de sesión.
+  (La tarjeta «Estado de la API» se retiró en la 0.2.29.)
 - **Avisos:** con la app al frente, cada alerta nueva llega por el canal en vivo y se
   muestra como notificación (las de peligro con sonido y vibración si el perfil lo
   permite); al tocarla se abre su detalle. Con la app cerrada llegan por push.
-- **Movimiento:** pantallas y bloques que entran escalonados, pestañas y filtros con pastilla
-  que se desliza, barras que crecen, números que cuentan y «jalar para actualizar». Todo respeta
-  «Reducir animaciones» y el ajuste del teléfono.
+- **Burbuja de Nico:** un botón flotante con su cara que solo aparece cuando hay un motivo
+  (alertas pendientes o una respuesta lista) y un globo que dice cuál; al llegar una alerta da un
+  salto corto. Abre Nico con «Resume mis alertas pendientes».
+- **Mantenimiento y versiones:** durante un despliegue la app muestra una alerta de mantenimiento y
+  sus peticiones esperan a que el servicio vuelva. Avisa cuando hay una versión nueva en
+  app.bynucleo.com, la descarga, revisa su sha256 y abre el instalador; si la instalada es menor que
+  `versionCodeMinimo`, la actualización es obligatoria (también en el acceso).
+- **Movimiento:** bloques que aparecen (`Aparece`), pestañas y filtros con pastilla que se desliza,
+  hojas que suben, botones que se encogen al presionar, barras que crecen, números que cuentan,
+  esqueletos con brillo y «jalar para actualizar». Todo respeta «Reducir animaciones» y el ajuste
+  del teléfono.
 
 ## Cómo funciona
 
@@ -60,7 +72,8 @@ simulados.
    usuario mientras la app está abierta.
 2. `AppNavigator` crea las pantallas a partir de `src/modules/index.js`: las que tienen
    `pestana` van en la barra inferior flotante (Panel, Alertas, Histórico, Nico AI y Mi perfil)
-   y las demás se apilan encima (detalles, notificaciones, sesiones, contraseña y diagnóstico).
+   y las demás se apilan encima (detalle de variable y de alerta, notificaciones, reportes, tablero,
+   sesiones y contraseña).
 3. `OperadorProvider` (`hooks/useOperador.js`) pide el dispositivo a la vista, sus
    últimas lecturas, sus umbrales y las alertas; todas las pestañas leen de ahí. Con la
    app al frente abre el canal en vivo (`services/tiempoReal.js`) y consulta cada 30 s de
@@ -101,25 +114,30 @@ Mobile/
 ├── src/
 │   ├── api/                    Rutas del backend como constantes, un archivo por módulo
 │   ├── components/
-│   │   ├── ui/                 Sistema de diseño en React Native: Icon, Logo, Button,
-│   │   │                       Input, Chip, Tabs, Toggle, Badge, StatusBadge, Battery,
-│   │   │                       Avatar, Card, Skeleton, ActivityFeed, Sparkline,
-│   │   │                       TrendChart, TabBar
+│   │   ├── ui/                 Sistema de diseño en React Native (Basicos: Button, Input, Chip,
+│   │   │                       Tabs, Toggle, Badge, Avatar, Card…; Esqueleto, Graficas, Hoja,
+│   │   │                       Segmentado, Opciones, Texto, Icon, Logo, TabBar y mov.js con los
+│   │   │                       tokens de movimiento)
+│   │   ├── graficas/           Gráficas del Panel, Histórico y tableros
 │   │   ├── Pantalla.js         Zona oscura + hoja clara de cada pantalla
-│   │   └── …                   Medidor, BarraRango, Cabecera, Alerta, EstadoError,
+│   │   └── …                   Medidor, BarraRango, Cabecera, Alerta, EstadoError, HojaInferior,
+│   │                           Movimiento, ReporteChat, SelectorAlcance, SelectorDispositivo,
 │   │                           HealthStatusCard y ModuloBase
 │   ├── context/                SesionContext (sesión), TemaContext (tema claro u oscuro) y
 │   │                           PreferenciasContext (preferencias y useAnimaciones)
-│   ├── hooks/                  useDatos, useOperador, useAvisos y useHealthCheck
+│   ├── hooks/                  useDatos (caché con clave explícita), useOperador, useAvisos,
+│   │                           useMantenimiento y useHealthCheck
 │   ├── modules/                acceso (con la solicitud de cuenta), panel, historico,
-│   │                           mediciones, alertas, agente, notificaciones, perfil y estado;
+│   │                           mediciones (detalle de variable), alertas, agente, notificaciones,
+│   │                           reportes (con tableros), perfil, actualizacion y mantenimiento;
 │   │                           index.js es el registro. dispositivos queda fuera de la
 │   │                           navegación porque el operador ve su dispositivo en Inicio
 │   ├── navigation/             AppNavigator: acceso, pestañas y pantallas apiladas
 │   ├── services/               Un servicio por dominio y config.js (bandera de mocks y token)
 │   │   ├── api/                Cliente HTTP (client.js) y salud
 │   │   └── mock/               datos.js (datos de ejemplo) y handlers.js (endpoints simulados)
-│   ├── utils/                  convertir.js, formato.js y formatDate.js
+│   ├── utils/                  convertir.js, formato.js, formatDate.js y los .mjs con pruebas
+│   │                           (claveDatos, graficas, mantenimiento, motivoNico)
 │   └── theme.js                Tokens de color, espacio, radios y tipografía
 ├── App.js                      Carga las fuentes y monta tema, sesión y navegación
 ├── index.js                    Registro de la app en Expo
@@ -142,6 +160,7 @@ Todos se ejecutan desde la carpeta principal del proyecto:
 - `cd Mobile && npm run android` — "abre la app en un emulador Android."
 - `cd Mobile && npm run ios` — "abre la app en un simulador iOS."
 - `cd Mobile && npm run lint` — "revisa el código; no muestra avisos si todo está bien."
+- `cd Mobile && npm test` — "prueba las utilidades (claves de caché, estilos nativos, gráficas, mantenimiento y motivo de Nico)."
 - `cd Mobile && npm run export:android` — "genera el paquete JavaScript de Android; no crea un APK."
 - `cd Mobile && npm run export:web` — "genera la versión web estática en `dist/`."
 

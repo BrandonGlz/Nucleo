@@ -19,6 +19,7 @@ Context/
 ├── frontend/                Diseño y estructura de la web React/Vite
 ├── mobile/                  Diseño y estructura de la app Expo/React Native
 ├── api/                     Contrato compartido entre web y móvil
+├── analitica/               Tableros de indicadores: tarjetas, editor, exportación y correo
 ├── iot/                     MicroPython, hardware, conexiones del ESP32 y comunicación MQTT
 ├── agente/                  Nico AI: recorrido de una pregunta, firmas y latido
 ├── servidor/                Producción: Cloudflare, Caddy, servicios, dos equipos, respaldos
@@ -45,7 +46,12 @@ crearán en `Docs/`, no aquí.
   [campana](frontend/estructura-frontend.md#campana-y-notificaciones) ·
   [foto de perfil](frontend/estructura-frontend.md#foto-de-perfil) ·
   [sistema fluido de estilos](frontend/estructura-frontend.md#sistema-fluido-de-estilos) ·
-  [consolas](frontend/estructura-frontend.md#consolas-por-dominio)
+  [movimiento y carga](frontend/estructura-frontend.md#movimiento-y-carga) (abrir un módulo no anima; esqueleto y luego el contenido) ·
+  [caché y precarga](frontend/estructura-frontend.md#datos-y-servicios) ·
+  [burbuja de Nico](frontend/estructura-frontend.md#burbuja-de-nico) ·
+  [PWA](frontend/estructura-frontend.md#web-instalable-pwa) ·
+  [consolas](frontend/estructura-frontend.md#consolas-por-dominio) ·
+  [estándar de formularios](../FrontEnd/docs/estandar-formularios.md)
 - [Estructura de la app móvil](mobile/estructura-mobile.md) ·
   [acceso con Nico y solicitud de cuenta](mobile/estructura-mobile.md#acceso-y-solicitud-de-cuenta)
 - [Analítica](analitica/analitica.md): tableros, tarjetas, editor, exportación y envío por correo
@@ -57,20 +63,22 @@ crearán en `Docs/`, no aquí.
 - [Herramientas de Nico AI](backend/herramientas-agente.md)
 - [Servidor de producción](servidor/produccion.md) ·
   [operación en dos equipos y horarios](servidor/produccion.md#operación-en-dos-equipos)
-- [Operación del servidor](../deploy/README.md): despliegue, build del APK, respaldos, descanso
+- [Operación del servidor](../deploy/README.md): despliegue continuo, modo mantenimiento, build del
+  APK, respaldos, descanso diario, vigilancia, instalación desde cero; copias de referencia de los
+  scripts del equipo de compilación en [`deploy/dos-equipos/`](../deploy/dos-equipos/) y del descanso
+  en [`deploy/descanso-servidor/`](../deploy/descanso-servidor/)
 - [Pendientes para cumplir el SRS al 100 %](pruebas/pendientes-srs.md): pruebas en la placa,
   mediciones de duración y carcasa
-  diario, vigilancia, instalación desde cero; copias de referencia de los scripts del equipo de
-  compilación en [`deploy/dos-equipos/`](../deploy/dos-equipos/) y del descanso en
-  [`deploy/descanso-servidor/`](../deploy/descanso-servidor/)
 - [Seguridad](seguridad/seguridad.md)
-- [Pruebas](pruebas/README.md)
+- [Pruebas](pruebas/README.md) · [navegadores](pruebas/navegadores.md) ·
+  [uso sin capacitación](pruebas/uso-sin-capacitacion.md)
 - [Flujo de trabajo con Git](equipo/flujo-de-trabajo.md)
 - [Modelo relacional](base-de-datos/modelo-relacional.md)
 - [PostgreSQL y TimescaleDB con Docker](base-de-datos/postgresql-docker.md)
 - [Broker MQTT](mqtt/broker-mosquitto.md)
 - [Decisiones tecnológicas](decisiones-tecnicas/stack-tecnologico.md)
-- [Verificación inicial](reportes/verificacion-inicial.md)
+- [Verificación inicial](reportes/verificacion-inicial.md) (línea base histórica del 2026-10-24)
+- Fuera de `Context/`: [mockups](../Docs/Mockups/README.md) y [prototipo en 3D](../Docs/nucleo3d/README.md)
 
 ## READMEs por stack
 

@@ -72,11 +72,12 @@ BackEnd/.venv/bin/pip install -r BackEnd/requirements-dev.txt
 Daphne está instalado primero); Redis (`docker compose up -d --wait`) debe estar encendido
 para que el canal funcione entre el consumidor MQTT y el servidor web.
 
-`migrate` crea las 41 tablas del modelo relacional en `nucleo_db` y carga los
+`migrate` crea las 45 tablas del modelo relacional en `nucleo_db` y carga los
 catálogos; `migrate --database=iot` crea la hypertable `lectura` en `nucleo_iot` (requiere
-`IOT_DATABASE_URL` en `BackEnd/.env`). `sembrar_demo` crea Grupo Altamira (4 áreas, 14
-usuarios de todos los roles, 15 dispositivos, entre ellos `NUC-001`) y Clínica San Rafael,
-14 días de lecturas, alertas, notificaciones, reportes y programaciones. Todas las cuentas
+`IOT_DATABASE_URL` en `BackEnd/.env`). `sembrar_demo` crea Grupo Altamira y Clínica San Rafael con sus
+áreas, un usuario de cada rol (y varios operadores), 17 dispositivos (entre ellos `NUC-001`, el
+código del ESP32 real de ejemplo), 14 días de lecturas cada 2 minutos, alertas, notificaciones,
+reportes y programaciones. Todas las cuentas
 usan la contraseña `Nucleo2026`; `--reiniciar` borra los datos y siembra de nuevo.
 
 Para ver lecturas nuevas sin el ESP32, deja en otra terminal:
@@ -186,11 +187,13 @@ flowchart LR
 ```bash
 curl http://127.0.0.1:8000/api/v1/health/
 (cd BackEnd && .venv/bin/python manage.py check)
-(cd BackEnd && .venv/bin/python manage.py test)
+(cd BackEnd && .venv/bin/python manage.py test --noinput)   # nunca --parallel
 (cd BackEnd && .venv/bin/ruff check .)
 (cd FrontEnd && npm run lint)
+(cd FrontEnd && npm test)
 (cd FrontEnd && npm run build)
 (cd Mobile && npm run lint)
+(cd Mobile && npm test)
 (cd Mobile && npm run export:android)
 IoT/.venv/bin/mpremote devs
 IoT/.venv/bin/python -m unittest discover -s IoT/tests -t IoT
@@ -207,10 +210,10 @@ docker exec nucleo_timescaledb psql -U nucleo_iot -d nucleo_iot -c "SELECT extna
 
 Resultado esperado: `curl` responde un JSON con `status: ok`; `check` muestra
 `System check identified no issues`; las pruebas terminan en `OK`; `ruff` muestra
-`All checks passed!`; los lint no muestran avisos; `npm run build` genera `FrontEnd/dist/`;
+`All checks passed!`; los lint terminan sin errores (la web tiene avisos conocidos); `npm run build` genera `FrontEnd/dist/`;
 `export:android` genera el bundle (no un APK) y `mpremote devs` lista el ESP32 con su puerto.
 
-Para practicar SQL sin tocar las bases reales, `Database/` tiene `nucleo_test` (18 tablas) y
+Para practicar SQL sin tocar las bases reales, `Database/` tiene `nucleo_test` (21 tablas) y
 `nucleo_iot_test` (hypertable de lecturas); los comandos están en
 [`Database/README.md`](../../Database/README.md).
 

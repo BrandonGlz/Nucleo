@@ -5,14 +5,15 @@
 
 ```text
 Database/
-├── Web-Mobile/   PostgreSQL 17 (nucleo_db): 16 tablas de la aplicación web y móvil
+├── Web-Mobile/   PostgreSQL 17 (nucleo_db): 21 tablas de práctica de la aplicación web y móvil
 ├── IoT/          TimescaleDB 2.31 (nucleo_iot): la hypertable lectura
 ├── crear-roles.sh  Usuarios de base de datos sin superusuario, para producción
 └── README.md     Este documento
 ```
 
 - **`Web-Mobile/`:** catálogos, organizaciones, áreas, usuarios, teléfonos push,
-  dispositivos, sensores, umbrales, alertas, notificaciones, programaciones y reportes.
+  dispositivos, sensores, avisos de vida de sensores, umbrales, alertas, notificaciones,
+  programaciones, reportes, segundo factor, auditoría, tokens de API y webhooks.
   Ver [su README](Web-Mobile/README.md).
 - **`IoT/`:** las lecturas de temperatura, humedad y calidad del aire, que crecen sin
   parar y se consultan por fecha. Ver [su README](IoT/README.md).

@@ -6,29 +6,24 @@ Cómo se organizan las ramas y cómo se escriben los commits en Núcleo.
 
 ```text
 main       Producción: lo que corre en el servidor; solo avanza con las pruebas en verde
-dev        Integración; cada push corre las pruebas en GitHub Actions y, si pasan, pasa a main
-backend    Trabajo del backend (BackEnd/)
-frontend   Trabajo de la web (FrontEnd/)
-mobile     Trabajo de la app móvil (Mobile/)
-iot        Trabajo del firmware y del broker (IoT/ y Mosquitto/)
+dev        Donde se trabaja; cada push corre las pruebas en GitHub Actions y, si pasan, pasa a main
 ```
 
-- Cada área trabaja solo en su rama: así dos áreas no editan los mismos archivos a la vez.
-- La documentación (`Context/`, `Docs/`, READMEs) y `Database/` no tienen rama propia: viajan
-  con la rama del área que las modifica. Un cambio que toca varias áreas se coordina en `dev`.
-- Para evitar conflictos al integrar, se trae `dev` a la rama del área con frecuencia
-  (`git merge dev`) y se suben cambios pequeños.
-- Si dos personas trabajan a la vez dentro de una misma área, cada una usa una rama corta
-  (`feature/<tarea>` o `fix/<tarea>`) que sale de la rama del área y vuelve a ella.
-- Cada área se integra a `dev` con un pull request; el workflow «CI» también corre en los pull requests.
+- Todo el trabajo se hace y se sube directo a `dev`, sin ramas temporales. Las ramas de área
+  (`backend`, `frontend`, `mobile`, `iot`) siguen en GitHub, pero no se usan desde el 8 de noviembre
+  de 2026.
+- La documentación (`Context/`, `Docs/`, READMEs) y `Database/` viajan en el mismo commit que el
+  cambio que describen, o en un commit `docs:` aparte.
+- Un cambio de `Mobile/` que sube `version` y `android.versionCode` compila el APK al desplegarse:
+  los cambios de la app se dejan sin commit (o sin subir la versión) hasta que se quiera una build.
 - `dev` pasa a `main` sola: el workflow «CI» (`.github/workflows/ci.yml`) corre backend, web, app y
   firmware en cada push y, si todo pasa, adelanta `main` (avance rápido, sin commits propios en
   `main`). El equipo de compilación despliega ese commit y, si subió `android.versionCode`, compila
   el APK ([Despliegue automático](../../deploy/README.md#despliegue-automático)). Por eso un push a
   `dev` es un despliegue: se sube solo lo que ya funciona en local.
 - Un error en producción se deshace con `git revert` en `dev` ([Volver a una versión
-  anterior](../../deploy/README.md#volver-a-una-versión-anterior)). Al cerrar una etapa, esa versión lleva un tag
-  (por ejemplo `etapa-1` o `v0.1.0`).
+  anterior](../../deploy/README.md#volver-a-una-versión-anterior)). Hoy no se usan tags: las versiones del proyecto
+  se registran en el [CHANGELOG](../../CHANGELOG.md) con su commit de referencia.
 - Nadie trabaja directo sobre `main`.
 
 ## Commits

@@ -5,7 +5,7 @@
 - React 19.3.1 y React DOM 19.3.1.
 - React Router (`react-router-dom` 7) para la navegación entre módulos.
 - Vite 8.3.8.
-- `lucide-react` 1.59.0 (versión fija) como única fuente de íconos ([lucide.dev](https://lucide.dev/icons/)).
+- `lucide-react` 1.72.0 (versión fija) como única fuente de íconos ([lucide.dev](https://lucide.dev/icons/)).
 - JavaScript con JSX.
 - npm 11.16.0; `package-lock.json` fija el árbol instalado.
 - Oxlint para análisis estático.
@@ -37,6 +37,8 @@ FrontEnd/
 │   │   ├── EstadoError.jsx    # tarjeta de error con reintento
 │   │   ├── AvisoMantenimiento.jsx  # alerta que bloquea la web en mantenimiento; solo «Aceptar» (recarga)
 │   │   ├── BurbujaNico.jsx    # burbuja de Nico (≤ 900 px), solo con motivo, con su globo
+│   │   ├── NicoEncabezado.jsx # Nico junto a la campana (> 900 px) con una conversación fuera de su pantalla
+│   │   ├── Esqueleto.jsx      # esqueletos con la silueta real (tabla, fila, tarjeta, línea, bloque, gráfica)
 │   │   ├── PestanasAdaptables.jsx  # pestañas (de filtro o de sección) o, si no caben, desplegable
 │   │   └── HealthStatusCard.jsx
 │   ├── admin/            # consola de administración (admin.<dominio>), se descarga aparte
@@ -44,7 +46,8 @@ FrontEnd/
 │   ├── context/
 │   │   ├── SesionContext.jsx  # token, usuario, login, logout y tema
 │   │   ├── AvisosContext.jsx  # alertas pendientes y campana: notificaciones de alertas + avisos
-│   │   └── AgenteContext.jsx  # estado de Nico AI (puente, disponibles) y conversaciones
+│   │   ├── AgenteContext.jsx  # estado de Nico AI (puente, disponibles) y conversaciones
+│   │   └── NicoContext.jsx    # motivo de la burbuja y del ícono del encabezado (NicoProvider)
 │   ├── design-system/
 │   │   ├── componentes/  # módulos ES (Button, Card, TrendChart…); index.js reexporta
 │   │   ├── estilos/      # tokens de color, tipografía, espaciado y clases nc-*
@@ -53,8 +56,10 @@ FrontEnd/
 │   │   ├── index.js      # registro de módulos: ruta, título, página, sección, ícono y roles
 │   │   └── <modulo>/     # acceso (con recuperar y solicitar acceso), panel, dispositivos
 │   │                     # (lista y detalle), mediciones (Histórico), alertas, reportes
-│   │                     # (formatos, versiones y PDF del servidor), agente, umbrales,
-│   │                     # usuarios, areas, organizaciones, solicitudes, perfil y notificaciones
+│   │                     # (formatos, versiones y PDF del servidor), analitica, agente,
+│   │                     # umbrales, usuarios, areas (Organización), firmware (Cargar firmware),
+│   │                     # organizaciones, solicitudes, perfil y notificaciones; los que abren
+│   │                     # desde el menú traen `precarga.js` (y varios `datos.js` con sus consultas)
 │   ├── hooks/
 │   │   ├── useDatos.js        # (cargar, deps, { clave, … }) → { estado, datos, error, reintentar,
 │   │   │                      # recargar, actualizar }; caché por clave explícita (useDatos.test.mjs),
@@ -534,7 +539,26 @@ los viejos sigue el mismo ritmo; las consolas conservan 120/200/320.
   3 cuadros (tope 5 s). Después, lo que cambia por interacción sí se anima (filas nuevas al filtrar o cambiar de
   pestaña, detalle elegido, menús, modales). Las cascadas de `.app__main > *`, `.ui-fila > *` y filas siguen en CSS
   para esas interacciones; no hace falta quitarlas módulo por módulo.
-- Solo `transform` y `opacity` se animan; color y fondo, con transición corta. `useSalida.DURACION_SALIDA` = 220 ms
+  Tampoco se suelta mientras quede una carga con esqueleto de `useDatos` en curso (`hayCargasVisibles()`), así un
+  módulo sin esqueleto propio no repite sus cascadas al llegar los datos.
+- Paso de esqueleto a contenido: si el módulo pasó por una espera, lo que entra a `<main>` en su lugar aparece con
+  un fundido de 180 ms (solo opacidad, WAAPI; como `useAparece` de TMO); con caché aparece de una vez.
+- Sin pantallas en blanco: los módulos comparten un `<Suspense>` estable alrededor del `<Outlet>` (MainLayout); al
+  navegar se queda el módulo anterior mientras baja el trozo nuevo y, al recargar, se ve `EsperaModulo`
+  (encabezado, banda y tarjeta en esqueleto). Tras entrar, en reposo, se baja el código de todos los módulos del
+  menú. La banda `CifrasClave` acepta `cargando` (esqueletos con el mismo número de cifras que la final) y el
+  encabezado reserva el renglón del eyebrow mientras llega el nombre de la organización (`''`; se recuerda en
+  `sessionStorage`). Notificaciones, el detalle de dispositivo y Cargar firmware tienen esqueleto con la silueta
+  completa.
+- Menú lateral compacto: el ancho cambia en 240 ms. Mientras tanto `MainLayout` pone `html[data-menu-animando]`
+  (lo quita al `transitionend`, tope 400 ms, y lanza `nucleo:menu-listo`): la píldora verde sigue al menú sin
+  transición propia (ancho = menú − 2 × su relleno) y lo que se redibuja según su tamaño usa `ObservadorTamano`
+  (`design-system/componentes/core/nc-lib.js`: `useWidth` de todas las gráficas, `GraficaPanel`, `GraficaAjustable`,
+  lienzo de Analítica, hojas de Reportes, barra de Reportes, inicio de Nico AI, detalle de Alertas), que espera ese
+  evento y mide una sola vez en lugar de redibujar en cada cuadro. Con la ventana sigue en vivo.
+- Solo `transform` y `opacity` se animan; color y fondo, con transición corta. Sin `transition: all` (chips, pestañas
+  y barra de pestañas listan sus propiedades) ni animaciones infinitas de `box-shadow` o `background-position`: el
+  halo de la alerta crítica late con un `::after` en `transform`/`opacity`. `useSalida.DURACION_SALIDA` = 220 ms
   (= `--mov-base`). Con `prefers-reduced-motion` no hay animaciones, transiciones ni espera de salida.
 - Entradas: lista/menú/popover/aviso breve = fundido + desplazamiento de 6 px y escala 0,98 desde el botón
   (`mov-lista-entra`, o `-arriba` con `is-arriba`); modal = fundido del fondo + subida de 12 px y escala 0,97 (hoja de 32 px
@@ -787,8 +811,9 @@ npm run lint     # Oxlint
 npm test         # pruebas de la caché de useDatos (node --test)
 ```
 
-No hay framework de pruebas de pantallas. La compilación, `npm test` y el lint (con el único aviso esperado de
-`useWidth` en `design-system/componentes/core/nc-lib.js`) se verifican en cada cambio.
+No hay framework de pruebas de pantallas. La compilación, `npm test` y el lint (sin errores; avisos conocidos en
+`design-system/componentes/core/nc-lib.js`, `context/AgenteContext.jsx`, `context/NicoContext.jsx` y
+`features/reportes/VisorHoja.jsx`) se verifican en cada cambio.
 
 ## Pendientes
 

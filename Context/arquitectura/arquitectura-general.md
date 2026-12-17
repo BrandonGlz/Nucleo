@@ -11,7 +11,7 @@ reportes, y expone una API REST que consumen la web y la app móvil.
 
 - **`BackEnd/`**
   - API Django REST con autenticación por token y permisos por rol.
-  - Modelo relacional de 41 tablas en PostgreSQL con aislamiento por organización, y
+  - Modelo relacional de 45 tablas en PostgreSQL con aislamiento por organización, y
     lecturas en una hypertable de TimescaleDB.
   - Consumidor MQTT que valida y guarda lecturas y genera alertas de advertencia y peligro.
   - Canal en vivo (WebSocket `ws/panel/`, Django Channels y Redis) y notificaciones push con Expo.
@@ -25,9 +25,12 @@ reportes, y expone una API REST que consumen la web y la app móvil.
   - Web React: Panel (gráficas de temperatura, humedad y aire por periodo), Dispositivos
     (estado, batería, señal y «Calentando»), Detalle de dispositivo, Histórico (tabla del
     periodo, sin gráfica), Alertas (atender o descartar con nota obligatoria), Reportes, Analítica
-    (tableros, editor, CSV, PNG, PDF y correo), Nico AI, Umbrales, Usuarios, Organización, Mi perfil (con foto) y Notificaciones (campana con
+    (tableros, editor, CSV, PNG, PDF y correo), Nico AI, Umbrales, Usuarios, Organización, Cargar firmware
+    (solo ADMIN, ESP32 por USB), Mi perfil (con foto) y Notificaciones (campana con
     alertas y avisos de dispositivos, usuarios, reportes y Nico AI), con tema claro u oscuro y
-    tamaños fluidos (`styles/fluido.css`).
+    tamaños fluidos (`styles/fluido.css`). Caché por sesión con precarga desde el menú: un módulo
+    abre con su esqueleto o, si ya tiene datos, al instante y sin animación de entrada. PWA y aviso
+    de mantenimiento durante los despliegues.
   - Solicitud de acceso sin cuenta (`/solicitar-acceso`) que un administrador aprueba en
     `/solicitudes/<num>`.
   - Consolas aparte por host, solo superusuario: Nico AI (`nicoai.`) y administración (`admin.`).
@@ -39,7 +42,9 @@ reportes, y expone una API REST que consumen la web y la app móvil.
     Histórico, Nico AI (por dispositivo, área u organización, con Conversaciones), Reportes
     (PDF, historial de envíos y tableros de Analítica), Notificaciones y Perfil (con foto).
   - Canal en vivo con la app abierta y push con la app cerrada (las de peligro suenan y
-    vibran); opción para reducir animaciones. Se instala con el APK de https://app.bynucleo.com.
+    vibran); opción para reducir animaciones; burbuja de Nico solo con motivo; aviso de
+    mantenimiento y de versión nueva (obligatoria bajo `versionCodeMinimo`). Se instala con el
+    APK de https://app.bynucleo.com (0.2.29, código 41).
 - **`IoT/`**
   - Firmware MicroPython 1.29.0 para el ESP32-S3 con DHT22, CCS811, OLED, LED RGB, buzzer,
     medidor de batería y MQTT con TLS (dentro de WebSocket en producción); cola de lecturas sin
@@ -47,12 +52,13 @@ reportes, y expone una API REST que consumen la web y la app móvil.
     [iot/conexiones.md](../iot/conexiones.md).
 - **`Landing/`**
   - Página pública estática de https://info.bynucleo.com: presenta el producto, los planes y las
-    preguntas frecuentes, sin build ni dependencias externas.
+    preguntas frecuentes, con páginas de privacidad, soporte y descarga de la app, sin build ni
+    dependencias externas.
 - **`Mosquitto/`**
   - Configuración del broker, ACL por usuario, `preparar.sh` (certificados y usuarios de
     desarrollo) y `dispositivo.sh` (alta de un usuario por dispositivo).
 - **`Database/`**
-  - Scripts SQL de práctica: `Web-Mobile/` (18 tablas, en `nucleo_test`) e `IoT/`
+  - Scripts SQL de práctica: `Web-Mobile/` (21 tablas, en `nucleo_test`) e `IoT/`
     (hypertable `lectura`, en `nucleo_iot_test`), y `crear-roles.sh` (opcional) para usuarios de
     base de datos sin superusuario.
 - **`Context/`**
@@ -105,9 +111,9 @@ flowchart LR
 5. La web y la app móvil piden los datos al mismo backend con su token; cada
    persona ve solo lo que su rol y su organización permiten.
 
-Hoy el flujo funciona de punta a punta desde el broker hasta la web y la app; mientras el
-ESP32 no se prueba en la placa, `simular_dispositivos` publica lecturas con el mismo
-formato que el firmware.
+Hoy el flujo funciona de punta a punta, desde el ESP32 físico (`NC-0501`) hasta la web y la app;
+los demás equipos de la demostración los publica `simular_dispositivos` con el mismo formato que
+el firmware.
 
 ## Vista de despliegue local
 
@@ -159,9 +165,10 @@ separada de la base transaccional y sin llaves foráneas entre ambas; `nucleo_te
    del rol.
 4. **Atención:** un administrador o supervisor atiende o descarta la alerta; queda
    registrado quién y cuándo.
-5. **Configuración:** al cambiar el intervalo o los umbrales de un dispositivo, el
-   backend puede publicar su configuración retenida para que el nodo la use
-   también sin conexión.
+5. **Configuración:** al cambiar el nombre, el intervalo o los umbrales de un dispositivo, la API
+   la encola en Redis (`puente:salida`) y `escuchar_mqtt` la publica retenida en
+   `nucleo/devices/<codigo>/config` (activo desde el 2026-11-26) para que el nodo la use también
+   sin conexión; al reconectar la vuelve a publicar toda.
 6. **En vivo:** cada alerta nueva o resuelta y cada cambio de estado de un dispositivo se
    publica en Redis al confirmarse la transacción; el consumidor WebSocket lo reenvía
    a las conexiones de la organización según el rol (operador: su dispositivo;
@@ -181,7 +188,7 @@ Origen → Destino                                Protocolo                  Est
 ├── Web / Mobile → Backend                      WebSocket /ws/panel/       Activo
 ├── Backend → Redis                             Capa de canales            Activo
 ├── Backend → Expo Push                         HTTPS                      Activo en producción; Firebase
-├── Backend → PostgreSQL nucleo_db              SQL/psycopg 3              Activo; 41 tablas
+├── Backend → PostgreSQL nucleo_db              SQL/psycopg 3              Activo; 45 tablas
 ├── ESP32 → Mosquitto                           MQTT sobre TLS             :8883 en local; en WebSocket por Cloudflare en producción
 ├── Mosquitto → Backend                         MQTT (escuchar_mqtt)       Activo
 ├── Backend → Mosquitto                         MQTT retenido (config)     Activo (MQTT_PUBLICAR_CONFIG)
@@ -194,7 +201,9 @@ Origen → Destino                                Protocolo                  Est
 ## Límites y decisiones abiertas
 
 - Proveedor de un servicio de IA externo (hoy la redacción es local, con plantillas).
-- Estrategia de retención de lecturas a largo plazo.
+- Cuánto tiempo conservar las lecturas: hoy se guardan todas (`NUCLEO_LECTURAS_RETENCION_DIAS=0`;
+  con un número, `retencion_lecturas`, que corre `deploy/instalar.sh`, pone la política que borra
+  las más viejas) y los chunks de más de 30 días se comprimen.
 - Validación en la placa del circuito de batería y de la microSD.
 
 Las decisiones tomadas se registran en

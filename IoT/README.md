@@ -20,8 +20,10 @@ extensión **Pymakr**. La placa ejecuta primero `boot.py` (inicio) y después
   la placa son su `codigo_mqtt`.
 - **Pruebas de la lógica:** `tests/` ejecuta en la computadora las pruebas del firmware
   (umbrales, calentamiento, baseline, cola, mensaje, batería y actualización remota) con módulos de MicroPython simulados.
-- **Probado en la placa (firmware 1.1.3):** Wi-Fi, MQTT con TLS dentro de WebSocket, DHT22,
-  CCS811 y llave de Nico AI. **Falta probar:** el medidor de batería MAX17048 y la microSD.
+- **Versión actual:** firmware 1.1.6 (`FIRMWARE_VERSION` en `micropython/config.py`).
+- **Probado en la placa (desde el firmware 1.1.3):** Wi-Fi, MQTT con TLS dentro de WebSocket,
+  DHT22, CCS811 y llave de Nico AI. **Falta probar:** el medidor de batería MAX17048, la microSD,
+  el LED RGB, el zumbador y la actualización remota.
 
 ## Hardware y bibliotecas
 
@@ -137,6 +139,12 @@ Cambia `/dev/ttyUSB0` por el puerto real (en Linux suele ser `/dev/ttyUSB0` o
 
 Si no conecta, mantén presionado el botón **BOOT** de la placa al iniciar el
 comando. Pymakr **no** graba el firmware; eso se hace una sola vez con `esptool`.
+
+Sin instalar nada, también se puede grabar desde el navegador (Chrome o Edge, Web Serial): la
+consola de administración (`admin.bynucleo.com`, superusuario) y, para un dispositivo de su
+organización, la página **«Cargar firmware»** de la web (solo ADMIN). Las dos instalan MicroPython,
+los archivos de Núcleo y su `secrets.py` (con una contraseña MQTT nueva), solo actualizan Núcleo o
+solo cambian la llave de Nico AI.
 
 ## Trabajar con Pymakr
 

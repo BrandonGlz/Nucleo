@@ -13,7 +13,7 @@ reportes. Las lecturas de los sensores no están aquí: viven en TimescaleDB
 ```text
 Database/Web-Mobile/
 ├── init.sql         Crea la base local nucleo_test
-├── tables.sql       Las 16 tablas del modelo, con llaves, restricciones e índices
+├── tables.sql       Las 21 tablas del modelo, con llaves, restricciones e índices
 ├── seed.sql         Códigos de los catálogos y datos de práctica
 ├── queries.sql      Alertas, límite de 2 minutos, destinatarios, estado de dispositivos y reportes
 ├── procedures.sql   Vacío: aquí van los procedimientos
@@ -27,10 +27,12 @@ Database/Web-Mobile/
 las reglas `ON DELETE CASCADE` ni `ON DELETE SET NULL` en la base, y el script sí
 (`telefono_push` y `notificacion.telefono_push_num`).
 
-Las 16 tablas son cinco catálogos (`rol`, `estado_usuario`, `estado_dispositivo`,
+Las 21 tablas son cinco catálogos (`rol`, `estado_usuario`, `estado_dispositivo`,
 `estado_sensor`, `variable_ambiental`), `organizacion`, `area`, `usuario`,
-`telefono_push`, `dispositivo`, `sensor`, `umbral`, `alerta`, `notificacion`,
-`programacion_reporte` y `reporte`.
+`telefono_push`, `dispositivo`, `sensor`, `aviso_vida_sensor`, `umbral`, `alerta`,
+`notificacion`, `programacion_reporte`, `reporte`, `segundo_factor`, `registro_auditoria`,
+`token_api` y `webhook`. Es un subconjunto de práctica: el modelo completo (45 tablas) lo crean
+las migraciones de Django.
 
 `seed.sql` incluye una organización, un área, cinco usuarios (uno por rol, sin contraseña
 utilizable), dos teléfonos push, el dispositivo `NUC-001` con sus sensores DHT22 y

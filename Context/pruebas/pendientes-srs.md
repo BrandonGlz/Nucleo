@@ -1,6 +1,6 @@
 # Pendientes para cumplir el SRS al 100 %
 
-Estado al 29 de noviembre de 2026: **74 de 87 criterios cumplidos (85 %)**, 12 en progreso y 1
+Estado al 16 de diciembre de 2026: **75 de 87 criterios cumplidos (86 %)**, 11 en progreso y 1
 pendiente (conteo de `Docs/progreso/generar.py`, el mismo del README). Ya no falta código ni
 documentación: lo que queda se resuelve con la placa física, con pruebas de duración y con la
 carcasa.
@@ -24,7 +24,6 @@ ESP32 real (**NC-0501, Núcleo A-01**). Una sola sesión con la placa conectada 
 | 100 horas continuas | 3.3.3 | El ESP32 encendido y enviando lecturas ~4.5 días seguidos; se mide sobre el dispositivo, no sobre el servidor de pruebas (que descansa de 06:00 a 12:00) |
 | Menos de 1 falla por cada 100 horas | 3.3.3 | Sale de la misma prueba: reinicios, desconexiones y huecos de lecturas registrados en ese periodo. Es el único criterio sin avance |
 | Alertas en 2 minutos o menos | 3.3.1 | Durante la prueba anterior, medir de punta a punta: lectura fuera de umbral en el ESP32 → alerta en la web, push y correo |
-| Prueba periódica de restauración | 3.2.14 | Ya programada: su primera ejecución automática es el **domingo 6 de diciembre de 2026** y manda el resultado por correo. No requiere acción |
 
 ## 3. Hardware
 
@@ -37,10 +36,16 @@ ESP32 real (**NC-0501, Núcleo A-01**). Una sola sesión con la placa conectada 
 
 1. Sesión con la placa conectada: LED RGB, zumbador, microSD y OTA (sección 1).
 2. Dejar la placa encendida 100 horas y medir en ese tiempo las alertas de punta a punta.
-3. El 6 de diciembre se completa sola la prueba de restauración.
-4. Imprimir la carcasa.
+3. Imprimir la carcasa.
 
-Con los pasos 1 a 3 el avance llega a 85 de 87 criterios (98 %); solo quedaría la carcasa.
+Con los pasos 1 y 2 el avance llega a 85 de 87 criterios (98 %); solo quedaría la carcasa.
+
+## Ya cumplido
+
+- **Prueba periódica de restauración (SRS 3.2.14):** la primera ejecución automática, el domingo 6 de
+  diciembre de 2026 a las 04:30, restauró el último respaldo de Núcleo en contenedores temporales,
+  revisó el zip semanal local y el de Drive y salió **correcta** (bitácora en el equipo de respaldos,
+  `~/respaldos/nucleo-pruebas/prueba_2026-12-06_0430.log`). Se repite el primer domingo de cada mes.
 
 ## Al cerrar cada punto
 

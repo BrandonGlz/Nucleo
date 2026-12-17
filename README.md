@@ -35,7 +35,8 @@ Nucleo/
 ├── deploy/                Instalación, despliegue, respaldos y APK del servidor
 ├── Context/               Documentación técnica completa para el equipo y la IA
 ├── Docs/                  SRS, modelo relacional, planificación y análisis
-├── .github/workflows/     Vigía externo cada 15 min y revisiones de seguridad
+├── .github/workflows/     CI con promoción automática dev → main, vigía externo cada 15 min y
+│                          revisiones de seguridad
 ├── docker-compose.yml     PostgreSQL, TimescaleDB, Redis y Mosquitto en Docker
 ├── .env.example           Plantilla de configuración, sin secretos
 ├── .gitignore             Archivos que Git debe ignorar
@@ -91,10 +92,15 @@ misma guía.
 - **Web:** panel en vivo, dispositivos, histórico, alertas, reportes, Analítica (tableros de
   indicadores con editor, PNG, PDF y correo), Nico AI, umbrales (que pueden heredar los rangos del
   tipo de cada área), usuarios y organización (áreas, tipos de área y núcleos); además, administración
-  de organizaciones para la plataforma. Se instala como app (PWA) y abre sin red mostrando «Sin conexión».
-- **App Android (0.2.26):** dispositivo en vivo, alertas, histórico, Nico AI (con voz y una burbuja
-  flotante), reportes (con historial de envíos y tableros de Analítica) y perfil con foto, con
-  notificaciones push; avisa cuando hay una versión nueva.
+  de organizaciones para la plataforma, y «Cargar firmware» (solo ADMIN) para grabar por USB un ESP32 de
+  su organización (instalación completa, solo Núcleo o solo la llave de Nico AI); en Dispositivos el ADMIN
+  ve la versión de firmware de cada equipo y lo pone en mantenimiento o lo da de baja. Guarda en caché lo que ya consultó y lo precarga al pasar por el
+  menú, así que los módulos abren al instante; si no hay datos se ve su esqueleto. Se instala como app (PWA),
+  abre sin red mostrando «Sin conexión» y avisa con una alerta cuando el sitio entra en mantenimiento.
+- **App Android (0.2.29):** dispositivo en vivo, alertas, histórico, Nico AI (con voz y una burbuja
+  flotante que solo aparece cuando hay un motivo), reportes (con historial de envíos y tableros de
+  Analítica) y perfil con foto, con notificaciones push; muestra la última lectura de los equipos sin
+  conexión, avisa del mantenimiento y de cada versión nueva.
 - **Nico AI:** responde con las lecturas y alertas de cada dispositivo, de un área o de toda la
   organización (cada área tiene su ESP de Nico), dice en qué datos se basa, deja atender alertas
   desde el chat y genera reportes cuando se le piden, en la web y en la app. Su consola tiene panel, banco de respuestas, registro de
@@ -128,8 +134,10 @@ Un servidor propio con Debian 13 publica todo por un túnel de Cloudflare, sin p
 abiertos, y un segundo equipo compila, despliega, respalda y lo vigila desde fuera. El servidor
 descansa de 06:00 a 12:00 (se actualiza, se suspende y despierta solo). Caddy sirve la web y reparte las peticiones; Daphne atiende la API y el canal en
 vivo; PostgreSQL, TimescaleDB, Redis y Mosquitto corren en Docker; servicios de systemd
-escuchan el broker, marcan los equipos sin conexión y generan los reportes programados. Hay dos
-respaldos cifrados al día, una prueba mensual de restauración, un vigilante en el segundo equipo y
+escuchan el broker, marcan los equipos sin conexión y generan los reportes programados. Cada push a
+`dev` que pasa el CI llega solo a producción, con una página de mantenimiento durante los segundos del
+cambio. Hay un respaldo diario, un zip semanal cifrado en Google Drive, una prueba mensual de
+restauración (la primera, el 6 de diciembre de 2026, salió correcta), un vigilante en el segundo equipo y
 un vigía externo en GitHub Actions que revisa los sitios cada 15 minutos. Detalles en [servidor/produccion.md](Context/servidor/produccion.md)
 y [deploy/README.md](deploy/README.md).
 
@@ -147,19 +155,19 @@ dispositivo: sin el ESP conectado, ese agente no usa la IA. Conexiones y firmwar
 <!-- avance:inicio (generado con Docs/progreso/generar.py) -->
 ## Avance contra el SRS
 
-Núcleo cumple **74 de 87 criterios (85 %)** de la [especificación de requisitos](Docs/PDFs/SRS.pdf); 12 están en progreso y 1 pendiente.
+Núcleo cumple **75 de 87 criterios (86 %)** de la [especificación de requisitos](Docs/PDFs/SRS.pdf); 11 están en progreso y 1 pendiente.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="Docs/progreso/srs-oscuro.svg">
-  <img src="Docs/progreso/srs-claro.svg" alt="Avance contra el SRS: 74 de 87 criterios cumplidos" width="100%">
+  <img src="Docs/progreso/srs-claro.svg" alt="Avance contra el SRS: 75 de 87 criterios cumplidos" width="100%">
 </picture>
 
 | Área del SRS | Cumplido | En progreso | Pendiente |
 | --- | ---: | ---: | ---: |
 | Interfaces (SRS 3.1) | 27 | 3 | 0 |
-| Requisitos funcionales (SRS 3.2) | 30 | 6 | 0 |
+| Requisitos funcionales (SRS 3.2) | 31 | 5 | 0 |
 | No funcionales y otros (SRS 3.3 y 3.4) | 17 | 3 | 1 |
-| **Total** | **74** | **12** | **1** |
+| **Total** | **75** | **11** | **1** |
 
 **Lo que falta para cumplir el SRS** (cómo se prueba cada punto y en qué orden: [`Context/pruebas/pendientes-srs.md`](Context/pruebas/pendientes-srs.md)):
 
@@ -171,7 +179,6 @@ Núcleo cumple **74 de 87 criterios (85 %)** de la [especificación de requisito
 - En progreso · Salida en el equipo con LED RGB y zumbador (SRS 3.2.8): Programada; falta confirmarla en la placa.
 - En progreso · Respuesta automática ante condiciones inseguras (SRS 3.2.9): La alerta funciona; falta confirmar LED RGB y zumbador en la placa.
 - En progreso · Actualización remota del firmware (SRS 3.2.14): Programada y con pruebas; falta confirmarla en la placa.
-- En progreso · Prueba periódica de restauración (SRS 3.2.14): Programada; su primera ejecución es el 6 de diciembre.
 - En progreso · Alertas en 2 minutos o menos, medidas (SRS 3.3.1): Falta medirlas de punta a punta.
 - En progreso · 100 horas continuas sin fallas (SRS 3.3.3): Se mide sobre el ESP32; el servidor de pruebas no cuenta.
 - Pendiente · Menos de 1 falla por cada 100 horas (SRS 3.3.3): Se mide sobre el ESP32; falta la prueba de duración.
@@ -238,6 +245,7 @@ Núcleo cumple **74 de 87 criterios (85 %)** de la [especificación de requisito
 | 3.2.12 | Nico AI consulta y crea reportes tras confirmación | 0.9.0 |
 | 3.2.13 | Consola de seguridad, accesos, equipos y auditoría | 0.8.0 |
 | 3.2.14 | Respaldo diario (10 días) y semanal cifrado en Drive | 0.9.0 |
+| 3.2.14 | Prueba periódica de restauración | 0.9.0 |
 | 3.2.14 | Vigía externo cada 15 minutos | 0.8.0 |
 | 3.3.1 | Varios dispositivos y organizaciones sin cambiar código | 0.3.0 |
 | 3.3.1 | Tiempos e índices para comprobar los 2 minutos | 0.1.0 |

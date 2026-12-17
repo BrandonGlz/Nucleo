@@ -2,10 +2,10 @@
 
 Dos bases en Docker:
 
-- **`nucleo_db`** (PostgreSQL 17): 42 tablas propias que crean las migraciones de Django a
+- **`nucleo_db`** (PostgreSQL 17): 45 tablas propias que crean las migraciones de Django a
   partir de los modelos de `BackEnd/apps/` (negocio, Analítica, avisos, consolas, auditoría e
   integraciones). `Database/Web-Mobile/tables.sql` conserva solo el esquema original de práctica
-  (16 tablas, en `nucleo_test`); la fuente de verdad son las migraciones.
+  (21 tablas, en `nucleo_test`); la fuente de verdad son las migraciones.
 - **`nucleo_iot`** (TimescaleDB 2.31): la hypertable `lectura`. Su SQL está en
   `Database/IoT/tables.sql` y se carga en `nucleo_iot_test`.
 

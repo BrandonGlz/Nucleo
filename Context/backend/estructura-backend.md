@@ -31,7 +31,9 @@ BackEnd/
 │   ├── organizaciones/      # organizacion, area (con puente_nico y tipo) y tipo_area (global o propio)
 │   ├── usuarios/            # usuario (modelo de usuario de Django), telefono_push, login y gestión;
 │   │                        # seguridad.py: verificación en dos pasos y recuperación de contraseña
-│   ├── dispositivos/        # dispositivo y sensor; marcado de "Sin conexión"; firmware.py (OTA)
+│   ├── dispositivos/        # dispositivo y sensor; marcado de "Sin conexión"; firmware.py (OTA);
+│   │                        # flasheo.py: «Cargar firmware» de la web (solo ADMIN, su organización),
+│   │                        # reutiliza apps/consola/flasheo.py (rutas dispositivos/flasheo/…)
 │   ├── umbrales/            # umbral de cuatro límites por variable y dispositivo; rango_tipo_area y
 │   │                        # herencia.py: los umbrales no personalizados toman los rangos del tipo de área
 │   ├── mediciones/          # lectura (TimescaleDB); ingesta MQTT y consultas de histórico
@@ -65,7 +67,7 @@ servicios.
 
 ## Modelo de datos
 
-Las migraciones de Django crean 42 tablas propias en PostgreSQL (`nucleo_db`) y la
+Las migraciones de Django crean 45 tablas propias en PostgreSQL (`nucleo_db`) y la
 hypertable `lectura` en TimescaleDB (`nucleo_iot`). Los nombres de tabla y de
 columna son los del modelo (`db_table` y `db_column`), por ejemplo
 `usuario.estado_usuario_codigo` o `lectura.recibida_en`.
@@ -428,7 +430,7 @@ cd BackEnd
 .venv/bin/ruff check .
 ```
 
-Las pruebas (unas 730, ~2.5 min; nunca con `--parallel` y un solo proceso a la vez) usan dos bases temporales, `test_nucleo_db` y `test_nucleo_iot`, que
+Las pruebas (unas 850, ~2.5 min; nunca con `--parallel` y un solo proceso a la vez) usan dos bases temporales, `test_nucleo_db` y `test_nucleo_iot`, que
 Django crea y elimina; el usuario de la base debe poder crear bases (en desarrollo, el
 superusuario del contenedor). Las clases heredan de `common.testing.PruebaBase`; las del
 canal en vivo, de `PruebaTransaccional`, porque Channels cierra conexiones y necesita

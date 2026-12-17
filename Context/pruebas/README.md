@@ -14,7 +14,13 @@
   lo informa `manage.py test --noinput`; no se anota aquí para que no quede desactualizado).
   Las del agente fijan el reloj con `fijar_reloj` (`apps/reportes/tests.py`) para no depender
   de la hora a la que se corren y revisan el borde de medianoche.
+- Web y app: pruebas unitarias con `node --test` (`npm test`): en la web, la caché de `useDatos`
+  (clave explícita, precarga, invalidación); en la app, la clave de datos, los estilos nativos, las
+  gráficas, el aviso de mantenimiento y el motivo de la burbuja de Nico.
 - Análisis estático: Ruff en backend y Oxlint en web y móvil.
+- CI (`.github/workflows/ci.yml`, en cada push): Ruff, `check`, migraciones pendientes y pruebas del
+  backend con PostgreSQL 17 y TimescaleDB; lint y build de la web; lint de la app; pruebas del
+  firmware. Si pasa en `dev`, adelanta `main` y se despliega solo. `npm test` se corre a mano.
 - Compilación: `npm run build` para la web y `expo export` para móvil.
 - IoT: MicroPython no se compila; `mpremote devs` confirma que la placa está
   conectada. La lógica del firmware (umbrales, calentamiento, baseline del CCS811, cola
@@ -39,9 +45,11 @@ cd BackEnd
 .venv/bin/ruff check .
 cd ../FrontEnd
 npm run lint
+npm test
 npm run build
 cd ../Mobile
 npm run lint
+npm test
 npm run export:android
 cd ..
 IoT/.venv/bin/mpremote devs
@@ -53,10 +61,10 @@ docker compose config --quiet
 
 - **Para el SRS al 100 %:** confirmar en la placa el LED RGB, el zumbador, la microSD y la
   actualización remota; la prueba de 100 horas (con menos de 1 falla) y la medición de alertas en
-  2 minutos sobre el ESP32; la primera prueba de restauración (6 de diciembre) y la carcasa. Detalle,
+  2 minutos sobre el ESP32, y la carcasa (la prueba de restauración ya se cumplió el 6 de diciembre). Detalle,
   criterio de aceptación y orden en [`pendientes-srs.md`](pendientes-srs.md).
-- Pruebas de componentes y de integración de la web y la app móvil (hoy no hay framework de
-  pruebas en ninguna de las dos).
+- Pruebas de componentes y de integración de la web y la app móvil (hoy solo hay pruebas unitarias
+  de utilidades con `node --test`, sin framework de componentes).
 - Pruebas de la conexión real con el broker en un entorno automatizado; hoy se
   comprueba a mano con `Mosquitto/preparar.sh` y `escuchar_mqtt`.
 - La web y la app se revisan con capturas automáticas (Playwright en modo mock, `VITE_USE_MOCKS=true`)

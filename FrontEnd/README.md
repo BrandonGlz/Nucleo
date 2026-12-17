@@ -24,16 +24,20 @@ Ambos hablan solo con la API REST; el navegador no se conecta al broker MQTT.
   **Analítica** (ADMIN, SUPER y ANALISTA): tableros de indicadores con páginas, filtros, filtro
   cruzado, zoom y hallazgos de Nico AI; editor en rejilla (ADMIN y SUPER) con colores y apariencia
   por tarjeta y fondo del lienzo; exporta CSV, PNG y PDF iguales a la pantalla y se envía por correo.
-- **Configuración:** Umbrales (vista previa con las lecturas de 24 h), Usuarios (ADMIN y SUPER) y
-  Organización (`/organizacion`: Empresa, Áreas y Núcleos; ADMIN, y el SUPER elige el ESP de Nico de
-  sus áreas).
+- **Configuración:** Umbrales (vista previa con las lecturas de 24 h; heredan los rangos del tipo de
+  área salvo los personalizados), Usuarios (ADMIN y SUPER), **Cargar firmware** (solo ADMIN: graba por
+  USB, con Chrome o Edge, un ESP32 de su organización) y Organización (`/organizacion`: Empresa, Áreas,
+  Núcleos y Tipos; ADMIN, y el SUPER elige el ESP de Nico de sus áreas).
 - **Plataforma:** Organizaciones (solo ADMINPLAT): alta, edición, suspensión, baja y
   primer administrador. Esa cuenta entra directo ahí y no ve los demás módulos.
 - **Cuenta:** Mi perfil (foto, seguridad, verificación en dos pasos) y Notificaciones, a las
   que se llega desde el avatar y la campana del encabezado. La campana junta las alertas y los
   avisos de dispositivos, usuarios, reportes y Nico AI.
-- **Diagnóstico:** `/estado` comprueba si la API responde. Si la API da 502 o 504 (por ejemplo
-  durante un despliegue), el aviso dice que el servidor puede estar actualizándose.
+- **Diagnóstico:** `/estado` comprueba si la API responde. Si la API da 502 o 504, el aviso dice
+  que el servidor puede estar actualizándose; si el sitio entra en mantenimiento (503 con
+  `X-Mantenimiento`, durante un despliegue), una alerta que solo se puede aceptar recarga la página.
+- **Nico:** en el celular, una burbuja flotante; en escritorio, su cara junto a la campana. Los dos
+  aparecen solo cuando hay un motivo (alertas pendientes o una conversación fuera de su pantalla).
 - **Tema:** claro, oscuro o el del sistema, desde el menú del avatar o Mi perfil.
 
 ## Cómo funciona
@@ -47,7 +51,13 @@ Ambos hablan solo con la API REST; el navegador no se conecta al broker MQTT.
    página se desplaza completa y las tablas se vuelven tarjetas.
 3. Las pantallas piden los datos a los servicios de `src/services/` (`dispositivos.js`,
    `alertas.js`…) con el hook `useDatos`, que expone el estado `cargando`, `listo`,
-   `vacio` o `error`.
+   `vacio` o `error`. Cada consulta lleva una `clave` y se guarda en una caché de la sesión: al
+   volver a un módulo se pinta al instante y se refresca en silencio. Los catálogos (áreas,
+   dispositivos, umbrales…) se comparten (`useCatalogos`), cada módulo precarga lo suyo al pasar el
+   mouse por su opción del menú (`features/<módulo>/precarga.js`) y, tras guardar, `invalidar()`
+   refresca lo que dependía de ello. Abrir un módulo no anima su contenido: sin datos se ve su
+   esqueleto y después el contenido en su lugar (`useAperturaQuieta`); las animaciones quedan para lo
+   que se hace dentro del módulo.
 4. Cada servicio decide: con `VITE_USE_MOCKS=true` responde `src/services/mock/`, que
    imita cada endpoint con la forma exacta del contrato; si no, llama a la API con el
    token de la sesión. Las rutas salen siempre de `src/api/`. Cada servicio lee la bandera
@@ -87,17 +97,21 @@ menú aparecen solos.
 
 ```text
 FrontEnd/
-├── public/                     Archivos que se sirven tal cual (favicon.svg, robots.txt)
+├── public/                     Archivos que se sirven tal cual (favicon.svg, robots.txt, manifest e
+│                               íconos de la PWA y la plantilla de sw.js)
 ├── src/
 │   ├── api/                    Rutas del backend como constantes, un archivo por módulo
 │   ├── assets/logos/           Logos oficiales (logo e ícono, en verde)
-│   ├── components/             Pantalla, CifrasClave (tarjeta oscura), EstadoError y
-│   │                           la tarjeta de salud de /estado
-│   ├── context/                SesionContext (sesión y tema) y AvisosContext
-│   │                           (alertas pendientes y notificaciones)
+│   ├── components/             Pantalla, CifrasClave (tarjeta oscura), Esqueleto, EstadoError, Modal,
+│   │                           Confirmar, Desplegable, Buscador, MenuAcciones, PestanasAdaptables,
+│   │                           BurbujaNico, NicoEncabezado, AvisoMantenimiento y la tarjeta de /estado
+│   ├── context/                SesionContext (sesión y tema), AvisosContext (alertas pendientes y
+│   │                           notificaciones), AgenteContext (Nico AI) y NicoContext (su motivo)
 │   ├── design-system/          Componentes, estilos y fuentes de Núcleo
 │   ├── features/               Un módulo por carpeta; index.js es el registro
-│   ├── hooks/                  useDatos, useMonitoreo y useHealthCheck
+│   ├── hooks/                  useDatos (caché, precarga, invalidar), useCatalogos, useMonitoreo,
+│   │                           useSalida, useAperturaQuieta, useMenuMovil, useIndicadorMenu,
+│   │                           useLatido y useHealthCheck
 │   ├── layouts/                MainLayout (menú lateral) y Encabezado (campana y avatar)
 │   ├── pages/                  HomePage, el diagnóstico de /estado
 │   ├── services/               Un servicio por dominio (cada uno con su bandera de
@@ -106,9 +120,11 @@ FrontEnd/
 │   │   └── mock/               datos.js (datos de ejemplo), handlers.js (endpoints simulados) y los
 │   │                           de formatos, analítica, cuenta (2FA y solicitudes) y las consolas
 │   ├── styles/                 fluido.css (tamaños que escalan con la ventana, los dos puntos de
-│   │                           quiebre y los umbrales @container), global.css (marco y pantallas)
-│   │                           y movil.css (≤ 900 px)
-│   ├── utils/                  convertir.js (contrato → componentes) y formato.js (fechas)
+│   │                           quiebre y los umbrales @container), global.css (marco y pantallas),
+│   │                           movil.css (≤ 900 px), controles.css (controles y movimiento),
+│   │                           bordes.css, menu-lateral.css, acceso.css y analitica.css
+│   ├── utils/                  convertir.js (contrato → componentes), formato.js (fechas),
+│   │                           mantenimiento.js (fetchApi y el aviso), tablasMovil.js, foto.js…
 │   ├── App.jsx                 Rutas y protección por sesión y rol
 │   └── main.jsx                Enciende la aplicación
 ├── index.html                  Página que abre el navegador
@@ -130,7 +146,8 @@ Todos se ejecutan desde la carpeta principal del proyecto:
 - `cd FrontEnd && npm ci` — "instala React, Vite y las herramientas; crea `node_modules/`."
 - `cd FrontEnd && npm run dev` — "abre la web en `http://localhost:5173`; se detiene con `Ctrl+C`."
 - `cd FrontEnd && npm run build` — "genera el paquete final en `dist/`; muestra `built in ...`."
-- `cd FrontEnd && npm run lint` — "revisa errores; solo muestra el aviso esperado de `useWidth` en `nc-lib.js`."
+- `cd FrontEnd && npm run lint` — "revisa errores; sin errores, con avisos conocidos en `nc-lib.js`, `AgenteContext.jsx`, `NicoContext.jsx` y `VisorHoja.jsx`."
+- `cd FrontEnd && npm test` — "prueba la caché de `useDatos` (clave, precarga e invalidación)."
 - `cd FrontEnd && npm run preview` — "muestra el paquete final en `http://localhost:4173` después del build."
 
 Abre `http://localhost:5173` y entra con cualquier correo y contraseña, por ejemplo

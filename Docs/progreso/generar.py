@@ -92,7 +92,7 @@ CRITERIOS = [
     (1, "3.2.13", "Consola de seguridad, accesos, equipos y auditoría", H, "0.8.0", ""),
     (1, "3.2.14", "Actualización remota del firmware", P, "", "Programada y con pruebas; falta confirmarla en la placa"),
     (1, "3.2.14", "Respaldo diario (10 días) y semanal cifrado en Drive", H, "0.9.0", ""),
-    (1, "3.2.14", "Prueba periódica de restauración", P, "", "Programada; su primera ejecución es el 6 de diciembre"),
+    (1, "3.2.14", "Prueba periódica de restauración", H, "0.9.0", ""),
     (1, "3.2.14", "Vigía externo cada 15 minutos", H, "0.8.0", ""),
     (2, "3.3.1", "Varios dispositivos y organizaciones sin cambiar código", H, "0.3.0", ""),
     (2, "3.3.1", "Tiempos e índices para comprobar los 2 minutos", H, "0.1.0", ""),

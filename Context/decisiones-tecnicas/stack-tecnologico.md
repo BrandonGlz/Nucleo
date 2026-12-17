@@ -31,6 +31,9 @@
 - Oxlint — *Aceptada*. Incluido por el scaffolding oficial.
 - PWA con service worker propio que guarda solo el armazón — *Aceptada*. La web se instala y abre sin red mostrando «Sin conexión»; `/api/` y `/ws/` nunca se guardan para no mostrar datos viejos.
 - Caché de datos en memoria con clave explícita por consulta (`useDatos`) — *Aceptada*. Pantallas al instante y refresco en segundo plano; la clave no sale del texto de la función (cambia al minificar) y se borra al cerrar sesión.
+- Catálogos compartidos, precarga desde el menú e invalidación por prefijo — *Aceptada* (2026-12-16). Los módulos comparten áreas, dispositivos, umbrales y usuarios (`useCatalogos`), precargan sus datos al pasar por su opción del menú (`features/<módulo>/precarga.js`) y piden en paralelo lo independiente; tras guardar, `invalidar()` refresca en silencio lo que dependía de ello.
+- Abrir un módulo sin animación de entrada — *Aceptada* (2026-12-16, como en TMO). Sin datos se ve el esqueleto y luego el contenido en su lugar; con caché, al instante. `useAperturaQuieta` termina las animaciones de entrada hasta que el módulo se asienta; el movimiento queda para las interacciones. La cascada anterior hacía tardar ~0,5 s más cada módulo.
+- Página de mantenimiento durante los despliegues — *Aceptada* (2026-12-10). Caddy responde 503 con `X-Mantenimiento` unos 20–30 s; la web (`fetchApi`) y la app muestran una alerta que recarga o reintenta en lugar de un error.
 
 **Mobile**
 
@@ -41,7 +44,7 @@
 
 **Base de datos**
 
-- Modelo relacional (hoy 41 tablas) en `nucleo_db` y la hypertable `lectura` en `nucleo_iot`, creados con migraciones de Django — *Aceptada*. Nombres de tabla y columna del modelo; modelo de usuario propio (`usuarios.Usuario`).
+- Modelo relacional (hoy 45 tablas) en `nucleo_db` y la hypertable `lectura` en `nucleo_iot`, creados con migraciones de Django — *Aceptada*. Nombres de tabla y columna del modelo; modelo de usuario propio (`usuarios.Usuario`).
 - Valores por defecto en la base (`db_default`) y restricciones `CHECK` — *Aceptada*. La base impide datos inválidos aunque falle la aplicación.
 - Zona horaria `America/Tijuana` con `USE_TZ` — *Aceptada*. Se guarda en UTC y se muestra en hora local.
 - PostgreSQL 17 en Docker — *Aceptada*. Requisito obligatorio; sin instalación nativa.
@@ -56,18 +59,18 @@
 **IoT**
 
 - Python con MicroPython 1.29.0 — *Aceptada*. Prototipado rápido y equipo familiarizado con Python; se acepta menor rendimiento que C.
-- Build `ESP32_GENERIC` — *Provisional*. ESP32 normal (DevKit); no se conoce el módulo exacto.
+- Build `ESP32_GENERIC_S3-SPIRAM_OCT` — *Aceptada*. La placa es un ESP32-S3 con PSRAM octal (`NC-0501`); para un ESP32 normal queda `ESP32_GENERIC`.
 - Pymakr 2.22.5, `esptool` 5.6.0 y `mpremote` 1.29.0 — *Aceptada*. Pymakr para trabajar desde VS Code; `esptool` graba el firmware.
 - MQTT sobre TLS en 8883 con CA — *Aceptada*. Seguridad de transporte; sin desactivar la validación del certificado.
 - Calidad del aire con CCS811 (eCO2 estimado) y marca `aire_estabilizado` — *Aceptada*. Las lecturas de los 20 minutos de calentamiento se guardan sin generar alertas ni entrar en reportes; el firmware guarda el baseline del sensor cada hora y lo restaura al arrancar.
-- Cola en memoria de 20 mensajes con hora para reenviar lo medido sin conexión — *Aceptada*. Sin hora válida un mensaje no se encola (la plataforma fecharía la lectura al recibirla).
+- Cola en memoria con hora para reenviar lo medido sin conexión, y microSD opcional para lo que no cabe — *Aceptada*. Sin hora válida un mensaje no se encola (la plataforma fecharía la lectura al recibirla); la microSD falta probarla con una tarjeta real.
 
 **Comunicación**
 
 - Mosquitto 2 en Docker Compose con TLS en 8883, usuarios y ACL por dispositivo — *Aceptada*. Certificados de desarrollo con `Mosquitto/preparar.sh`.
 - Cliente MQTT del backend como Singleton (`paho-mqtt`) — *Aceptada*. Una conexión compartida; el consumidor es un comando de Django.
 - Usuario MQTT por dispositivo igual a su `codigo_mqtt`, con ACL `pattern ... %u` — *Aceptada*. Un dispositivo solo publica en su propio tópico aunque cambie su `client_id`; `Mosquitto/dispositivo.sh` crea cada usuario.
-- Configuración retenida hacia el dispositivo en `nucleo/devices/<codigo_mqtt>/config` — *Aceptada*. Disponible con `MQTT_PUBLICAR_CONFIG`.
+- Configuración retenida hacia el dispositivo en `nucleo/devices/<codigo_mqtt>/config` — *Aceptada*. Activa desde el 2026-11-26 (`MQTT_PUBLICAR_CONFIG=True`); solo la publica la conexión de `escuchar_mqtt` (la API la encola en Redis `puente:salida`, porque un segundo cliente `nucleo-backend` sacaría al que escucha) y la vuelve a publicar toda al reconectar.
 
 **Ingesta**
 
@@ -80,7 +83,7 @@
 
 **Tiempo real y notificaciones**
 
-- Canal WebSocket `ws/panel/?token=<token>` con grupo por organización y filtro por rol — *Aceptada*. Eventos `alerta.nueva`, `alerta.atendida`, `alerta.descartada` y `dispositivo.estado`, publicados al confirmarse la transacción.
+- Canal WebSocket `ws/panel/?token=<token>` con grupo por organización y filtro por rol — *Aceptada*. Eventos `alerta.nueva`, `alerta.atendida`, `alerta.descartada` y `dispositivo.estado`, publicados al confirmarse la transacción; `aviso.nuevo` y `alerta.leida` van al grupo de cada persona (`usuario.<num>`). Cerrar una sesión cierra su WebSocket con el código 4401 y la web y la app vuelven al acceso.
 - Push con la API de Expo vía `urllib` — *Aceptada*. Activo en producción con `NUCLEO_PUSH_HABILITADO` (apagado por defecto en desarrollo) y entregado por Firebase; elimina el teléfono si Expo responde `DeviceNotRegistered`.
 
 **Seguridad de base de datos**
@@ -99,8 +102,8 @@
   credenciales locales en `secrets.py` y un certificado CA válido. La validación
   TLS debe quedar activa.
 - El canal en vivo necesita Redis para funcionar entre procesos (`docker compose up -d redis`); las pruebas usan una capa en memoria.
-- La web y la app móvil pueden mostrarse aunque el backend esté caído; ambas
-  indican el estado de la API y permiten reintentar.
+- La web y la app móvil pueden mostrarse aunque el backend esté caído: muestran un error con
+  «Reintentar» (la web además tiene `/estado`) y, durante un despliegue, el aviso de mantenimiento.
 - La app móvil no accede a PostgreSQL ni TimescaleDB; todo pasa por la API.
 
 ## Decisiones pendientes

@@ -24,14 +24,14 @@ Cada componente conserva su propio número porque se publica por separado.
 | Componente | Versión actual |
 | --- | --- |
 | Proyecto | 0.9.0 |
-| App Android | 0.2.26 (código 38) |
+| App Android | 0.2.29 (código 41) |
 | Firmware del ESP32 | 1.1.6 |
 | Web | 0.1.0 |
 | API | 0.1.0 |
 
 ### Para llegar a 1.0.0
 
-Los 13 criterios del SRS que faltan (74 de 87 cumplidos, 85 %); detalle y criterio de aceptación en
+Los 12 criterios del SRS que faltan (75 de 87 cumplidos, 86 %); detalle y criterio de aceptación en
 [`Context/pruebas/pendientes-srs.md`](Context/pruebas/pendientes-srs.md):
 
 - Confirmar en la placa el LED RGB y el zumbador.
@@ -39,12 +39,31 @@ Los 13 criterios del SRS que faltan (74 de 87 cumplidos, 85 %); detalle y criter
 - Completar en el ESP32 la prueba de 100 horas continuas y medir la disponibilidad del 99 % por su
   autonomía.
 - Medir menos de 1 falla por cada 100 horas y las alertas en 2 minutos o menos.
-- Completar la primera prueba de restauración de respaldos (programada el 6 de diciembre).
 - Terminar la carcasa impresa en 3D (con ella el equipo queda completamente portátil).
 
 ## [Sin publicar]
 
 ### Agregado
+
+- **Cargar firmware en la web** (2026-12-15, solo ADMIN): la página `/firmware` graba por USB (Web
+  Serial, Chrome o Edge) un ESP32 de su organización con la misma lógica de la consola: instalación
+  completa, solo actualizar Núcleo o solo la llave de Nico AI, con avance y registro. En Dispositivos
+  el ADMIN ve la columna «Firmware» («Al día» / «Actualizar a vX») y un menú «⋯» con Ver detalle,
+  mantenimiento, Cargar firmware y Dar de baja. Rutas `/dispositivos/flasheo/…` limitadas a su
+  organización; publicar firmware y la OTA siguen solo en la consola de plataforma.
+- **Caché por sesión y precarga en la web** (2026-12-16): los catálogos (áreas, dispositivos, umbrales,
+  usuarios…) se comparten entre módulos, cada módulo precarga sus datos al pasar el mouse, enfocar o
+  tocar su opción del menú (`features/<módulo>/precarga.js`) y las peticiones independientes van en
+  paralelo; tras guardar algo, `invalidar()` refresca en silencio lo que dependía de ello. La primera
+  visita a un módulo bajó de ~650 ms a ~410 ms en promedio.
+- **Nico en el encabezado y chat de Nico AI rediseñado** (2026-12-15): en escritorio, si una
+  conversación con Nico sigue fuera de su pantalla (respondiendo, respuesta lista o error), su cara
+  aparece junto a la campana y abre esa conversación. El chat tiene un inicio con el resumen del
+  equipo, y el login y las gráficas del Panel y del Detalle de dispositivo son nuevos.
+- **Landing**: páginas de privacidad y de soporte y una página nueva para descargar la app
+  (2026-12-15).
+- **Prueba de restauración**: la primera ejecución automática (2026-12-06) restauró el último
+  respaldo en contenedores temporales y salió correcta (SRS 3.2.14).
 
 - **Aviso de mantenimiento en la web** (2026-12-10): durante un despliegue se muestra una página de mantenimiento en vez
   de un error, y quien ya tenía abierta la web ve una alerta que solo se puede aceptar y recarga la página. La app (0.2.25, código 37) muestra la misma alerta: sus
@@ -123,6 +142,27 @@ Los 13 criterios del SRS que faltan (74 de 87 cumplidos, 85 %); detalle y criter
 
 ### Cambiado
 
+- **Abrir un módulo de la web ya no anima su contenido** (2026-12-16, como en TMO): sin datos se ve
+  su esqueleto y luego el contenido ya en su lugar; con caché, al instante. Las animaciones quedan
+  para lo que pasa dentro del módulo (filas nuevas, pestañas, menús, ventanas). Volver a un módulo
+  pasó de ~550 ms a ~130 ms hasta quedar quieto (`hooks/useAperturaQuieta.js`).
+- **Carga y movimiento más fluidos en la web** (2026-12-16): ningún módulo queda en blanco mientras baja su código
+  (un `Suspense` estable conserva el anterior; al recargar se ve el esqueleto del módulo) y el código de todo el menú
+  se baja en reposo tras entrar; la banda de cifras, Notificaciones, el detalle de dispositivo y Cargar firmware tienen
+  esqueleto con su silueta completa; el contenido reemplaza al esqueleto con un fundido de 180 ms; el encabezado ya
+  no salta 10 px al llegar el nombre de la organización. El menú lateral se compacta en 240 ms con la píldora pegada
+  y sin redibujar las gráficas en cada cuadro (`ObservadorTamano`); sin `transition: all` y el halo de la alerta
+  crítica late con `transform`.
+- Rediseño de la web (2026-12-11 a 2026-12-16): pestañas de sección fuera de la tarjeta y de
+  filtro dentro con un solo contador, controles de barra con la misma altura, bordes y separadores
+  finos, Organización con sus pestañas dentro de la tarjeta y Tipos de área como lista y detalle,
+  píldora deslizante y estilo de tarjeta en el menú lateral, alerta crítica del pie más discreta y
+  pie del login con enlaces, marca y versión.
+- La burbuja de Nico (web hasta 900 px y app) solo aparece cuando hay un motivo y su globo dice cuál.
+- App Android 0.2.27 (código 39): controles, movimiento, esqueletos y gráficas con el estilo nuevo.
+- App Android 0.2.29 (código 41): selectores sin raya, filtros segmentados en Alertas y
+  Notificaciones, tableros en rejilla, Reportes compacto con hoja de Filtros, inicio de Nico, Panel e
+  Histórico más limpios, detalle de una sola variable y sin la tarjeta «Estado de la API».
 - App Android 0.2.26 (código 38): al llegar una alerta, la burbuja de Nico da un salto corto, sin anillo, igual que en la web.
 - Cerrar una sesión (salir, cambiar la contraseña, desactivar o bloquear la cuenta, o desde la
   consola) corta al momento su conexión en vivo y saca a la web y a la app; cerrar la sesión de un
@@ -152,6 +192,9 @@ Los 13 criterios del SRS que faltan (74 de 87 cumplidos, 85 %); detalle y criter
 
 ### Corregido
 
+- App Android 0.2.28 (código 40): los tableros ya no cierran la app (el brillo de los esqueletos se
+  recrea en cada arranque), chips y pestañas sin cortes, Histórico y Nico sin scroll y los equipos
+  sin conexión muestran su última lectura.
 - La foto de perfil ya no falla con fotos de cámara grandes: la web y la app la reducen a 1024 px
   antes de subirla (la API rechaza más de 5 MB o 40 megapíxeles).
 - Desplegar ya no deja la web en 502 unos dos minutos: `deploy/instalar.sh` solo recarga Caddy y
