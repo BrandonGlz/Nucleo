@@ -8,6 +8,8 @@ import { logoDe } from '../../utils/foto'
 import { medidaHoja } from './medidas'
 import { ProveedorZoom, useZoomHoja, VisorHoja } from './VisorHoja'
 import { ObservadorTamano } from '../../design-system/componentes/core/nc-lib.js'
+import { InformeFormal } from './InformeFormal'
+import { plantillaFormal } from './formal'
 
 const ORIGEN = {
   MANUAL: { tone: 'neutral', icon: 'user', label: 'Manual' },
@@ -1841,6 +1843,9 @@ function bloquesEdicion(r, ed, areas) {
 // Vista previa del reporte tal como sale en el PDF. Con `ed.editando` las tarjetas se pueden
 // arrastrar y elegir; la elección vale para todos los reportes en este navegador.
 export function DashboardReporte({ r, areas, ed, controlZoom = false }) {
+  if (plantillaFormal(r, ed)) {
+    return <InformeFormal r={r} areas={areas} ed={ed} controlZoom={controlZoom} />
+  }
   const c = r.cifras
   const titulo = r.titulo || c.titulo
   const origen = ORIGEN[r.origen] ?? ORIGEN.MANUAL

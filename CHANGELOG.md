@@ -45,6 +45,13 @@ Los 12 criterios del SRS que faltan (75 de 87 cumplidos, 86 %); detalle y criter
 
 ### Agregado
 
+- **Reportes formales** (2026-12-16): las cuatro plantillas del sistema usan un informe formal igual en
+  el PDF, la web y la app, con las gráficas de Analítica (tendencia con la banda del rango permitido y lo
+  fuera de rango en rojo, barras con meta, mapa de calor de fallas por día de la semana y hora, y medidor
+  de cumplimiento). Ejecutivo ocupa 2 hojas; Cumplimiento, Operativo detallado e Incidentes dejan lo
+  esencial en 1 hoja y pasan la tabla de detalle a hojas de «Anexo» cuando no cabe completa. Los datos
+  viajan en `cifras.cumplimiento.graficas` (sin quitar campos de `cifras`); los formatos propios conservan
+  sus tarjetas. En la app, tocar un reporte abre el informe (sin tablas densas) y «Abrir PDF» sigue a mano.
 - **Varios encargados por núcleo y 7 tipos de área** (2026-12-16): cada dispositivo tiene varios encargados
   (OPER o SUPER de su área), que reciben sus alertas, push, avisos y eventos en vivo; la API conserva
   `operador`/`operador_nombre` (el primero) para la app instalada. Organización › Áreas agrega núcleos a un área

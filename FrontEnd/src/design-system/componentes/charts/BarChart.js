@@ -62,8 +62,18 @@ function BarChartVertical(p) {
   var padT = 28,
     padB = 26;
   var ih = H - padT - padB;
+  // `eje` (opcional, informe formal): marcas en 0, la mitad y el tope (`max`) con su texto a la
+  // izquierda, como el PDF. Quien lo pide pasa `max` (100 en porcentajes, un tope redondo par en
+  // conteos) para que las tres marcas sean enteras. Sin `eje`, todo igual que siempre (padL 0).
+  var marcas = p.eje ? [0, mx / 2, mx] : [];
+  var textoMarca = function (v) {
+    return fmt(v, 0) + (p.unit === '%' ? ' %' : '');
+  };
+  var padL = marcas.length ? Math.ceil(Math.max.apply(null, marcas.map(function (v) {
+    return anchoTextoEje(textoMarca(v), 500);
+  }))) + 8 : 0;
   var n = data.length || 1;
-  var slot = W / n;
+  var slot = (W - padL) / n;
   var bw = Math.min(40, slot * 0.56);
   // En tarjetas angostas las etiquetas no caben completas: se recortan con «…» y el nombre
   // completo queda en el <title> del grupo (y en el aria-label de las series seleccionables).
@@ -82,7 +92,8 @@ function BarChartVertical(p) {
     return null;
   };
   var th = p.threshold;
-  var metaTexto = meta == null ? '' : 'Meta ' + fmt(meta, p.decimals == null ? 1 : p.decimals) + (p.unit ? ' ' + p.unit : '');
+  // `meta.etiqueta` (opcional, p. ej. «Meta ≥ 95 %» en el informe formal) reemplaza el texto de la píldora.
+  var metaTexto = meta == null ? '' : p.meta && p.meta.etiqueta ? p.meta.etiqueta : 'Meta ' + fmt(meta, p.decimals == null ? 1 : p.decimals) + (p.unit ? ' ' + p.unit : '');
   // En una tarjeta muy angosta (W < 160) «Meta» y el valor van en dos líneas: así la píldora
   // conserva toda la información y deja al menos 6 px con el valor.
   var metaCompacta = meta != null && W < 160;
@@ -92,17 +103,20 @@ function BarChartVertical(p) {
     : Math.max(54, Math.min(W - 8, metaTexto.length * 5.8 + 10));
   var yMeta = padT + ih - (meta == null ? 0 : meta / mx * ih);
   var metaAlto = metaCompacta ? 27 : 15;
-  var metaY0 = Math.max(0, yMeta - (metaCompacta ? 30 : 18));
+  // `meta.arriba` (informe formal): la píldora va en la franja de arriba (padT), fuera del área de
+  // las barras, así no tapa sus puntas aunque la meta esté cerca del tope (95 de 100 %).
+  var metaArriba = Boolean(p.meta && p.meta.arriba);
+  var metaY0 = metaArriba ? (metaCompacta ? 0 : 2) : Math.max(0, yMeta - (metaCompacta ? 30 : 18));
   var datoActivo = data[activa] || null;
   var valorActivo = datoActivo ? fmt(datoActivo.value, p.decimals == null ? 1 : p.decimals) + (p.unit ? ' ' + p.unit : '') : '';
-  var centroActivo = activa >= 0 ? activa * slot + slot / 2 : 0;
+  var centroActivo = activa >= 0 ? padL + activa * slot + slot / 2 : 0;
   var anchoValorActivo = valorActivo.length * 7.5;
   var yActivo = datoActivo ? padT + ih - Math.max(4, datoActivo.value / mx * ih) : 0;
   var metaDerecha = { x0: W - 4 - metaAncho, x1: W - 4, y0: metaY0, y1: metaY0 + metaAlto };
   var chocaActivo = datoActivo && centroActivo + anchoValorActivo / 2 > metaDerecha.x0 && centroActivo - anchoValorActivo / 2 < metaDerecha.x1 && yActivo - 20 < metaDerecha.y1 && yActivo - 4 > metaDerecha.y0;
   var metaIzquierda = meta != null && chocaActivo && anchoValorActivo > bw - 4;
-  var metaX = metaIzquierda ? 4 : W - 4 - metaAncho;
-  var metaTextoX = metaIzquierda ? 6 : W - 6;
+  var metaX = metaIzquierda ? padL + 4 : W - 4 - metaAncho;
+  var metaTextoX = metaIzquierda ? padL + 6 : W - 6;
   var metaPill = meta == null ? null : { x0: metaX, x1: metaX + metaAncho, y0: metaY0, y1: metaY0 + metaAlto };
   if (!data.length && p.vacio) {
     return h('div', {
@@ -131,17 +145,31 @@ function BarChartVertical(p) {
     onMouseLeave: interactivo ? function () {
       act[1](null);
     } : undefined
-  }, th != null ? h('g', {
+  }, marcas.length ? h('g', null, marcas.map(function (v) {
+    var ym = padT + ih - v / mx * ih;
+    return h('g', { key: 'm' + v }, h('line', {
+      x1: padL,
+      x2: W,
+      y1: ym,
+      y2: ym,
+      className: 'nc-trend__grid'
+    }), h('text', {
+      x: padL - 6,
+      y: ym + 4,
+      textAnchor: 'end',
+      className: 'nc-trend__axis'
+    }, textoMarca(v)));
+  })) : null, th != null ? h('g', {
     className: 'nc-trend__threshold'
   }, h('line', {
-    x1: 0,
+    x1: padL,
     x2: W,
     y1: padT + ih - th / mx * ih,
     y2: padT + ih - th / mx * ih
   })) : null, meta != null ? h('g', {
     className: 'nc-bars__meta'
   }, h('line', {
-    x1: 0,
+    x1: padL,
     x2: W,
     y1: padT + ih - meta / mx * ih,
     y2: padT + ih - meta / mx * ih
@@ -155,20 +183,20 @@ function BarChartVertical(p) {
   }), metaCompacta ? h('g', null, h('text', {
     key: 'meta1',
     x: metaTextoX,
-    y: Math.max(11, yMeta - 19),
+    y: metaArriba ? 11 : Math.max(11, yMeta - 19),
     textAnchor: metaIzquierda ? 'start' : 'end'
   }, 'Meta'), h('text', {
     key: 'meta2',
     x: metaTextoX,
-    y: Math.max(22, yMeta - 7),
+    y: metaArriba ? 22 : Math.max(22, yMeta - 7),
     textAnchor: metaIzquierda ? 'start' : 'end'
   }, metaLinea2)) : h('text', {
     x: metaTextoX,
-    y: Math.max(11, yMeta - 6),
+    y: metaArriba ? 13 : Math.max(11, yMeta - 6),
     textAnchor: metaIzquierda ? 'start' : 'end'
   }, metaTexto)) : null, data.map(function (d, i) {
     var bh = Math.max(4, d.value / mx * ih);
-    var x = i * slot + (slot - bw) / 2;
+    var x = padL + i * slot + (slot - bw) / 2;
     var y = padT + ih - bh;
     var on = i === activa || esSeleccion(p.seleccion, d.dimension, d.dimensionValor ?? d.label);
     var valorTexto = fmt(d.value, p.decimals == null ? 1 : p.decimals) + (p.unit ? ' ' + p.unit : '');
@@ -182,11 +210,11 @@ function BarChartVertical(p) {
       // Ancho aproximado de la fuente de 12 px (7.5 px por carácter). La caja del valor se
       // compara con la píldora y las líneas.
       var anchoValor = valorTexto.length * 7.5;
-      var xValor = Math.min(W - anchoValor / 2 - 2, Math.max(anchoValor / 2 + 2, x + bw / 2));
+      var xValor = Math.min(W - anchoValor / 2 - 2, Math.max(padL + anchoValor / 2 + 2, x + bw / 2));
       // Si la píldora queda al lado, deja al menos 6 px; el valor se corre un poco (sigue
       // dentro del viewBox) en vez de rozarla.
       if (metaPill) {
-        var centroMin = anchoValor / 2 + 1;
+        var centroMin = padL + anchoValor / 2 + 1;
         var centroMax = W - anchoValor / 2 - 1;
         if (metaPill.x0 >= xValor + anchoValor / 2) {
           var huecoDerecha = metaPill.x0 - (xValor + anchoValor / 2);
@@ -257,10 +285,10 @@ function BarChartVertical(p) {
       anterior == null ? Infinity : (i - anterior) * slot / 2,
       siguiente >= n ? Infinity : (siguiente - i) * slot / 2
     );
-    var anchoEtiqueta = (isFinite(mitad) ? mitad * 2 : W) - 4;
+    var anchoEtiqueta = (isFinite(mitad) ? mitad * 2 : W - padL) - 4;
     var etiqueta = recortarTextoEje(etiquetaCompleta, anchoEtiqueta, on ? 700 : 500);
     return h('g', props, etiquetaCompleta ? h('title', null, etiquetaCompleta) : null, h('rect', {
-      x: i * slot,
+      x: padL + i * slot,
       y: 0,
       width: slot,
       height: H,
@@ -271,7 +299,10 @@ function BarChartVertical(p) {
       width: bw,
       height: bh,
       rx: Math.min(bw / 2, 12),
-      className: on ? 'nc-bars__bar is-active' : 'nc-bars__bar'
+      className: on ? 'nc-bars__bar is-active' : 'nc-bars__bar',
+      // `colorBarra(d, i)` (opcional): color por barra, p. ej. por estado contra la meta en el
+      // informe formal (verde / ámbar / rojo, como el PDF y la app). Sin él, los colores del tema.
+      style: p.colorBarra ? { fill: p.colorBarra(d, i) } : undefined
     }), on ? h('text', {
       x: xValor,
       y: valorY,

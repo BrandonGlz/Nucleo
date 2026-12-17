@@ -783,6 +783,64 @@ CONF_INCIDENTES = _conf(
 )
 
 
+PLANTILLAS_FORMALES = ("EJECUTIVO", "CUMPLIMIENTO", "OPERATIVO", "INCIDENTES")
+_VISIBLES_FORMAL = {
+    "EJECUTIVO": {"cifras", "cumplimiento", "comparativo", "serie", "analisis"},
+    "CUMPLIMIENTO": {
+        "cumplimiento",
+        "disponibilidad",
+        "incidentes",
+        "gestion_alertas",
+        "observaciones",
+        "analisis",
+    },
+    "INCIDENTES": {"incidentes", "alertas", "gestion_alertas", "observaciones"},
+    "OPERATIVO": {
+        "cifras",
+        "var:TEMP",
+        "var:HUM",
+        "var:AIRE",
+        "serie",
+        "alertas",
+        "analisis",
+        "dispositivos",
+        "gestion_alertas",
+        "disponibilidad",
+    },
+}
+
+
+def plantilla_de(reporte=None, conf=None):
+    """Plantilla formal del reporte (Ejecutivo, Cumplimiento, Operativo o Incidentes).
+
+    Primero manda el campo ``plantilla`` del formato guardado. Para pruebas y reportes viejos
+    que solo traen la configuración, se reconoce por sus tarjetas visibles. Cualquier formato
+    propio o personalizado devuelve ``None`` y conserva la composición de tarjetas.
+    """
+    version = getattr(reporte, "formato_version", None) if reporte is not None else None
+    formato = getattr(version, "formato", None) if version is not None else None
+    if formato is not None:
+        plantilla = getattr(formato, "plantilla", "")
+        return plantilla if plantilla in PLANTILLAS_FORMALES else None
+    if conf is None and version is not None:
+        conf = getattr(version, "conf", None)
+    if not conf:
+        return None
+    normalizada = validar_conf(conf)
+    visibles = {i for i in normalizada["orden"] if i not in normalizada["ocultos"]}
+    # El Operativo también existe sin las tarjetas de la etapa 4.
+    if visibles == _VISIBLES_FORMAL["OPERATIVO"] - {
+        "dispositivos",
+        "gestion_alertas",
+        "disponibilidad",
+    }:
+        return "OPERATIVO"
+    for plantilla, esperadas in _VISIBLES_FORMAL.items():
+        if visibles == esperadas:
+            return plantilla
+    return None
+
+
 def formato_para(organizacion, area, formato=None):
     """Formato que corresponde a un reporte, según los predeterminados.
 

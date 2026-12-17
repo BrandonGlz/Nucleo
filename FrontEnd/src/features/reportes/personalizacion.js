@@ -694,6 +694,9 @@ export function useEdicion(reporte) {
     cambiarHoja,
     formatos,
     formato,
+    // `true` si el usuario eligió otro formato en la barra (vista previa); si no, `formato` es el
+    // del reporte o, si ese ya no está en el catálogo, el predeterminado.
+    elegido: Boolean(activo),
     formatoDe,
     asignar,
     duplicar,

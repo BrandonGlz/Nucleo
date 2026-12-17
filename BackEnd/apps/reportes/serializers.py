@@ -87,6 +87,7 @@ class CambioFormatoSerializer(serializers.Serializer):
 class ReporteSerializer(serializers.ModelSerializer):
     formato = serializers.SerializerMethodField()
     formato_nombre = serializers.SerializerMethodField()
+    formato_plantilla = serializers.SerializerMethodField()
     formato_version = serializers.SerializerMethodField()
     formato_conf = serializers.SerializerMethodField()
     organizacion_nombre = serializers.SerializerMethodField()
@@ -121,6 +122,7 @@ class ReporteSerializer(serializers.ModelSerializer):
             "fecha_generacion",
             "formato",
             "formato_nombre",
+            "formato_plantilla",
             "formato_version",
             "formato_conf",
             "envios",
@@ -184,6 +186,16 @@ class ReporteSerializer(serializers.ModelSerializer):
     def get_formato_nombre(self, reporte):
         formato, _ = self._resolver(reporte)
         return formato.nombre if formato else ""
+
+    def get_formato_plantilla(self, reporte):
+        """Plantilla formal (EJECUTIVO, CUMPLIMIENTO, OPERATIVO, INCIDENTES) o "" si es propio.
+
+        Es la misma regla del PDF (`formatos.plantilla_de`): la web y la app eligen la
+        composición del informe con este campo y no con el nombre del formato.
+        """
+        formato, _ = self._resolver(reporte)
+        plantilla = formato.plantilla if formato else ""
+        return plantilla if plantilla in formatos.PLANTILLAS_FORMALES else ""
 
     def get_formato_version(self, reporte):
         _, version = self._resolver(reporte)

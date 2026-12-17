@@ -456,7 +456,7 @@ puntos que quedan fuera de una banda (vista previa de Umbrales); las `bandas` ac
 `opacidad` para usar los tonos `--chart-*` en los rellenos.
 
 `design-system/componentes/charts` reúne las gráficas reutilizables: `TrendChart` (series múltiples,
-comparativa punteada y bandas), `BarChart` (vertical u horizontal, meta y selección), `StackedBarChart`,
+comparativa punteada y bandas), `BarChart` (vertical u horizontal, meta y selección; opcionales `colorBarra(d, i)` para pintar cada barra según su estado y `meta.etiqueta` para el texto de la píldora, que usa el informe formal), `StackedBarChart`,
 `Heatmap`, `ScatterChart`, `Histogram`, `MatrixChart`, `Gauge`, `DonutChart`, `KpiTile` y
 `RankingList`. Todas usan tokens, `useWidth` (`ResizeObserver`), `role="img"` con resumen y, cuando
 aplican, `seleccion` + `alSeleccionar({dimension, valor})` con atenuado del resto y
@@ -666,7 +666,9 @@ componentes con `utils/convertir.js`.
   desempaquetan `results` con `pagina()`.
 - `services/reportes.js` convierte las cifras que guarda la API (variables y series por
   código, dispositivos por código MQTT) en la forma de la hoja del reporte: título,
-  lecturas, nombres de dispositivos, una fila por variable y la serie principal.
+  lecturas, nombres de dispositivos, una fila por variable y la serie principal. Las gráficas
+  del informe formal viajan dentro de `cifras.cumplimiento.graficas` y ese objeto se conserva
+  tal cual; `features/reportes/formal.js` lo normaliza y arma los datos de la hoja formal.
 - `services/formatos.js` habla con `/formatos-reporte/`: lista las 4 plantillas y los
   formatos de la organización, crea, edita (cada edición es una versión nueva), duplica,
   archiva, marca predeterminados y consulta versiones. `personalizacion.js` mantiene una
@@ -697,6 +699,21 @@ componentes con `utils/convertir.js`.
 - El PDF de un reporte lo genera el servidor con la versión de formato del reporte; la web
   solo lo descarga con `descargarArchivo`, igual que la app y los correos. La vista previa
   de `DashboardReporte` sigue siendo la previsualización en pantalla.
+- **Informe formal (`features/reportes/InformeFormal.jsx`, `formal.js`):** para las cuatro
+  plantillas del sistema (`plantillaFormal`: Ejecutivo, Cumplimiento, Operativo detallado e
+  Incidentes) `DashboardReporte` pinta la misma composición que el PDF con los componentes
+  `Gauge`, `TrendChart` (banda del rango permitido, el color de su variable, sin área
+  rellena y tramos fuera de rango en rojo), `BarChart` con meta y `colorBarra` (verde cumple, ámbar cerca, rojo no
+  cumple, el mismo criterio que el PDF y la app) y `Heatmap` (fallas por día de la semana × hora),
+  y la paleta de Analítica. Las listas (hallazgos, disponibilidad) calculan cuántos renglones caben
+  y escriben «y N dispositivos más» en vez de cortar en silencio; el pie dice «Página N de M». Ejecutivo son 2 hojas
+  (portada con resumen, medidor y cifras; tendencias y hallazgos); los demás son 1 hoja
+  esencial y hojas `Anexo · detalle de lecturas/incidentes` con la tabla si tiene más de 4
+  filas o no cabe en la hoja 1 (la misma regla que el PDF). La vista previa del asistente usa la
+  plantilla del formato elegido; los formatos propios y la edición conservan las tarjetas
+  configurables. El
+  esqueleto de la columna izquierda de Reportes tiene fondo y líneas con más contraste, y la
+  selección ya no lleva línea verde lateral. Detalle en `Context/reportes/diseno-informe-formal.md`.
 - **Reportes (`features/reportes/ReportesPage.jsx`, `VisorHoja.jsx`, `reportes.css`):** una sola tarjeta con la
   lista a la izquierda y la barra + hoja a la derecha. La lista es un `ul/li`; la selección es un
   indicador deslizante (`useIndicadorDeslizante`) y los ítems entran escalonados solo la primera vez. El «⋯»

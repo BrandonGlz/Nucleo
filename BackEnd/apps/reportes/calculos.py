@@ -9,6 +9,7 @@ pocas filas que devuelven las consultas.
 # El SQL solo interpola la cantidad de filas de VALUES; los datos van parametrizados.
 # ruff: noqa: S608
 
+from datetime import datetime, timedelta
 from decimal import Decimal
 
 from django.db import connections
@@ -26,6 +27,7 @@ from django.db.models import (
     Sum,
     When,
 )
+from django.db.models.functions import ExtractHour, ExtractIsoWeekDay, TruncDay, TruncHour
 from django.utils import timezone
 
 from apps.catalogos.models import VariableAmbiental
@@ -139,6 +141,261 @@ def cumplimiento(lecturas, sensores):
             "lecturas": datos["lecturas"],
         }
         for variable, datos in acumulado.items()
+    }
+
+
+MESES = ("ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic")
+DIAS = ("Lun", "Mar", "Mié", "Jue", "Vie", "Sáb", "Dom")
+METAS = {"cumplimiento": 95, "disponibilidad": 98, "alertas": 10, "tiempo_atencion": 30}
+# Tope de filas que guarda el reporte para la tabla de anexo (el total se conserva aparte).
+LIMITE_INCIDENTES = 50
+
+
+def _clave_bucket(fecha, por_hora):
+    local = timezone.localtime(fecha) if timezone.is_aware(fecha) else fecha
+    return local.strftime("%Y-%m-%d %H" if por_hora else "%Y-%m-%d")
+
+
+def _buckets(inicio, fin, por_hora):
+    """Tramos del periodo en la zona local, con su clave y etiqueta para las barras."""
+    local_inicio = timezone.localtime(inicio)
+    local_fin = timezone.localtime(fin)
+    tramos = []
+    if por_hora:
+        cursor = local_inicio.replace(minute=0, second=0, microsecond=0)
+        while cursor < local_fin and len(tramos) < 32:
+            tramos.append((cursor.strftime("%Y-%m-%d %H"), cursor, f"{cursor:%H}:00"))
+            cursor += timedelta(hours=1)
+        return tramos
+    cursor = local_inicio.replace(hour=0, minute=0, second=0, microsecond=0)
+    ultimo = timezone.localtime(fin - timedelta(microseconds=1)).replace(
+        hour=0, minute=0, second=0, microsecond=0
+    )
+    while cursor <= ultimo and len(tramos) < 32:
+        tramos.append(
+            (
+                cursor.strftime("%Y-%m-%d"),
+                cursor,
+                f"{cursor.day} {MESES[cursor.month - 1]}",
+            )
+        )
+        cursor += timedelta(days=1)
+    return tramos
+
+
+def graficas_reporte(
+    lecturas,
+    sensores,
+    alertas,
+    inicio,
+    fin,
+    variables,
+    series,
+    intervalo_serie,
+    principal,
+):
+    """Series y agregados para las gráficas formales (tendencia, barras, calor y medidor).
+
+    Se calculan con las mismas reglas de umbrales que :func:`cumplimiento`: solo cuentan
+    lecturas estabilizadas de sensores con umbral activo. Los tramos y etiquetas se arman en
+    la zona horaria local para que la web, la app y el PDF muestren lo mismo.
+    """
+    sensores_por_dispositivo = {}
+    for num, dispositivo in sensores.values_list("num", "dispositivo_id"):
+        sensores_por_dispositivo.setdefault(dispositivo, []).append(num)
+
+    umbrales = list(
+        Umbral.objects.filter(
+            dispositivo_id__in=sensores_por_dispositivo,
+            activo=True,
+        ).values(
+            "dispositivo_id",
+            "variable_id",
+            "advertencia_min",
+            "advertencia_max",
+            "peligro_min",
+            "peligro_max",
+        )
+    )
+    rangos = {}
+    condiciones = []
+    pares = []
+    par_condiciones = []
+    for umbral in umbrales:
+        variable = umbral["variable_id"]
+        datos = {
+            "min": float(umbral["advertencia_min"]),
+            "max": float(umbral["advertencia_max"]),
+            "peligro_min": float(umbral["peligro_min"]),
+            "peligro_max": float(umbral["peligro_max"]),
+        }
+        actual = rangos.get(variable)
+        if actual is None:
+            rangos[variable] = {**datos, "_variantes": {tuple(datos.values())}}
+        else:
+            actual["min"] = min(actual["min"], datos["min"])
+            actual["max"] = max(actual["max"], datos["max"])
+            actual["peligro_min"] = min(actual["peligro_min"], datos["peligro_min"])
+            actual["peligro_max"] = max(actual["peligro_max"], datos["peligro_max"])
+            actual["_variantes"].add(tuple(datos.values()))
+        for sensor_num in sensores_por_dispositivo[umbral["dispositivo_id"]]:
+            pares.append((sensor_num, variable))
+            pares_ok = Q(sensor_num=sensor_num, variable_codigo=variable)
+            par_condiciones.append(When(pares_ok, then=1))
+            condiciones.append(
+                When(
+                    Q(
+                        sensor_num=sensor_num,
+                        variable_codigo=variable,
+                        valor__gte=umbral["advertencia_min"],
+                        valor__lte=umbral["advertencia_max"],
+                    ),
+                    then=1,
+                )
+            )
+    rangos = {
+        variable: {
+            **{clave: _numero(valor) for clave, valor in datos.items() if clave != "_variantes"},
+            "mixto": len(datos["_variantes"]) > 1,
+        }
+        for variable, datos in rangos.items()
+    }
+
+    por_hora = fin - inicio <= timedelta(days=1)
+    tramos = _buckets(inicio, fin, por_hora)
+    datos_barras = {}
+    termometro = [[0 for _ in range(24)] for _ in range(7)]
+    if pares:
+        anotadas = lecturas.annotate(
+            par=Case(*par_condiciones, default=0, output_field=IntegerField()),
+            dentro=Case(*condiciones, default=0, output_field=IntegerField()),
+        )
+        truncar = TruncHour("fecha_hora") if por_hora else TruncDay("fecha_hora")
+        for fila in (
+            anotadas.annotate(tramo=truncar)
+            .values("tramo")
+            .annotate(total=Sum("par"), dentro_total=Sum("dentro"))
+            .order_by("tramo")
+        ):
+            total = fila["total"] or 0
+            if not total:
+                continue
+            datos_barras[_clave_bucket(fila["tramo"], por_hora)] = (
+                int(total),
+                int(fila["dentro_total"] or 0),
+            )
+        zona = timezone.get_current_timezone()
+        fuera = (
+            anotadas.filter(par=1, dentro=0)
+            .annotate(
+                dia=ExtractIsoWeekDay("fecha_hora", tzinfo=zona),
+                hora=ExtractHour("fecha_hora", tzinfo=zona),
+            )
+            .values("dia", "hora")
+            .annotate(total=Count("num"))
+        )
+        for fila in fuera:
+            dia = (fila["dia"] or 0) - 1
+            hora = fila["hora"]
+            if 0 <= dia < 7 and 0 <= hora < 24:
+                termometro[dia][hora] = int(fila["total"])
+
+    barras = []
+    for clave, fecha, etiqueta in tramos:
+        total, dentro = datos_barras.get(clave, (0, 0))
+        barras.append(
+            {
+                "t": fecha.isoformat(),
+                "etiqueta": etiqueta,
+                "valor": _numero(dentro / total * 100) if total else None,
+                "lecturas": total,
+            }
+        )
+
+    alertas_buckets = {}
+    truncar_alerta = TruncHour("fecha_hora") if por_hora else TruncDay("fecha_hora")
+    for fila in (
+        alertas.annotate(tramo=truncar_alerta)
+        .values("tramo")
+        .annotate(total=Count("num"))
+        .order_by("tramo")
+    ):
+        alertas_buckets[_clave_bucket(fila["tramo"], por_hora)] = int(fila["total"])
+    barras_alertas = [
+        {
+            "t": fecha.isoformat(),
+            "etiqueta": etiqueta,
+            "valor": alertas_buckets.get(clave, 0),
+        }
+        for clave, fecha, etiqueta in tramos
+    ]
+
+    series_graficas = {}
+    por_dia = intervalo_serie != "hora"
+    for codigo, info in variables.items():
+        puntos = []
+        rango = rangos.get(codigo)
+        fuente = series.get(codigo) or []
+        for punto in fuente:
+            fecha = datetime.fromisoformat(punto["t"])
+            local = timezone.localtime(fecha) if timezone.is_aware(fecha) else fecha
+            if por_dia:
+                etiqueta = (
+                    DIAS[local.weekday()]
+                    if len(fuente) <= 7
+                    else f"{local.day} {MESES[local.month - 1]}"
+                )
+            else:
+                etiqueta = f"{local.hour:02d}:00"
+            promedio = punto.get("promedio")
+            fuera_rango = bool(
+                rango
+                and promedio is not None
+                and (promedio < rango["min"] or promedio > rango["max"])
+            )
+            puntos.append(
+                {
+                    "t": punto["t"],
+                    "etiqueta": etiqueta,
+                    "promedio": promedio,
+                    "minimo": punto.get("minimo"),
+                    "maximo": punto.get("maximo"),
+                    "fuera": fuera_rango,
+                }
+            )
+        series_graficas[codigo] = {
+            "variable": codigo,
+            "unidad": info.get("unidad", ""),
+            "rango": rango,
+            "puntos": puntos,
+        }
+
+    maximo_calor = max((valor for fila in termometro for valor in fila), default=0)
+    return {
+        "metas": METAS,
+        "principal": principal if principal in variables else next(iter(variables), None),
+        "rangos": rangos,
+        "series": series_graficas,
+        "intervalo_barras": "hora" if por_hora else "dia",
+        "barras_cumplimiento": {
+            "meta": METAS["cumplimiento"],
+            "sentido": "mayor",
+            "unidad": "%",
+            "filas": barras,
+        },
+        "barras_alertas": {
+            "meta": METAS["alertas"],
+            "sentido": "menor",
+            "unidad": "",
+            "filas": barras_alertas,
+        },
+        "mapa_calor": {
+            "dias": list(DIAS),
+            "horas": list(range(24)),
+            "valores": termometro,
+            "max": maximo_calor,
+            "unidad": "fallas",
+        },
     }
 
 
@@ -344,7 +601,11 @@ def disponibilidad(sensores, inicio, fin):
 
 
 def incidentes(sensores, inicio, fin):
-    """Las cinco salidas de umbral más largas, con una consulta de ventana."""
+    """Las salidas de umbral más largas, con una consulta de ventana.
+
+    Se guardan hasta :data:`LIMITE_INCIDENTES` para la tabla de anexo; las tarjetas y la vista
+    normal muestran las cinco principales y el total real del periodo.
+    """
     por_dispositivo = {}
     for num, dispositivo in sensores.values_list("num", "dispositivo_id"):
         por_dispositivo.setdefault(dispositivo, []).append(num)
@@ -399,7 +660,7 @@ def incidentes(sensores, inicio, fin):
 
     valores = ", ".join(["(%s, %s, %s, %s, %s, %s, %s, %s)"] * len(mapeo))
     parametros = [dato for fila in mapeo for dato in fila]
-    parametros.extend([inicio, fin])
+    parametros.extend([inicio, fin, LIMITE_INCIDENTES])
     sql = f"""
         WITH base AS (
             SELECT l.sensor_num, l.variable_codigo, l.fecha_hora, l.valor,
@@ -469,7 +730,7 @@ def incidentes(sensores, inicio, fin):
                COUNT(*) OVER() AS total
         FROM tramos
         ORDER BY duracion_seg DESC, inicio
-        LIMIT 5
+        LIMIT %s
     """
     with connections["iot"].cursor() as cursor:
         cursor.execute(sql, parametros)

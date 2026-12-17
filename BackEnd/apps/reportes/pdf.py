@@ -5,6 +5,7 @@ ficha del reporte, cifras clave, variables, gráficas, alertas, análisis y tarj
 hojas A4 con pie y número de página.
 """
 
+import math
 from contextvars import ContextVar
 from datetime import datetime
 from io import BytesIO
@@ -37,6 +38,22 @@ EXITO = colors.HexColor("#0F7A45")
 EXITO_SUAVE = colors.HexColor("#E3F4E8")
 AVISO = colors.HexColor("#9A5B00")
 AVISO_SUAVE = colors.HexColor("#FDF0D5")
+# Paleta de Analítica para las gráficas de los informes formales (mismos tokens claros que la web).
+CHART_SERIES = (
+    colors.HexColor("#1E9A5E"),
+    colors.HexColor("#2F6DB3"),
+    colors.HexColor("#B36A00"),
+    colors.HexColor("#7B4DA8"),
+    colors.HexColor("#0E7C86"),
+    colors.HexColor("#A33C5C"),
+)
+CHART_OK = colors.HexColor("#2FA96B")
+CHART_WARN = colors.HexColor("#E8A33A")
+CHART_DANGER = colors.HexColor("#E0605A")
+CHART_GRID = colors.HexColor("#E6E9E2")
+CHART_BAR = colors.HexColor("#B9E5CD")
+BANDA_OK = colors.HexColor("#E3F4E8")
+MARGEN_SUP = 26
 # Color de marca del reporte; se ajusta a la organización al construir el PDF.
 _MARCA = ContextVar("marca_pdf", default=VERDE)
 # Alto extra del marco de la tarjeta que se dibuja: la nota va dentro, debajo del contenido.
@@ -234,6 +251,7 @@ def datos_hoja(reporte):
         if puntos and info
         else None,
         "cumplimiento": c.get("cumplimiento"),
+        "graficas": (c.get("cumplimiento") or {}).get("graficas") or {},
         "comparativo": c.get("comparativo"),
         "gestion_alertas": c.get("gestion_alertas"),
         "disponibilidad": c.get("disponibilidad"),
@@ -242,6 +260,8 @@ def datos_hoja(reporte):
         "observaciones": c.get("observaciones"),
         "observaciones_total": c.get("observaciones_total"),
         "dispositivos_total": c.get("dispositivos_total"),
+        "intervalo_serie": c.get("intervalo_serie"),
+        "alertas": c.get("alertas"),
     }
 
 
@@ -2323,6 +2343,9 @@ def _construir(reporte):
     pagina = _pagina_de(hoja_conf)
     token = _PAGINA.set(pagina)
     try:
+        plantilla = formatos.plantilla_de(reporte, conf)
+        if plantilla:
+            return _armar_formal(reporte, conf, hoja_conf, pagina, plantilla)
         return _armar(reporte, conf, hoja_conf, pagina)
     finally:
         _PAGINA.reset(token)
@@ -2417,6 +2440,1496 @@ def _armar(reporte, conf, hoja_conf, pagina):
         _dibujar_firmas(c, y - 8, firmas)
 
     c.showPage()
+    c.save()
+    return memoria.getvalue()
+
+
+# ---------------------------------------------------------------------------------------
+# Informes formales de las plantillas: composición fija, gráficas de Analítica y anexos.
+# ---------------------------------------------------------------------------------------
+COLOR_VARIABLE = {"TEMP": CHART_SERIES[2], "HUM": CHART_SERIES[1], "AIRE": CHART_SERIES[4]}
+
+
+def _mezcla(color, factor, base=colors.white):
+    factor = max(0.0, min(1.0, factor))
+    return colors.Color(
+        color.red * factor + base.red * (1 - factor),
+        color.green * factor + base.green * (1 - factor),
+        color.blue * factor + base.blue * (1 - factor),
+    )
+
+
+def _color_estado(valor, meta, sentido="mayor"):
+    if valor is None:
+        return TENUE
+    if sentido == "menor":
+        if valor <= meta:
+            return CHART_OK
+        return CHART_WARN if valor <= meta * 1.2 else CHART_DANGER
+    if valor >= meta:
+        return CHART_OK
+    return CHART_WARN if valor >= meta * 0.95 else CHART_DANGER
+
+
+def _caja_formal(c, x, y, ancho, alto):
+    c.setFillColor(colors.white)
+    c.setStrokeColor(BORDE)
+    c.setLineWidth(0.75)
+    c.roundRect(x, y - alto, ancho, alto, 5, stroke=1, fill=1)
+
+
+def _ancho_mayus(texto, tam=6.5):
+    texto = str(texto).upper()
+    return stringWidth(texto, "Helvetica-Bold", tam) + tam * 0.12 * max(0, len(texto) - 1)
+
+
+def _recortar_mayus(texto, ancho, tam=6.5):
+    texto = str(texto)
+    if _ancho_mayus(texto, tam) <= ancho:
+        return texto
+    while texto and _ancho_mayus(texto + "…", tam) > ancho:
+        texto = texto[:-1]
+    return texto + "…"
+
+
+def _titulo_bloque(c, x, y, ancho, titulo, sub=None):
+    """Título de tarjeta y, si cabe a la derecha, un subtítulo corto sin encimarse."""
+    ancho_sub = 0
+    if sub:
+        ancho_sub = stringWidth(sub, "Helvetica", 6.1) + 10
+        if ancho_sub > ancho * 0.52:
+            sub = _recortar_texto(sub, ancho * 0.52, "Helvetica", 6.1)
+            ancho_sub = stringWidth(sub, "Helvetica", 6.1) + 10
+    disponible = max(16, ancho - 20 - ancho_sub)
+    _mayus(c, x + 10, y - 14, _recortar_mayus(titulo, disponible), 6.5, _color_marca())
+    if sub:
+        c.setFont("Helvetica", 6.1)
+        c.setFillColor(TENUE)
+        c.drawRightString(x + ancho - 10, y - 14, sub)
+
+
+def _envolver(texto, ancho, fuente="Helvetica", tam=7, maximo=40):
+    lineas = []
+    for parrafo in str(texto).split("\n"):
+        palabras = parrafo.split()
+        if not palabras:
+            lineas.append("")
+            continue
+        actual = ""
+        for palabra in palabras:
+            candidato = f"{actual} {palabra}".strip()
+            if actual and stringWidth(candidato, fuente, tam) > ancho:
+                lineas.append(actual)
+                actual = palabra
+            else:
+                actual = candidato
+            if len(lineas) >= maximo:
+                break
+        if len(lineas) < maximo and actual:
+            lineas.append(actual)
+        if len(lineas) >= maximo:
+            break
+    return lineas[:maximo]
+
+
+def _parrafo_formal(c, x, y, ancho, alto, texto, tam=7.3, leading=10.2, color=SECUNDARIO):
+    if not texto:
+        return y
+    maximo = max(1, int(alto // leading))
+    lineas = _envolver(texto, ancho, "Helvetica", tam, maximo + 1)
+    if len(lineas) > maximo:
+        lineas = lineas[:maximo]
+        lineas[-1] = _recortar_texto(lineas[-1] + "…", ancho, "Helvetica", tam)
+    cursor = y
+    c.setFont("Helvetica", tam)
+    c.setFillColor(color)
+    for linea in lineas:
+        if cursor - leading < y - alto - 0.5:
+            break
+        c.drawString(x, cursor, _recortar_texto(linea, ancho, "Helvetica", tam))
+        cursor -= leading
+    return cursor
+
+
+def _bullets_formal(c, x, y, ancho, alto, items, tam=7.0, leading=9.5, color=SECUNDARIO):
+    cursor = y
+    limite = y - alto
+    for item in items or []:
+        if cursor - leading < limite - 0.5:
+            break
+        c.setFillColor(_color_marca())
+        c.circle(x + 2.6, cursor + 2.2, 1.35, stroke=0, fill=1)
+        maximo = max(1, int((cursor - limite + 0.5) // leading))
+        lineas = _envolver(item, ancho - 8, "Helvetica", tam, maximo + 1)
+        if len(lineas) > maximo:
+            # Si el texto no cabe completo, la última línea visible cierra con «…».
+            lineas = lineas[:maximo]
+            lineas[-1] = _recortar_texto(lineas[-1] + "…", ancho - 8, "Helvetica", tam)
+        for linea in lineas:
+            if cursor - leading < limite - 0.5:
+                return cursor
+            c.setFont("Helvetica", tam)
+            c.setFillColor(color)
+            c.drawString(x + 8, cursor, _recortar_texto(linea, ancho - 8, "Helvetica", tam))
+            cursor -= leading
+        cursor -= 2.2
+    return cursor
+
+
+def _arco(c, cx, cy, r, desde, hasta, color, grosor):
+    c.setStrokeColor(color)
+    c.setLineWidth(grosor)
+    c.setLineCap(1)
+    camino = c.beginPath()
+    pasos = 48
+    for i in range(pasos + 1):
+        angulo = math.radians(desde + (hasta - desde) * i / pasos)
+        px = cx + r * math.cos(angulo)
+        py = cy + r * math.sin(angulo)
+        if i == 0:
+            camino.moveTo(px, py)
+        else:
+            camino.lineTo(px, py)
+    c.drawPath(camino, stroke=1, fill=0)
+    c.setLineCap(0)
+
+
+def _cabecera_formal(c, reporte, hoja, anexo=None, portada=False, con_logo=True):
+    ancho, alto = _ancho(), _alto()
+    _franja(c)
+    top = alto - MARGEN_SUP
+    c.setFont("Helvetica-Bold", 15 if portada else 13.5)
+    c.setFillColor(VERDE)
+    c.drawString(MARGEN_X, top, "núcleo")
+    x = MARGEN_X + stringWidth("núcleo", "Helvetica-Bold", 15 if portada else 13.5) + 8
+    c.setStrokeColor(BORDE)
+    c.setLineWidth(0.6)
+    c.line(x, top - 3, x, top + 9)
+    _mayus(c, x + 8, top + 1, "Reporte de monitoreo ambiental", 6.5, SECUNDARIO)
+    derecha = ancho - MARGEN_X
+    alto_logo = _dibujar_logo(c, reporte, derecha, top + 10) if con_logo else 0
+    folio = f"Folio R-{reporte.num:04d}"
+    if alto_logo:
+        _mayus(c, derecha, top + 10 - alto_logo - 6, folio, 6.4, SECUNDARIO, derecha=True)
+    else:
+        _mayus(c, derecha, top + 1, folio, 6.4, SECUNDARIO, derecha=True)
+    ajuste_logo = max(0, alto_logo - 10)
+    generado = _local(reporte.fecha_generacion or timezone.now())
+    if anexo:
+        titulo_y = top - 23 - ajuste_logo
+        c.setFont("Helvetica-Bold", 13)
+        c.setFillColor(TINTA)
+        c.drawString(MARGEN_X, titulo_y, _recortar_texto(anexo, _util() * 0.56,
+                                                         "Helvetica-Bold", 13))
+        meta = (
+            f"R-{reporte.num:04d} · {hoja['area']} · "
+            f"{_periodo(reporte.periodo_inicio, reporte.periodo_fin)}"
+        )
+        c.setFont("Helvetica", 6.8)
+        c.setFillColor(TENUE)
+        if stringWidth(meta, "Helvetica", 6.8) <= _util() * 0.40:
+            c.drawRightString(derecha, titulo_y,
+                              _recortar_texto(meta, _util() * 0.40, "Helvetica", 6.8))
+            rule_y = titulo_y - 9
+        else:
+            c.drawString(MARGEN_X, titulo_y - 10,
+                         _recortar_texto(meta, _util(), "Helvetica", 6.8))
+            rule_y = titulo_y - 19
+        c.setStrokeColor(BORDE)
+        c.setLineWidth(0.7)
+        c.line(MARGEN_X, rule_y, derecha, rule_y)
+        return rule_y - 10
+    titulo_y = top - (33 if portada else 25) - ajuste_logo
+    tam_titulo = 19 if portada else 12.5
+    c.setFont("Helvetica-Bold", tam_titulo)
+    c.setFillColor(TINTA)
+    c.drawString(MARGEN_X, titulo_y,
+                 _recortar_texto(hoja["titulo"], _util(), "Helvetica-Bold", tam_titulo))
+    meta_y = titulo_y - (19 if portada else 13)
+    equipos = hoja.get("dispositivos_total") or len(hoja["dispositivos"])
+    meta = (
+        f"{hoja['area']} · {_periodo(reporte.periodo_inicio, reporte.periodo_fin)} · "
+        f"{equipos} equipos · Generado {_fecha(generado)}, "
+        f"{generado:%H:%M} · {ORIGEN.get(reporte.origen, 'Manual')}"
+    )
+    c.setFont("Helvetica", 7.1)
+    c.setFillColor(TENUE)
+    c.drawString(MARGEN_X, meta_y, _recortar_texto(meta, _util(), "Helvetica", 7.1))
+    rule_y = meta_y - (10 if portada else 8)
+    c.setStrokeColor(TINTA)
+    c.setLineWidth(1)
+    c.line(MARGEN_X, rule_y, derecha, rule_y)
+    return rule_y - 12
+
+
+def _bloque_kpis(c, x, y, ancho, alto, items):
+    _caja_formal(c, x, y, ancho, alto)
+    cantidad = max(1, len(items))
+    # Si cada cifra tendría menos de 78 pt (hoja horizontal), van en dos renglones para
+    # que ningún valor se corte.
+    columnas = cantidad if ancho / cantidad >= 78 or alto < 90 else math.ceil(cantidad / 2)
+    renglones = math.ceil(cantidad / columnas)
+    ancho_item = ancho / columnas
+    alto_item = alto / renglones
+    for i, (etiqueta, valor, color, sub) in enumerate(items):
+        ix = x + (i % columnas) * ancho_item
+        iy = y - (i // columnas) * alto_item
+        c.setStrokeColor(BORDE)
+        c.setLineWidth(0.5)
+        if i % columnas:
+            c.line(ix, iy - 8, ix, iy - alto_item + 8)
+        if i // columnas:
+            c.line(ix + 8, iy, ix + ancho_item - 8, iy)
+        _mayus(c, ix + 9, iy - 13, _recortar_mayus(etiqueta, ancho_item - 16, 5.5), 5.5, TENUE)
+        c.setFont("Helvetica-Bold", 13.5)
+        c.setFillColor(color or TINTA)
+        c.drawString(ix + 9, iy - 31, _recortar_texto(str(valor), ancho_item - 16,
+                                                      "Helvetica-Bold", 13.5))
+        if sub:
+            c.setFont("Helvetica", 5.7)
+            c.setFillColor(TENUE)
+            c.drawString(ix + 9, iy - 42, _recortar_texto(sub, ancho_item - 16,
+                                                          "Helvetica", 5.7))
+
+
+def _bloque_medidor(c, x, y, ancho, alto, datos, titulo="Cumplimiento"):
+    _caja_formal(c, x, y, ancho, alto)
+    _titulo_bloque(c, x, y, ancho, titulo, "Tiempo en rango")
+    valor = (datos or {}).get("dentro_pct")
+    meta = (datos or {}).get("meta", 95)
+    color = _color_estado(valor, meta)
+    cx = x + ancho / 2
+    r = max(14, min((ancho - 26) / 2, alto - 54, 62))
+    area_arriba = y - 28
+    area_abajo = y - alto + 18
+    centro = (area_arriba + area_abajo) / 2
+    cy = centro + 11 - r / 2
+    _arco(c, cx, cy, r, 180, 0, CHART_GRID, 9)
+    fraccion = 0 if valor is None else max(0, min(1, float(valor) / 100))
+    if fraccion > 0:
+        _arco(c, cx, cy, r, 180, 180 - 180 * fraccion, color, 9)
+    marca = max(0, min(1, float(meta) / 100))
+    angulo = math.radians(180 - 180 * marca)
+    c.setStrokeColor(TINTA)
+    c.setLineWidth(1.4)
+    c.line(cx + (r - 5) * math.cos(angulo), cy + (r - 5) * math.sin(angulo),
+           cx + (r + 5) * math.cos(angulo), cy + (r + 5) * math.sin(angulo))
+    texto = "—" if valor is None else f"{valor:.1f} %"
+    c.setFont("Helvetica-Bold", 16)
+    c.setFillColor(TINTA)
+    c.drawCentredString(cx, cy + r * 0.16, texto)
+    c.setFont("Helvetica", 6.1)
+    c.setFillColor(TENUE)
+    c.drawCentredString(cx, cy - 8, f"Meta ≥ {meta:.0f} %")
+    if datos and datos.get("fuera_min") is not None:
+        c.setFont("Helvetica", 5.8)
+        c.setFillColor(TENUE)
+        c.drawCentredString(cx, cy - 17,
+                            f"{duracion_legible(datos['fuera_min'])} fuera de rango")
+
+
+def _bloque_variables(c, x, y, ancho, alto, hoja, titulo="Cumplimiento por variable"):
+    _caja_formal(c, x, y, ancho, alto)
+    datos = hoja.get("cumplimiento") or {}
+    codigos = [codigo for codigo in ORDEN if isinstance(datos.get(codigo), dict)]
+    _titulo_bloque(c, x, y, ancho, titulo)
+    if not codigos:
+        c.setFont("Helvetica", 7.3)
+        c.setFillColor(TENUE)
+        c.drawString(x + 10, y - 34, "Sin umbrales activos en el alcance.")
+        return
+    meta = ((hoja.get("graficas") or {}).get("metas") or {}).get("cumplimiento", 95)
+    top = y - 28
+    fondo = y - alto + 8
+    alto_fila = max(17, min(27, (top - fondo) / len(codigos)))
+    barra_ancho = max(20, ancho - 22)
+    for i, codigo in enumerate(codigos):
+        info = datos[codigo]
+        info_var = VARIABLE[codigo]
+        pct = max(0.0, min(100.0, float(info.get("dentro_pct") or 0)))
+        base = top - i * alto_fila
+        color = COLOR_VARIABLE[codigo]
+        c.setFillColor(color)
+        c.circle(x + 13, base + 2.3, 2.4, stroke=0, fill=1)
+        pct_txt = f"{pct:.1f} %"
+        ancho_pct = stringWidth(pct_txt, "Helvetica-Bold", 7.4)
+        c.setFont("Helvetica-Bold", 7.4)
+        c.setFillColor(TINTA)
+        c.drawRightString(x + ancho - 10, base, pct_txt)
+        variable = next((v for v in hoja["variables"] if v["variable"] == codigo), None)
+        if variable is not None:
+            promedio = _num(variable["promedio"], info_var["decimales"])
+            nombre = f"{info_var['corta']} · {promedio} {info_var['unidad']}"
+        else:
+            nombre = info_var["corta"]
+        c.setFont("Helvetica", 6.8)
+        c.setFillColor(SECUNDARIO)
+        c.drawString(x + 19, base,
+                     _recortar_texto(nombre, ancho - 34 - ancho_pct, "Helvetica", 6.8))
+        barra_y = base - 10
+        if barra_y > fondo:
+            c.setFillColor(CHART_GRID)
+            c.rect(x + 11, barra_y, barra_ancho, 3.4, stroke=0, fill=1)
+            c.setFillColor(_color_estado(pct, meta))
+            c.rect(x + 11, barra_y, barra_ancho * pct / 100, 3.4, stroke=0, fill=1)
+
+
+def _bloque_tarjetas_variables(c, x, y, ancho, alto, hoja, graficas):
+    datos = hoja.get("cumplimiento") or {}
+    disponibles = [codigo for codigo in ORDEN if isinstance(datos.get(codigo), dict)]
+    if not disponibles:
+        disponibles = [codigo for codigo in ORDEN if hoja["variables"]]
+    if not disponibles:
+        _caja_formal(c, x, y, ancho, alto)
+        _titulo_bloque(c, x, y, ancho, "Variables")
+        c.setFont("Helvetica", 7.3)
+        c.setFillColor(TENUE)
+        c.drawString(x + 10, y - 34, SIN_DATOS_PERIODO)
+        return
+    gap = 7
+    ancho_caja = (ancho - gap * (len(disponibles) - 1)) / len(disponibles)
+    meta = (graficas.get("metas") or {}).get("cumplimiento", 95)
+    for i, codigo in enumerate(disponibles):
+        ix = x + i * (ancho_caja + gap)
+        info_var = VARIABLE[codigo]
+        _caja_formal(c, ix, y, ancho_caja, alto)
+        color = COLOR_VARIABLE[codigo]
+        c.setFillColor(color)
+        c.circle(ix + 12, y - 11, 2.5, stroke=0, fill=1)
+        _mayus(c, ix + 18, y - 13, _recortar_texto(info_var["etiqueta"], ancho_caja - 26,
+                                                   "Helvetica-Bold", 6.2), 6.2, SECUNDARIO)
+        variable = next((v for v in hoja["variables"] if v["variable"] == codigo), None)
+        comp = datos.get(codigo) if isinstance(datos.get(codigo), dict) else None
+        if variable is None:
+            c.setFont("Helvetica", 7)
+            c.setFillColor(TENUE)
+            c.drawString(ix + 10, y - 32, "Sin lecturas")
+            continue
+        c.setFont("Helvetica-Bold", 15)
+        c.setFillColor(TINTA)
+        valor = _num(variable["promedio"], info_var["decimales"])
+        c.drawString(ix + 10, y - 32, valor)
+        c.setFont("Helvetica", 7.5)
+        c.setFillColor(TENUE)
+        c.drawString(ix + 12 + stringWidth(valor, "Helvetica-Bold", 15), y - 32,
+                     info_var["unidad"])
+        c.setFont("Helvetica", 6.1)
+        c.setFillColor(SECUNDARIO)
+        c.drawString(
+            ix + 10,
+            y - 43,
+            f"Mín {_num(variable['minimo'], info_var['decimales'])} · "
+            f"Máx {_num(variable['maximo'], info_var['decimales'])} {info_var['unidad']}",
+        )
+        pct = float(comp["dentro_pct"]) if comp and comp.get("dentro_pct") is not None else None
+        if pct is not None:
+            barra_y = y - alto + 14
+            c.setFillColor(CHART_GRID)
+            c.rect(ix + 10, barra_y, ancho_caja - 20, 3.6, stroke=0, fill=1)
+            c.setFillColor(_color_estado(pct, meta))
+            c.rect(ix + 10, barra_y, (ancho_caja - 20) * max(0, min(100, pct)) / 100, 3.6,
+                   stroke=0, fill=1)
+            c.setFont("Helvetica-Bold", 6.8)
+            c.setFillColor(TINTA)
+            c.drawString(ix + 10, barra_y + 8, f"{pct:.1f} % en rango")
+        if variable.get("alertas"):
+            c.setFont("Helvetica", 5.9)
+            c.setFillColor(AVISO)
+            plural = "s" if variable["alertas"] != 1 else ""
+            c.drawRightString(ix + ancho_caja - 10, y - 13,
+                              f"{variable['alertas']} alerta{plural}")
+
+
+def _datos_tendencia(hoja, graficas, codigo=None):
+    codigo = codigo or graficas.get("principal") or (hoja.get("serie") or {}).get("variable")
+    info = (graficas.get("series") or {}).get(codigo)
+    if info:
+        return codigo, info.get("puntos") or [], info.get("rango")
+    serie = hoja.get("serie")
+    if serie and (codigo is None or serie.get("variable") == codigo):
+        return (
+            serie["variable"],
+            [{"etiqueta": etiqueta, "promedio": valor, "fuera": False}
+             for etiqueta, valor in serie.get("puntos") or []],
+            None,
+        )
+    return codigo, [], None
+
+
+def _tramos_fuera(x1, y1, v1, x2, y2, v2, rango):
+    if not rango:
+        return []
+    lo, hi = rango["min"], rango["max"]
+    criticos = [0.0, 1.0]
+    if v2 != v1:
+        for borde in (lo, hi):
+            t = (borde - v1) / (v2 - v1)
+            if 0 < t < 1:
+                criticos.append(t)
+    criticos.sort()
+    tramos = []
+    for a, b in zip(criticos, criticos[1:], strict=False):
+        medio = (a + b) / 2
+        valor = v1 + (v2 - v1) * medio
+        if valor < lo or valor > hi:
+            tramos.append((
+                x1 + (x2 - x1) * a,
+                y1 + (y2 - y1) * a,
+                x1 + (x2 - x1) * b,
+                y1 + (y2 - y1) * b,
+            ))
+    return tramos
+
+
+def _bloque_tendencia(c, x, y, ancho, alto, hoja, graficas, codigo=None, titulo=None):
+    _caja_formal(c, x, y, ancho, alto)
+    codigo, puntos, rango = _datos_tendencia(hoja, graficas, codigo)
+    info = VARIABLE.get(codigo, VARIABLE["TEMP"])
+    dec = info["decimales"]
+    if rango:
+        rango_txt = f"{_num(rango['min'], dec)}–{_num(rango['max'], dec)} {info['unidad']}"
+        sub = rango_txt if ancho < 210 else f"Rango permitido {rango_txt}"
+    else:
+        sub = "Sin rango" if ancho < 210 else "Sin rango de advertencia"
+    _titulo_bloque(c, x, y, ancho, titulo or info["corta"], sub)
+    if not puntos:
+        c.setFont("Helvetica", 7.3)
+        c.setFillColor(TENUE)
+        c.drawString(x + 10, y - 38, "Sin serie en el periodo.")
+        return
+    x0, x1 = x + 28, x + ancho - 9
+    y1, y0 = y - 32, y - alto + 15
+    if y1 - y0 < 24:
+        return
+    valores = [float(p["promedio"]) for p in puntos if p.get("promedio") is not None]
+    if not valores:
+        c.setFont("Helvetica", 7.3)
+        c.setFillColor(TENUE)
+        c.drawString(x + 10, y - 38, "Sin serie en el periodo.")
+        return
+    todos = list(valores)
+    if rango:
+        todos.extend([rango["min"], rango["max"]])
+    mn, mx = min(todos), max(todos)
+    margen = (mx - mn) * 0.12 or max(abs(mn) * 0.05, 1.0)
+    mn -= margen
+    mx += margen
+    if min(todos) >= 0:
+        mn = max(0.0, mn)
+    ancho_util = x1 - x0
+    n = len(puntos)
+
+    def X(i):
+        return x0 + (ancho_util * i / (n - 1) if n > 1 else ancho_util / 2)
+
+    def Y(valor):
+        return y0 + (y1 - y0) * (float(valor) - mn) / (mx - mn or 1)
+
+    if rango:
+        c.setFillColor(BANDA_OK)
+        alto_banda = max(1.0, Y(rango["max"]) - Y(rango["min"]))
+        c.rect(x0, Y(rango["min"]), ancho_util, alto_banda, stroke=0, fill=1)
+    c.setLineWidth(0.45)
+    c.setDash(1.5, 2.5)
+    c.setFont("Helvetica", 5.4)
+    for tick in (mn, (mn + mx) / 2, mx):
+        ty = Y(tick)
+        c.setStrokeColor(CHART_GRID)
+        c.line(x0, ty, x1, ty)
+        c.setFillColor(TENUE)
+        c.drawRightString(x0 - 4, ty - 1.8, _num(tick, 1 if info["decimales"] else 0))
+    c.setDash()
+    color = COLOR_VARIABLE.get(codigo, CHART_SERIES[0])
+    c.setStrokeColor(color)
+    c.setLineWidth(1.5)
+    for i in range(n - 1):
+        c.line(X(i), Y(puntos[i]["promedio"]), X(i + 1), Y(puntos[i + 1]["promedio"]))
+    c.setStrokeColor(CHART_DANGER)
+    c.setLineWidth(2.2)
+    for i in range(n - 1):
+        v1, v2 = puntos[i]["promedio"], puntos[i + 1]["promedio"]
+        for xa, ya, xb, yb in _tramos_fuera(
+            X(i), Y(v1), float(v1), X(i + 1), Y(v2), float(v2), rango
+        ):
+            c.line(xa, ya, xb, yb)
+    for i, punto in enumerate(puntos):
+        if punto.get("promedio") is None:
+            continue
+        fuera_rango = bool(
+            rango
+            and (
+                float(punto["promedio"]) < rango["min"]
+                or float(punto["promedio"]) > rango["max"]
+            )
+        )
+        if fuera_rango:
+            c.setFillColor(CHART_DANGER)
+            c.circle(X(i), Y(punto["promedio"]), 2.1, stroke=0, fill=1)
+    # Etiquetas del eje x: hasta 5, sin encimarse en tarjetas angostas.
+    max_etiquetas = max(2, min(5, int(ancho_util // 28)))
+    paso = max(1, math.ceil(n / max_etiquetas))
+    indices = [i for i in range(0, n, paso)]
+    if indices and indices[-1] != n - 1 and n > 1:
+        if n - 1 - indices[-1] >= paso // 2:
+            indices.append(n - 1)
+        else:
+            indices[-1] = n - 1
+    c.setFont("Helvetica", 5.4)
+    c.setFillColor(TENUE)
+    for i in indices:
+        etiqueta = _recortar_texto(str(puntos[i].get("etiqueta", "")), max(18, ancho_util / 4),
+                                   "Helvetica", 5.4)
+        c.drawCentredString(X(i), y0 - 9, etiqueta)
+
+
+def _tope_redondo(valor):
+    """Tope del eje de un conteo: el doble de un paso redondo (1, 2, 2.5, 5 × 10ⁿ, entero).
+
+    Las marcas van en 0, la mitad y el tope, así que con un paso entero las tres son enteras.
+    """
+    mitad = max(1.0, float(valor) / 2)
+    escala = 10 ** math.floor(math.log10(mitad))
+    for factor in (1, 2, 2.5, 5, 10):
+        paso = factor * escala
+        if paso >= mitad and paso == int(paso):
+            return paso * 2
+    return math.ceil(mitad) * 2
+
+
+def _bloque_barras(c, x, y, ancho, alto, graficas, tipo="cumplimiento", titulo=None):
+    _caja_formal(c, x, y, ancho, alto)
+    datos = graficas.get(
+        "barras_cumplimiento" if tipo == "cumplimiento" else "barras_alertas"
+    ) or {}
+    filas = [fila for fila in datos.get("filas") or [] if fila.get("valor") is not None]
+    por_defecto = "Cumplimiento por día" if tipo == "cumplimiento" else "Alertas por día"
+    if graficas.get("intervalo_barras") == "hora":
+        por_defecto = por_defecto.replace("día", "hora")
+    if not filas:
+        _titulo_bloque(c, x, y, ancho, titulo or por_defecto)
+        c.setFont("Helvetica", 7.3)
+        c.setFillColor(TENUE)
+        c.drawString(x + 10, y - 38, "Sin datos para graficar en el periodo.")
+        return
+    meta = float(datos.get("meta", 95))
+    sentido = datos.get("sentido", "mayor")
+    unidad = datos.get("unidad", "")
+    valores = [float(fila["valor"]) for fila in filas]
+    dec = 1 if unidad == "%" else 0
+    sub = (
+        f"Meta {'≤' if sentido == 'menor' else '≥'} {meta:.0f}{f' {unidad}' if unidad else ''}"
+        f" · mín {_num(min(valores), dec)} · máx {_num(max(valores), dec)}"
+    )
+    _titulo_bloque(c, x, y, ancho, titulo or por_defecto, sub)
+    x0, x1 = x + (31 if unidad == "%" else 25), x + ancho - 9
+    y1, y0 = y - 34, y - alto + 17
+    if y1 - y0 < 22:
+        return
+    # Un porcentaje no pasa de 100: el eje va de 0 a 100 % y no a un máximo inventado.
+    maximo = 100.0 if unidad == "%" else _tope_redondo(max([*valores, meta]) * 1.05)
+    ancho_util = x1 - x0
+
+    def Y(valor):
+        return y0 + (y1 - y0) * max(0.0, min(1.0, float(valor) / maximo))
+
+    c.setLineWidth(0.45)
+    c.setFont("Helvetica", 5.4)
+    for tick in (0, maximo / 2, maximo):
+        c.setStrokeColor(CHART_GRID)
+        c.line(x0, Y(tick), x1, Y(tick))
+        c.setFillColor(TENUE)
+        etiqueta = _num(tick, 0) + (" %" if unidad == "%" else "")
+        c.drawRightString(x0 - 4, Y(tick) - 1.8, etiqueta)
+    n = len(filas)
+    paso = ancho_util / n
+    ancho_barra = max(1.6, min(18, paso * 0.62))
+    for i, fila in enumerate(filas):
+        valor = float(fila["valor"])
+        bx = x0 + i * paso + (paso - ancho_barra) / 2
+        by = Y(valor)
+        c.setFillColor(_color_estado(valor, meta, sentido))
+        c.rect(bx, y0, ancho_barra, max(1.0, by - y0), stroke=0, fill=1)
+    c.setStrokeColor(_color_marca())
+    c.setLineWidth(1.0)
+    c.setDash(4, 3)
+    c.line(x0, Y(meta), x1, Y(meta))
+    c.setDash()
+    etiqueta_meta = f"Meta {'≤' if sentido == 'menor' else '≥'} {meta:.0f}" \
+                    f"{f' {unidad}' if unidad else ''}"
+    ancho_meta = stringWidth(etiqueta_meta, "Helvetica-Bold", 5.7) + 8
+    mx = x1 - ancho_meta
+    my = min(y1 - 1, max(y0 + 8, Y(meta) + 3))
+    if unidad == "%":
+        # Con la meta cerca del 100 % la etiqueta taparía las barras: va arriba del trazo.
+        my = y1 + 3
+    c.setFillColor(colors.white)
+    c.rect(mx, my - 2, ancho_meta, 9, stroke=0, fill=1)
+    c.setFont("Helvetica-Bold", 5.7)
+    c.setFillColor(_color_marca())
+    c.drawString(mx + 4, my, etiqueta_meta)
+    max_etiquetas = max(2, int(ancho_util // 24))
+    salto = max(1, math.ceil(n / max_etiquetas))
+    c.setFont("Helvetica", 5.4)
+    c.setFillColor(TENUE)
+    for i, fila in enumerate(filas):
+        # La última etiqueta siempre va; la anterior se salta si quedaría pegada a ella.
+        if (i % salto and i != n - 1) or (i != n - 1 and n - 1 - i < salto):
+            continue
+        etiqueta = _recortar_texto(str(fila.get("etiqueta", "")), paso * salto * 0.95,
+                                   "Helvetica", 5.4)
+        c.drawCentredString(x0 + i * paso + paso / 2, y0 - 9, etiqueta)
+
+
+def _bloque_calor(c, x, y, ancho, alto, graficas, titulo="Fallas por hora y día"):
+    _caja_formal(c, x, y, ancho, alto)
+    datos = graficas.get("mapa_calor") or {}
+    valores = datos.get("valores") or [[0] * 24 for _ in range(7)]
+    maximo = datos.get("max") or max((v for fila in valores for v in fila), default=0)
+    _titulo_bloque(c, x, y, ancho, titulo, f"Máximo {maximo} en el periodo")
+    x0, x1 = x + 25, x + ancho - 9
+    y1, y0 = y - 30, y - alto + 19
+    if y1 - y0 < 24:
+        return
+    ancho_celda = (x1 - x0) / 24
+    alto_celda = (y1 - y0) / 7
+    dias = datos.get("dias") or list(DIAS)
+    for dia in range(7):
+        cy = y1 - (dia + 0.5) * alto_celda
+        c.setFont("Helvetica", 5.4)
+        c.setFillColor(TENUE)
+        c.drawRightString(x0 - 4, cy - 1.8, str(dias[dia] if dia < len(dias) else DIAS[dia]))
+        for hora in range(24):
+            valor = valores[dia][hora] if dia < len(valores) and hora < len(valores[dia]) else 0
+            if not valor:
+                c.setFillColor(SUAVE)
+            else:
+                c.setFillColor(_mezcla(CHART_DANGER, 0.18 + 0.76 * float(valor) / max(1, maximo)))
+            c.rect(
+                x0 + hora * ancho_celda + 0.4,
+                y1 - (dia + 1) * alto_celda + 0.4,
+                max(0.8, ancho_celda - 0.8),
+                max(0.8, alto_celda - 0.8),
+                stroke=0,
+                fill=1,
+            )
+    c.setFont("Helvetica", 5.4)
+    c.setFillColor(TENUE)
+    for hora in (0, 6, 12, 18, 23):
+        c.drawCentredString(x0 + (hora + 0.5) * ancho_celda, y0 - 10, str(hora))
+    c.drawString(x0, y0 - 19, "Hora del día")
+
+
+def _bloque_texto(
+    c, x, y, ancho, alto, titulo, items=None, contenido=None, sub=None, tam=7.0, leading=9.5
+):
+    _caja_formal(c, x, y, ancho, alto)
+    _titulo_bloque(c, x, y, ancho, titulo, sub)
+    top = y - 30
+    disponible = alto - 36
+    if items is not None:
+        if not items:
+            c.setFont("Helvetica", 7.2)
+            c.setFillColor(TENUE)
+            c.drawString(x + 10, top, "Sin información en el periodo.")
+        else:
+            _bullets_formal(c, x + 10, top, ancho - 20, disponible, items, tam=tam,
+                            leading=leading)
+    elif contenido:
+        _parrafo_formal(c, x + 10, top, ancho - 20, disponible, contenido, tam=tam + 0.3,
+                        leading=leading + 0.7)
+        # ¿Se cortó? Las mismas cuentas que _parrafo_formal: si no cabe, va completo al anexo.
+        maximo = max(1, int(disponible // (leading + 0.7)))
+        return len(_envolver(contenido, ancho - 20, "Helvetica", tam + 0.3, maximo + 1)) > maximo
+    else:
+        c.setFont("Helvetica", 7.2)
+        c.setFillColor(TENUE)
+        c.drawString(x + 10, top, "Sin información en el periodo.")
+    return False
+
+
+def _bloque_disponibilidad(c, x, y, ancho, alto, hoja):
+    _caja_formal(c, x, y, ancho, alto)
+    datos = hoja.get("disponibilidad") or {}
+    _titulo_bloque(c, x, y, ancho, "Disponibilidad", "Meta ≥ 98 %")
+    if not datos:
+        c.setFont("Helvetica", 7.2)
+        c.setFillColor(TENUE)
+        c.drawString(x + 10, y - 32, "Sin datos de disponibilidad.")
+        return
+    filas = sorted(datos.items(), key=lambda par: (par[1].get("pct") or 0))
+    top = y - 29
+    fondo = y - alto + 8
+    # 15 pt por renglón como mínimo: la barra no toca el nombre del renglón de abajo.
+    alto_fila = max(15, min(22, (top - fondo) / max(1, len(filas))))
+    mostradas = max(1, int((top - fondo) // alto_fila))
+    if mostradas < len(filas):
+        mostradas = max(1, int((top - fondo - 9) // alto_fila))  # renglón para «y N más»
+    for i, (codigo, info) in enumerate(filas[:mostradas]):
+        base = top - i * alto_fila
+        pct = max(0.0, min(100.0, float(info.get("pct") or 0)))
+        c.setFont("Helvetica", 6.5)
+        c.setFillColor(SECUNDARIO)
+        nombre = info.get("nombre") or codigo
+        c.drawString(x + 10, base, _recortar_texto(nombre, ancho - 55, "Helvetica", 6.5))
+        c.setFont("Helvetica-Bold", 6.8)
+        c.setFillColor(TINTA)
+        c.drawRightString(x + ancho - 10, base, f"{pct:.1f} %")
+        by = base - 7
+        if by > fondo:
+            c.setFillColor(CHART_GRID)
+            c.rect(x + 10, by, ancho - 20, 3, stroke=0, fill=1)
+            c.setFillColor(CHART_OK if pct >= 98 else CHART_WARN)
+            c.rect(x + 10, by, (ancho - 20) * pct / 100, 3, stroke=0, fill=1)
+    restantes = len(filas) - mostradas
+    if restantes > 0:
+        c.setFont("Helvetica", 5.8)
+        c.setFillColor(TENUE)
+        c.drawString(x + 10, y - alto + 9, f"y {restantes} dispositivos más")
+
+
+def _bloque_gestion(c, x, y, ancho, alto, hoja):
+    _caja_formal(c, x, y, ancho, alto)
+    datos = hoja.get("gestion_alertas") or {}
+    _titulo_bloque(c, x, y, ancho, "Gestión de alertas")
+    total = datos.get("total") or 0
+    if not total and not datos.get("estados"):
+        c.setFont("Helvetica", 7.2)
+        c.setFillColor(TENUE)
+        c.drawString(x + 10, y - 32, "Sin alertas en el periodo.")
+        return
+    estados = datos.get("estados") or {}
+    lineas = [
+        f"Total: {total}",
+        f"Atendidas: {estados.get('ATENDIDA', 0)} · Descartadas: {estados.get('DESCARTADA', 0)}"
+        f" · Pendientes: {estados.get('PENDIENTE', 0)}",
+    ]
+    if datos.get("tiempo_medio_min") is not None:
+        lineas.append(f"Tiempo medio de atención: {duracion_legible(datos['tiempo_medio_min'])}")
+    if datos.get("responsables"):
+        nombres = ", ".join(
+            f"{r['usuario']} ({r['total']})" for r in datos["responsables"][:2]
+        )
+        lineas.append(f"Responsables: {nombres}")
+    _parrafo_formal(c, x + 10, y - 30, ancho - 20, alto - 36, "\n".join(lineas), tam=6.7,
+                    leading=9.5)
+
+
+def _bloque_alertas_resumen(c, x, y, ancho, alto, hoja):
+    _caja_formal(c, x, y, ancho, alto)
+    alertas = hoja.get("alertas") or {}
+    total = alertas.get("total")
+    if total is None:
+        total = sum(v.get("alertas", 0) for v in hoja["variables"])
+    _titulo_bloque(c, x, y, ancho, "Alertas del periodo", f"{total} en total")
+    gestion = hoja.get("gestion_alertas") or {}
+    estados = gestion.get("estados") or alertas.get("por_estado") or {}
+    por_variable = alertas.get("por_variable") or {}
+    lineas = [
+        f"Atendidas {estados.get('ATENDIDA', 0)} · Descartadas {estados.get('DESCARTADA', 0)}"
+        f" · Pendientes {estados.get('PENDIENTE', 0)}",
+    ]
+    if gestion.get("tiempo_medio_min") is not None:
+        lineas.append(f"Tiempo medio de atención: {duracion_legible(gestion['tiempo_medio_min'])}")
+    resumen_vars = [
+        f"{VARIABLE[codigo]['corta']} {por_variable.get(codigo, 0)}"
+        for codigo in ORDEN
+        if codigo in _codigos_variables(hoja) or por_variable.get(codigo)
+    ]
+    if resumen_vars:
+        lineas.append("Por variable: " + " · ".join(resumen_vars))
+    _parrafo_formal(c, x + 10, y - 30, ancho - 20, alto - 36, "\n".join(lineas), tam=6.8,
+                    leading=9.8)
+
+
+def _codigos_variables(hoja):
+    """Códigos (TEMP/HUM/AIRE) de las filas de ``hoja["variables"]``, que son dicts."""
+    return {v.get("variable") for v in hoja.get("variables") or []}
+
+
+def _items_incidentes(hoja, limite=3):
+    items = []
+    for incidente in (hoja.get("incidentes") or [])[:limite]:
+        variable = incidente.get("variable_nombre") or VARIABLE.get(
+            incidente.get("variable"), {}
+        ).get("corta", incidente.get("variable", ""))
+        pico = incidente.get("valor_pico")
+        pico_txt = "—" if pico is None else _num(
+            pico, VARIABLE.get(incidente.get("variable"), {}).get("decimales", 1)
+        )
+        items.append(
+            f"{incidente.get('dispositivo', '')} · {variable} · "
+            f"{_fecha_corta(_local(incidente['inicio']))} · "
+            f"{duracion_legible(incidente.get('duracion_min'))} · pico {pico_txt} · "
+            f"{incidente.get('nivel', '')}"
+        )
+    return items
+
+
+def _bloque_incidentes_resumen(c, x, y, ancho, alto, hoja):
+    _caja_formal(c, x, y, ancho, alto)
+    total = hoja.get("incidentes_total") or len(hoja.get("incidentes") or [])
+    _titulo_bloque(c, x, y, ancho, "Incidentes principales", f"{total} en el periodo")
+    items = _items_incidentes(hoja, limite=3)
+    if not items:
+        c.setFont("Helvetica", 7.2)
+        c.setFillColor(TENUE)
+        c.drawString(x + 10, y - 32, "Sin incidentes en el periodo.")
+        return
+    _bullets_formal(c, x + 10, y - 30, ancho - 20, alto - 36, items, tam=6.8, leading=9.4)
+
+
+def _items_observaciones(hoja, limite=4):
+    items = []
+    for obs in (hoja.get("observaciones") or [])[:limite]:
+        items.append(
+            f"{obs.get('dispositivo', '')} · "
+            f"{obs.get('variable_nombre') or obs.get('variable', '')} · {obs.get('usuario', '')}: "
+            f"{obs.get('texto', '')}"
+        )
+    return items
+
+
+def _promedio_disponibilidad(hoja):
+    datos = hoja.get("disponibilidad") or {}
+    valores = [info.get("pct") for info in datos.values() if info.get("pct") is not None]
+    return sum(valores) / len(valores) if valores else None
+
+
+def _items_kpis(hoja, graficas, incluir_cumplimiento=False):
+    alertas = (hoja.get("alertas") or {}).get("total")
+    if alertas is None:
+        alertas = sum(v.get("alertas", 0) for v in hoja["variables"])
+    dispositivos = hoja.get("dispositivos_total") or len(hoja["dispositivos"])
+    items = [
+        ("Lecturas", _miles(hoja["lecturas"]), TINTA, None),
+        ("Dispositivos", str(dispositivos), TINTA, None),
+        ("Alertas", str(alertas), AVISO if alertas else TINTA, None),
+        ("Días", str(hoja["dias"]), TINTA, None),
+    ]
+    if incluir_cumplimiento:
+        global_pct = (graficas.get("cumplimiento_global") or {}).get("dentro_pct")
+        meta = (graficas.get("metas") or {}).get("cumplimiento", 95)
+        items[3] = (
+            "Cumplimiento",
+            f"{global_pct:.1f} %" if global_pct is not None else "—",
+            _color_estado(global_pct, meta) if global_pct is not None else TINTA,
+            f"Meta ≥ {meta} %",
+        )
+        disp = _promedio_disponibilidad(hoja)
+        color_disp = CHART_OK if disp is not None and disp >= 98 else (
+            CHART_WARN if disp is not None else TINTA
+        )
+        items.append((
+            "Disponibilidad",
+            f"{disp:.1f} %" if disp is not None else "—",
+            color_disp,
+            "Meta ≥ 98 %",
+        ))
+    return items
+
+
+def _filas_detalle_lecturas(hoja, graficas):
+    detalle = graficas.get("detalle_lecturas")
+    if not detalle:
+        detalle = hoja.get("por_dispositivo") or []
+    filas = []
+    for fila in detalle:
+        nombre = fila.get("nombre") or fila.get("codigo", "")
+        area = fila.get("area") or "—"
+        celdas = [nombre, area]
+        for codigo in ORDEN:
+            info = fila.get(codigo)
+            if not info or info.get("promedio") is None:
+                celdas.append("—")
+                continue
+            info_var = VARIABLE[codigo]
+            dec = info_var["decimales"]
+            celdas.append(
+                f"{_num(info.get('minimo') or 0, dec)} / {_num(info['promedio'], dec)} / "
+                f"{_num(info.get('maximo') or 0, dec)}"
+            )
+        filas.append(celdas)
+    filas.sort(key=lambda fila: (fila[0].lower(), fila[1].lower()))
+    return filas
+
+
+def _filas_detalle_incidentes(hoja):
+    filas = []
+    for incidente in hoja.get("incidentes") or []:
+        info_var = VARIABLE.get(incidente.get("variable"), {})
+        pico = incidente.get("valor_pico")
+        pico_txt = "—" if pico is None else _num(pico, info_var.get("decimales", 1))
+        filas.append(
+            [
+                incidente.get("dispositivo", ""),
+                incidente.get("variable_nombre") or info_var.get("corta", ""),
+                _fecha_corta(_local(incidente["inicio"])),
+                duracion_legible(incidente.get("duracion_min")),
+                f"{pico_txt} {info_var.get('unidad', '')}".strip(),
+                incidente.get("nivel", ""),
+            ]
+        )
+    return filas
+
+
+def _dibujar_tabla_formal(c, x, y, ancho, encabezado, filas, alto_max, tam=6.1):
+    disponible = ancho
+    anchos = _anchos_tabla(c, encabezado, filas, disponible, tam, recortar=(0, 1))
+    fila_alto = 13
+    dibujadas = 0
+    for i, fila in enumerate([encabezado, *filas]):
+        arriba = y - i * fila_alto
+        abajo = arriba - fila_alto
+        if abajo < y - alto_max - 0.5:
+            break
+        c.setFillColor(SUAVE if i == 0 else colors.white)
+        c.setStrokeColor(BORDE)
+        c.setLineWidth(0.45)
+        c.rect(x, abajo, disponible, fila_alto, stroke=1, fill=1)
+        cursor = x
+        for j, celda in enumerate(fila):
+            ancho_celda = anchos[j] if j < len(anchos) else disponible / len(fila)
+            if j:
+                c.line(cursor, abajo, cursor, arriba)
+            texto = _recortar_texto(
+                str(celda),
+                max(4, ancho_celda - 6),
+                "Helvetica-Bold" if i == 0 else "Helvetica",
+                tam,
+            )
+            c.setFont("Helvetica-Bold" if i == 0 else "Helvetica", tam)
+            c.setFillColor(TINTA if i == 0 else SECUNDARIO)
+            c.drawString(cursor + 3, abajo + 4, texto)
+            cursor += ancho_celda
+        dibujadas += 1
+    return dibujadas * fila_alto
+
+
+FIRMAS_ALTO = 80
+ENCABEZADO_LECTURAS = ["Dispositivo", "Área", "Temp. °C", "Humedad %HR", "Aire ppm"]
+ENCABEZADO_INCIDENTES = ["Dispositivo", "Variable", "Inicio", "Duración", "Pico", "Nivel"]
+
+
+MAX_FILAS_PORTADA = 4
+
+
+def _tabla_cabe(filas, espacio, encabezado=True):
+    if not filas:
+        return True
+    if len(filas) > MAX_FILAS_PORTADA:
+        return False
+    necesario = _alto_tabla_detalle(filas) - (0 if encabezado else 13)
+    return necesario <= espacio + 0.01
+
+
+def _dibujar_tabla_en_hoja(c, x, y, ancho, alto, titulo, encabezado, filas):
+    _caja_formal(c, x, y, ancho, alto)
+    _titulo_bloque(c, x, y, ancho, titulo, f"{len(filas)} registros")
+    _dibujar_tabla_formal(
+        c, x + 10, y - 22, ancho - 20, encabezado, filas, max(0, alto - 26)
+    )
+
+
+def _items_hallazgos(hoja, graficas):
+    items = list(graficas.get("hallazgos") or [])
+    if hoja.get("observaciones"):
+        obs = hoja["observaciones"][0]
+        items.append(
+            f"Observación: {obs.get('dispositivo', '')} · "
+            f"{obs.get('variable_nombre') or obs.get('variable', '')}: {obs.get('texto', '')}"
+        )
+    return items
+
+
+def _dibujar_firmas_formales(c, firmas):
+    if firmas:
+        _dibujar_firmas(c, PIE + 18 + 72, firmas)
+
+
+def _dibujar_ejecutivo_1(c, reporte, hoja, graficas):
+    y_top = _cabecera_formal(c, reporte, hoja, portada=True)
+    fondo = PIE + 18
+    ancho = _util()
+    gap = 8
+    alto_disponible = y_top - fondo
+    global_info = graficas.get("cumplimiento_global") or {}
+    meta = (graficas.get("metas") or {}).get("cumplimiento", 95)
+    medidor = {
+        "dentro_pct": global_info.get("dentro_pct"),
+        "fuera_min": global_info.get("fuera_min"),
+        "meta": meta,
+    }
+    resumen = reporte.contenido or " ".join(graficas.get("hallazgos") or [])
+    if _ancho() >= 620:
+        alto_fila = max(110, alto_disponible - 62 - gap)
+        w_g = ancho * 0.28
+        w_s = ancho * 0.40
+        w_v = ancho - w_g - w_s - 2 * gap
+        _bloque_medidor(c, MARGEN_X, y_top, w_g, alto_fila, medidor)
+        _bloque_texto(c, MARGEN_X + w_g + gap, y_top, w_s, alto_fila,
+                      "Resumen ejecutivo", contenido=resumen, tam=7.6, leading=11)
+        _bloque_variables(c, MARGEN_X + w_g + w_s + 2 * gap, y_top, w_v, alto_fila, hoja)
+        _bloque_kpis(c, MARGEN_X, y_top - alto_fila - gap, ancho, 62,
+                     _items_kpis(hoja, graficas))
+    else:
+        h_kpi = max(48, min(74, alto_disponible * 0.11))
+        # Cumplimiento por variable mide lo que trae (27 pt por variable); el resumen y el
+        # medidor toman el resto para que la hoja quede llena y el texto de la IA quepa.
+        cumplimiento = hoja.get("cumplimiento") or {}
+        n_var = sum(1 for codigo in ORDEN if isinstance(cumplimiento.get(codigo), dict))
+        h_var = 34 + max(1, n_var) * 27
+        h_hero = max(160, alto_disponible - h_kpi - h_var - 2 * gap)
+        w_g = ancho * 0.36
+        _bloque_medidor(c, MARGEN_X, y_top, w_g, h_hero, medidor)
+        _bloque_texto(c, MARGEN_X + w_g + gap, y_top, ancho - w_g - gap, h_hero,
+                      "Resumen ejecutivo", contenido=resumen, tam=8.4, leading=12.4)
+        y = y_top - h_hero - gap
+        disp = _promedio_disponibilidad(hoja)
+        kpis_ejecutivo = _items_kpis(hoja, graficas, True)[:3]
+        kpis_ejecutivo = [kpis_ejecutivo[0], kpis_ejecutivo[1], kpis_ejecutivo[2],
+                          ("Días", str(hoja["dias"]), TINTA, None),
+                          ("Disponibilidad", f"{disp:.1f} %" if disp is not None else "—",
+                           CHART_OK if disp is not None and disp >= 98 else CHART_WARN
+                           if disp is not None else TINTA, "Meta ≥ 98 %")]
+        _bloque_kpis(c, MARGEN_X, y, ancho, h_kpi, kpis_ejecutivo)
+        y -= h_kpi + gap
+        _bloque_variables(c, MARGEN_X, y, ancho, h_var, hoja)
+
+
+def _dibujar_ejecutivo_2(c, reporte, hoja, graficas, firmas):
+    y_top = _cabecera_formal(c, reporte, hoja, con_logo=False)
+    fondo = PIE + 18
+    reserva = FIRMAS_ALTO if firmas else 0
+    ancho = _util()
+    gap = 7
+    alto_total = y_top - (fondo + reserva)
+    presentes = _codigos_variables(hoja)
+    variables = [codigo for codigo in ORDEN if codigo in presentes]
+    if not variables and graficas.get("series"):
+        series = graficas["series"]
+        variables = [codigo for codigo in ORDEN if codigo in series] + [
+            codigo for codigo in series if codigo not in ORDEN
+        ]
+    if not variables:
+        variables = ["TEMP"]
+    cantidad = max(1, len(variables))
+    ancho_t = (ancho - gap * (cantidad - 1)) / cantidad
+    if _ancho() >= 620:
+        alto_tendencias = alto_total * 0.46
+        for i, codigo in enumerate(variables):
+            _bloque_tendencia(
+                c,
+                MARGEN_X + i * (ancho_t + gap),
+                y_top,
+                ancho_t,
+                alto_tendencias,
+                hoja,
+                graficas,
+                codigo=codigo,
+            )
+        y = y_top - alto_tendencias - gap
+        alto_inferior = alto_total - alto_tendencias - gap
+        w_b = ancho * 0.31
+        w_c = ancho * 0.33
+        w_h = ancho - w_b - w_c - 2 * gap
+        _bloque_barras(c, MARGEN_X, y, w_b, alto_inferior, graficas)
+        _bloque_calor(c, MARGEN_X + w_b + gap, y, w_c, alto_inferior, graficas)
+        _bloque_texto(c, MARGEN_X + w_b + w_c + 2 * gap, y, w_h, alto_inferior,
+                      "Hallazgos", items=_items_hallazgos(hoja, graficas))
+    else:
+        alto_tendencias = max(105, min(180, alto_total * 0.28))
+        alto_medios = max(95, min(155, alto_total * 0.24))
+        alto_inferior = max(80, alto_total - alto_tendencias - alto_medios - 2 * gap)
+        for i, codigo in enumerate(variables):
+            _bloque_tendencia(
+                c,
+                MARGEN_X + i * (ancho_t + gap),
+                y_top,
+                ancho_t,
+                alto_tendencias,
+                hoja,
+                graficas,
+                codigo=codigo,
+            )
+        y = y_top - alto_tendencias - gap
+        w_b = ancho * 0.55
+        _bloque_barras(c, MARGEN_X, y, w_b, alto_medios, graficas)
+        _bloque_calor(c, MARGEN_X + w_b + gap, y, ancho - w_b - gap, alto_medios, graficas)
+        y -= alto_medios + gap
+        w_h = ancho * 0.57
+        _bloque_texto(c, MARGEN_X, y, w_h, alto_inferior, "Hallazgos",
+                      items=_items_hallazgos(hoja, graficas), tam=7.6, leading=11)
+        if hoja.get("observaciones"):
+            _bloque_texto(c, MARGEN_X + w_h + gap, y, ancho - w_h - gap, alto_inferior,
+                          "Observaciones", items=_items_observaciones(hoja), tam=7.2,
+                          leading=10)
+        else:
+            _bloque_gestion(c, MARGEN_X + w_h + gap, y, ancho - w_h - gap, alto_inferior, hoja)
+    _dibujar_firmas_formales(c, firmas)
+
+
+def _kpis_incidentes(hoja, graficas):
+    alertas = (hoja.get("alertas") or {}).get("total")
+    if alertas is None:
+        alertas = sum(v.get("alertas", 0) for v in hoja["variables"])
+    estados = (hoja.get("gestion_alertas") or {}).get("estados") or {}
+    pendientes = estados.get("PENDIENTE", 0)
+    incidentes = hoja.get("incidentes_total") or len(hoja.get("incidentes") or [])
+    disp = _promedio_disponibilidad(hoja)
+    return [
+        ("Alertas", str(alertas), AVISO if alertas else TINTA, None),
+        ("Incidentes", str(incidentes), AVISO if incidentes else TINTA, None),
+        ("Pendientes", str(pendientes), AVISO if pendientes else TINTA, None),
+        ("Disponibilidad", f"{disp:.1f} %" if disp is not None else "—",
+         CHART_OK if disp is not None and disp >= 98 else CHART_WARN, "Meta ≥ 98 %"),
+    ]
+
+
+def _detalle_esencial(hoja, graficas, tipo):
+    """Tabla de detalle de la hoja esencial: lecturas por dispositivo o incidentes."""
+    if tipo == "incidentes":
+        filas = _filas_detalle_incidentes(hoja)
+        encabezado = ENCABEZADO_INCIDENTES
+        total = hoja.get("incidentes_total") or len(filas)
+    else:
+        filas = _filas_detalle_lecturas(hoja, graficas)
+        encabezado = ENCABEZADO_LECTURAS
+        total = len(filas)
+    if not filas:
+        return None
+    return {"tipo": tipo, "filas": filas, "encabezado": encabezado, "total": total}
+
+
+def _alto_tabla_detalle(filas):
+    return 30 + 13 + len(filas) * 13
+
+
+def _sobrante_esencial(detalle, libre):
+    """Alto que gana el último renglón de bloques (análisis, observaciones, disponibilidad).
+
+    Si la tabla de detalle cabe en la hoja 1 se le deja justo lo que mide y el resto es para
+    ese renglón; si no cabe, se va al anexo y el renglón usa todo el espacio libre. Así la
+    hoja no queda con un hueco abajo y el análisis tiene más lugar.
+    """
+    if detalle is not None and _tabla_cabe(detalle["filas"], libre):
+        return max(0, libre - _alto_tabla_detalle(detalle["filas"]))
+    return max(0, libre)
+
+
+def _cerrar_esencial(c, y, ancho, espacio, detalle):
+    """Dibuja la tabla de detalle si cabe en la hoja 1; si no, la devuelve para el anexo."""
+    if detalle is None:
+        return None
+    if _tabla_cabe(detalle["filas"], espacio):
+        titulo = (
+            "Detalle por dispositivo" if detalle["tipo"] == "lecturas" else "Detalle de incidentes"
+        )
+        _dibujar_tabla_en_hoja(
+            c, MARGEN_X, y, ancho, espacio, titulo, detalle["encabezado"], detalle["filas"]
+        )
+        return None
+    return detalle
+
+
+def _dibujar_esencial_vertical(c, reporte, hoja, graficas, plantilla, y_top, fondo, reserva):
+    """Hoja 1 del formato; devuelve (tabla para el anexo o None, ¿el análisis se cortó?)."""
+    ancho = _util()
+    cortado = False
+    gap = 7
+    alto_total = y_top - (fondo + reserva)
+    y = y_top
+
+    if plantilla == "CUMPLIMIENTO":
+        h1, h2, h3, h4, h5 = (alto_total * p for p in (0.17, 0.20, 0.17, 0.12, 0.14))
+        detalle = _detalle_esencial(hoja, graficas, "lecturas")
+        h5 += _sobrante_esencial(detalle, alto_total - (h1 + h2 + h3 + h4 + h5) - 5 * gap)
+        meta = (graficas.get("metas") or {}).get("cumplimiento", 95)
+        global_info = graficas.get("cumplimiento_global") or {}
+        medidor = {
+            "dentro_pct": global_info.get("dentro_pct"),
+            "fuera_min": global_info.get("fuera_min"),
+            "meta": meta,
+        }
+        w_g = ancho * 0.35
+        _bloque_medidor(c, MARGEN_X, y, w_g, h1, medidor)
+        _bloque_variables(c, MARGEN_X + w_g + gap, y, ancho - w_g - gap, h1, hoja)
+        y -= h1 + gap
+        _bloque_tendencia(c, MARGEN_X, y, ancho, h2, hoja, graficas)
+        y -= h2 + gap
+        w_b = ancho * 0.55
+        _bloque_barras(c, MARGEN_X, y, w_b, h3, graficas)
+        _bloque_calor(c, MARGEN_X + w_b + gap, y, ancho - w_b - gap, h3, graficas)
+        y -= h3 + gap
+        w_d = ancho * 0.50
+        _bloque_disponibilidad(c, MARGEN_X, y, w_d, h4, hoja)
+        _bloque_gestion(c, MARGEN_X + w_d + gap, y, ancho - w_d - gap, h4, hoja)
+        y -= h4 + gap
+        _bloque_texto(c, MARGEN_X, y, ancho, h5, "Hallazgos",
+                      items=_items_hallazgos(hoja, graficas))
+        y -= h5 + gap
+        return _cerrar_esencial(c, y, ancho, y - (fondo + reserva), detalle), cortado
+
+    if plantilla == "OPERATIVO":
+        h_kpi = 50  # cifra y su «Meta ≥ …» con margen abajo
+        h_var = alto_total * 0.15
+        h2, h3, h4 = alto_total * 0.20, alto_total * 0.18, alto_total * 0.15
+        detalle = _detalle_esencial(hoja, graficas, "lecturas")
+        h4 += _sobrante_esencial(detalle, alto_total - (h_kpi + h_var + h2 + h3 + h4) - 5 * gap)
+        _bloque_kpis(c, MARGEN_X, y, ancho, h_kpi, _items_kpis(hoja, graficas, True))
+        y -= h_kpi + gap
+        _bloque_tarjetas_variables(c, MARGEN_X, y, ancho, h_var, hoja, graficas)
+        y -= h_var + gap
+        _bloque_tendencia(c, MARGEN_X, y, ancho, h2, hoja, graficas)
+        y -= h2 + gap
+        w_b = ancho * 0.55
+        _bloque_barras(c, MARGEN_X, y, w_b, h3, graficas)
+        _bloque_calor(c, MARGEN_X + w_b + gap, y, ancho - w_b - gap, h3, graficas)
+        y -= h3 + gap
+        w_d = ancho * 0.45
+        _bloque_disponibilidad(c, MARGEN_X, y, w_d, h4, hoja)
+        cortado = _bloque_texto(c, MARGEN_X + w_d + gap, y, ancho - w_d - gap, h4, "Análisis",
+                      contenido=_texto_analisis(reporte, graficas))
+        y -= h4 + gap
+        return _cerrar_esencial(c, y, ancho, y - (fondo + reserva), detalle), cortado
+
+    # Incidentes
+    h_kpi = 50  # cifra y su «Meta ≥ …» con margen abajo
+    h2, h3, h4, h5 = (alto_total * p for p in (0.16, 0.20, 0.18, 0.15))
+    detalle = _detalle_esencial(hoja, graficas, "incidentes")
+    h5 += _sobrante_esencial(detalle, alto_total - (h_kpi + h2 + h3 + h4 + h5) - 5 * gap)
+    _bloque_kpis(c, MARGEN_X, y, ancho, h_kpi, _kpis_incidentes(hoja, graficas))
+    y -= h_kpi + gap
+    w_a = ancho * 0.48
+    _bloque_alertas_resumen(c, MARGEN_X, y, w_a, h2, hoja)
+    _bloque_incidentes_resumen(c, MARGEN_X + w_a + gap, y, ancho - w_a - gap, h2, hoja)
+    y -= h2 + gap
+    _bloque_tendencia(c, MARGEN_X, y, ancho, h3, hoja, graficas)
+    y -= h3 + gap
+    w_b = ancho * 0.55
+    _bloque_barras(c, MARGEN_X, y, w_b, h4, graficas, tipo="alertas")
+    _bloque_calor(c, MARGEN_X + w_b + gap, y, ancho - w_b - gap, h4, graficas)
+    y -= h4 + gap
+    w_o = ancho * 0.50
+    _bloque_texto(c, MARGEN_X, y, w_o, h5, "Observaciones",
+                  items=_items_observaciones(hoja))
+    cortado = _bloque_texto(c, MARGEN_X + w_o + gap, y, ancho - w_o - gap, h5, "Análisis",
+                  contenido=_texto_analisis(reporte, graficas))
+    y -= h5 + gap
+    return _cerrar_esencial(c, y, ancho, y - (fondo + reserva), detalle), cortado
+
+
+def _dibujar_esencial_ancha(c, reporte, hoja, graficas, plantilla, y_top, fondo, reserva):
+    """Hoja 1 del formato; devuelve (tabla para el anexo o None, ¿el análisis se cortó?)."""
+    ancho = _util()
+    cortado = False
+    gap = 7
+    alto_total = y_top - (fondo + reserva)
+    h1 = alto_total * 0.24
+    h2 = alto_total * 0.36
+    h3 = alto_total * 0.30
+    y = y_top
+    detalle = _detalle_esencial(
+        hoja, graficas, "incidentes" if plantilla == "INCIDENTES" else "lecturas"
+    )
+    h3 += _sobrante_esencial(detalle, alto_total - (h1 + h2 + h3) - 3 * gap)
+
+    if plantilla == "CUMPLIMIENTO":
+        w_g, w_v, w_gest = ancho * 0.25, ancho * 0.33, ancho * 0.20
+        w_d = ancho - w_g - w_v - w_gest - 3 * gap
+        meta = (graficas.get("metas") or {}).get("cumplimiento", 95)
+        global_info = graficas.get("cumplimiento_global") or {}
+        _bloque_medidor(c, MARGEN_X, y, w_g, h1, {
+            "dentro_pct": global_info.get("dentro_pct"),
+            "fuera_min": global_info.get("fuera_min"),
+            "meta": meta,
+        })
+        _bloque_variables(c, MARGEN_X + w_g + gap, y, w_v, h1, hoja)
+        _bloque_gestion(c, MARGEN_X + w_g + w_v + 2 * gap, y, w_gest, h1, hoja)
+        _bloque_disponibilidad(c, MARGEN_X + w_g + w_v + w_gest + 3 * gap, y, w_d, h1,
+                               hoja)
+        y -= h1 + gap
+        w_tr = ancho * 0.52
+        _bloque_tendencia(c, MARGEN_X, y, w_tr, h2, hoja, graficas)
+        _bloque_calor(c, MARGEN_X + w_tr + gap, y, ancho - w_tr - gap, h2, graficas)
+        y -= h2 + gap
+        w_b = ancho * 0.44
+        _bloque_barras(c, MARGEN_X, y, w_b, h3, graficas)
+        _bloque_texto(c, MARGEN_X + w_b + gap, y, ancho - w_b - gap, h3, "Hallazgos",
+                      items=_items_hallazgos(hoja, graficas))
+        y -= h3 + gap
+        return _cerrar_esencial(c, y, ancho, y - (fondo + reserva), detalle), cortado
+
+    if plantilla == "OPERATIVO":
+        w_k = ancho * 0.36
+        _bloque_kpis(c, MARGEN_X, y, w_k, h1, _items_kpis(hoja, graficas, True))
+        _bloque_tarjetas_variables(c, MARGEN_X + w_k + gap, y, ancho - w_k - gap, h1,
+                                   hoja, graficas)
+        y -= h1 + gap
+        w_tr = ancho * 0.52
+        _bloque_tendencia(c, MARGEN_X, y, w_tr, h2, hoja, graficas)
+        _bloque_calor(c, MARGEN_X + w_tr + gap, y, ancho - w_tr - gap, h2, graficas)
+        y -= h2 + gap
+        w_b = ancho * 0.40
+        w_d = ancho * 0.28
+        _bloque_barras(c, MARGEN_X, y, w_b, h3, graficas)
+        _bloque_disponibilidad(c, MARGEN_X + w_b + gap, y, w_d, h3, hoja)
+        cortado = _bloque_texto(c, MARGEN_X + w_b + w_d + 2 * gap, y,
+                                ancho - w_b - w_d - 2 * gap, h3, "Análisis",
+                                contenido=_texto_analisis(reporte, graficas))
+        y -= h3 + gap
+        return _cerrar_esencial(c, y, ancho, y - (fondo + reserva), detalle), cortado
+
+    # Incidentes
+    w_a = ancho * 0.34
+    w_i = ancho * 0.34
+    _bloque_alertas_resumen(c, MARGEN_X, y, w_a, h1, hoja)
+    _bloque_incidentes_resumen(c, MARGEN_X + w_a + gap, y, w_i, h1, hoja)
+    _bloque_kpis(c, MARGEN_X + w_a + w_i + 2 * gap, y, ancho - w_a - w_i - 2 * gap,
+                 h1, _kpis_incidentes(hoja, graficas)[:3])
+    y -= h1 + gap
+    w_tr = ancho * 0.50
+    _bloque_tendencia(c, MARGEN_X, y, w_tr, h2, hoja, graficas)
+    _bloque_calor(c, MARGEN_X + w_tr + gap, y, ancho - w_tr - gap, h2, graficas)
+    y -= h2 + gap
+    w_b, w_o = ancho * 0.36, ancho * 0.28
+    _bloque_barras(c, MARGEN_X, y, w_b, h3, graficas, tipo="alertas")
+    _bloque_texto(c, MARGEN_X + w_b + gap, y, w_o, h3, "Observaciones",
+                  items=_items_observaciones(hoja))
+    cortado = _bloque_texto(c, MARGEN_X + w_b + w_o + 2 * gap, y,
+                            ancho - w_b - w_o - 2 * gap, h3, "Análisis",
+                            contenido=_texto_analisis(reporte, graficas))
+    y -= h3 + gap
+    return _cerrar_esencial(c, y, ancho, y - (fondo + reserva), detalle), cortado
+
+
+def _dibujar_esencial(c, reporte, hoja, graficas, plantilla, firmas):
+    y_top = _cabecera_formal(c, reporte, hoja)
+    fondo = PIE + 18
+    reserva = FIRMAS_ALTO if firmas else 0
+    if _ancho() >= 620:
+        anexo = _dibujar_esencial_ancha(
+            c, reporte, hoja, graficas, plantilla, y_top, fondo, reserva
+        )
+    else:
+        anexo = _dibujar_esencial_vertical(
+            c, reporte, hoja, graficas, plantilla, y_top, fondo, reserva
+        )
+    anexo, cortado = anexo
+    if not anexo and not cortado:
+        _dibujar_firmas_formales(c, firmas)
+    return anexo, cortado
+
+
+def _alto_cabecera_anexo(reporte, hoja):
+    top = _alto() - MARGEN_SUP
+    meta = (
+        f"R-{reporte.num:04d} · {hoja['area']} · "
+        f"{_periodo(reporte.periodo_inicio, reporte.periodo_fin)}"
+    )
+    extra = 0 if stringWidth(meta, "Helvetica", 6.8) <= _util() * 0.40 else 1
+    return top - 23 - (9 + 10 * extra) - 10
+
+
+def _paginas_anexo(c, reporte, hoja, anexo, firmas):
+    titulo = (
+        "Anexo · detalle de lecturas"
+        if anexo["tipo"] == "lecturas"
+        else "Anexo · detalle de incidentes"
+    )
+    filas = anexo["filas"]
+    encabezado = anexo["encabezado"]
+    total = anexo.get("total") or len(filas)
+    hay_nota = total > len(filas)
+    fondo = PIE + 18
+    reserva = FIRMAS_ALTO if firmas else 0
+    y_top = _alto_cabecera_anexo(reporte, hoja)
+    capacidad = max(1, int((y_top - 2 - (fondo + reserva)) // 13) - 1)
+    if hay_nota:
+        capacidad = max(1, capacidad - 1)
+    paginas = max(1, math.ceil(len(filas) / capacidad))
+    por_pagina = max(1, math.ceil(len(filas) / paginas))
+    grupos = [filas[i:i + por_pagina] for i in range(0, len(filas), por_pagina)] or [[]]
+    for indice, pagina_filas in enumerate(grupos):
+        if indice:
+            c.showPage()
+        y_top = _cabecera_formal(c, reporte, hoja, anexo=titulo, con_logo=False)
+        _dibujar_tabla_formal(
+            c,
+            MARGEN_X,
+            y_top - 2,
+            _util(),
+            encabezado,
+            pagina_filas,
+            y_top - (fondo + reserva),
+        )
+        if indice == len(grupos) - 1:
+            if hay_nota:
+                c.setFont("Helvetica", 6.2)
+                c.setFillColor(TENUE)
+                c.drawString(
+                    MARGEN_X,
+                    y_top - 2 - (1 + len(pagina_filas)) * 13 - 10,
+                    f"Se muestran {len(filas)} de {total} registros del periodo.",
+                )
+            _dibujar_firmas_formales(c, firmas)
+
+
+def _texto_analisis(reporte, graficas):
+    """Análisis de la IA o, si no hay, los hallazgos calculados."""
+    return reporte.contenido or " ".join(graficas.get("hallazgos") or [])
+
+
+def _paginas_analisis(c, reporte, hoja, graficas, firmas):
+    """Análisis completo cuando no cupo en la hoja 1: nada del texto de la IA se pierde."""
+    tam, leading = 7.8, 11.4
+    lineas = _envolver(_texto_analisis(reporte, graficas), _util(), "Helvetica", tam, 100000)
+    reserva = FIRMAS_ALTO if firmas else 0
+    primera = True
+    while lineas or primera:
+        if not primera:
+            c.showPage()
+        y_top = _cabecera_formal(
+            c, reporte, hoja, anexo="Anexo · análisis completo", con_logo=False
+        )
+        capacidad = max(1, int((y_top - 8 - (PIE + 18 + reserva)) // leading))
+        pagina, lineas = lineas[:capacidad], lineas[capacidad:]
+        c.setFont("Helvetica", tam)
+        c.setFillColor(SECUNDARIO)
+        y = y_top - 14
+        for linea in pagina:
+            c.drawString(MARGEN_X, y, linea)
+            y -= leading
+        primera = False
+    _dibujar_firmas_formales(c, firmas)
+
+
+def _armar_formal(reporte, conf, hoja_conf, pagina, plantilla):
+    hoja = datos_hoja(reporte)
+    _completar_areas(hoja, reporte)
+    graficas = hoja.get("graficas") or {}
+    firmas = {
+        campo: datos
+        for campo, datos in (hoja_conf.get("firmas") or {}).items()
+        if datos.get("nombre")
+    }
+    memoria = BytesIO()
+    c = _Lienzo(memoria, pagesize=pagina)
+    c.setTitle(f"Reporte R-{reporte.num:04d} · {hoja['titulo']}")
+    c.setAuthor("Núcleo")
+    if plantilla == "EJECUTIVO":
+        _dibujar_ejecutivo_1(c, reporte, hoja, graficas)
+        c.showPage()
+        _dibujar_ejecutivo_2(c, reporte, hoja, graficas, firmas)
+        c.showPage()
+    else:
+        anexo, cortado = _dibujar_esencial(c, reporte, hoja, graficas, plantilla, firmas)
+        c.showPage()
+        if anexo:
+            _paginas_anexo(c, reporte, hoja, anexo, {} if cortado else firmas)
+            c.showPage()
+        if cortado:
+            _paginas_analisis(c, reporte, hoja, graficas, firmas)
+            c.showPage()
     c.save()
     return memoria.getvalue()
 

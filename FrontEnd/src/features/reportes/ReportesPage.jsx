@@ -234,7 +234,7 @@ export function ReportesPage() {
   const fuentes = [listas, programacionesCat, areasCat]
   const conError = fuentes.some((q) => q.estado === 'error')
   const cargando = fuentes.some((q) => q.estado === 'cargando' && !q.datos)
-  const datos = useMemo(() => {
+  const datosListos = useMemo(() => {
     if (conError || cargando || !listas.datos || !programacionesCat.datos || !areasCat.datos) return null
     return {
       reportes: listas.datos,
@@ -242,7 +242,15 @@ export function ReportesPage() {
       areas,
     }
   }, [conError, cargando, listas.datos, programacionesCat.datos, areasCat.datos, areas])
+  // Al cambiar un filtro o buscador se conservan los datos y los controles (con su foco) y solo
+  // se refresca el contenido; el esqueleto es únicamente de la primera carga.
+  const [datosPrevios, setDatosPrevios] = useState(null)
+  useEffect(() => {
+    if (datosListos) setDatosPrevios(datosListos)
+  }, [datosListos])
+  const datos = conError ? null : (datosListos ?? datosPrevios)
   const estado = conError ? 'error' : datos ? 'listo' : 'cargando'
+  const refrescando = fuentes.some((q) => q.estado === 'cargando') || cargando
   const reintentar = () => {
     for (const q of fuentes) if (q.estado === 'error') q.reintentar()
   }
@@ -262,7 +270,7 @@ export function ReportesPage() {
   const [areasElegidas, setAreasElegidas] = useState([])
   const [versiones, setVersiones] = useState(null)
   const [descargando, setDescargando] = useState(null)
-  const actualizando = estado === 'cargando' && Boolean(datos)
+  const actualizando = estado === 'listo' && refrescando
   const reportes = datos?.reportes ?? []
   const [reporteNoDisponible, setReporteNoDisponible] = useState(null)
   const reporteParam = params.get('reporte')

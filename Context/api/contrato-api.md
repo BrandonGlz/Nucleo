@@ -594,6 +594,9 @@ Atendidas; `disponibilidad` → Dispositivo, Disponibilidad (%), Recibidas, Espe
 Reportes (ADMIN, SUPER y ANALISTA)
 ├── GET /reportes/                          Lista y detalle; incluye area, areas, formato (num),
 │                                           formato_nombre, formato_version y formato_conf,
+│                                           formato_plantilla (EJECUTIVO|CUMPLIMIENTO|OPERATIVO|
+│                                           INCIDENTES; "" = formato propio; la misma regla del
+│                                           PDF, la app arma el informe con ella),
 │                                           estado (GENERANDO|LISTO|ENVIADO|FALLO), error,
 │                                           archivado y envios: los 10 intentos de correo más
 │                                           recientes [{num, fecha, origen MANUAL|PROGRAMADO|NICO,
@@ -617,7 +620,15 @@ Reportes (ADMIN, SUPER y ANALISTA)
 │                                           asistente; sin IA y sin guardar, hasta 31 días y solo
 │                                           áreas visibles. Sin areas, el área del usuario
 ├── GET /reportes/{num}/pdf/                Descarga en PDF; el texto lo redacta IA_PROVEEDOR
-│                                           (local: plantillas con las cifras); sin proveedor, 503
+│                                           (local: plantillas con las cifras); sin proveedor, 503.
+│                                           Las plantillas usan el informe formal: Ejecutivo en 2
+│                                           hojas; las demás en 1 hoja + anexo si el detalle no
+│                                           cabe. `cifras` conserva sus campos y agrega
+│                                           `cumplimiento.graficas` (rangos, series con etiquetas,
+│                                           barras con meta, mapa de calor día de la semana × hora,
+│                                           cumplimiento global, detalle por dispositivo y
+│                                           hallazgos; campos en
+│                                           Context/reportes/diseno-informe-formal.md)
 ├── GET /reportes/{num}/csv/                Anexo CSV en streaming con las lecturas del alcance y
 │                                           periodo: fecha local, dispositivo, área, variable,
 │                                           valor, unidad y estabilizada

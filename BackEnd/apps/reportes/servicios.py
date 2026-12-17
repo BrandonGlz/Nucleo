@@ -23,7 +23,7 @@ from apps.reportes.models import EnvioReporte, ProgramacionReporte, Reporte
 from apps.reportes.titulos import titulo_reporte
 from apps.usuarios.models import Usuario
 from common import correo, roles
-from common.fechas import periodo_texto
+from common.fechas import duracion_legible, periodo_texto
 
 
 def _numero(valor):
@@ -173,6 +173,56 @@ def calcular_cifras(
     disponibilidad = calculos.disponibilidad(sensores, inicio, fin)
     incidentes = calculos.incidentes(sensores, inicio, fin)
     observaciones = calculos.observaciones(alertas)
+    alertas_por_variable = dict(
+        alertas.values_list("umbral__variable_id").annotate(n=Count("num"))
+    )
+    principal = max(
+        [codigo for codigo in ("TEMP", "HUM", "AIRE") if codigo in variables],
+        key=lambda codigo: alertas_por_variable.get(codigo, 0),
+        default="TEMP",
+    )
+    cumplimiento = calculos.cumplimiento(lecturas, sensores)
+    graficas = calculos.graficas_reporte(
+        lecturas,
+        sensores,
+        alertas,
+        inicio,
+        fin,
+        variables,
+        series,
+        "hora" if por_hora else "dia",
+        principal,
+    )
+    lecturas_cumplimiento = sum(
+        info["lecturas"]
+        for codigo, info in cumplimiento.items()
+        if codigo in variables and isinstance(info, dict)
+    )
+    dentro_ponderado = sum(
+        info["dentro_pct"] * info["lecturas"]
+        for codigo, info in cumplimiento.items()
+        if codigo in variables and isinstance(info, dict)
+    )
+    graficas["cumplimiento_global"] = {
+        "dentro_pct": _numero(dentro_ponderado / lecturas_cumplimiento)
+        if lecturas_cumplimiento
+        else 0.0,
+        "fuera_min": _numero(
+            sum(
+                info["fuera_min"]
+                for codigo, info in cumplimiento.items()
+                if codigo in variables and isinstance(info, dict)
+            )
+        ),
+        "lecturas": lecturas_cumplimiento,
+    }
+    # Detalle completo por dispositivo (antes del tope de 8) para el anexo de lecturas.
+    graficas["detalle_lecturas"] = [
+        {"codigo": codigo, **datos} for codigo, datos in dispositivos.items()
+    ]
+    graficas["incidentes_total"] = incidentes.total
+    graficas["observaciones_total"] = observaciones.total
+    cumplimiento["graficas"] = graficas
     # Tope de la tabla de dispositivos: los 8 con peor disponibilidad. Las listas largas
     # muestran «y N más»; las cifras guardan el total para que la web y el PDF coincidan.
     total_dispositivos = len(dispositivos)
@@ -182,8 +232,9 @@ def calcular_cifras(
             key=lambda par: (disponibilidad.get(par[0]) or {}).get("pct", 100),
         )
         dispositivos = dict(ordenados[:8])
+    graficas["dispositivos_total"] = total_dispositivos
 
-    return {
+    cifras = {
         "alcance": texto_alcance(organizacion, area, areas),
         "periodo": {"inicio": inicio.isoformat(), "fin": fin.isoformat()},
         "variables": variables,
@@ -191,7 +242,7 @@ def calcular_cifras(
         "series": series,
         "dispositivos": dispositivos,
         "dispositivos_total": total_dispositivos,
-        "cumplimiento": calculos.cumplimiento(lecturas, sensores),
+        "cumplimiento": cumplimiento,
         "comparativo": calculos.comparativo(variables, total_alertas, previo, inicio, fin),
         "gestion_alertas": calculos.gestion_alertas(alertas),
         "disponibilidad": disponibilidad,
@@ -204,11 +255,79 @@ def calcular_cifras(
             "por_estado": dict(alertas.values_list("estado").annotate(n=Count("num"))),
             "por_nivel": dict(alertas.values_list("nivel").annotate(n=Count("num"))),
             "por_tipo": dict(alertas.values_list("tipo").annotate(n=Count("num"))),
-            "por_variable": dict(
-                alertas.values_list("umbral__variable_id").annotate(n=Count("num"))
-            ),
+            "por_variable": alertas_por_variable,
         },
     }
+    graficas["hallazgos"] = _hallazgos_reporte(cifras)
+    return cifras
+
+
+def _hallazgos_reporte(cifras):
+    """Frases cortas con los hallazgos que resumen el periodo (las usan PDF, web y app)."""
+    graficas = cifras["cumplimiento"]["graficas"]
+    variables = cifras["variables"]
+    cumplimiento = cifras["cumplimiento"]
+    global_pct = graficas["cumplimiento_global"]["dentro_pct"]
+    meta = graficas["metas"]["cumplimiento"]
+    hallazgos = []
+    if global_pct is not None and global_pct > 0:
+        comparacion = "por encima" if global_pct >= meta else "por debajo"
+        hallazgos.append(
+            f"Cumplimiento global de {global_pct:.1f} % ({comparacion} de la meta de {meta} %)."
+        )
+
+    por_variable = [
+        (codigo, info)
+        for codigo, info in cumplimiento.items()
+        if codigo in variables and isinstance(info, dict) and "dentro_pct" in info
+    ]
+    if por_variable:
+        codigo, info = min(por_variable, key=lambda par: par[1]["dentro_pct"])
+        nombre = variables[codigo]["nombre"].split(" (")[0]
+        hallazgos.append(
+            f"{nombre}: {info['dentro_pct']:.1f} % dentro de rango "
+            f"({duracion_legible(info['fuera_min'])} fuera)."
+        )
+
+    barras = [
+        fila
+        for fila in graficas["barras_cumplimiento"]["filas"]
+        if fila["valor"] is not None
+    ]
+    if barras:
+        peor = min(barras, key=lambda fila: fila["valor"])
+        unidad = "Hora" if graficas["intervalo_barras"] == "hora" else "Día"
+        hallazgos.append(
+            f"{unidad} con menor cumplimiento: {peor['etiqueta']} ({peor['valor']:.1f} %)."
+        )
+
+    calor = graficas["mapa_calor"]
+    maximo = calor["max"]
+    if maximo:
+        dia, hora = max(
+            (
+                (fila, columna, valor)
+                for fila, valores in enumerate(calor["valores"])
+                for columna, valor in enumerate(valores)
+            ),
+            key=lambda item: item[2],
+        )[:2]
+        hallazgos.append(
+            f"Las fallas se concentran el {calor['dias'][dia].lower()} a las {hora:02d}:00 "
+            f"({maximo} lecturas fuera de rango)."
+        )
+    else:
+        hallazgos.append("Sin lecturas fuera de rango en el periodo.")
+
+    disponibilidad = cifras.get("disponibilidad") or {}
+    if disponibilidad:
+        codigo, info = min(disponibilidad.items(), key=lambda par: par[1].get("pct", 100))
+        hallazgos.append(
+            f"Menor disponibilidad: {info.get('nombre') or codigo} ({info.get('pct', 0):.1f} %)."
+        )
+    elif cifras["alertas"]["total"]:
+        hallazgos.append(f"{cifras['alertas']['total']} alertas registradas en el periodo.")
+    return hallazgos[:5]
 
 
 def _lecturas_csv(reporte):

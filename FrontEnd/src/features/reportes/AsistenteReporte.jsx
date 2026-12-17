@@ -254,11 +254,19 @@ export function AsistenteReporte({ areas, reportes, ed, puedeEditar, muestra: el
     )
 
   const formatoElegido = ed.formatos.find((f) => f.id === formato) ?? ed.formatos[0]
-  const edPreview = formatoElegido ? { ...ed, conf: formatoElegido.conf, editando: false } : ed
+  const edPreview = formatoElegido
+    ? { ...ed, conf: formatoElegido.conf, formato: formatoElegido, editando: false }
+    : ed
   const reportePreview =
     preview && rangoActual
       ? {
           num: null,
+          // El mismo título que pondrá el servidor (`titulos.titulo_reporte`): formato · lugar · periodo.
+          titulo: `${formatoElegido?.nombre ?? 'Reporte'} · ${
+            preview.areas?.length === 1
+              ? (areas.find((a) => a.num === preview.areas[0])?.nombre ?? 'Toda la organización')
+              : 'Toda la organización'
+          } · ${periodo(rangoActual.inicio.toISOString(), rangoActual.fin.toISOString())}`,
           area: preview.areas?.length === 1 ? preview.areas[0] : null,
           areas: preview.areas?.length > 1 ? preview.areas : [],
           origen: 'MANUAL',

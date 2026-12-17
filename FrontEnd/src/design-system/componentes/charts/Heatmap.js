@@ -39,6 +39,8 @@ function Heatmap(p) {
   const cw = iw / 24
   const ch = ih / 7
   const color = colorTono(p.tono || (p.alertas ? 'warning' : 'chart-area'))
+  // `dias` (opcional): nombres de los 7 renglones, p. ej. «Lun…» en el informe formal como el PDF.
+  const dias = Array.isArray(p.dias) && p.dias.length === 7 ? p.dias : DIAS
   return h('div', {
     ref,
     className: cx('nc-heatmap', p.className),
@@ -52,7 +54,7 @@ function Heatmap(p) {
     'aria-label': p.label || `Mapa de calor por día y hora; mínimo ${fmt(minimo, dec)}, máximo ${fmt(maximo, dec)}${unit ? ` ${unit}` : ''}`,
     onMouseLeave: () => setHover(null),
   },
-  DIAS.map((dia, i) => h('text', {
+  dias.map((dia, i) => h('text', {
     key: dia,
     x: padL - 7,
     y: padT + i * ch + ch / 2 + 4,
@@ -87,7 +89,7 @@ function Heatmap(p) {
       className: clic ? 'nc-seleccionable' : undefined,
       role: clic ? 'button' : undefined,
       tabIndex: clic ? 0 : undefined,
-      'aria-label': clic ? `${DIAS[dia]} ${hora}:00: ${v == null ? 'sin datos' : fmt(v, dec)}${unit ? ` ${unit}` : ''}` : undefined,
+      'aria-label': clic ? `${dias[dia]} ${hora}:00: ${v == null ? 'sin datos' : fmt(v, dec)}${unit ? ` ${unit}` : ''}` : undefined,
       'aria-pressed': clic ? elegido : undefined,
       onClick: clic ? () => p.alSeleccionar({ dimension: p.dimension, valor: p.valorPorCelda?.[dia]?.[hora] ?? `${dia}-${hora}` }) : undefined,
       onKeyDown: clic ? (e) => {
@@ -105,7 +107,7 @@ function Heatmap(p) {
     y: hover.y,
     ancho: W,
     alto: altoSvg,
-  }, h('span', { className: 'nc-tooltip__time' }, `${DIAS[hover.dia]} · ${hover.hora}:00`),
+  }, h('span', { className: 'nc-tooltip__time' }, `${dias[hover.dia]} · ${hover.hora}:00`),
     h('span', { className: 'nc-tooltip__value' }, hover.valor == null ? 'Sin datos' : fmt(hover.valor, dec), unit ? h('small', null, ` ${unit}`) : null)) : null,
   leyenda ? h('div', { className: 'nc-heatmap__escala' },
     h('span', null, fmt(minimo, dec)),

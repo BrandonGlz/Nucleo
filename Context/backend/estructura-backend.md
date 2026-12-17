@@ -288,14 +288,25 @@ y del área con sus dispositivos.
 arma el PDF, y lo deja `LISTO` (o `ENVIADO` si es programado) o `FALLO` con `error`.
 Cada reporte usa una versión de formato (`formato_reporte` / `version_formato`; 4 plantillas
 del sistema: Ejecutivo, Cumplimiento, Operativo detallado e Incidentes, más los formatos de la
-organización) y todas caben en una hoja con topes de 5 incidentes, 4 observaciones y 8
-dispositivos. `GET /reportes/{num}/csv/` da el anexo de lecturas. Cada intento de correo
-(manual, programado o desde Nico) queda en `envio_reporte` con sus destinatarios congelados y el
-resultado; el serializador muestra los 10 más recientes como `envios`.
+organización). Las plantillas usan el informe formal de `pdf.py`: el Ejecutivo ocupa exactamente
+2 hojas (portada con resumen, medidor de cumplimiento y cifras clave; tendencias y hallazgos) y
+Cumplimiento, Operativo detallado e Incidentes dejan lo esencial en 1 hoja, con la tabla de
+detalle en hojas de «Anexo · detalle de lecturas/incidentes» si no cabe completa (más de 4
+filas o sin espacio) y el análisis de la IA en «Anexo · análisis completo» si no cabe en la hoja
+1. La plantilla la decide `formatos.plantilla_de` por el campo `plantilla` del formato (nunca por
+el nombre) y el serializador la expone como `formato_plantilla` (`""` = propio). Los formatos
+propios conservan las tarjetas configurables. `GET /reportes/{num}/csv/`
+da el anexo de lecturas. Cada intento de correo (manual, programado o desde Nico) queda en
+`envio_reporte` con sus destinatarios congelados y el resultado; el serializador muestra los 10
+más recientes como `envios`.
 `cifras` incluye `intervalo_serie` (por hora si el periodo dura hasta 3 días; si no, por
-día) y `series` por variable con promedio, mínimo y máximo de cada tramo. El PDF se genera
-con ReportLab, dibuja una curva por variable con sus picos y el conteo por nivel, y se
-guarda en `media/reportes/`.
+día), `series` por variable con promedio, mínimo y máximo de cada tramo y, dentro de
+`cumplimiento.graficas`, las gráficas del informe (rangos de umbral, series con etiquetas,
+barras de cumplimiento/alertas con meta, mapa de calor día de la semana × hora de lecturas fuera
+de rango,
+cumplimiento global, detalle completo por dispositivo, hallazgos en español y totales). El PDF
+se genera con ReportLab con la paleta de Analítica y se guarda en `media/reportes/`. El detalle
+está en `Context/reportes/diseno-informe-formal.md`.
 
 Las fotos de perfil (`apps/usuarios/fotos.py`) quedan en `media/fotos/<aleatorio>.webp`
 (256×256, recortadas con Pillow). `/media` no se publica en Caddy: se entregan por

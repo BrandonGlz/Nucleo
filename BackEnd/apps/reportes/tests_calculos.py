@@ -75,6 +75,30 @@ class CalculosNuevosTests(PruebaBase):
             {"dentro_pct": 50.0, "fuera_min": 2.0, "lecturas": 4},
         )
 
+    def test_las_graficas_formales_usan_los_umbrales_y_lecturas(self):
+        for minutos, valor in ((0, 20), (10, 24), (20, 30), (30, 10)):
+            self._lectura("TEMP", valor, minutos)
+
+        cifras = servicios.calcular_cifras(
+            self.e.organizacion, self.e.area, self.inicio, self.fin
+        )
+
+        graficas = cifras["cumplimiento"]["graficas"]
+        self.assertEqual(graficas["cumplimiento_global"]["dentro_pct"], 50.0)
+        self.assertIn("TEMP", graficas["rangos"])
+        self.assertEqual(graficas["principal"], "TEMP")
+        self.assertEqual(graficas["barras_cumplimiento"]["meta"], 95)
+        self.assertEqual(graficas["barras_alertas"]["meta"], 10)
+        self.assertEqual(
+            sum(fila["lecturas"] for fila in graficas["barras_cumplimiento"]["filas"]), 4
+        )
+        self.assertEqual(
+            sum(valor for fila in graficas["mapa_calor"]["valores"] for valor in fila), 2
+        )
+        self.assertTrue(graficas["series"]["TEMP"]["puntos"])
+        self.assertTrue(graficas["series"]["TEMP"]["rango"])
+        self.assertTrue(graficas["hallazgos"])
+
     def test_comparativo_resta_el_periodo_anterior(self):
         previo = self.inicio - timedelta(hours=1)
         self._lectura("TEMP", 10, 0, desde=previo)

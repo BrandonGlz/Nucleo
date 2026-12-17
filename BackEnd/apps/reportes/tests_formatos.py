@@ -440,6 +440,23 @@ class FormatoReporteAPITests(PruebaBase):
         reporte.refresh_from_db()
         self.assertEqual(reporte.formato_version_id, version_uno.pk)
 
+    def test_el_reporte_dice_su_plantilla_formal_y_un_formato_propio_no(self):
+        ejecutivo = FormatoReporte.objects.get(
+            organizacion__isnull=True, plantilla=FormatoReporte.Plantilla.EJECUTIVO
+        )
+        # Un formato propio con el mismo nombre que la plantilla no es la plantilla.
+        propio = FormatoReporte.objects.get(pk=self._crear("Ejecutivo", CONF_EJECUTIVO)["num"])
+        casos = (
+            (self._reporte(formato_version=ejecutivo.version_actual()), "EJECUTIVO"),
+            (self._reporte(formato_version=propio.version_actual()), ""),
+            (self._reporte(), "OPERATIVO"),  # reporte viejo sin formato
+        )
+        for reporte, esperada in casos:
+            with self.subTest(esperada=esperada):
+                r = self.admin.get(f"/api/v1/reportes/{reporte.num}/")
+                self.assertEqual(r.status_code, 200, r.content)
+                self.assertEqual(r.json()["formato_plantilla"], esperada)
+
     def test_no_se_edita_una_plantilla(self):
         plantilla = FormatoReporte.objects.get(
             organizacion__isnull=True,
@@ -1123,9 +1140,10 @@ class PdfFormatoTests(PruebaBase):
                 datos = pdf.construir(self._reporte(conf))
                 self.assertIn(mediabox, datos)
 
-    def test_la_portada_y_las_firmas_se_dibujan_cuando_se_piden(self):
+    def test_la_portada_y_las_firmas_se_dibujan_en_un_formato_propio(self):
         conf = {
-            **CONF_EJECUTIVO,
+            **CONF_OPERATIVO,
+            "ocultos": ["analisis"],
             "hoja": {
                 "portada": True,
                 "firmas": {
@@ -1143,6 +1161,38 @@ class PdfFormatoTests(PruebaBase):
         self.assertTrue(datos.startswith(b"%PDF"))
         portada.assert_called_once()
         firmas.assert_called_once()
+
+    def test_las_firmas_del_ejecutivo_van_en_la_segunda_hoja(self):
+        conf = {
+            **CONF_EJECUTIVO,
+            "hoja": {
+                "firmas": {
+                    "elaboro": {"nombre": "Ana López", "cargo": "Jefa"},
+                    "reviso": {"nombre": "Carlos Ruiz", "cargo": "Gerente"},
+                },
+            },
+        }
+        with mock.patch.object(pdf, "_dibujar_firmas", wraps=pdf._dibujar_firmas) as firmas:
+            datos = pdf.construir(self._reporte(conf))
+
+        self.assertEqual(self._paginas(datos), 2)
+        firmas.assert_called_once()
+
+    def test_las_tendencias_del_ejecutivo_van_en_orden_temperatura_humedad_aire(self):
+        # Las series de graficas llegan en otro orden y AIRE no está en cifras["variables"]:
+        # las tendencias siguen las variables del reporte en el orden TEMP, HUM, AIRE.
+        reporte = self._reporte(CONF_EJECUTIVO)
+        puntos = [
+            {"etiqueta": f"{d} dic", "promedio": 20.0 + d, "fuera": False} for d in range(1, 8)
+        ]
+        reporte.cifras["cumplimiento"]["graficas"] = {
+            "series": {codigo: {"puntos": puntos} for codigo in ("AIRE", "HUM", "TEMP")},
+        }
+        del reporte.cifras["variables"]["AIRE"]
+        with mock.patch.object(pdf, "_bloque_tendencia", wraps=pdf._bloque_tendencia) as tendencia:
+            pdf.construir(reporte)
+        self.assertEqual([llamada.kwargs.get("codigo") for llamada in tendencia.call_args_list],
+                         ["TEMP", "HUM"])
 
     def test_pdf_usa_el_logo_y_el_color_de_la_organizacion(self):
         with tempfile.TemporaryDirectory() as carpeta, override_settings(MEDIA_ROOT=carpeta):
@@ -1199,6 +1249,7 @@ class PdfFormatoTests(PruebaBase):
     def test_el_pdf_llama_a_la_nota_y_toma_los_decimales_de_la_tarjeta(self):
         conf = {
             **CONF_OPERATIVO,
+            "ocultos": ["analisis"],
             "opciones": {
                 "var:TEMP": {
                     "titulo": "Temperatura del turno",
@@ -1304,6 +1355,48 @@ class PdfFormatoTests(PruebaBase):
                             cruces.append((a["text"], b["text"], round(ancho, 1), round(alto, 1)))
         return cruces
 
+    def _texto_pagina(self, datos, numero):
+        from pypdf import PdfReader
+
+        return PdfReader(io.BytesIO(datos)).pages[numero].extract_text() or ""
+
+    def _reporte_con_detalle(self, conf, filas=12):
+        reporte = self._reporte(conf)
+        detalle = []
+        for i in range(filas):
+            detalle.append(
+                {
+                    "codigo": f"NC-{i:04d}",
+                    "nombre": f"Núcleo de prueba {i + 1}",
+                    "area": "Docencia 1",
+                    "area_num": 1,
+                    "TEMP": {"minimo": 20.0, "promedio": 24.0 + i * 0.1, "maximo": 27.0},
+                    "HUM": {"minimo": 35.0, "promedio": 45.0, "maximo": 58.0},
+                    "AIRE": {"minimo": 310.0, "promedio": 600.0, "maximo": 900.0},
+                }
+            )
+        reporte.cifras["cumplimiento"]["graficas"] = {"detalle_lecturas": detalle}
+        reporte.cifras["por_dispositivo"] = detalle[:3]
+        reporte.cifras["dispositivos_total"] = filas
+        return reporte
+
+    def _reporte_con_muchos_incidentes(self, cantidad=70):
+        reporte = self._reporte(CONF_INCIDENTES)
+        base = reporte.cifras["incidentes"][0]
+        ahora = timezone.now()
+        reporte.cifras["incidentes"] = [
+            {
+                **base,
+                "dispositivo": f"Núcleo de prueba {i + 1}",
+                "dispositivo_codigo": f"NC-{i:04d}",
+                "inicio": (ahora - timedelta(hours=i + 1)).isoformat(),
+                "duracion_min": 10 + i,
+            }
+            for i in range(cantidad)
+        ]
+        reporte.cifras["incidentes_total"] = cantidad
+        return reporte
+
     def test_ningun_texto_se_cruza_en_las_plantillas_de_estres(self):
         for conf in (
             CONF_OPERATIVO_AMPLIADO,
@@ -1316,16 +1409,173 @@ class PdfFormatoTests(PruebaBase):
 
                 self.assertEqual(self._textos_cruzados(datos), [])
 
-    def test_cada_plantilla_de_estres_cabe_en_una_pagina(self):
-        for conf in (
-            CONF_OPERATIVO_AMPLIADO,
-            CONF_EJECUTIVO,
-            CONF_CUMPLIMIENTO,
-            CONF_INCIDENTES,
+    def test_hojas_por_plantilla_con_el_reporte_de_estres(self):
+        esperadas = {
+            "OPERATIVO": 1,
+            "EJECUTIVO": 2,
+            "CUMPLIMIENTO": 1,
+            "INCIDENTES": 2,
+        }
+        for codigo, conf in (
+            ("OPERATIVO", CONF_OPERATIVO_AMPLIADO),
+            ("EJECUTIVO", CONF_EJECUTIVO),
+            ("CUMPLIMIENTO", CONF_CUMPLIMIENTO),
+            ("INCIDENTES", CONF_INCIDENTES),
         ):
-            with self.subTest(conf=conf):
+            with self.subTest(plantilla=codigo):
                 datos = pdf.construir(self._reporte_estres(conf))
 
                 self.assertTrue(datos.startswith(b"%PDF"))
-                self.assertEqual(self._paginas(datos), 1)
+                self.assertEqual(self._paginas(datos), esperadas[codigo])
                 self.assertEqual(self._textos_fuera(datos), [])
+
+    def test_el_ejecutivo_siempre_tiene_dos_hojas(self):
+        for hoja in (
+            {},
+            {"tamano": "a4"},
+            {"tamano": "carta", "orientacion": "horizontal"},
+            {"tamano": "a4", "orientacion": "horizontal"},
+        ):
+            with self.subTest(hoja=hoja):
+                conf = {**CONF_EJECUTIVO, "hoja": hoja}
+                datos = pdf.construir(self._reporte(conf))
+                self.assertEqual(self._paginas(datos), 2)
+
+    def test_el_anexo_de_incidentes_tiene_encabezado_propio_y_pagina(self):
+        datos = pdf.construir(self._reporte_estres(CONF_INCIDENTES))
+
+        self.assertEqual(self._paginas(datos), 2)
+        primera = self._texto_pagina(datos, 0)
+        anexo = self._texto_pagina(datos, 1)
+        self.assertIn("INCIDENTES PRINCIPALES", primera.upper())
+        self.assertNotIn("Anexo · detalle de incidentes", primera)
+        self.assertIn("Anexo · detalle de incidentes", anexo)
+        self.assertIn("DETALLE DE INCIDENTES", anexo.upper())
+
+    def test_el_anexo_de_lecturas_aparece_cuando_no_cabe_el_detalle(self):
+        for conf in (CONF_CUMPLIMIENTO, CONF_OPERATIVO_AMPLIADO):
+            with self.subTest(conf=conf):
+                reporte = self._reporte_con_detalle(conf)
+                datos = pdf.construir(reporte)
+                self.assertEqual(self._paginas(datos), 2)
+                self.assertIn("Anexo · detalle de lecturas", self._texto_pagina(datos, 1))
+
+    def test_el_anexo_se_pagina_en_varias_hojas(self):
+        datos = pdf.construir(self._reporte_con_muchos_incidentes(70))
+
+        self.assertGreaterEqual(self._paginas(datos), 3)
+        for numero in range(1, self._paginas(datos)):
+            texto = self._texto_pagina(datos, numero)
+            self.assertIn("Anexo · detalle de incidentes", texto)
+
+    def _palabras_pagina(self, datos, numero):
+        import pdfplumber
+
+        with pdfplumber.open(io.BytesIO(datos)) as documento:
+            return documento.pages[numero].extract_words(extra_attrs=["size"])
+
+    def test_cada_hoja_del_anexo_repite_el_encabezado_de_la_tabla_en_carta_y_a4(self):
+        casos = (
+            ("incidentes", lambda: self._reporte_con_muchos_incidentes(70), "Duración"),
+            ("lecturas", lambda: self._reporte_con_detalle(CONF_OPERATIVO_AMPLIADO, 90), "Humedad"),
+        )
+        for tipo, crear, columna in casos:
+            for tamano in ("carta", "a4"):
+                with self.subTest(tipo=tipo, tamano=tamano):
+                    reporte = crear()
+                    reporte.formato_version.conf = {
+                        **reporte.formato_version.conf,
+                        "hoja": {"tamano": tamano},
+                    }
+                    datos = pdf.construir(reporte)
+                    paginas = self._paginas(datos)
+                    self.assertGreaterEqual(paginas, 3)
+                    for numero in range(1, paginas):
+                        texto = self._texto_pagina(datos, numero)
+                        self.assertIn(f"Anexo · detalle de {tipo}", texto)
+                        self.assertIn("Dispositivo", texto)
+                        self.assertIn(columna, texto)
+                    self.assertEqual(self._textos_cruzados(datos), [])
+                    self.assertEqual(self._textos_fuera(datos), [])
+
+    def test_si_la_tabla_va_al_anexo_el_ultimo_bloque_usa_el_espacio(self):
+        altos = {}
+        for filas in (3, 12):
+            reporte = self._reporte_con_detalle(CONF_OPERATIVO_AMPLIADO, filas)
+            with mock.patch.object(pdf, "_bloque_texto", wraps=pdf._bloque_texto) as bloque:
+                datos = pdf.construir(reporte)
+            analisis = [
+                llamada.args[4] for llamada in bloque.call_args_list
+                if llamada.args[5] == "Análisis"
+            ]
+            altos[filas] = (analisis[0], self._paginas(datos))
+        # Con 3 filas la tabla cabe en la hoja 1; con 12 va al anexo y el análisis crece.
+        self.assertEqual(altos[3][1], 1)
+        self.assertEqual(altos[12][1], 2)
+        self.assertGreater(altos[12][0], altos[3][0] + 40)
+
+    def test_las_cifras_no_se_cortan_en_hoja_horizontal(self):
+        for conf in (CONF_OPERATIVO_AMPLIADO, CONF_INCIDENTES):
+            for tamano in ("carta", "a4"):
+                with self.subTest(conf=conf["orden"][:2], tamano=tamano):
+                    reporte = self._reporte_estres(
+                        {**conf, "hoja": {"tamano": tamano, "orientacion": "horizontal"}}
+                    )
+                    datos = pdf.construir(reporte)
+                    palabras = self._palabras_pagina(datos, 0)
+                    cortadas = [p["text"] for p in palabras if p["size"] > 12 and "…" in p["text"]]
+                    self.assertEqual(cortadas, [])
+                    self.assertEqual(self._textos_cruzados(datos), [])
+
+    def test_la_disponibilidad_dice_cuantos_dispositivos_no_caben(self):
+        reporte = self._reporte_estres(CONF_OPERATIVO_AMPLIADO)
+        base = next(iter(reporte.cifras["disponibilidad"].values()))
+        reporte.cifras["disponibilidad"] = {
+            f"NC-{i:04d}": {**base, "nombre": f"Núcleo de prueba {i}", "pct": 50.0 + i * 0.5}
+            for i in range(60)
+        }
+        datos = pdf.construir(reporte)
+
+        self.assertRegex(self._texto_pagina(datos, 0), r"y \d+ dispositivos más")
+        self.assertEqual(self._textos_cruzados(datos), [])
+
+    def test_el_eje_del_cumplimiento_por_dia_va_de_0_a_100(self):
+        reporte = self._reporte(CONF_CUMPLIMIENTO)
+        reporte.cifras["cumplimiento"]["graficas"] = {
+            "barras_cumplimiento": {
+                "filas": [{"etiqueta": f"{d} dic", "valor": 96.0 + d / 10} for d in range(1, 31)],
+                "meta": 95,
+                "sentido": "mayor",
+                "unidad": "%",
+            },
+        }
+        datos = pdf.construir(reporte)
+        texto = self._texto_pagina(datos, 0)
+
+        self.assertIn("100 %", texto)
+        self.assertIn("50 %", texto)
+        self.assertNotIn("112", texto)
+        self.assertEqual(self._textos_cruzados(datos), [])
+
+    def test_un_analisis_que_no_cabe_va_completo_al_anexo(self):
+        parrafo = (
+            "La temperatura se mantuvo en rango casi todo el periodo, con excursiones por la "
+            "tarde en las naves de inyección que coinciden con los cambios de turno. "
+        )
+        texto = "\n\n".join([parrafo * 3] * 5) + "Cierre del análisis con la palabra final."
+        for conf in (CONF_OPERATIVO_AMPLIADO, CONF_INCIDENTES):
+            for hoja in ({}, {"orientacion": "horizontal"}):
+                with self.subTest(conf=conf["orden"][:2], hoja=hoja):
+                    reporte = self._reporte({**conf, "hoja": hoja})
+                    reporte.contenido = texto
+                    datos = pdf.construir(reporte)
+                    ultima = self._texto_pagina(datos, self._paginas(datos) - 1)
+                    self.assertIn("Anexo · análisis completo", ultima)
+                    self.assertIn("palabra final.", ultima)
+                    self.assertEqual(self._textos_cruzados(datos), [])
+                    self.assertEqual(self._textos_fuera(datos), [])
+
+        # Un análisis corto no agrega hojas.
+        reporte = self._reporte(CONF_OPERATIVO_AMPLIADO)
+        datos = pdf.construir(reporte)
+        self.assertNotIn("análisis completo", self._texto_pagina(datos, self._paginas(datos) - 1))
