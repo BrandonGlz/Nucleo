@@ -824,7 +824,9 @@ export function AgentePage({ eyebrow = 'Pregunta sobre los sensores de tu organi
   const [busquedaConv, setBusquedaConv] = useState('')
   const [renombrando, setRenombrando] = useState(null)
   const [tituloEdit, setTituloEdit] = useState('')
-  // Sugerencias mientras se escribe: se piden una vez por dispositivo y se filtran aquí.
+  // Sugerencias mientras se escribe: se piden una vez por dispositivo y se filtran aquí. Se guarda
+  // el número del dispositivo al que corresponden (también si falla) para distinguir «cargando» de
+  // «ya respondió sin sugerencias» y no pintar las genéricas antes de tiempo.
   const [escritura, setEscritura] = useState(null)
   const numAgente = dispositivoAgente?.num
   useEffect(() => {
@@ -833,7 +835,7 @@ export function AgentePage({ eyebrow = 'Pregunta sobre los sensores de tu organi
     agenteApi
       .sugerenciasEscritura(numAgente)
       .then((r) => vivo && setEscritura({ activas: r.activas, maximo: r.maximo, lista: r.sugerencias.map((x) => ({ ...x, normal: normalizar(x.texto) })), inicio: r.inicio ?? [], num: numAgente }))
-      .catch(() => vivo && setEscritura(null))
+      .catch(() => vivo && setEscritura({ num: numAgente, inicio: [], lista: [], activas: false, maximo: 0, fallo: true }))
     return () => {
       vivo = false
     }
@@ -919,6 +921,9 @@ export function AgentePage({ eyebrow = 'Pregunta sobre los sensores de tu organi
     !enHilo &&
     (ag.cargandoDispositivos ||
       (Boolean(dispositivoAgente) && resumen?.num !== dispositivoAgente.num))
+  // La línea del resumen ocupa su lugar desde el primer cuadro: mientras cargan los dispositivos
+  // también es un esqueleto de su mismo alto (sin ella, el contenido baja y vuelve al llegar).
+  const mostrarResumen = ag.alcance === 'DISPOSITIVO' && (Boolean(dispositivoAgente) || ag.cargandoDispositivos)
   // La tarjeta de conexión resume el estado efectivo de Nico: el puente manda y el estado
   // del dispositivo solo se usa cuando el agente está activo.
   const estadoResumen = ag.modoPruebas
@@ -1136,12 +1141,32 @@ export function AgentePage({ eyebrow = 'Pregunta sobre los sensores de tu organi
       : SUGERENCIAS_BASE.map((s) => ({ ...s, texto: s.texto.replace('el dispositivo', nombreAgente) }))
   // Web principal: alcance y estado van bajo el compositor; la consola los conserva en la barra de arriba.
   const principal = !consola
+  // En la web principal, mientras cargan los dispositivos o llegan las sugerencias del equipo, la
+  // lista, las tarjetas y la fila de controles muestran esqueletos con su silueta (nada genérico).
+  const escrituraResuelta = Boolean(escritura && escritura.num === numAgente)
+  const cargandoSugerencias = principal && (ag.cargandoDispositivos || (Boolean(numAgente) && !escrituraResuelta))
+  const cargandoDispositivos = principal && ag.cargandoDispositivos
+  // La lista de conversaciones (local) no enseña su estado vacío hasta que terminan las consultas
+  // iniciales de la pantalla: mientras, muestra renglones de esqueleto.
+  const datosInicialesCargando =
+    principal && (ag.cargandoDispositivos || cargandoSugerencias || (mostrarResumen && resumenCargando))
+  // Solo la primera apertura enseña el esqueleto de la lista de conversaciones; al cambiar de
+  // dispositivo después la lista local no vuelve a esqueletizarse.
+  const [cargaInicialTerminada, setCargaInicialTerminada] = useState(false)
+  if (!cargaInicialTerminada && !datosInicialesCargando) setCargaInicialTerminada(true)
+  const esqueletoConversaciones = !cargaInicialTerminada && datosInicialesCargando && conversaciones.length === 0
   const estadoEl = principal ? (
-    <span className="ui-ia-estado-texto" title={`Estado: ${estadoTexto}`}>
-      <span className={`ui-ia-estado__punto${ag.agenteActivo ? ' is-activo' : ''}`} aria-hidden />
-      <span aria-hidden>{estadoTexto}</span>
-      <span className="ui-sr-only">Estado: {estadoTexto}</span>
-    </span>
+    cargandoDispositivos ? (
+      <span className="ui-ia-estado-texto ui-ia-estado-texto--esqueleto" aria-busy="true" aria-label="Cargando estado">
+        <Skeleton width={62} height={12} />
+      </span>
+    ) : (
+      <span className="ui-ia-estado-texto" title={`Estado: ${estadoTexto}`}>
+        <span className={`ui-ia-estado__punto${ag.agenteActivo ? ' is-activo' : ''}`} aria-hidden />
+        <span aria-hidden>{estadoTexto}</span>
+        <span className="ui-sr-only">Estado: {estadoTexto}</span>
+      </span>
+    )
   ) : (
     <span className={`ui-ia-estado${ag.agenteActivo ? ' is-activo' : ''}`} title={`Estado: ${estadoTexto}`}>
       <span className="ui-ia-estado__punto" aria-hidden />
@@ -1150,7 +1175,12 @@ export function AgentePage({ eyebrow = 'Pregunta sobre los sensores de tu organi
     </span>
   )
   // Un solo selector de alcance: dispositivos, áreas visibles y, para ADMIN y SUPER, toda la organización.
-  const selectorEl = (
+  // Antes de tener la lista (web principal) se ve el esqueleto de la cápsula, nunca «Sin dispositivos».
+  const selectorEl = cargandoDispositivos ? (
+    <span className="ui-ia-controles__esqueleto" aria-busy="true" aria-label="Cargando alcance">
+      <Skeleton width={160} height={32} className="ui-ia-controles__esqueleto-pieza" />
+    </span>
+  ) : (
     <Desplegable
       size="sm"
       icon={ag.alcance === 'DISPOSITIVO' ? 'cpu' : 'map-pin'}
@@ -1265,12 +1295,27 @@ export function AgentePage({ eyebrow = 'Pregunta sobre los sensores de tu organi
                 onChange={(e) => setBusquedaConv(e.target.value)}
               />
             </label>
-            <div className="ui-ia-historial nc-scroll">
-              {conversaciones.length === 0 && <p className="ui-muted ui-ia-panel__vacio">Tus conversaciones aparecerán aquí.</p>}
-              {conversaciones.length > 0 && grupos.length === 0 && (
-                <p className="ui-muted ui-ia-panel__vacio">No hay conversaciones que coincidan.</p>
-              )}
-              {grupos.map((grupo) => (
+            <div
+              className="ui-ia-historial nc-scroll"
+              aria-busy={esqueletoConversaciones ? true : undefined}
+            >
+              {esqueletoConversaciones ? (
+                <>
+                  <span className="ui-sr-only">Cargando conversaciones</span>
+                  {[0, 1, 2, 3].map((i) => (
+                    <div key={i} className="ui-ia-conv-esqueleto" aria-hidden="true">
+                      <Skeleton width={`${62 + ((i * 9) % 20)}%`} height={11} />
+                      <Skeleton width={`${36 + ((i * 7) % 18)}%`} height={9} />
+                    </div>
+                  ))}
+                </>
+              ) : (
+                <>
+                  {conversaciones.length === 0 && <p className="ui-muted ui-ia-panel__vacio">Tus conversaciones aparecerán aquí.</p>}
+                  {conversaciones.length > 0 && grupos.length === 0 && (
+                    <p className="ui-muted ui-ia-panel__vacio">No hay conversaciones que coincidan.</p>
+                  )}
+                  {grupos.map((grupo) => (
                 <div key={grupo.id} className="ui-ia-grupo">
                   <span className="ui-eyebrow">{grupo.label}</span>
                   {grupo.items.map((c) => (
@@ -1334,7 +1379,9 @@ export function AgentePage({ eyebrow = 'Pregunta sobre los sensores de tu organi
                     </div>
                   ))}
                 </div>
-              ))}
+                  ))}
+                </>
+              )}
             </div>
           </aside>
           </>
@@ -1375,13 +1422,14 @@ export function AgentePage({ eyebrow = 'Pregunta sobre los sensores de tu organi
               alMedir={medirHeroe}
               saludo={saludo}
               resumen={
-                ag.alcance === 'DISPOSITIVO' && dispositivoAgente ? (
+                mostrarResumen ? (
                   <ResumenLinea cargando={resumenCargando} resumen={resumen} />
                 ) : null
               }
               compositor={compositor}
               controles={controles}
               sugerencias={sugerenciasInicio}
+              sugerenciasCargando={cargandoSugerencias}
               preguntar={preguntar}
             />
           ) : vacio ? (

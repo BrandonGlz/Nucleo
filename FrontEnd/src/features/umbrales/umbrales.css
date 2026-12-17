@@ -37,6 +37,9 @@
 }
 .ui-umbrales-cabeza__controles > .ui-desplegable { flex: 0 1 340px; min-width: 220px; }
 .ui-umbrales-cabeza__controles .ui-umbrales-barra__acciones { margin-left: 0; }
+/* Esqueleto de la barra del equipo: las mismas piezas y altos que el selector y las acciones. */
+.ui-umbrales-cabeza__controles--esqueleto .ui-umbrales-cabeza__selector { flex: 0 1 340px; min-width: 0; }
+.ui-umbrales-barra__acciones--esqueleto { align-items: center; }
 /* Escritorio angosto (y la banda de cifras ya dice el equipo y el último cambio): el título y
    el subtítulo de la tarjeta se ocultan para que la barra quede en un solo renglón, como antes. */
 @container contenido (max-width: 1000px) {
@@ -47,6 +50,7 @@
   .ui-umbrales-cabeza__controles { flex: 1 1 100%; flex-wrap: wrap; justify-content: flex-start; }
   .ui-umbrales-cabeza__controles > .ui-desplegable { flex: 1 1 100%; }
   .ui-umbrales-cabeza__controles .ui-umbrales-barra__acciones { margin-left: auto; }
+  .ui-umbrales-cabeza__controles--esqueleto .ui-umbrales-cabeza__selector { flex: 1 1 100%; }
 }
 
 /* El aviso vacío no debe interceptar el clic del enlace «Volver al tipo» que vive en la misma fila. */

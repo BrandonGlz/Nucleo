@@ -3,7 +3,7 @@ import { precargar, useDatos } from '../../hooks/useDatos'
 import * as dispositivosApi from '../../services/dispositivos'
 
 // Últimas lecturas de cada variable de todos los equipos del alcance. La comparten Panel,
-// Dispositivos, Histórico y Detalle con la misma clave: se piden una vez y al volver a cualquiera
+// Dispositivos, Histórico, Umbrales y Detalle con la misma clave: se piden una vez y al volver a cualquiera
 // de ellas salen de la caché mientras se refrescan en segundo plano.
 export async function cargarUltimasLecturas() {
   const r = await dispositivosApi.ultimasLecturasAlcance()

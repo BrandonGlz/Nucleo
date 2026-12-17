@@ -15,7 +15,7 @@ import {
   useUmbralesCat,
   volverUmbralAlTipo,
 } from '../../hooks/useCatalogos'
-import * as dispositivosApi from '../../services/dispositivos'
+import { useUltimasLecturas } from '../panel/ultimasLecturas'
 import { nivelLectura, nombreCorto, pagina, puedeEditar, RANGO_FISICO, rangoUmbral, UNIDAD, VARIABLE } from '../../utils/convertir'
 import { avisoUltima, haceCuanto, hora, num, puntoSerie } from '../../utils/formato'
 import { cargarSeries, cargarUsuarios, VARIABLES } from './datos'
@@ -25,8 +25,33 @@ const LIMITES = ['peligro_min', 'advertencia_min', 'advertencia_max', 'peligro_m
 const ETIQUETA = { peligro_min: 'Peligro mín', advertencia_min: 'Advertencia mín', advertencia_max: 'Advertencia máx', peligro_max: 'Peligro máx' }
 const ESCALA = { TEMP: [0, 40, 0.5], HUM: [0, 100, 1], AIRE: [0, 3000, 50] }
 
+// Silueta de la barra del equipo (título, subtítulo, selector y acciones) mientras llegan las
+// consultas de la primera vista: el nombre del dispositivo y sus umbrales aparecen juntos.
+function EsqueletoCabeceraUmbrales() {
+  return (
+    <div
+      className="nc-card__head ui-filtros ui-umbrales-barra ui-umbrales-cabeza"
+      aria-busy="true"
+      aria-label="Cargando umbrales del equipo"
+    >
+      <div className="ui-umbrales-cabeza__titulo">
+        <h3 className="nc-card__title">Rangos del equipo</h3>
+        <p className="nc-card__sub">
+          <Skeleton width="58%" height={12} />
+        </p>
+      </div>
+      <div className="ui-umbrales-cabeza__controles ui-umbrales-cabeza__controles--esqueleto" aria-hidden="true">
+        <Skeleton width={300} height="var(--control-alto-sm)" className="ui-esqueleto-control ui-umbrales-cabeza__selector" />
+        <div className="ui-umbrales-barra__acciones ui-umbrales-barra__acciones--esqueleto">
+          <Skeleton width={84} height="var(--control-alto-sm)" className="ui-esqueleto-control" />
+          <Skeleton width={128} height="var(--control-alto-sm)" className="ui-esqueleto-control" />
+        </div>
+      </div>
+    </div>
+  )
+}
+
 // Silueta de la pantalla cargada: tres tarjetas de variables y la vista previa.
-// La barra del dispositivo ya está en la página; solo faltan estas piezas.
 function EsqueletoUmbrales() {
   return (
     <div className="ui-umbrales-cuerpo">
@@ -129,7 +154,9 @@ export function UmbralesPage() {
   const [params, setParams] = useSearchParams()
   const lista = useDispositivosCat()
   const umbralesCat = useUmbralesCat()
-  const lecturasQ = useDatos(() => dispositivosApi.ultimasLecturasAlcance(), [], { clave: 'umbrales-lecturas' })
+  // Las últimas lecturas son las mismas de toda la sesión (clave compartida `ultimas-lecturas`): no
+  // se pide otra vez ni hace falta esperar dos vueltas para pedir las series del dispositivo.
+  const lecturasQ = useUltimasLecturas({ cadaMs: null, enVivo: false })
   const dispositivos = useMemo(() => pagina(lista.datos), [lista.datos])
   // Sin ?dispositivo= se muestra el primero del alcance del usuario (sigue cargando mientras llega la lista).
   const disp = params.get('dispositivo') || String(dispositivos[0]?.num ?? '')
@@ -150,6 +177,10 @@ export function UmbralesPage() {
   const conError = fuentes.some((q) => q.estado === 'error')
   const cargando = fuentes.some((q) => q.estado === 'cargando' && !q.datos)
   const estado = conError ? 'error' : cargando ? 'cargando' : 'listo'
+  // La barra del equipo es esqueleto solo en la primera vista; al cambiar de dispositivo se queda el
+  // selector real (con el foco) y solo el cuerpo vuelve a su esqueleto.
+  const [primeraVistaLista, setPrimeraVistaLista] = useState(false)
+  if (estado === 'listo' && !primeraVistaLista) setPrimeraVistaLista(true)
   const reintentar = () => {
     for (const q of fuentes) if (q.estado === 'error') q.reintentar()
   }
@@ -305,63 +336,66 @@ export function UmbralesPage() {
   return (
     <Pantalla eyebrow={`${organizacion} · rango permitido por dispositivo`} titulo="Umbrales" cifras={cifras}>
       <Card className="nc-grow ui-umbrales-panel">
-        {/* Barra del equipo en el encabezado de la tarjeta (estándar 2026-12-02): título y
-            subtítulo a la izquierda, selector y acciones a la derecha. */}
-        <div className="nc-card__head ui-filtros ui-umbrales-barra ui-umbrales-cabeza">
-          <div className="ui-umbrales-cabeza__titulo">
-            <h3 className="nc-card__title">Rangos del equipo</h3>
-            <p className="nc-card__sub">
-              Aplica a {actual?.nombre ?? '…'}
-              {ultimo ? (
-                <>
-                  {' · '}último cambio {autor ? `por ${nombreCorto(autor)} ` : ''}· {haceCuanto(ultimo.fecha_actualizacion)}
-                </>
+        {estado === 'cargando' && !primeraVistaLista && <EsqueletoCabeceraUmbrales />}
+        {(estado === 'listo' || primeraVistaLista) && (
+          // Barra del equipo en el encabezado de la tarjeta (estándar 2026-12-02): título y
+          // subtítulo a la izquierda, selector y acciones a la derecha.
+          <div className="nc-card__head ui-filtros ui-umbrales-barra ui-umbrales-cabeza">
+            <div className="ui-umbrales-cabeza__titulo">
+              <h3 className="nc-card__title">Rangos del equipo</h3>
+              <p className="nc-card__sub">
+                Aplica a {actual?.nombre ?? '…'}
+                {ultimo ? (
+                  <>
+                    {' · '}último cambio {autor ? `por ${nombreCorto(autor)} ` : ''}· {haceCuanto(ultimo.fecha_actualizacion)}
+                  </>
+                ) : (
+                  ' · personalizado o del tipo del área'
+                )}
+              </p>
+            </div>
+            <div className="ui-umbrales-cabeza__controles">
+              <Select
+                size="sm"
+                icon="cpu"
+                ariaLabel="Dispositivo"
+                title="Elegir dispositivo"
+                value={disp}
+                disabled={!dispositivos.length}
+                onChange={(e) => setParams({ dispositivo: e.target.value })}
+                options={
+                  dispositivos.length
+                    ? dispositivos.map((d) => ({ value: String(d.num), label: `${d.nombre} · ${d.codigo_mqtt}` }))
+                    : [{ value: '', label: 'Cargando dispositivo…' }]
+                }
+              />
+              {editable ? (
+                <div className="ui-umbrales-barra__acciones">
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    disabled={!cambiados.length}
+                    onClick={() => setBorrador(Object.fromEntries((datos?.umbrales ?? []).map((u) => [u.variable, { ...u }])))}
+                  >
+                    Cancelar
+                  </Button>
+                  <Button size="sm" disabled={!cambiados.length || invalidos.length > 0} onClick={guardar}>
+                    Guardar umbral
+                  </Button>
+                </div>
               ) : (
-                ' · personalizado o del tipo del área'
-              )}
-            </p>
-          </div>
-          <div className="ui-umbrales-cabeza__controles">
-            <Select
-              size="sm"
-              icon="cpu"
-              ariaLabel="Dispositivo"
-              title="Elegir dispositivo"
-              value={disp}
-              disabled={!dispositivos.length}
-              onChange={(e) => setParams({ dispositivo: e.target.value })}
-              options={
-                dispositivos.length
-                  ? dispositivos.map((d) => ({ value: String(d.num), label: `${d.nombre} · ${d.codigo_mqtt}` }))
-                  : [{ value: '', label: 'Cargando dispositivo…' }]
-              }
-            />
-            {editable ? (
-              <div className="ui-umbrales-barra__acciones">
-                <Button
-                  size="sm"
-                  variant="ghost"
-                  disabled={!cambiados.length}
-                  onClick={() => setBorrador(Object.fromEntries((datos?.umbrales ?? []).map((u) => [u.variable, { ...u }])))}
-                >
-                  Cancelar
-                </Button>
-                <Button size="sm" disabled={!cambiados.length || invalidos.length > 0} onClick={guardar}>
-                  Guardar umbral
-                </Button>
-              </div>
-            ) : (
-              <span className="ui-umbrales-barra__solo" title="Solo lectura: solo administradores y supervisores pueden editar los umbrales">
-                <span aria-hidden="true">
-                  <Badge tone="neutral" icon="lock">
-                    Solo lectura
-                  </Badge>
+                <span className="ui-umbrales-barra__solo" title="Solo lectura: solo administradores y supervisores pueden editar los umbrales">
+                  <span aria-hidden="true">
+                    <Badge tone="neutral" icon="lock">
+                      Solo lectura
+                    </Badge>
+                  </span>
+                  <span className="ui-sr-only">Solo lectura: solo administradores y supervisores pueden editar los umbrales</span>
                 </span>
-                <span className="ui-sr-only">Solo lectura: solo administradores y supervisores pueden editar los umbrales</span>
-              </span>
-            )}
+              )}
+            </div>
           </div>
-        </div>
+        )}
         {estado === 'error' && <EstadoError reintentar={reintentar} />}
         {estado === 'cargando' && <EsqueletoUmbrales />}
         {estado === 'listo' && (

@@ -356,6 +356,10 @@ export function AnaliticaPage() {
     enVivo: !editando,
   })
   const datosPagina = consulta.datos
+  // Primera vista de la página: el esqueleto entero cubre también la selección del tablero por
+  // omisión y la primera consulta; después (cambiar de página o de filtros) se conserva el marco.
+  const [vistoDatos, setVistoDatos] = useState(false)
+  if (datosPagina && !vistoDatos) setVistoDatos(true)
   const generado = datosPagina?.generado || null
   const rangoConsulta = datosPagina?.periodo || rangoDePeriodo(filtros.periodo, filtros)
 
@@ -1165,7 +1169,16 @@ export function AnaliticaPage() {
   if (tablerosConsulta.estado === 'error') {
     return <Pantalla eyebrow={eyebrow} titulo="Analítica"><EstadoError reintentar={tablerosConsulta.reintentar} /></Pantalla>
   }
-  if (!tablerosOrg.length && tablerosConsulta.estado === 'cargando') {
+  // La primera vista se pinta completa de una vez: mientras no están los tableros y la consulta
+  // del tablero elegido (o la selección inicial del predeterminado) se ve el esqueleto entero,
+  // sin una pantalla a medias con tarjetas en esqueleto y «Cargando…».
+  const esperandoPrimeraVista =
+    !vistoDatos &&
+    tablerosOrg.length > 0 &&
+    !consulta.error &&
+    !editando &&
+    (!tablero || (Boolean(paginaConsulta) && consulta.estado === 'cargando' && !datosPagina))
+  if ((!tablerosOrg.length && tablerosConsulta.estado === 'cargando') || esperandoPrimeraVista) {
     return (
       <Pantalla eyebrow={eyebrow} titulo="Analítica">
         <EsqueletoAnalitica listaAbierta={listaAbierta} />

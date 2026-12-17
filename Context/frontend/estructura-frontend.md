@@ -571,6 +571,10 @@ los viejos sigue el mismo ritmo; las consolas conservan 120/200/320.
   `EsqueletoTarjeta` (`lineas`, `avatar`, `bloque`), `EsqueletoFilaTabla` (`<tr>`), `EsqueletoTabla` y `EsqueletoGrafica`.
 - Botón cargando: `<Button loading>` deja su contenido oculto en el flujo (mismo ancho), muestra un spinner de 16 px
   (14 en `sm`), ignora los clics y marca `aria-busy`; no se deshabilita, así conserva su color.
+- Selección (2026-12-16): lo elegido se marca solo con el fondo suave (y negrita donde ya la tenía), sin línea
+  verde lateral; la consola de Nico AI conserva la suya. Histórico y Umbrales muestran el esqueleto hasta tener el
+  dispositivo y sus lecturas (su `precarga.js` pide ambas con las mismas claves); al cambiar de dispositivo, los
+  controles conservan el foco y solo se recarga el contenido. Histórico dibuja 50 filas y luego el resto.
 
 ### Bordes y separadores
 

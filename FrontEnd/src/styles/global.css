@@ -8587,6 +8587,14 @@ body:has(.ui-modal) .ui-nico-globo {
 .ui-esqueleto-tabla .nc-table__device {
   gap: 10px;
 }
+/* Controles en esqueleto (filtros del encabezado o de la tarjeta): misma cápsula que el control real. */
+.ui-esqueleto-control {
+  max-width: 100%;
+  border-radius: var(--radius-full);
+}
+.ui-esqueleto-subtitulo {
+  margin: 0;
+}
 .ui-esqueleto-grafica {
   position: relative;
   display: block;

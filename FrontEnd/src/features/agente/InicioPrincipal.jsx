@@ -82,6 +82,7 @@ export function InicioPrincipal({
   compositor,
   controles,
   sugerencias,
+  sugerenciasCargando = false,
   preguntar,
 }) {
   const caja = useRef(null)
@@ -115,19 +116,40 @@ export function InicioPrincipal({
           {compositor}
           {controles}
         </div>
-        <ul className="ui-ia-tarjetas ui-ia-tarjetas--sugerencias" aria-label="Sugerencias">
-          {sugerencias.map((s) => (
-            <li key={s.texto}>
-              <button type="button" title={s.texto} aria-label={`${s.titulo}. ${s.texto}`} onClick={() => preguntar(s.texto)}>
-                <span className="ui-ia-tarjetas__titulo">
-                  <Icon name={s.icono} size={14} />
-                  <span>{s.titulo}</span>
-                </span>
-                <span className="ui-ia-tarjetas__texto">{s.texto}</span>
-              </button>
-            </li>
-          ))}
-        </ul>
+        {sugerenciasCargando ? (
+          <ul
+            className="ui-ia-tarjetas ui-ia-tarjetas--sugerencias"
+            aria-busy="true"
+            aria-label="Cargando sugerencias"
+          >
+            {[0, 1, 2, 3].map((i) => (
+              <li key={i} aria-hidden="true">
+                <div className="ui-ia-tarjeta-esqueleto">
+                  <span className="ui-ia-tarjetas__titulo ui-ia-tarjetas__titulo--esqueleto">
+                    <Skeleton variant="circle" width={14} />
+                    <Skeleton width={`${46 + ((i * 9) % 20)}%`} height={12} />
+                  </span>
+                  <Skeleton width="88%" height={10} />
+                  <Skeleton width={`${56 + ((i * 11) % 24)}%`} height={10} />
+                </div>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <ul className="ui-ia-tarjetas ui-ia-tarjetas--sugerencias" aria-label="Sugerencias">
+            {sugerencias.map((s) => (
+              <li key={s.texto}>
+                <button type="button" title={s.texto} aria-label={`${s.titulo}. ${s.texto}`} onClick={() => preguntar(s.texto)}>
+                  <span className="ui-ia-tarjetas__titulo">
+                    <Icon name={s.icono} size={14} />
+                    <span>{s.titulo}</span>
+                  </span>
+                  <span className="ui-ia-tarjetas__texto">{s.texto}</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
         {resumen}
       </div>
     </div>

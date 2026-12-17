@@ -37,7 +37,8 @@
    ============================================================================================ */
 
 /* Columna de conversaciones: «Nueva conversación» y buscador arriba, grupos por fecha y el activo con un
-   tinte suave (sin la barra verde ni íconos). */
+   tinte suave (sin la barra verde ni íconos). Su lista de carga muestra renglones con la silueta de
+   conversación mientras llegan los datos de la pantalla. */
 :where(html[data-sitio='principal']) .ui-ia--principal .ui-ia-principal {
   position: relative;
 }
@@ -106,6 +107,20 @@
 }
 :where(html[data-sitio='principal']) .ui-ia--principal .ui-ia-conv > button:first-child > svg {
   display: none;
+}
+/* Renglones de carga de la lista de conversaciones: misma silueta que una conversación (título y
+   detalle), sin texto hasta tener los datos. */
+:where(html[data-sitio='principal']) .ui-ia--principal .ui-ia-conv-esqueleto {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 5px;
+  min-height: 42px;
+  padding: 8px 10px;
+}
+/* El panel tiene fondo --superficie-2, igual que la base de .nc-skel: el renglón sube a --border. */
+:where(html[data-sitio='principal']) .ui-ia--principal .ui-ia-conv-esqueleto .nc-skel {
+  background: var(--border);
 }
 
 /* Barra superior: solo el botón del panel y el título; el alcance y el estado bajaron al compositor. */
@@ -212,6 +227,22 @@
 :where(html[data-sitio='principal']) .ui-ia--principal .ui-ia-controles__alcance {
   min-width: 0;
   flex: 0 1 auto;
+}
+/* Esqueletos de la fila de controles (alcance y estado) mientras llegan los datos: misma altura
+   que el selector y la línea de estado. */
+:where(html[data-sitio='principal']) .ui-ia--principal .ui-ia-controles__esqueleto {
+  display: flex;
+  align-items: center;
+  height: 32px;
+}
+:where(html[data-sitio='principal']) .ui-ia--principal .ui-ia-controles__esqueleto-pieza {
+  border-radius: 10px;
+}
+:where(html[data-sitio='principal']) .ui-ia--principal .ui-ia-estado-texto--esqueleto {
+  height: 22px;
+}
+:where(html[data-sitio='principal']) .ui-ia--principal .ui-ia-estado-texto--esqueleto .nc-skel {
+  border-radius: var(--radius-full);
 }
 :where(html[data-sitio='principal']) .ui-ia--principal .ui-ia-controles__alcance .ui-desplegable__boton {
   height: 32px;
@@ -347,11 +378,16 @@
   gap: 6px;
 }
 /* Línea de lecturas al pie del estado vacío: texto pequeño y secundario, íconos finos, valores apenas más pesados. */
+/* La línea de lecturas reserva su alto desde el primer cuadro (una o dos filas según el chat) y
+   centra su contenido para que el cambio de esqueleto a texto no mueva la pantalla. */
 :where(html[data-sitio='principal']) .ui-ia--principal .ui-ia-linea {
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
+  align-content: center;
   justify-content: center;
   gap: 2px 16px;
+  min-height: 22px;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -390,6 +426,27 @@
 }
 :where(html[data-sitio='principal']) .ui-ia--principal .ui-ia-tarjetas--sugerencias {
   grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+/* Alto mínimo de cada sugerencia (real o esqueleto): el de una tarjeta con título de dos renglones,
+   así el esqueleto y las tarjetas que llegan miden lo mismo sea cual sea el texto (99 px en la
+   rejilla de 4 y en la de 2 muy angosta; 82 px en la de 2 con tarjetas anchas). */
+:where(html[data-sitio='principal']) .ui-ia--principal .ui-ia-tarjetas--sugerencias > li {
+  min-height: 99px;
+}
+/* Tarjeta de sugerencia mientras carga: el mismo contorno que las reales. */
+:where(html[data-sitio='principal']) .ui-ia--principal .ui-ia-tarjeta-esqueleto {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  height: 100%;
+  padding: 12px 14px;
+  border: 1px solid var(--linea);
+  border-radius: 14px;
+}
+:where(html[data-sitio='principal']) .ui-ia--principal .ui-ia-tarjetas__titulo--esqueleto {
+  align-items: center;
 }
 :where(html[data-sitio='principal']) .ui-ia--principal .ui-ia-tarjetas button {
   width: 100%;
@@ -562,6 +619,12 @@
   :where(html[data-sitio='principal']) .ui-ia--principal .ui-ia-tarjetas--sugerencias {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
+  :where(html[data-sitio='principal']) .ui-ia--principal .ui-ia-tarjetas--sugerencias > li {
+    min-height: 82px;
+  }
+  :where(html[data-sitio='principal']) .ui-ia--principal .ui-ia-linea {
+    min-height: 46px;
+  }
   :where(html[data-sitio='principal']) .ui-ia--principal .ui-ia-compositor__pista {
     display: none;
   }
@@ -570,6 +633,12 @@
   }
   :where(html[data-sitio='principal']) .ui-ia--principal .ui-ia-pie {
     padding-inline: 12px;
+  }
+}
+/* En la rejilla de dos columnas muy angosta los títulos vuelven a ocupar dos renglones. */
+@container chat (max-width: 480px) {
+  :where(html[data-sitio='principal']) .ui-ia--principal .ui-ia-tarjetas--sugerencias > li {
+    min-height: 99px;
   }
 }
 

@@ -1,6 +1,6 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { Button, Card, Icon, PeriodFilter, STATUS, StatusBadge } from '../../design-system/componentes/index.js'
+import { Button, Card, Icon, PeriodFilter, Skeleton, STATUS, StatusBadge } from '../../design-system/componentes/index.js'
 import { Buscador } from '../../components/Buscador'
 import { Select } from '../../components/Desplegable'
 import { EsqueletoTabla } from '../../components/Esqueleto'
@@ -30,6 +30,21 @@ const ESTADOS = [
   { value: 'warning', label: 'Advertencia' },
   { value: 'critical', label: 'Peligro' },
 ]
+
+// Histórico dibuja primero unas 50 filas y el resto en el cuadro siguiente: con caché, las 200
+// lecturas no bloquean el primer pintado.
+const FILAS_INICIALES = 50
+
+// Silueta de los filtros del encabezado (dispositivo y periodo) mientras llegan los datos de la
+// primera vista: así la pantalla cambia completa de una vez.
+function EsqueletoFiltros({ conDispositivo = true }) {
+  return (
+    <div className="ui-panel-filtros ui-panel-filtros--esqueleto" aria-busy="true" aria-label="Cargando filtros">
+      {conDispositivo && <Skeleton width={280} height="var(--control-alto)" className="ui-esqueleto-control" />}
+      <Skeleton width={186} height="var(--control-alto)" className="ui-esqueleto-control" />
+    </div>
+  )
+}
 
 // Junta las lecturas de las tres variables que se midieron en el mismo momento en una fila.
 function filasPorMomento(lecturas) {
@@ -167,6 +182,36 @@ export function MedicionesPage() {
   const filasVisibles = (vista?.filas ?? []).filter(
     (f) => (!q || textoFila(f).toLowerCase().includes(q)) && (!estadoTabla || estadoFila(f, umbrales) === estadoTabla),
   )
+  // Primeras ~50 filas al instante; el resto (y las que traiga «Cargar más») en el cuadro siguiente,
+  // sin reiniciar el avance al buscar o filtrar.
+  const claveVista = vista ? `${disp}|${variable}|${periodo}|${rangoFijo?.desde ?? ''}|${rangoFijo?.hasta ?? ''}` : null
+  const [avance, setAvance] = useState({ clave: null, limite: FILAS_INICIALES })
+  // Al cambiar la consulta (otro dispositivo, variable, periodo o rango) el avance vuelve a 50 en
+  // el mismo render; buscar o filtrar no lo reinicia.
+  if (vista && claveVista && avance.clave !== claveVista) {
+    setAvance({ clave: claveVista, limite: FILAS_INICIALES })
+  }
+  const limiteFilas = avance.clave === claveVista ? avance.limite : FILAS_INICIALES
+  const filasDibujadas = filasVisibles.slice(0, limiteFilas)
+  useEffect(() => {
+    if (!claveVista || !vista || avance.clave !== claveVista || avance.limite >= filasVisibles.length) return undefined
+    let segundo = 0
+    const primero = requestAnimationFrame(() => {
+      segundo = requestAnimationFrame(() => {
+        setAvance((a) => (a.clave === claveVista ? { ...a, limite: filasVisibles.length } : a))
+      })
+    })
+    return () => {
+      cancelAnimationFrame(primero)
+      cancelAnimationFrame(segundo)
+    }
+  }, [claveVista, vista, avance.clave, avance.limite, filasVisibles.length])
+  // Mientras no están todas las consultas de la primera vista la pantalla es solo su esqueleto:
+  // el dispositivo, el periodo y las lecturas aparecen juntos. Después (otro dispositivo, variable o
+  // periodo) los filtros reales se quedan (con el foco) y solo la tabla vuelve a su esqueleto.
+  const [primeraVistaLista, setPrimeraVistaLista] = useState(false)
+  if (vista && !primeraVistaLista) setPrimeraVistaLista(true)
+  const cargando = !vista && !primeraVistaLista && lect.estado !== 'error' && !conError.length
 
   const controlesVariable = (
     <PeriodFilter
@@ -234,9 +279,15 @@ export function MedicionesPage() {
 
   return (
     <Pantalla
-      eyebrow={`${organizacion} · lecturas cada ${actual?.intervalo_muestreo_seg ?? 60} s`}
+      eyebrow={cargando ? organizacion : `${organizacion} · lecturas cada ${actual?.intervalo_muestreo_seg ?? 60} s`}
       titulo="Histórico"
-      acciones={filtros}
+      acciones={
+        cargando ? (
+          <EsqueletoFiltros conDispositivo={!datosListos || dispositivos.length > 1} />
+        ) : (
+          filtros
+        )
+      }
       cifras={cifras}
     >
       {lect.estado === 'error' || conError.length ? (
@@ -251,27 +302,45 @@ export function MedicionesPage() {
           <div className="nc-card__head ui-lecturas-cabeza" style={{ marginBottom: 12 }}>
             <div style={{ flex: 1, minWidth: 0 }}>
               <h3 className="nc-card__title">Lecturas</h3>
-              <p className="nc-card__sub">
-                {actual?.nombre ?? 'Cargando dispositivo'} · {nombrePeriodo} · hora de medición y de recepción en la plataforma
-                {lect.datos?.ultima && <span className="ui-aviso-ultima"> · {avisoUltima(lect.datos.ultima)}</span>}
-              </p>
+              {cargando ? (
+                <p className="nc-card__sub ui-esqueleto-subtitulo">
+                  <Skeleton width="46%" height={12} />
+                </p>
+              ) : (
+                <p className="nc-card__sub">
+                  {actual?.nombre ?? 'Cargando dispositivo'} · {nombrePeriodo} · hora de medición y de recepción en la plataforma
+                  {lect.datos?.ultima && <span className="ui-aviso-ultima"> · {avisoUltima(lect.datos.ultima)}</span>}
+                </p>
+              )}
             </div>
-            <div className="ui-lecturas-filtros">
-              <Buscador size="sm" valor={busqueda} cambiar={setBusqueda} placeholder="Buscar hora o fecha…" ancho={220} />
-              <Select size="sm" value={estadoTabla} onChange={(e) => setEstadoTabla(e.target.value)} options={ESTADOS} />
-              <Button
-                variant="secondary"
-                size="sm"
-                icon="download"
-                className="ui-lecturas__csv"
-                aria-label={exportando ? 'Exportando lecturas a CSV' : 'Exportar lecturas a CSV'}
-                aria-busy={exportando || undefined}
-                disabled={!disp || exportando}
-                onClick={exportar}
+            {cargando ? (
+              <div
+                className="ui-lecturas-filtros ui-lecturas-filtros--esqueleto"
+                aria-busy="true"
+                aria-label="Cargando filtros de la tabla"
               >
-                CSV
-              </Button>
-            </div>
+                <Skeleton width={220} height="var(--control-alto-sm)" className="ui-esqueleto-control" />
+                <Skeleton width={156} height="var(--control-alto-sm)" className="ui-esqueleto-control" />
+                <Skeleton width={72} height="var(--control-alto-sm)" className="ui-esqueleto-control" />
+              </div>
+            ) : (
+              <div className="ui-lecturas-filtros">
+                <Buscador size="sm" valor={busqueda} cambiar={setBusqueda} placeholder="Buscar hora o fecha…" ancho={220} />
+                <Select size="sm" value={estadoTabla} onChange={(e) => setEstadoTabla(e.target.value)} options={ESTADOS} />
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  icon="download"
+                  className="ui-lecturas__csv"
+                  aria-label={exportando ? 'Exportando lecturas a CSV' : 'Exportar lecturas a CSV'}
+                  aria-busy={exportando || undefined}
+                  disabled={!disp || exportando}
+                  onClick={exportar}
+                >
+                  CSV
+                </Button>
+              </div>
+            )}
           </div>
           {!vista ? (
             <EsqueletoTabla
@@ -289,7 +358,7 @@ export function MedicionesPage() {
                 {vista.filas.length ? 'Ninguna medición cargada coincide con el filtro' : 'Sin lecturas en este periodo'}
               </li>
             )}
-            {filasVisibles.map((f) => {
+            {filasDibujadas.map((f) => {
               const peor = estadoFila(f, umbrales)
               const estado = STATUS[peor]
               return (
@@ -329,7 +398,7 @@ export function MedicionesPage() {
                     </td>
                   </tr>
                 )}
-                {filasVisibles.map((f) => {
+                {filasDibujadas.map((f) => {
                   const peor = estadoFila(f, umbrales)
                   const resalta = (v) => (v === variable ? 'ui-num ui-strong' : 'ui-num')
                   return (

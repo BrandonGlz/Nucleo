@@ -1,3 +1,9 @@
+/* Filtros de Histórico en esqueleto: el selector del dispositivo y el periodo con las mismas medidas
+   que los controles reales (píldoras de la altura de barra). */
+.ui-panel-filtros--esqueleto .ui-esqueleto-control:first-child { flex: 0 1 280px; min-width: min(240px, 100%); }
+.ui-panel-filtros--esqueleto .ui-esqueleto-control:last-child { flex: 0 0 186px; min-width: 0; }
+.ui-lecturas-filtros--esqueleto .ui-esqueleto-control { flex: none; }
+
 /* Histórico: en el celular la tabla se vuelve lista de lecturas; entran escalonadas como las filas de la tabla
    (keyframe `ui-aparece-fila` de global.css). Solo transform y opacity; «reducir movimiento» las deja quietas. */
 .ui-lectura {
