@@ -36,7 +36,7 @@ flowchart LR
     C --> W["Web compilada<br/>FrontEnd/dist"]
     C --> ST["Archivos /static"]
     C --> APK["APK en app.bynucleo.com"]
-    C -->|"/api, /ws, /admin"| D
+    C -->|"/api, /ws"| D
     subgraph SY["Servicios de systemd"]
         direction TB
         D["nucleo-daphne<br/>Daphne :8001"]

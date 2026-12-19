@@ -220,6 +220,9 @@ Los 12 criterios del SRS que faltan (75 de 87 cumplidos, 86 %); detalle y criter
 
 ### Corregido
 
+- Seguridad (2026-12-19): Django 5.2.20, Twisted 26.10.0 y filelock 4.7.0 en el backend, y `semver` y `minimatch` en la
+  app, cierran las vulnerabilidades conocidas que ya tienen arreglo. El admin de Django deja de publicarse: `/admin` da
+  404 en todos los dominios y solo se entra por un túnel SSH al servidor.
 - Los buscadores de Usuarios y Dispositivos ya no pierden letras al teclear en equipos lentos (2026-12-19): el campo
   guarda su propio texto y no espera a que la dirección se actualice.
 - App Android 0.2.28 (código 40): los tableros ya no cierran la app (el brillo de los esqueletos se

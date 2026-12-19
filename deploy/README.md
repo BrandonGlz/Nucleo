@@ -24,7 +24,7 @@ respalda). El firewall de los dos solo deja entrar por Tailscale, también por e
 | --- | --- |
 | Web | https://bynucleo.com (`www.` redirige aquí) |
 | API (la usa la app) | https://bynucleo.com/api/v1 |
-| Admin de Django | https://bynucleo.com/admin/ |
+| Admin de Django | No se publica (404): `ssh -L 8001:127.0.0.1:8001 <usuario>@<servidor>` y abre http://localhost:8001/admin/ (sale sin estilos: `/static` lo sirve Caddy) |
 | Descarga de la app | https://app.bynucleo.com (`bynucleo.com/app/…` redirige aquí) |
 | Landing (información y planes) | https://info.bynucleo.com |
 | Consola de Nico AI | https://nicoai.bynucleo.com (solo superusuario) |
@@ -104,7 +104,7 @@ cae, se cae Núcleo y el vigilante avisa por correo; no hay conmutación automá
     y lo demás lo manda a la web.
 - Los DNS son CNAME del túnel en Cloudflare: `cloudflared tunnel route dns nucleo <host>` por cada
   nombre (`bynucleo.com`, `www`, `app`, `info`, `nicoai`, `admin`, `dispositivos`).
-- Caddy sirve la web compilada y pasa `/api`, `/admin` y `/ws` a Daphne (`127.0.0.1:8001`). Solo
+- Caddy sirve la web compilada y pasa `/api` y `/ws` a Daphne (`127.0.0.1:8001`); `/admin` da 404. Solo
   las rutas sin extensión y `/restablecer/*` caen en `index.html`; un archivo inexistente o
   `/.well-known/*` da 404.
 - systemd: `nucleo-daphne` (API y WebSocket), `nucleo-mqtt` (lecturas del broker),

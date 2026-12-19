@@ -75,7 +75,7 @@ http://:8081 {
 	# respaldo HTTPS de Nico y la hora (health). Lo demás lleva a la web.
 	@dispositivos {
 		host dispositivos.bynucleo.com
-		not path /api/v1/puente/* /api/v1/health/
+		not path /api/v1/puente/* /api/v1/health/ /admin /admin/*
 	}
 	redir @dispositivos https://bynucleo.com permanent
 
@@ -85,8 +85,15 @@ http://:8081 {
 		respond 204
 	}
 
-	# API, canal en vivo (WebSocket) y admin de Django (daphne)
-	@django path /api/* /ws/* /admin/*
+	# El admin de Django no se publica: 404 en todos los dominios. Se entra por túnel SSH (deploy/README.md).
+	# Las consolas admin. y nicoai. son la web de React y no usan esta ruta.
+	@admin_django path /admin /admin/*
+	handle @admin_django {
+		respond 404
+	}
+
+	# API y canal en vivo (WebSocket), en daphne
+	@django path /api/* /ws/*
 	handle @django {
 		# Los datos de la app siempre vienen del servidor: el navegador no guarda respuestas de la API.
 		# «?» solo la pone si Django no mandó la suya: fotos y logos traen su propia caché inmutable.
