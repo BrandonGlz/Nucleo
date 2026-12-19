@@ -1,12 +1,16 @@
 import { useState } from 'react'
-import { Badge, Button, Card, IconCircle, Input, Skeleton } from '../../design-system/componentes/index.js'
+import { Badge, Button, Card, IconCircle, Input } from '../../design-system/componentes/index.js'
+import { aviso } from '../../components/confirmacion'
+import { EsqueletoTabla } from '../../components/Esqueleto'
 import { EstadoError } from '../../components/EstadoError'
 import { MenuAcciones } from '../../components/MenuAcciones'
 import { Modal } from '../../components/Modal'
 import { Pantalla } from '../../components/Pantalla'
+import { PestanasAdaptables } from '../../components/PestanasAdaptables'
 import { useDatos } from '../../hooks/useDatos'
 import * as organizacionesApi from '../../services/organizaciones'
 import { pagina } from '../../utils/convertir'
+import './organizaciones.css'
 
 const cargar = async () => pagina(await organizacionesApi.lista())
 
@@ -14,6 +18,18 @@ const ESTADO = {
   ACTIVA: { label: 'Activa', tone: 'success' },
   SUSPENDIDA: { label: 'Suspendida', tone: 'warning' },
   BAJA: { label: 'Baja', tone: 'neutral' },
+}
+const FILTROS = [
+  ['TODAS', 'Todas'],
+  ['ACTIVA', 'Activas'],
+  ['SUSPENDIDA', 'Suspendidas'],
+  ['BAJA', 'De baja'],
+]
+const VACIO = {
+  TODAS: 'Aún no hay organizaciones.',
+  ACTIVA: 'No hay organizaciones activas.',
+  SUSPENDIDA: 'No hay organizaciones suspendidas.',
+  BAJA: 'No hay organizaciones dadas de baja.',
 }
 const CAMPOS = [
   ['nombre', 'Nombre de la empresa'],
@@ -176,116 +192,105 @@ function CambiarEstado({ org, estado, cerrar, cambiado }) {
 export function OrganizacionesPage() {
   const { estado, datos, reintentar, actualizar } = useDatos(cargar, [], { clave: 'organizaciones' })
   const [modal, setModal] = useState(null)
-  const [aviso, setAviso] = useState(null)
+  const [filtro, setFiltro] = useState('TODAS')
   const orgs = datos ?? []
 
-  const avisar = (texto) => {
-    setAviso(texto)
-    setTimeout(() => setAviso((a) => (a === texto ? null : a)), 3500)
-  }
   const guardar = (o) => actualizar((x) => (x.some((y) => y.num === o.num) ? x.map((y) => (y.num === o.num ? o : y)) : [...x, o]))
-  const cuenta = (e) => orgs.filter((o) => o.estado === e).length
 
-  const cifras = datos
-    ? {
-        principal: { etiqueta: 'Organizaciones', valor: orgs.length, unidad: 'clientes', sub: `${cuenta('ACTIVA')} activas` },
-        cifras: [
-          { etiqueta: 'Activas', valor: cuenta('ACTIVA'), tono: 'verde' },
-          { etiqueta: 'Suspendidas', valor: cuenta('SUSPENDIDA') },
-          { etiqueta: 'De baja', valor: cuenta('BAJA') },
-        ],
-      }
-    : { principal: { etiqueta: 'Organizaciones', valor: '—', tonoValor: 'apagado' } }
+  const filtros = FILTROS.map(([id, label]) => ({
+    id,
+    label,
+    count: datos ? (id === 'TODAS' ? orgs.length : orgs.filter((o) => o.estado === id).length) : undefined,
+  }))
+  const visibles = filtro === 'TODAS' ? orgs : orgs.filter((o) => o.estado === filtro)
 
   return (
     <Pantalla
-      eyebrow="Plataforma"
+      eyebrow={datos ? `Plataforma · ${orgs.length} ${orgs.length === 1 ? 'empresa cliente' : 'empresas clientes'}` : 'Plataforma'}
       titulo="Organizaciones"
       acciones={
         <Button icon="plus" disabled={!datos} onClick={() => setModal({ tipo: 'editar' })}>
           Nueva organización
         </Button>
       }
-      cifras={cifras}
     >
       {estado === 'error' && <EstadoError reintentar={reintentar} />}
-      {estado === 'cargando' && <Skeleton variant="card" />}
-      {estado === 'listo' && (
+      {estado !== 'error' && (
         <Card className="nc-grow">
-          <div className="nc-card__head" style={{ marginBottom: 8, alignItems: 'center' }}>
-            <div style={{ flex: 1, minWidth: 0 }}>
+          <div className="nc-card__head ui-organizaciones__cabeza">
+            <div className="ui-organizaciones__titulo">
               <h3 className="nc-card__title">Empresas clientes</h3>
               <p className="nc-card__sub">Solo entran los usuarios de las organizaciones activas.</p>
             </div>
-            {aviso && (
-              <span className="ui-aviso ui-aviso--success" role="status">
-                {aviso}
-              </span>
-            )}
+            <PestanasAdaptables ariaLabel="Estado" items={filtros} value={filtro} onChange={setFiltro} />
           </div>
-          <div className="nc-table-wrap nc-scroll">
-            <table className="nc-table ui-tabla-tarjetas ui-organizaciones__tabla">
-              <thead>
-                <tr>
-                  <th className="ui-organizaciones__tabla__org">Organización</th>
-                  <th className="ui-organizaciones__tabla__direccion">Dirección</th>
-                  <th className="ui-organizaciones__tabla__telefono">Teléfono</th>
-                  <th className="ui-organizaciones__tabla__estado">Estado</th>
-                  <th className="ui-organizaciones__tabla__alta">Alta</th>
-                  <th className="ui-organizaciones__tabla__accion" />
-                </tr>
-              </thead>
-              <tbody>
-                {orgs.length === 0 && (
+          {!datos && (
+            <EsqueletoTabla
+              etiquetas={['Organización', 'Dirección', 'Teléfono', 'Estado', 'Alta']}
+              filas={4}
+              primera="icono"
+              pastillas={[3]}
+            />
+          )}
+          {datos && visibles.length === 0 && <p className="nc-card__sub">{VACIO[filtro]}</p>}
+          {datos && visibles.length > 0 && (
+            <div className="nc-table-wrap nc-scroll">
+              <table className="nc-table ui-tabla-tarjetas ui-organizaciones__tabla">
+                <thead>
                   <tr>
-                    <td colSpan={6} className="ui-muted">
-                      Aún no hay organizaciones.
-                    </td>
+                    <th className="ui-organizaciones__tabla__org">Organización</th>
+                    <th className="ui-organizaciones__tabla__direccion">Dirección</th>
+                    <th className="ui-organizaciones__tabla__telefono">Teléfono</th>
+                    <th className="ui-organizaciones__tabla__estado">Estado</th>
+                    <th className="ui-organizaciones__tabla__alta">Alta</th>
+                    <th className="ui-organizaciones__tabla__accion" />
                   </tr>
-                )}
-                {orgs.map((o) => {
-                  const e = ESTADO[o.estado] ?? ESTADO.ACTIVA
-                  const direccion = [[o.dir_calle, o.dir_numero].filter(Boolean).join(' '), o.dir_colonia, o.ciudad].filter(Boolean).join(', ')
-                  return (
-                    <tr key={o.num}>
-                      <td className="ui-organizaciones__tabla__org">
-                        <div className="nc-table__device">
-                          <IconCircle name="building-2" size="sm" />
-                          <div>
-                            <strong>{o.nombre}</strong>
-                            <span>{o.ciudad || '—'}</span>
+                </thead>
+                <tbody>
+                  {visibles.map((o) => {
+                    const e = ESTADO[o.estado] ?? ESTADO.ACTIVA
+                    const direccion = [[o.dir_calle, o.dir_numero].filter(Boolean).join(' '), o.dir_colonia, o.ciudad].filter(Boolean).join(', ')
+                    return (
+                      <tr key={o.num}>
+                        <td className="ui-organizaciones__tabla__org">
+                          <div className="nc-table__device">
+                            <IconCircle name="building-2" size="sm" />
+                            <div>
+                              <strong>{o.nombre}</strong>
+                              <span>{o.ciudad || '—'}</span>
+                            </div>
                           </div>
-                        </div>
-                      </td>
-                      <td className="ui-organizaciones__tabla__direccion">{direccion || '—'}</td>
-                      <td className="ui-organizaciones__tabla__telefono">{o.telefono || '—'}</td>
-                      <td className="ui-organizaciones__tabla__estado">
-                        <Badge tone={e.tone} dot>
-                          {e.label}
-                        </Badge>
-                      </td>
-                      <td className="ui-organizaciones__tabla__alta">{o.fecha_registro ? new Date(o.fecha_registro).toLocaleDateString('es-MX', { day: 'numeric', month: 'short', year: 'numeric' }) : '—'}</td>
-                      <td className="ui-organizaciones__tabla__accion" style={{ textAlign: 'right' }}>
-                        <MenuAcciones
-                          label={`Opciones de ${o.nombre}`}
-                          items={[
-                            { label: 'Editar datos', icon: 'pencil', onClick: () => setModal({ tipo: 'editar', org: o }) },
-                            { label: 'Crear primer administrador', icon: 'user-check', onClick: () => setModal({ tipo: 'admin', org: o }) },
-                            o.estado === 'ACTIVA'
-                              ? { label: 'Suspender', icon: 'circle-x', onClick: () => setModal({ tipo: 'estado', org: o, estado: 'SUSPENDIDA' }) }
-                              : { label: 'Reactivar', icon: 'circle-check', onClick: () => setModal({ tipo: 'estado', org: o, estado: 'ACTIVA' }) },
-                            ...(o.estado !== 'BAJA'
-                              ? [{ label: 'Dar de baja', icon: 'trash-2', peligro: true, onClick: () => setModal({ tipo: 'estado', org: o, estado: 'BAJA' }) }]
-                              : []),
-                          ]}
-                        />
-                      </td>
-                    </tr>
-                  )
-                })}
-              </tbody>
-            </table>
-          </div>
+                        </td>
+                        <td className="ui-organizaciones__tabla__direccion">{direccion || '—'}</td>
+                        <td className="ui-organizaciones__tabla__telefono">{o.telefono || '—'}</td>
+                        <td className="ui-organizaciones__tabla__estado">
+                          <Badge tone={e.tone} dot>
+                            {e.label}
+                          </Badge>
+                        </td>
+                        <td className="ui-organizaciones__tabla__alta">{o.fecha_registro ? new Date(o.fecha_registro).toLocaleDateString('es-MX', { day: 'numeric', month: 'short', year: 'numeric' }) : '—'}</td>
+                        <td className="ui-organizaciones__tabla__accion" style={{ textAlign: 'right' }}>
+                          <MenuAcciones
+                            label={`Opciones de ${o.nombre}`}
+                            items={[
+                              { label: 'Editar datos', icon: 'pencil', onClick: () => setModal({ tipo: 'editar', org: o }) },
+                              { label: 'Crear primer administrador', icon: 'user-check', onClick: () => setModal({ tipo: 'admin', org: o }) },
+                              o.estado === 'ACTIVA'
+                                ? { label: 'Suspender', icon: 'circle-x', onClick: () => setModal({ tipo: 'estado', org: o, estado: 'SUSPENDIDA' }) }
+                                : { label: 'Reactivar', icon: 'circle-check', onClick: () => setModal({ tipo: 'estado', org: o, estado: 'ACTIVA' }) },
+                              ...(o.estado !== 'BAJA'
+                                ? [{ label: 'Dar de baja', icon: 'trash-2', peligro: true, onClick: () => setModal({ tipo: 'estado', org: o, estado: 'BAJA' }) }]
+                                : []),
+                            ]}
+                          />
+                        </td>
+                      </tr>
+                    )
+                  })}
+                </tbody>
+              </table>
+            </div>
+          )}
         </Card>
       )}
       {modal?.tipo === 'editar' && (
@@ -295,7 +300,7 @@ export function OrganizacionesPage() {
           guardada={(o) => {
             guardar(o)
             setModal(null)
-            avisar(modal.org ? `${o.nombre} guardada.` : `${o.nombre} dada de alta.`)
+            aviso(modal.org ? `${o.nombre} guardada.` : `${o.nombre} dada de alta.`)
           }}
         />
       )}
@@ -305,7 +310,7 @@ export function OrganizacionesPage() {
           cerrar={() => setModal(null)}
           creado={(u) => {
             setModal(null)
-            avisar(`${u.nombre} ya puede entrar como administrador de ${modal.org.nombre}.`)
+            aviso(`${u.nombre} ya puede entrar como administrador de ${modal.org.nombre}.`)
           }}
         />
       )}
@@ -317,7 +322,7 @@ export function OrganizacionesPage() {
           cambiado={(o) => {
             guardar(o)
             setModal(null)
-            avisar(`${o.nombre}: ${ESTADO[o.estado].label.toLowerCase()}.`)
+            aviso(`${o.nombre}: ${ESTADO[o.estado].label.toLowerCase()}.`)
           }}
         />
       )}

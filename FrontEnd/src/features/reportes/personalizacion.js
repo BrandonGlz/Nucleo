@@ -412,6 +412,9 @@ export const ESTANDAR = 'estandar'
 export const etiquetaFormato = (f) =>
   `${f.nombre}${f.predeterminado ? ' (predeterminado)' : ''}${f.esPlantilla ? ' · Plantilla' : ''}`
 
+// En las tarjetas, los formatos propios van primero y luego los de Núcleo.
+export const formatosOrdenados = (formatos) => [...formatos].sort((a, b) => Number(a.esPlantilla) - Number(b.esPlantilla))
+
 // Completa una configuración guardada: quita tarjetas que ya no existen y añade las nuevas.
 function normalizar(g) {
   if (!g?.orden) return BASE
@@ -430,7 +433,7 @@ function normalizar(g) {
 }
 
 const EVENTO = 'nucleo:formatos'
-const prepararFormato = (f) => ({ ...f, conf: normalizar(f.conf) })
+export const prepararFormato = (f) => ({ ...f, conf: normalizar(f.conf) })
 const FORMATO_VACIO = {
   id: '',
   num: null,
@@ -493,6 +496,8 @@ export function useEdicion(reporte) {
   const [activo, setActivo] = useState(null)
   const [borrador, setBorrador] = useState(null)
   const [modo, setModo] = useState('formato')
+  // `true` al editar un formato que no es el del reporte abierto: guardar o cancelar no cambia el reporte.
+  const [ajeno, setAjeno] = useState(false)
   const [abierta, setAbierta] = useState(null)
   const [arrastrando, setArrastrando] = useState(null)
   const [destino, setDestino] = useState(null)
@@ -535,7 +540,11 @@ export function useEdicion(reporte) {
   const cancelar = useCallback(() => {
     setBorrador(null)
     setAbierta(null)
-  }, [])
+    if (ajeno) {
+      setActivo(null)
+      setAjeno(false)
+    }
+  }, [ajeno])
   useEffect(() => {
     if (!editando) return undefined
     const tecla = (e) => {
@@ -637,11 +646,13 @@ export function useEdicion(reporte) {
     try {
       const actualizado = await actualizarFormatoCat(formato.num, { conf: borrador })
       formatosCat.actualizar((lista = []) => lista.map((f) => (f.num === actualizado.num ? actualizado : f)))
-      if (informe?.num) await reportesApi.cambiarFormato(informe.num, formato.num)
+      const delReporte = informe?.num && !ajeno
+      if (delReporte) await reportesApi.cambiarFormato(informe.num, formato.num)
       window.dispatchEvent(new Event(EVENTO))
       setActivo(String(formato.num))
       cancelar()
-      if (informe?.num) window.dispatchEvent(new Event('nucleo:reporte'))
+      if (!delReporte) aviso(`«${formato.nombre}» se guardó.`)
+      if (delReporte) window.dispatchEvent(new Event('nucleo:reporte'))
     } catch {
       aviso('No se pudo guardar el formato. Intenta de nuevo.', { tipo: 'error' })
     }
@@ -657,18 +668,25 @@ export function useEdicion(reporte) {
     }
   }
 
-  // Duplica una plantilla (o un formato) y abre la copia en edición para este reporte.
-  const duplicar = async () => {
-    if (!formato.num) return null
+  // Duplica una plantilla o un formato. Con `editar` abre la copia en el editor y, si el original es
+  // el formato del reporte abierto, la copia pasa a ser su formato.
+  const duplicar = async (origen = formato, { editar = true } = {}) => {
+    if (!origen.num) return null
+    const delReporte = origen.num === formato.num
     try {
-      const copia = await duplicarFormatoCat(formato.num)
+      const copia = await duplicarFormatoCat(origen.num)
       const nueva = prepararFormato(copia)
       formatosCat.actualizar((lista = []) => [...lista.filter((f) => f.num !== copia.num), copia])
       window.dispatchEvent(new Event(EVENTO))
-      if (informe?.num) {
+      if (!editar) {
+        aviso(`Se creó «${copia.nombre}».`)
+        return nueva
+      }
+      if (informe?.num && delReporte) {
         await reportesApi.cambiarFormato(informe.num, copia.num)
         window.dispatchEvent(new Event('nucleo:reporte'))
       }
+      setAjeno(!delReporte)
       setActivo(nueva.id)
       setModo('formato')
       setBorrador(nueva.conf)
@@ -704,15 +722,17 @@ export function useEdicion(reporte) {
     modo,
     cargando,
     error,
-    abrir: () => {
+    abrir: (elegido = formato) => {
+      const delReporte = elegido.id === formato.id
       setModo('formato')
-      setActivo(formato.id)
-      setBorrador(conf)
+      setAjeno(!delReporte)
+      setActivo(elegido.id)
+      setBorrador(delReporte ? conf : elegido.conf)
     },
     cancelar,
     restablecer: () => setBorrador(modo === 'nuevo' ? VACIO : BASE),
     guardar,
-    // Crea un formato desde cero (modal «Generar reporte»), lo guarda y devuelve su id.
+    // Crea un formato desde cero, lo guarda y devuelve su id. El reporte abierto conserva el suyo.
     nuevo: () => {
       setModo('nuevo')
       setBorrador(VACIO)
@@ -721,11 +741,8 @@ export function useEdicion(reporte) {
       try {
         const creado = await crearFormatoCat({ nombre, conf: borrador })
         formatosCat.actualizar((lista = []) => [...lista.filter((f) => f.num !== creado.num), creado])
-        if (informe?.num) await reportesApi.cambiarFormato(informe.num, creado.num)
         window.dispatchEvent(new Event(EVENTO))
-        setActivo(creado.id)
         cancelar()
-        if (informe?.num) window.dispatchEvent(new Event('nucleo:reporte'))
         return creado.id
       } catch {
         aviso('No se pudo crear el formato. Intenta de nuevo.', { tipo: 'error' })

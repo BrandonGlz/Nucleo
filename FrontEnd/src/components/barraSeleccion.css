@@ -1,0 +1,348 @@
+/* Selección de varias filas: casilla, barra de acciones y lista de elegidos de sus ventanas. */
+.ui-casilla {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-width: 32px;
+  min-height: 32px;
+  cursor: pointer;
+}
+.ui-casilla > input {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  accent-color: var(--accent-secondary);
+  cursor: inherit;
+}
+/* En el encabezado la casilla no hace más alta la fila de títulos. */
+th .ui-casilla {
+  height: 16px;
+  min-height: 0;
+}
+
+.ui-seleccion {
+  position: relative;
+}
+/* Los controles siguen en su lugar (la barra mide lo mismo), pero no se ven ni reciben el foco. */
+.ui-seleccion.is-activa > :not(.ui-seleccion__barra, .ui-sr-only) {
+  visibility: hidden;
+}
+.ui-seleccion__barra {
+  position: absolute;
+  z-index: 1;
+  inset: auto 0 0;
+  container: seleccion / inline-size;
+  animation: ui-seleccion-entra var(--duration-base) var(--ease-standard);
+}
+.ui-seleccion__barra.is-saliendo {
+  animation: ui-seleccion-sale var(--duration-base) var(--ease-standard) forwards;
+}
+.ui-seleccion__fila {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 36px;
+  background: var(--surface);
+}
+.ui-seleccion__cuenta {
+  flex: none;
+  padding: 0 14px 0 4px;
+  border-radius: var(--radius-full);
+  background: var(--accent-soft);
+  color: var(--text-primary);
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.ui-seleccion__cuenta > .ui-casilla {
+  min-height: 36px;
+  padding-left: 6px;
+}
+.ui-seleccion__acciones {
+  display: flex;
+  flex: none;
+  gap: 8px;
+  padding-left: 8px;
+  border-left: 1px solid var(--border);
+}
+.ui-seleccion__quitar {
+  margin-left: auto;
+}
+.ui-seleccion__fila > .ui-seleccion__todos {
+  display: none;
+}
+
+/* Si el hueco se angosta, primero «Quitar selección» y luego las acciones quedan con su ícono (el nombre sigue
+   para el lector de pantalla y en el title). */
+@container seleccion (max-width: 700px) {
+  .ui-seleccion__quitar > span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+}
+@container seleccion (max-width: 560px) {
+  .ui-seleccion__acciones > .nc-btn > span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+}
+
+/* Tablas como tarjetas (sin encabezado y con la página larga): la barra flota al pie, con las acciones en su
+   propio renglón y con texto. */
+@container contenido (max-width: 528px) {
+  .ui-seleccion__barra {
+    position: fixed;
+    /* Sobre el encabezado fijo (8) y debajo de los modales (10) y del cajón del menú (19). */
+    z-index: 9;
+    inset: auto 10px calc(10px + env(safe-area-inset-bottom, 0px));
+    container: none;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+    background: var(--surface-elevated);
+    box-shadow: var(--shadow-lg);
+  }
+  .ui-seleccion__fila {
+    flex-wrap: wrap;
+    height: auto;
+    padding: 10px;
+    background: none;
+  }
+  .ui-seleccion__acciones {
+    order: 1;
+    flex: 1 0 100%;
+    padding: 0;
+    border: 0;
+  }
+  .ui-seleccion__acciones > .nc-btn {
+    flex: 1 1 auto;
+    padding-inline: 8px;
+  }
+  .ui-seleccion__acciones > .nc-btn > svg {
+    display: none;
+  }
+  .ui-seleccion__fila > .ui-seleccion__todos {
+    display: inline-flex;
+    padding-inline: 8px;
+  }
+  .ui-seleccion__quitar {
+    padding-inline: 10px;
+  }
+  .ui-seleccion__quitar > span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  /* La última tarjeta se puede subir por encima de la barra. */
+  .nc-card:has(> .ui-seleccion.is-activa, > * > .ui-seleccion.is-activa) {
+    padding-bottom: 130px;
+  }
+}
+/* La burbuja de Nico ocupa la misma esquina que la barra al pie. */
+@media (max-width: 900px) {
+  body:has(.ui-seleccion.is-activa) .ui-nico-burbuja,
+  body:has(.ui-seleccion.is-activa) .ui-nico-globo {
+    visibility: hidden;
+    opacity: 0;
+    pointer-events: none;
+  }
+}
+
+@keyframes ui-seleccion-entra {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes ui-seleccion-sale {
+  to {
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ui-seleccion__barra,
+  .ui-seleccion__barra.is-saliendo {
+    animation: none;
+  }
+}
+
+/* Ventanas de las acciones por lote. */
+.ui-lote {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
+.ui-lote__grupo {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.ui-lote__titulo {
+  margin: 0;
+  padding: 0;
+  color: var(--text-secondary);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 18px;
+}
+.ui-lote__elegidos {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  width: 100%;
+  /* Tres renglones y parte del cuarto: se nota que hay más al desplazar. */
+  max-height: 122px;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+.ui-lote__elegidos > li {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+  padding: 4px 12px 4px 4px;
+  border-radius: var(--radius-full);
+  background: var(--surface-muted);
+  font-size: 13px;
+  line-height: 20px;
+  white-space: nowrap;
+}
+.ui-lote__elegidos strong {
+  overflow: hidden;
+  color: var(--text-primary);
+  font-weight: 600;
+  text-overflow: ellipsis;
+}
+.ui-lote__elegidos small {
+  flex: none;
+  color: var(--text-muted);
+  font-size: 12px;
+}
+.ui-lote__figura {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border-radius: var(--radius-full);
+  background: var(--accent-soft);
+  color: var(--success);
+}
+.ui-lote__resumen {
+  display: flex;
+  gap: 10px;
+  margin: 0;
+  padding: 10px 14px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  color: var(--text-secondary);
+  font-size: 13px;
+  line-height: 20px;
+}
+.ui-lote__resumen > svg {
+  flex: none;
+  margin-top: 2px;
+}
+.ui-lote__resumen strong {
+  color: var(--text-primary);
+  font-weight: 600;
+}
+.ui-lote__nota,
+.ui-lote__error {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 13px;
+  line-height: 18px;
+}
+.ui-lote__error {
+  color: var(--danger);
+}
+.ui-lote__personas {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  width: 100%;
+  max-height: min(260px, 34vh);
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+.ui-lote__persona {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: var(--surface-muted);
+  cursor: pointer;
+}
+.ui-lote__persona > input {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  accent-color: var(--accent-secondary);
+}
+.ui-lote__persona > span:last-child {
+  min-width: 0;
+}
+.ui-lote__persona strong,
+.ui-lote__persona small {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ui-lote__persona strong {
+  color: var(--text-primary);
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 20px;
+}
+.ui-lote__persona small {
+  color: var(--text-muted);
+  font-size: 12px;
+  line-height: 16px;
+}
+
+/* Lugares de la casilla: junto al título de la primera columna o en una columna propia de 44 px. */
+.ui-casilla-titulo {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+.nc-table .ui-casilla-col {
+  box-sizing: border-box;
+  width: 44px;
+  padding-right: 0;
+  padding-left: 6px;
+}
+/* Tabla en tarjetas: la casilla propia va en la esquina del título de la tarjeta, frente al «⋯». */
+@container contenido (max-width: 528px) {
+  .ui-tabla-tarjetas td.ui-casilla-col {
+    position: absolute;
+    top: 14px;
+    left: 8px;
+    width: 32px;
+    margin: 0;
+  }
+}

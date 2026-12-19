@@ -40,11 +40,19 @@
 /* Esqueleto de la barra del equipo: las mismas piezas y altos que el selector y las acciones. */
 .ui-umbrales-cabeza__controles--esqueleto .ui-umbrales-cabeza__selector { flex: 0 1 340px; min-width: 0; }
 .ui-umbrales-barra__acciones--esqueleto { align-items: center; }
-/* Escritorio angosto (y la banda de cifras ya dice el equipo y el último cambio): el título y
-   el subtítulo de la tarjeta se ocultan para que la barra quede en un solo renglón, como antes. */
-@container contenido (max-width: 1000px) {
-  .ui-umbrales-cabeza__titulo { display: none; }
-  .ui-umbrales-cabeza { justify-content: flex-end; }
+/* Escritorio angosto: el selector ya dice el equipo; el título y el subtítulo de la tarjeta se
+   ocultan para que la barra quede en un solo renglón. En el celular el subtítulo del encabezado se corta:
+   el último cambio se lee completo aquí. */
+@media (min-width: 901px) {
+  @container contenido (max-width: 1000px) {
+    .ui-umbrales-cabeza__titulo { display: none; }
+    .ui-umbrales-cabeza { justify-content: flex-end; }
+  }
+  /* Con dos columnas la vista previa llena su celda, como las tarjetas de al lado. */
+  .ui-umbrales-cuerpo > .ui-umbrales-vista { align-self: stretch; }
+  .ui-umbrales-cabeza__cambio { display: none; }
+  /* El último cambio solo vive en el subtítulo del encabezado: aquí no se oculta con poco alto. */
+  .app__main:has(.ui-umbrales-panel) .nc-header__eyebrow { display: block; }
 }
 @container contenido (max-width: 600px) {
   .ui-umbrales-cabeza__controles { flex: 1 1 100%; flex-wrap: wrap; justify-content: flex-start; }

@@ -1,9 +1,10 @@
 import { useSesion } from '../../context/SesionContext'
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import {
   Battery, Card, DeviceTable, Icon, IconButton, IconCircle, SignalBars, Skeleton, StatusBadge, Tabs,
 } from '../../design-system/componentes/index.js'
+import { BarraSeleccion, CasillaSeleccion } from '../../components/BarraSeleccion'
 import { Buscador } from '../../components/Buscador'
 import { aviso, confirmar } from '../../components/confirmacion'
 import { Select } from '../../components/Desplegable'
@@ -15,9 +16,11 @@ import { Pantalla } from '../../components/Pantalla'
 import {
   cambiarEstadoDispositivo, darDeBajaDispositivo, useAreasCat, useDispositivosCat, useUmbralesCat,
 } from '../../hooks/useCatalogos'
+import { useSeleccion } from '../../hooks/useSeleccion'
 import { enLinea, nivelLectura, pagina, statusDispositivo, VARIABLE } from '../../utils/convertir'
 import { haceCuanto } from '../../utils/formato'
 import { conLecturas, useUltimasLecturas } from '../panel/ultimasLecturas'
+import { AsignarEncargados, MoverDeArea } from './ModalesLote'
 import './dispositivosAdmin.css'
 
 const VISTAS = [
@@ -256,6 +259,37 @@ export function DispositivosPage() {
     ]
   }
 
+  const todos = (datos?.dispositivos ?? []).map((d) => ({ ...d, ...statusDispositivo(d, d.lecturas, datos.umbrales) }))
+  const areas = datos?.areas ?? []
+  const nombreArea = (n) => areas.find((a) => a.num === n)?.nombre
+  const texto = sinAcentos(busqueda.trim())
+  const delArea = todos.filter(
+    (d) =>
+      (!area || d.area === Number(area)) &&
+      (!texto || sinAcentos(`${d.nombre} ${d.codigo_mqtt} ${nombreArea(d.area) ?? ''}`).includes(texto)),
+  )
+  const lista = delArea.filter((d) => filtro === 'all' || d.status === filtro)
+  const cuenta = (k) => todos.filter((d) => d.status === k).length
+  const activos = todos.filter(enLinea).length
+
+  // Selección de varios núcleos (solo ADMIN, en la lista): la barra de acciones cubre la fila de búsqueda.
+  const enLista = esAdmin && vista === 'lista'
+  const seleccion = useSeleccion(enLista ? lista : [], `${filtro}|${area}|${texto}|${vista}`)
+  const casillaTodos = useRef(null)
+  const [lote, setLote] = useState(null)
+  const quitarSeleccion = () => {
+    seleccion.quitar()
+    casillaTodos.current?.focus()
+  }
+  const accionesLote = [
+    { id: 'mover', label: 'Mover de área', icon: 'map-pin', onClick: () => setLote({ tipo: 'mover', dispositivos: seleccion.elegidos }) },
+    { id: 'encargados', label: 'Asignar encargados', icon: 'users', onClick: () => setLote({ tipo: 'encargados', dispositivos: seleccion.elegidos }) },
+  ]
+  const terminarLote = () => {
+    setLote(null)
+    seleccion.quitar()
+  }
+
   if (estado === 'error') {
     return (
       <Pantalla titulo="Dispositivos">
@@ -278,19 +312,6 @@ export function DispositivosPage() {
       </Pantalla>
     )
   }
-
-  const todos = (datos?.dispositivos ?? []).map((d) => ({ ...d, ...statusDispositivo(d, d.lecturas, datos.umbrales) }))
-  const areas = datos?.areas ?? []
-  const nombreArea = (n) => areas.find((a) => a.num === n)?.nombre
-  const texto = sinAcentos(busqueda.trim())
-  const delArea = todos.filter(
-    (d) =>
-      (!area || d.area === Number(area)) &&
-      (!texto || sinAcentos(`${d.nombre} ${d.codigo_mqtt} ${nombreArea(d.area) ?? ''}`).includes(texto)),
-  )
-  const lista = delArea.filter((d) => filtro === 'all' || d.status === filtro)
-  const cuenta = (k) => todos.filter((d) => d.status === k).length
-  const activos = todos.filter(enLinea).length
 
   return (
     <Pantalla
@@ -351,7 +372,12 @@ export function DispositivosPage() {
               return { id, label, count: total, atencion: ESTADOS_ATENCION.has(id) && total > 0 }
             })}
           />
-          <div className="ui-filtros__derecha">
+          <BarraSeleccion
+            className="ui-filtros__derecha"
+            seleccion={seleccion}
+            acciones={accionesLote}
+            alQuitar={quitarSeleccion}
+          >
             <Buscador size="sm" valor={busqueda} cambiar={setBusqueda} placeholder="Nombre o código…" ancho={280} />
             <div className="ui-filtros__vista" role="group" aria-label="Vista de dispositivos">
               <Tabs
@@ -366,7 +392,7 @@ export function DispositivosPage() {
                 onChange={setVista}
               />
             </div>
-          </div>
+          </BarraSeleccion>
         </div>
         {estado === 'cargando' ? (
           vista === 'lista' ? (
@@ -375,6 +401,7 @@ export function DispositivosPage() {
               filas={6}
               anchos={['68%', '62%', 76, 48, 52, '58%', '52%', '20%']}
               primera="icono"
+              casilla={esAdmin ? 'primera' : undefined}
               pastillas={[2]}
             />
           ) : (
@@ -405,7 +432,22 @@ export function DispositivosPage() {
             <table className="nc-table ui-tabla-tarjetas ui-disp-tabla">
               <thead>
                 <tr>
-                  <th className="ui-disp-tabla__disp">Dispositivo</th>
+                  <th className="ui-disp-tabla__disp">
+                    {esAdmin ? (
+                      <span className="ui-casilla-titulo">
+                        <CasillaSeleccion
+                          ref={casillaTodos}
+                          marcada={seleccion.todos}
+                          parcial={seleccion.parcial}
+                          alCambiar={seleccion.alternarTodos}
+                          etiqueta={`Elegir los ${lista.length} dispositivos de la lista`}
+                        />
+                        Dispositivo
+                      </span>
+                    ) : (
+                      'Dispositivo'
+                    )}
+                  </th>
                   <th className="ui-disp-tabla__area">Área</th>
                   <th className="ui-disp-tabla__estado">Estado</th>
                   <th className="ui-disp-tabla__bateria">Batería</th>
@@ -418,10 +460,23 @@ export function DispositivosPage() {
               </thead>
               <tbody>
                 {lista.map((d) => (
-                  <tr key={d.num} style={{ cursor: 'pointer' }} onClick={() => navegar(`/dispositivos/${d.num}`)}>
+                  <tr
+                    key={d.num}
+                    className={seleccion.tiene(d.num) ? 'is-selected' : undefined}
+                    style={{ cursor: 'pointer' }}
+                    onClick={() => navegar(`/dispositivos/${d.num}`)}
+                  >
                     <td className="ui-disp-tabla__disp">
                       <div className="nc-table__device">
-                        <IconCircle name="cpu" size="sm" />
+                        {esAdmin ? (
+                          <CasillaSeleccion
+                            marcada={seleccion.tiene(d.num)}
+                            alCambiar={() => seleccion.alternar(d.num)}
+                            etiqueta={`Elegir ${d.nombre}`}
+                          />
+                        ) : (
+                          <IconCircle name="cpu" size="sm" />
+                        )}
                         <div>
                           <strong title={d.nombre}>{d.nombre}</strong>
                           <span title={d.codigo_mqtt}>{d.codigo_mqtt}</span>
@@ -459,6 +514,12 @@ export function DispositivosPage() {
           </div>
         )}
       </Card>
+      {lote?.tipo === 'mover' && (
+        <MoverDeArea dispositivos={lote.dispositivos} areas={areas} cerrar={() => setLote(null)} terminado={terminarLote} />
+      )}
+      {lote?.tipo === 'encargados' && (
+        <AsignarEncargados dispositivos={lote.dispositivos} areas={areas} cerrar={() => setLote(null)} terminado={terminarLote} />
+      )}
     </Pantalla>
   )
 }

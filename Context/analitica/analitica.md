@@ -60,8 +60,14 @@ nueva. Archivar pone `activo=false` y quita el predeterminado.
 
 ## Web (`FrontEnd/src/features/analitica/`)
 
-- `AnaliticaPage.jsx`: lista de tableros, barra (selector, áreas, dispositivos, periodo deslizable
-  Hoy/7/30 en el encabezado, PNG, PDF y «⋯»), páginas, filtro cruzado y actualización en vivo.
+- `CuadriculaTableros.jsx`: inicio del módulo (sin `?tablero`). Tarjetas con miniatura en dos grupos,
+  «Propios» y «De Núcleo» (plantillas «Sistema»), con buscador, «Ver archivados» y las acciones de
+  cada tablero en su «⋯». `MiniaturaTablero.jsx` dibuja la primera página con su configuración real.
+- `AnaliticaPage.jsx`: cuadrícula o tablero abierto. El abierto lleva «Tableros» para volver, barra
+  (selector, áreas, dispositivos, periodo deslizable Hoy/7/30 en el encabezado, PNG, PDF y «⋯»),
+  páginas, filtro cruzado y actualización en vivo. Una plantilla se ve en solo lectura con «Duplicar
+  para editar». Abrir y volver agregan una entrada al historial («Atrás» funciona) y un enlace a un
+  tablero que ya no está avisa y deja la cuadrícula.
   Filtros y tablero viven en la URL enmascarada (`busquedaReal()`).
 - `Lienzo.jsx` y `Tarjeta.jsx`: rejilla CSS de 48 × 24 pistas (una celda = dos pistas, para las
   medias celdas). El zoom (50–200 %, Ctrl + rueda) cambia el tamaño del lienzo y deja la letra igual.

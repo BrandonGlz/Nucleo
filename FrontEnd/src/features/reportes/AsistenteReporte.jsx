@@ -1,13 +1,17 @@
 import { useEffect, useState } from 'react'
-import { RotateCcw } from 'lucide-react'
-import { Button, IconButton, Skeleton } from '../../design-system/componentes/index.js'
+import { Button, IconButton } from '../../design-system/componentes/index.js'
 import { Desplegable } from '../../components/Desplegable'
 import { useCierre } from '../../hooks/useSalida'
 import * as reportesApi from '../../services/reportes'
 import { periodo } from '../../utils/formato'
-import { DashboardReporte, ListaTarjetas } from './DashboardReporte'
-import { ControlZoom, ProveedorZoom } from './VisorHoja'
-import { etiquetaFormato } from './personalizacion'
+import { claseDe } from '../../components/miniaturas'
+import { MiniaturaEsqueleto, RejillaMiniaturas, TarjetaMiniatura } from '../../components/TarjetaMiniatura'
+import { DashboardReporte } from './DashboardReporte'
+import { EditorFormatoNuevo } from './EditorFormatoNuevo'
+import { HojaEsqueleto } from './EsperaReporte'
+import { MiniaturaFormato } from './MiniaturaFormato'
+import { ControlZoom, ProveedorZoom, VisorHoja } from './VisorHoja'
+import { formatosOrdenados } from './personalizacion'
 
 const PASOS = ['De qué', 'Cuándo', 'Cómo']
 const ALCANCES = [
@@ -91,8 +95,6 @@ export function AsistenteReporte({ areas, reportes, ed, puedeEditar, muestra: el
   const [cargandoPreview, setCargandoPreview] = useState(false)
   const [errorPreview, setErrorPreview] = useState(null)
   const [estado, setEstado] = useState(null)
-  const [nombre, setNombre] = useState('')
-  const [guardandoFormato, setGuardandoFormato] = useState(false)
   const creando = ed.modo === 'nuevo' && ed.editando
 
   const errores = rango === 'personalizado' ? erroresPersonalizado(desde, hasta) : {}
@@ -198,60 +200,7 @@ export function AsistenteReporte({ areas, reportes, ed, puedeEditar, muestra: el
     }
   }
 
-  if (creando)
-    return (
-      <div className="ui-modal" role="dialog" aria-modal="true" aria-label="Nuevo formato">
-        <div className="ui-modal__caja ui-modal__caja--editor">
-          <div className="ui-modal__cabeza-editor">
-            <div style={{ flex: 1, minWidth: 0 }}>
-              <h2>Nuevo formato</h2>
-              <p className="ui-muted" style={{ margin: '4px 0 0', fontSize: 14 }}>
-                Elige las tarjetas, sus gráficas y sus datos. La hoja de la derecha usa los datos de «{muestra?.titulo ?? muestra?.cifras?.titulo}» como
-                muestra.
-              </p>
-            </div>
-            <label className="nc-field ui-formato-nombre">
-              <span className="nc-field__label">Nombre del formato</span>
-              <span className="nc-input">
-                <input
-                  autoFocus
-                  value={nombre}
-                  placeholder="p. ej. Resumen para dirección"
-                  onChange={(e) => setNombre(e.target.value)}
-                />
-              </span>
-            </label>
-            <Button variant="ghost" onClick={ed.restablecer}>
-              <RotateCcw size={16} /> Restablecer
-            </Button>
-            <Button variant="secondary" onClick={ed.cancelar}>
-              Volver
-            </Button>
-            <Button
-              icon="circle-check"
-              disabled={!nombre.trim() || guardandoFormato}
-              onClick={async () => {
-                setGuardandoFormato(true)
-                const id = await ed.crearFormato(nombre.trim())
-                if (id) {
-                  setFormato(id)
-                  setNombre('')
-                }
-                setGuardandoFormato(false)
-              }}
-            >
-              {guardandoFormato ? 'Guardando…' : 'Guardar formato'}
-            </Button>
-          </div>
-          <div className="ui-modal__editor">
-            <div className="ui-modal__tarjetas">
-              <ListaTarjetas ed={ed} areas={areas} r={muestra} />
-            </div>
-            <div className="ui-visor nc-scroll">{muestra && <DashboardReporte r={muestra} areas={areas} ed={ed} />}</div>
-          </div>
-        </div>
-      </div>
-    )
+  if (creando) return <EditorFormatoNuevo ed={ed} areas={areas} muestra={muestra} alCrear={setFormato} />
 
   const formatoElegido = ed.formatos.find((f) => f.id === formato) ?? ed.formatos[0]
   const edPreview = formatoElegido
@@ -307,7 +256,7 @@ export function AsistenteReporte({ areas, reportes, ed, puedeEditar, muestra: el
           })}
         </ol>
 
-        <div className={`ui-asistente__cuerpo${paso === 3 ? ' ui-asistente__cuerpo--vista' : ''}`}>
+        <div className={`ui-asistente__cuerpo${paso === 3 ? ' ui-asistente__cuerpo--vista ui-asistente__cuerpo--formatos' : ''}`}>
           <div className="ui-asistente__panel">
             {paso === 1 && (
               <>
@@ -441,14 +390,27 @@ export function AsistenteReporte({ areas, reportes, ed, puedeEditar, muestra: el
             {paso === 3 && (
               <>
                 <h3 className="ui-asistente__titulo">¿Con qué formato?</h3>
-                <Desplegable
-                  label="Formato"
-                  icon="file-text"
-                  value={formato}
-                  onChange={setFormato}
-                  options={ed.formatos.map((f) => ({ value: f.id, label: etiquetaFormato(f) }))}
-                  accion={puedeEditar ? { label: 'Nuevo formato', icon: 'plus', onClick: ed.nuevo } : undefined}
-                />
+                <RejillaMiniaturas compacta aria-label="Formatos">
+                  {ed.cargando && !ed.formatos.length
+                    ? Array.from({ length: 6 }, (_, i) => <MiniaturaEsqueleto key={i} />)
+                    : formatosOrdenados(ed.formatos).map((f) => (
+                        <TarjetaMiniatura
+                          key={f.id}
+                          compacta
+                          nombre={f.nombre}
+                          miniatura={<MiniaturaFormato formato={f} />}
+                          clase={claseDe(f)}
+                          predeterminado={f.predeterminado}
+                          seleccionada={f.id === formatoElegido?.id}
+                          alAbrir={() => setFormato(f.id)}
+                        />
+                      ))}
+                </RejillaMiniaturas>
+                {puedeEditar && (
+                  <Button variant="secondary" size="sm" icon="plus" className="ui-asistente__nuevo-formato" onClick={ed.nuevo}>
+                    Nuevo formato
+                  </Button>
+                )}
                 <p className="ui-muted" style={{ margin: 0, fontSize: 13 }}>
                   {alcance === 'por-area'
                     ? `La vista previa es la de ${areas[0]?.nombre}; se generará un reporte por área con el formato elegido.`
@@ -468,7 +430,9 @@ export function AsistenteReporte({ areas, reportes, ed, puedeEditar, muestra: el
                 </div>
                 <div className="ui-asistente__visor">
                   {cargandoPreview ? (
-                    <Skeleton variant="card" />
+                    <VisorHoja>
+                      <HojaEsqueleto hoja={formatoElegido?.conf.hoja} />
+                    </VisorHoja>
                   ) : errorPreview ? (
                     <p className="ui-muted">{errorPreview}</p>
                   ) : reportePreview ? (

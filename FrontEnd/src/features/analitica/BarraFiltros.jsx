@@ -208,9 +208,8 @@ export function BarraFiltros({
   dispositivos,
   cruzado,
   etiquetaCruzado,
-  listaAbierta,
   rango,
-  alAlternarLista,
+  alVolver,
   alCambiarTablero,
   alCambiarFiltros,
   alQuitarCruzado,
@@ -226,6 +225,7 @@ export function BarraFiltros({
   puedeEnviar = false,
   editando = false,
   alEditar,
+  alDuplicar,
 }) {
   const esMovil = useEsMovil()
   const [rangoAbierto, setRangoAbierto] = useState(false)
@@ -259,10 +259,16 @@ export function BarraFiltros({
       : 'Personalizado'
   const esPlantilla = Boolean(tablero?.es_plantilla)
   const archivado = Boolean(tablero && !tablero.activo)
+  // Propios primero y luego las plantillas, cada grupo con su encabezado.
+  const opcionesTablero = [false, true].flatMap((plantilla) =>
+    tableros
+      .filter((t) => Boolean(t.es_plantilla) === plantilla && (t.activo || t.num === tablero?.num))
+      .map((t) => ({ value: t.num, label: t.nombre, grupo: plantilla ? 'De Núcleo' : 'Propios' })),
+  )
   const accionesTablero = [
-    puedeEditar && !archivado && !esMovil && {
-      label: esPlantilla ? 'Duplicar para editar' : 'Personalizar',
-      icon: esPlantilla ? 'copy' : 'sliders-horizontal',
+    puedeEditar && !archivado && !esPlantilla && !esMovil && {
+      label: 'Personalizar',
+      icon: 'sliders-horizontal',
       onClick: alEditar,
     },
     puedeEnviar && !esPlantilla && !archivado && {
@@ -292,21 +298,16 @@ export function BarraFiltros({
     { label: 'Imagen de esta página (PNG)', icon: 'image', onClick: () => alExportar('png') },
     { label: 'PDF de todas las páginas', icon: 'file-text', onClick: () => alExportar('pdf') },
     ...accionesMenu,
+    // En la barra angosta no cabe el botón «Duplicar para editar» de las plantillas.
+    ...(esPlantilla && puedeEditar && !esMovil ? [{ label: 'Duplicar para editar', icon: 'copy', onClick: alDuplicar }] : []),
   ]
   return (
     <>
       <div className={`ui-analitica__barra${cruzado ? ' is-cruzado' : ''}`}>
         <div className="ui-analitica__barra-grupo">
-          <IconButton
-            className="ui-analitica__toggle-lista"
-            icon="panel-left"
-            label={listaAbierta ? 'Ocultar tableros' : 'Mostrar tableros'}
-            variant="secondary"
-            size="sm"
-            aria-expanded={listaAbierta}
-            aria-controls="lista-tableros"
-            onClick={alAlternarLista}
-          />
+          <Button className="ui-analitica__volver" variant="secondary" size="sm" icon="arrow-left" aria-label="Volver a los tableros" title="Volver a los tableros" onClick={alVolver}>
+            <span className="ui-analitica__volver-texto">Tableros</span>
+          </Button>
           {tablero ? (
             <div className="ui-analitica__tablero-bar" title={tablero.version ? `${tablero.nombre} · Versión ${tablero.version}` : tablero.nombre}>
               <Desplegable
@@ -314,10 +315,12 @@ export function BarraFiltros({
                 icon="layout-dashboard"
                 value={tablero.num}
                 onChange={(num) => alCambiarTablero(tableros.find((t) => t.num === Number(num)))}
-                options={tableros.filter((t) => t.activo || t.num === tablero.num).map((t) => ({ value: t.num, label: t.nombre }))}
+                options={opcionesTablero}
                 placeholder="Tablero"
               />
-              {tablero.version ? (
+              {esPlantilla ? (
+                <Badge tone="neutral" icon="lock" className="ui-analitica__sistema">Sistema</Badge>
+              ) : tablero.version ? (
                 <button
                   type="button"
                   className="ui-analitica__version-badge"
@@ -385,6 +388,9 @@ export function BarraFiltros({
         {!editando && (
           <div className="ui-analitica__barra-grupo ui-analitica__barra-acciones">
             <span className="ui-analitica__actualizado">{actualizando ? 'Actualizando…' : generado ? `Actualizado ${haceCuanto(generado).toLowerCase()}` : 'Cargando…'}</span>
+            {esPlantilla && puedeEditar && (
+              <Button variant="secondary" size="sm" icon="copy" onClick={alDuplicar}>Duplicar para editar</Button>
+            )}
             <div className="ui-analitica__grupo-descargas" role="group" aria-label="Descargas y opciones del tablero">
               <Button
                 className="ui-analitica__descarga"

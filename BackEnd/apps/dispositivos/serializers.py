@@ -4,15 +4,17 @@ from rest_framework import serializers
 from rest_framework.exceptions import PermissionDenied
 
 from apps.dispositivos import firmware
+from apps.dispositivos.acciones import error_de_encargado, guardar_encargados
 from apps.dispositivos.models import (
     HORAS_VIDA_SENSOR,
     Dispositivo,
-    DispositivoEncargado,
     Sensor,
 )
+from apps.organizaciones.models import Area
 from apps.usuarios.fotos import url_foto
 from apps.usuarios.models import Usuario
 from common import roles
+from common.lotes import ListaDeNumeros
 from common.scoping import areas_visibles, dispositivos_visibles
 from common.serializers import ValoresPorDefectoDeBaseMixin
 
@@ -96,19 +98,6 @@ def _encargados_de(dispositivo):
             )
         )
     return [fila.usuario for fila in filas]
-
-
-def _usuario_encargado_valido(usuario, area, organizacion_id):
-    """Mensaje de error si el usuario no puede ser encargado del área, o ``None``."""
-    if usuario.rol_id not in (roles.OPERADOR, roles.SUPERVISOR):
-        return "El usuario debe ser operador o supervisor."
-    if usuario.estado_usuario_id != roles.USUARIO_ACTIVO:
-        return "El encargado no está activo."
-    if usuario.organizacion_id != organizacion_id:
-        return "El encargado no pertenece a la organización."
-    if area is not None and usuario.area_id != area.pk:
-        return "El encargado no pertenece al área del dispositivo."
-    return None
 
 
 class DispositivoSerializer(ValoresPorDefectoDeBaseMixin, serializers.ModelSerializer):
@@ -289,21 +278,11 @@ class DispositivoSerializer(ValoresPorDefectoDeBaseMixin, serializers.ModelSeria
                 usuarios = []
             organizacion_id = area.organizacion_id if area is not None else actor.organizacion_id
             for usuario in usuarios:
-                error = _usuario_encargado_valido(usuario, area, organizacion_id)
+                error = error_de_encargado(usuario, area, organizacion_id)
                 if error:
                     raise serializers.ValidationError({clave: [error]})
             self._encargados_solicitados = [u.pk for u in usuarios]
         return datos
-
-    def _guardar_encargados(self, dispositivo, usuarios):
-        dispositivo.asignaciones_encargado.all().delete()
-        for usuario in usuarios:
-            DispositivoEncargado.objects.create(
-                dispositivo=dispositivo,
-                usuario=usuario,
-            )
-        if hasattr(dispositivo, "_asignaciones_para_api"):
-            delattr(dispositivo, "_asignaciones_para_api")
 
     @transaction.atomic
     def create(self, datos):
@@ -312,7 +291,7 @@ class DispositivoSerializer(ValoresPorDefectoDeBaseMixin, serializers.ModelSeria
             por_num = {
                 u.pk: u for u in Usuario.objects.filter(pk__in=self._encargados_solicitados)
             }
-            self._guardar_encargados(
+            guardar_encargados(
                 dispositivo,
                 [por_num[pk] for pk in self._encargados_solicitados],
             )
@@ -324,8 +303,33 @@ class DispositivoSerializer(ValoresPorDefectoDeBaseMixin, serializers.ModelSeria
         if self._encargados_solicitados is not None:
             usuarios = list(Usuario.objects.filter(pk__in=self._encargados_solicitados))
             por_num = {u.pk: u for u in usuarios}
-            self._guardar_encargados(
+            guardar_encargados(
                 dispositivo,
                 [por_num[pk] for pk in self._encargados_solicitados],
             )
         return dispositivo
+
+
+class LoteDispositivosSerializer(serializers.Serializer):
+    """Entrada de ``POST /dispositivos/lote/``: una acción sobre varios dispositivos."""
+
+    MOVER_AREA = "mover_area"
+    ENCARGADOS = "encargados"
+    AGREGAR = "agregar"
+    REEMPLAZAR = "reemplazar"
+
+    accion = serializers.ChoiceField(choices=[MOVER_AREA, ENCARGADOS])
+    dispositivos = ListaDeNumeros()
+    area = serializers.PrimaryKeyRelatedField(queryset=Area.objects.none(), required=False)
+    encargados = ListaDeNumeros(required=False)
+    modo = serializers.ChoiceField(choices=[AGREGAR, REEMPLAZAR], default=AGREGAR)
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["area"].queryset = areas_visibles(self.context["request"].user)
+
+    def validate(self, datos):
+        campo = "area" if datos["accion"] == self.MOVER_AREA else "encargados"
+        if campo not in datos:
+            raise serializers.ValidationError({campo: ["Este campo es requerido."]})
+        return datos

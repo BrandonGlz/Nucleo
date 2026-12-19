@@ -36,30 +36,17 @@
   }
 }
 
-/* Banda de cifras de Mi perfil (CifrasClave): a ≥1280 las cuatro cifras caben en un renglón aunque el
-   correo del principal sea largo. El principal absorbe el sobrante y, si falta, cede ancho (su texto baja de
-   renglón); las columnas llevan menos relleno y «hace» del último acceso va chico, como una unidad. */
-@media (min-width: 901px) {
-  .app__main:has(.ui-perfil) .nc-ink.nc-ink {
-    column-gap: var(--space-5);
-  }
+/* Contraseña actual y nueva lado a lado mientras quepan: en 1280 × 720 la página no se desplaza. */
+.ui-grid-2.ui-perfil__claves {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
 }
-/* Franja ancha (más de 720 px); en la angosta manda el apilado de global.css (@container cifras) */
-@container cifras (min-width: 721px) {
-  .app__main:has(.ui-perfil) .nc-ink__principal {
-    flex: 1 1 200px;
-  }
-  /* El relleno de CifrasClave (flex inline) repartiría el sobrante con el principal */
-  .app__main:has(.ui-perfil) .nc-ink > div[style*='flex: 1'] {
-    display: none;
-  }
-  .app__main:has(.ui-perfil) .nc-ink__cifra {
-    padding-left: var(--space-4);
-  }
+.ui-perfil__acceso {
+  color: var(--text-muted);
+  font-size: 13px;
+  line-height: 18px;
 }
-.ui-perfil__hace {
-  font-size: 0.5em;
-  font-weight: 600;
-  letter-spacing: 0;
-  opacity: 0.7;
+/* Escritorio bajo («baja»): un poco menos de aire entre bloques para que 1280 × 720 quepa sin desplazarse. */
+@media (min-width: 901px) and (max-height: 820px) {
+  .ui-perfil .ui-panel { gap: 12px; }
+  .ui-perfil .ui-panel > .ui-separado { padding-top: 12px; }
 }

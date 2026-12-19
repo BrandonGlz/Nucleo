@@ -1,38 +1,15 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { Alert, Badge, Button, Card, IconCircle, Input, Tabs, Toggle } from '../../design-system/componentes/index.js'
+import { Alert, Badge, Button, Card, IconCircle, Input, Skeleton, Tabs, Toggle } from '../../design-system/componentes/index.js'
 import { Pantalla } from '../../components/Pantalla'
-import { useAvisos } from '../../context/AvisosContext'
 import { useSesion } from '../../context/SesionContext'
-import { useDatos } from '../../hooks/useDatos'
+import { useAreasCat } from '../../hooks/useCatalogos'
 import * as auth from '../../services/auth'
-import * as dispositivosApi from '../../services/dispositivos'
-import * as organizacionesApi from '../../services/organizaciones'
-import * as reportesApi from '../../services/reportes'
 import { nombreCompleto, pagina, ROL, ROL_TONO } from '../../utils/convertir'
-import { fechaLarga, hora } from '../../utils/formato'
+import { fechaLarga, haceCuanto, hora } from '../../utils/formato'
 import { FotoPerfil } from './FotoPerfil'
 import { SegundoFactor } from './SegundoFactor'
 import './perfil.css'
-
-// «Último acceso» de la banda de cifras: relativo y corto («Ahora», «hace 3 h», «hace 2 días») para que la
-// cifra no ensanche la banda; la fecha completa queda en el title. `hace` va aparte para escribirlo chico.
-function accesoRelativo(iso) {
-  if (!iso) return { hace: false, texto: 'Nunca', completo: 'Sin accesos registrados' }
-  const seg = Math.max(0, Math.round((Date.now() - new Date(iso).getTime()) / 1000))
-  const completo = `${fechaLarga(iso)}, ${hora(iso)}`
-  if (seg < 60) return { hace: false, texto: 'Ahora', completo }
-  const min = Math.round(seg / 60)
-  if (min < 60) return { hace: true, texto: `${min} min`, completo }
-  const h = Math.round(seg / 3600)
-  if (h < 24) return { hace: true, texto: `${h} h`, completo }
-  const dias = Math.floor(seg / 86400)
-  if (dias < 30) return { hace: true, texto: `${dias} ${dias === 1 ? 'día' : 'días'}`, completo }
-  const meses = Math.floor(dias / 30)
-  if (meses < 12) return { hace: true, texto: `${meses} ${meses === 1 ? 'mes' : 'meses'}`, completo }
-  const anios = Math.floor(dias / 365)
-  return { hace: true, texto: `${anios} ${anios === 1 ? 'año' : 'años'}`, completo }
-}
 
 const TEMAS = [
   { id: 'light', label: 'Claro' },
@@ -54,35 +31,18 @@ const leerPrefs = () => {
   }
 }
 
-async function cargar(usuario) {
-  // El operador no tiene acceso a reportes: no se piden sus programaciones
-  const verReportes = usuario.rol !== 'OPER'
-  const [d, a, p] = await Promise.all([
-    dispositivosApi.lista(),
-    organizacionesApi.areas(),
-    verReportes ? reportesApi.programaciones().catch(() => []) : [],
-  ])
-  const dispositivos = pagina(d).filter((x) => !usuario.area || x.area === usuario.area)
-  return {
-    dispositivos,
-    area: pagina(a).find((x) => x.num === usuario.area),
-    programados: pagina(p).filter((x) => x.destinatarios.includes(usuario.num)).length,
-  }
-}
-
 export function PerfilPage() {
   const { usuario, logout, cerrarLocal, tema, setTema } = useSesion()
-  const { alertas } = useAvisos()
   const navegar = useNavigate()
-  const { datos } = useDatos(() => cargar(usuario), [usuario?.num], { clave: 'perfil' })
+  const areas = useAreasCat()
   const [prefs, setPrefs] = useState(leerPrefs)
   const [pass, setPass] = useState({ actual: '', nueva: '' })
   const [avisoPass, setAvisoPass] = useState(null)
 
   const nombre = nombreCompleto(usuario)
-  const atendidas = alertas.filter((a) => a.atendida_por === usuario.num).length
-  const area = datos?.area?.nombre ?? 'Todas las áreas'
-  const acceso = accesoRelativo(usuario.ultimo_acceso)
+  // Con área asignada y el catálogo en camino no se adelanta «Todas las áreas».
+  const area = usuario.area ? pagina(areas.datos).find((x) => x.num === usuario.area)?.nombre : 'Todas las áreas'
+  const acceso = usuario.ultimo_acceso
 
   const cambiarPref = (k, v) => {
     const nuevo = { ...prefs, [k]: v }
@@ -123,24 +83,7 @@ export function PerfilPage() {
   }
 
   return (
-    <Pantalla
-      eyebrow="Tu cuenta"
-      titulo="Mi perfil"
-      cifras={{
-        principal: { etiqueta: 'Mi perfil', titulo: nombre, sub: `${ROL[usuario.rol]} · ${area} · ${usuario.correo}` },
-        cifras: [
-          { etiqueta: 'Dispositivos', valor: datos ? datos.dispositivos.length : '—', sub: usuario.area ? 'En tu área' : 'En la organización', tono: 'verde' },
-          { etiqueta: 'Atendidas', valor: atendidas, sub: 'Alertas resueltas' },
-          { etiqueta: 'Reportes', valor: datos ? datos.programados : '—', sub: 'Programados por correo' },
-          { etiqueta: 'Último acceso', valor: (
-              <span title={acceso.completo}>
-                {acceso.hace && <span className="ui-perfil__hace">hace </span>}
-                {acceso.texto}
-              </span>
-            ), sub: 'Este navegador' },
-        ],
-      }}
-    >
+    <Pantalla eyebrow="Tu cuenta" titulo="Mi perfil">
       {/* Datos a la izquierda; preferencias y verificación apiladas a la derecha. Sin scroll dentro de
           las tarjetas: si no cabe, se desplaza la página (en tableta y celular, una columna). */}
       <div className="ui-perfil">
@@ -158,10 +101,16 @@ export function PerfilPage() {
                 <strong style={{ fontSize: 18, lineHeight: '24px' }}>{nombre}</strong>
                 <div style={{ display: 'flex', gap: 6 }}>
                   <Badge tone={ROL_TONO[usuario.rol]}>{ROL[usuario.rol]}</Badge>
-                  <Badge tone="neutral" icon="map-pin">
-                    {area}
-                  </Badge>
+                  {!area && areas.estado === 'cargando' && <Skeleton width={96} height={24} />}
+                  {area && (
+                    <Badge tone="neutral" icon="map-pin">
+                      {area}
+                    </Badge>
+                  )}
                 </div>
+                <span className="ui-perfil__acceso" title={acceso ? `${fechaLarga(acceso)}, ${hora(acceso)}` : undefined}>
+                  {acceso ? `Último acceso: ${haceCuanto(acceso).toLowerCase()}` : 'Sin accesos registrados'}
+                </span>
               </div>
             </div>
             <div className="ui-grid-2 ui-perfil__datos">
@@ -181,7 +130,7 @@ export function PerfilPage() {
                   Al cambiarla se cierra la sesión y tendrás que entrar de nuevo.
                 </span>
               </div>
-              <div className="ui-grid-2">
+              <div className="ui-grid-2 ui-perfil__claves">
                 <Input
                   label="Contraseña actual"
                   type="password"

@@ -596,11 +596,6 @@
     box-shadow: none;
   }
   .ui-reportes__campo .ui-desplegable__valor { font-size: 13px; font-weight: 600; }
-  .ui-reportes__campo .ui-desplegable__lista {
-    min-width: 100%;
-    width: max-content;
-    max-width: 340px;
-  }
   /* «Plantilla» / «Versión N»: etiqueta con contorno, no un texto suelto. */
   .ui-reportes__marca-formato { flex: none; display: inline-flex; }
   .ui-reportes__marca-formato .nc-badge {
@@ -852,6 +847,63 @@
   }
 }
 
+/* ---------- Panel de formatos (bajo la barra del reporte; las tarjetas, en components/TarjetaMiniatura.css) ---------- */
+.ui-reportes__cabecera-vista { position: relative; flex: none; min-width: 0; }
+.ui-formatos {
+  position: absolute;
+  top: calc(100% + 8px);
+  left: 0;
+  z-index: 30;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  box-sizing: border-box;
+  width: min(880px, 100%);
+  max-height: min(680px, calc(100dvh - 160px));
+  padding: 16px 0 14px 16px;
+  border: 1px solid var(--linea);
+  border-radius: var(--radius-lg);
+  background: var(--surface-elevated);
+  box-shadow: var(--sombra-flota);
+  transform-origin: top left;
+  animation: ui-aparece-menu var(--duration-base) var(--ease-standard);
+}
+.ui-formatos:focus { outline: none; }
+.ui-formatos.is-saliendo {
+  animation: ui-sale-menu var(--duration-base) var(--ease-standard) forwards;
+  pointer-events: none;
+}
+.ui-formatos__cabeza { flex: none; display: flex; align-items: center; gap: 12px; padding-right: 16px; }
+.ui-formatos__cabeza .ui-buscador { flex: 0 1 230px; min-width: 110px; margin-left: auto; }
+.ui-formatos__cabeza .nc-togglefield { flex: none; gap: 8px; font-size: 13px; }
+.ui-formatos__cabeza .nc-btn { flex: none; }
+.ui-formatos__lista { min-height: 0; overflow: auto; padding: 2px 16px 2px 0; }
+.ui-formatos__vacio { margin: 0; padding: 6px 2px; font-size: 13px; }
+.ui-formatos__archivados { display: flex; flex-direction: column; gap: 10px; margin-top: 16px; }
+.ui-formatos__archivados h3 { margin: 0; }
+.ui-formatos__pie { flex: none; display: flex; align-items: center; gap: 8px; margin: 0; padding-right: 16px; font-size: 12px; line-height: 16px; color: var(--text-muted); }
+.ui-formatos__pie .nc-icon { flex: none; }
+/* Vista angosta en escritorio (901 a 1150): la cabecera del panel baja en dos renglones y van dos tarjetas por fila.
+   El encabezado de la página también ocupa dos renglones, por eso el panel es más bajo. */
+@media (max-width: 1150px) {
+  .ui-formatos { max-height: calc(100dvh - 218px); }
+  .ui-formatos__cabeza { flex-wrap: wrap; gap: 10px; }
+  .ui-formatos__cabeza .ui-buscador { flex: 1 1 150px; }
+  .ui-formatos__lista .ui-miniaturas { grid-template-columns: repeat(auto-fill, minmax(min(100%, 145px), 1fr)); }
+}
+.ui-formato-nuevo__texto { flex: 1; min-width: 0; }
+.ui-formato-nuevo__texto p { margin: 4px 0 0; font-size: 14px; }
+
+/* ---------- Asistente, paso 3: tarjetas de formato junto a la vista previa ---------- */
+@media (min-width: 901px) {
+  .ui-asistente__cuerpo.ui-asistente__cuerpo--formatos { grid-template-columns: clamp(340px, 32vw, 470px) minmax(0, 1fr); }
+}
+.ui-asistente__cuerpo--formatos .ui-miniaturas { padding: 1px; }
+.ui-asistente__nuevo-formato { align-self: flex-start; }
+@media (prefers-reduced-motion: reduce) {
+  .ui-formatos, .ui-formatos.is-saliendo { animation: none; }
+}
+
 /* ---------- Informe formal por plantilla (misma composición que el PDF) ---------- */
 .ui-hoja.ui-hoja--informe {
   /* Papel siempre en claro (como .ui-hoja): solo los tokens de gráfica que .ui-hoja aún no fija. */
@@ -1040,7 +1092,8 @@
 }
 .ui-informe__muted { margin: 0; font-size: 10.5px; line-height: 1.35; color: var(--text-muted); }
 .ui-informe__kpis {
-  display: flex;
+  display: grid;
+  grid-auto-rows: minmax(0, 1fr);
   height: 100%;
   min-width: 0;
   overflow: hidden;
@@ -1050,14 +1103,14 @@
 }
 .ui-informe__kpi {
   display: flex;
-  flex: 1;
   flex-direction: column;
   justify-content: center;
   gap: 2px;
   min-width: 0;
   padding: 7px 10px;
 }
-.ui-informe__kpi + .ui-informe__kpi { border-left: 1px solid var(--border); }
+.ui-informe__kpi.tiene-izquierda { border-left: 1px solid var(--border); }
+.ui-informe__kpi.tiene-arriba { border-top: 1px solid var(--border); }
 .ui-informe__kpi .ui-informe__eyebrow { color: var(--text-muted); }
 .ui-informe__kpi strong {
   overflow: hidden;

@@ -1,15 +1,14 @@
 /* eslint-disable react/set-state-in-effect -- el tablero y los filtros se inicializan al llegar la API */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom'
-import { busquedaReal } from '../../navegacion/busqueda'
-import { Button, Card, EmptyState, Input, Skeleton } from '../../design-system/componentes/index.js'
-import { confirmar } from '../../components/confirmacion'
+import { Button, Card, Input, Skeleton } from '../../design-system/componentes/index.js'
+import { aviso as avisoBreve, confirmar } from '../../components/confirmacion'
 import { Desplegable } from '../../components/Desplegable'
 import { Modal } from '../../components/Modal'
 import { EstadoError } from '../../components/EstadoError'
 import { Pantalla } from '../../components/Pantalla'
 import { useSesion } from '../../context/SesionContext'
-import { useDatos } from '../../hooks/useDatos'
+import { invalidar, useDatos } from '../../hooks/useDatos'
 import { useAreasCat, useDispositivosCat } from '../../hooks/useCatalogos'
 import { useEsMovil } from '../../hooks/useMenuMovil'
 import * as analiticaApi from '../../services/analitica'
@@ -19,19 +18,18 @@ import { pagina } from '../../utils/convertir'
 import { fechaLarga, periodo as periodoTexto } from '../../utils/formato'
 import { BarraFiltros, SelectorPeriodo } from './BarraFiltros'
 import { ControlZoom } from './ControlZoom'
+import { CuadriculaTableros, EsqueletoTableros } from './CuadriculaTableros'
 import { LIMITES, TIPOS, metaSugerida } from './catalogo'
 import { EditorTablero } from './EditorTablero'
 import { Lienzo } from './Lienzo'
-import { ListaTableros } from './ListaTableros'
 import { PaginasTablero } from './PaginasTablero'
 import { ModalCorreoTablero, ModalEnviosTablero } from './Envios'
 import { Impresion } from './Impresion'
 import { useEscena } from './useEscena'
 import { acomodar, clonar, nuevoIdPagina, nuevoIdTarjeta, opcionesIniciales, primerHueco } from './editorRejilla'
 import { generarPng, imprimirImagenes, nombrePng } from './exportar'
-import { PERIODOS_BARRA, claveConsulta, filtrosDelTablero, leerUrl, parametrosUrl, rangoDePeriodo, variableElegida } from './datos'
-
-const TABLERO_EJECUTIVO = 'Ejecutivo'
+import { precargarTablero } from './precarga'
+import { FILTROS_VACIOS, PERIODOS_BARRA, claveConsulta, filtrosDelTablero, leerUrl, parametrosUrl, rangoDePeriodo, variableElegida } from './datos'
 
 function useConsulta({ tarjetas, filtros, cruzado, activo, incluyeAhora, clavePagina, retraso = 0, enVivo = true }) {
   const sinCacheRef = useRef(false)
@@ -144,8 +142,8 @@ function useConsulta({ tarjetas, filtros, cruzado, activo, incluyeAhora, clavePa
   }
 }
 
-// Silueta del tablero predeterminado: 4 KPI, tendencia y medidor, y la fila de tres tarjetas.
-function EsqueletoAnalitica({ listaAbierta }) {
+// Silueta de un tablero abierto (enlace directo): 4 KPI, tendencia y medidor, y la fila de tres tarjetas.
+function EsqueletoAnalitica() {
   const tarjeta = (estilo, alto = 80, filas = 2) => (
     <div
       className={`ui-analitica__tarjeta ui-analitica__tarjeta--esqueleto${filas === 1 ? ' ui-analitica__tarjeta--kpi-corta' : ''}`}
@@ -162,31 +160,12 @@ function EsqueletoAnalitica({ listaAbierta }) {
     </div>
   )
   return (
-    <Card className={`ui-analitica${listaAbierta ? ' is-lista-abierta' : ''}`} aria-busy="true" aria-label="Cargando Analítica">
-      {listaAbierta && (
-        <aside className="ui-analitica__lista">
-          <div className="ui-analitica__lista-filtros">
-            <Skeleton height={44} />
-          </div>
-          <div className="ui-analitica__lista-items">
-            <Skeleton width="38%" height={10} />
-            {Array.from({ length: 5 }, (_, i) => (
-              <div key={i} className="ui-item ui-analitica__item ui-esqueleto-fila">
-                <span className="ui-esqueleto-lineas">
-                  <Skeleton width={`${58 + ((i * 7) % 26)}%`} height={12} />
-                  <Skeleton width="78%" height={10} />
-                </span>
-              </div>
-            ))}
-          </div>
-        </aside>
-      )}
+    <Card className="ui-analitica" aria-busy="true" aria-label="Cargando Analítica">
       <section className="ui-analitica__vista">
         <div className="ui-analitica__panel">
           <div className="ui-analitica__barra ui-esqueleto-barra">
-            <Skeleton width={36} height={36} />
-            <Skeleton width={142} height={36} />
-            <Skeleton width={170} height={36} />
+            <Skeleton width={102} height={36} />
+            <Skeleton width={220} height={36} />
             <Skeleton width={112} height={36} />
             <Skeleton width={96} height={36} />
             <span className="ui-esqueleto-acciones">
@@ -220,7 +199,7 @@ function EsqueletoAnalitica({ listaAbierta }) {
 }
 
 export function AnaliticaPage() {
-  const { organizacion, rol } = useSesion()
+  const { organizacion, rol, usuario } = useSesion()
   const esMovil = useEsMovil()
   // Zoom del lienzo, el mismo al ver y al personalizar.
   const [zoom, setZoom] = useState(1)
@@ -231,7 +210,6 @@ export function AnaliticaPage() {
   const [paginaId, setPaginaId] = useState(inicial.pagina)
   const [filtros, setFiltros] = useState(inicial.filtros)
   const [cruzado, setCruzado] = useState(null)
-  const [listaAbierta, setListaAbierta] = useState(() => window.innerWidth >= 1280)
   const [nuevoAbierto, setNuevoAbierto] = useState(false)
   const [nombreNuevo, setNombreNuevo] = useState('')
   const [desdeNuevo, setDesdeNuevo] = useState('')
@@ -270,14 +248,17 @@ export function AnaliticaPage() {
   const tablerosConsulta = useDatos(() => analiticaApi.tableros({ archivados: verArchivados }).then(pagina), [verArchivados], { clave: 'analitica-tableros' })
   const areasCat = useAreasCat()
   const dispositivosCat = useDispositivosCat()
-  const tableros = useMemo(() => tablerosConsulta.datos || [], [tablerosConsulta.datos])
-  // 7.3 · La lista y el selector solo muestran tableros de la organización. Las plantillas
-  // viven únicamente en «Nuevo tablero › Empezar desde».
-  const tablerosOrg = useMemo(() => tableros.filter((t) => !t.es_plantilla), [tableros])
+  // Al alternar «Ver archivados» se conserva la cuadrícula (y el foco) mientras llega la otra lista.
+  const [tablerosPrevios, setTablerosPrevios] = useState(null)
+  useEffect(() => {
+    if (tablerosConsulta.datos) setTablerosPrevios(tablerosConsulta.datos)
+  }, [tablerosConsulta.datos])
+  const listaTableros = tablerosConsulta.datos ?? tablerosPrevios
+  const tableros = useMemo(() => listaTableros || [], [listaTableros])
   const plantillas = useMemo(() => tableros.filter((t) => t.es_plantilla), [tableros])
   const areas = useMemo(() => pagina(areasCat.datos), [areasCat.datos])
   const dispositivos = useMemo(() => pagina(dispositivosCat.datos), [dispositivosCat.datos])
-  const tablero = tablerosOrg.find((t) => t.num === tableroNum)
+  const tablero = tableros.find((t) => t.num === tableroNum)
   const paginas = tablero?.conf?.paginas || []
   const paginaActual = paginas.find((p) => p.id === paginaId) || paginas[0]
   const paginasEditor = borrador?.paginas || []
@@ -294,42 +275,6 @@ export function AnaliticaPage() {
         metaBorrador.nombre !== tablero.nombre ||
         metaBorrador.descripcion !== (tablero.descripcion || '')),
   )
-
-  // eslint-disable-next-line react/set-state-in-effect
-  useEffect(() => {
-    if (!tablerosOrg.length) return
-    const encontrado = tablerosOrg.find((t) => t.num === tableroNum)
-    const predeterminado = tablerosOrg.find((t) => t.predeterminado)
-    const ejecutivo = tablerosOrg.find((t) => t.nombre === TABLERO_EJECUTIVO)
-    const elegido = encontrado || predeterminado || ejecutivo || tablerosOrg[0]
-    if (elegido.num !== tableroNum) {
-      setTableroNum(elegido.num)
-      setPaginaId(elegido.conf?.paginas?.[0]?.id || null)
-      // Los filtros que vienen en la URL mandan sobre los del tablero; así un periodo viejo
-      // (24h, mes, mes_anterior, 90d) o un rango personalizado no se pierden al abrir el enlace.
-      setFiltros((f) => ({
-        ...filtrosDelTablero(elegido),
-        ...(f.periodo ? { periodo: f.periodo } : {}),
-        areas: f.areas ?? [],
-        dispositivos: f.dispositivos ?? [],
-        desde: f.desde ?? '',
-        hasta: f.hasta ?? '',
-      }))
-      return
-    }
-    const paginasValidas = editando ? borrador?.paginas : elegido.conf?.paginas
-    if (paginasValidas && !paginasValidas.some((p) => p.id === paginaId)) setPaginaId(paginasValidas[0]?.id || null)
-    if (filtros.periodo == null) setFiltros((f) => ({ ...f, periodo: elegido.conf?.filtros?.periodo || '30d' }))
-  }, [tablerosOrg, tableroNum, paginaId, filtros.periodo, editando, borrador])
-
-  useEffect(() => {
-    if (tablerosConsulta.estado === 'listo' && !tablerosOrg.length) {
-      if (busquedaReal()) setSearchParams(new URLSearchParams(), { replace: true })
-      return
-    }
-    if (!tableroNum || !paginaId || filtros.periodo == null) return
-    setSearchParams(parametrosUrl({ tablero: tableroNum, pagina: paginaId, filtros }), { replace: true })
-  }, [tableroNum, paginaId, filtros, setSearchParams, tablerosOrg.length, tablerosConsulta.estado])
 
   useEffect(() => {
     if (!cruzado) return undefined
@@ -376,6 +321,35 @@ export function AnaliticaPage() {
     return error?.message || 'No se pudo guardar el tablero.'
   }
 
+  // Mensaje de una acción: en el tablero va bajo su barra; en la cuadrícula, como aviso breve.
+  const avisar = (texto, { error = false } = {}) => {
+    if (tableroNum == null) avisoBreve(texto, error ? { tipo: 'error' } : undefined)
+    else setAviso(error ? { texto, error: true } : texto)
+  }
+
+  // Vuelve a pedir la lista tras guardar y descarta la de la otra vista (con o sin archivados).
+  const recargarTableros = async () => {
+    const lista = pagina(await analiticaApi.tableros({ archivados: verArchivados }))
+    invalidar('analitica-tableros')
+    tablerosConsulta.actualizar(() => lista)
+    return lista
+  }
+
+  const mostrarTablero = (destino) => {
+    setTableroNum(destino.num)
+    setPaginaId(destino.conf?.paginas?.[0]?.id || null)
+    setFiltros(filtrosDelTablero(destino))
+    setCruzado(null)
+  }
+  const cerrarTablero = () => {
+    setTableroNum(null)
+    setPaginaId(null)
+    setFiltros(FILTROS_VACIOS)
+    setCruzado(null)
+    setAviso('')
+    setZoom(1)
+  }
+
   const salirEdicion = () => {
     if (guardiaHistorial.current) {
       guardiaHistorial.current = false
@@ -387,6 +361,46 @@ export function AnaliticaPage() {
     setErrorEditor('')
     setGuardando(false)
   }
+
+  // Sin tablero elegido se ve la cuadrícula. Un enlace a un tablero que ya no está lo dice y la abre.
+  useEffect(() => {
+    if (tableroNum == null || tablerosConsulta.estado !== 'listo') return
+    const elegido = tableros.find((t) => t.num === tableroNum)
+    if (!elegido) {
+      cerrarTablero()
+      avisoBreve('Ese tablero ya no está disponible o está archivado.', { tipo: 'error' })
+      return
+    }
+    const paginasValidas = editando ? borrador?.paginas : elegido.conf?.paginas
+    if (paginasValidas?.length && !paginasValidas.some((p) => p.id === paginaId)) setPaginaId(paginasValidas[0].id)
+    if (filtros.periodo == null) setFiltros((f) => ({ ...f, periodo: elegido.conf?.filtros?.periodo || '30d' }))
+  }, [tableros, tablerosConsulta.estado, tableroNum, paginaId, filtros.periodo, editando, borrador])
+
+  // La URL y la pantalla van juntas en los dos sentidos: lo elegido aquí se escribe en la URL (abrir un
+  // tablero o volver a la cuadrícula agrega una entrada, así «Atrás» funciona) y una navegación de fuera
+  // («Atrás», el menú, un enlace) cambia lo que se ve.
+  const entrada = useRef({ clave: location.key, escrita: null })
+  useEffect(() => {
+    if (location.key !== entrada.current.clave) {
+      const propia = entrada.current.escrita === searchParams.toString()
+      entrada.current = { clave: location.key, escrita: null }
+      if (!propia) {
+        const destino = leerUrl(searchParams)
+        if (editando) salirEdicion()
+        setTableroNum(destino.tablero)
+        setPaginaId(destino.pagina)
+        setFiltros(destino.filtros)
+        setCruzado(null)
+        setAviso('')
+        return
+      }
+    }
+    if (tableroNum != null && (!paginaId || filtros.periodo == null)) return
+    const siguiente = tableroNum == null ? new URLSearchParams() : parametrosUrl({ tablero: tableroNum, pagina: paginaId, filtros })
+    if (siguiente.toString() === searchParams.toString()) return
+    entrada.current.escrita = siguiente.toString()
+    setSearchParams(siguiente, { replace: (tableroNum == null) === !searchParams.get('tablero') })
+  }, [tableroNum, paginaId, filtros, searchParams, setSearchParams, location.key, editando])
 
   const confirmarSalida = async (mensaje) => {
     if (!sucio) return true
@@ -412,8 +426,7 @@ export function AnaliticaPage() {
       let meta = objetivo
       if (objetivo.es_plantilla) {
         meta = await analiticaApi.crearTablero({ desde: objetivo.num })
-        const lista = pagina(await analiticaApi.tableros({ archivados: verArchivados }))
-        tablerosConsulta.actualizar(() => lista)
+        await recargarTableros()
       }
       const conf = JSON.parse(JSON.stringify(meta.conf))
       const idPagina = conf.paginas.some((p) => p.id === paginaId) ? paginaId : conf.paginas[0]?.id || null
@@ -426,11 +439,9 @@ export function AnaliticaPage() {
       setMetaBorrador({ nombre: meta.nombre, descripcion: meta.descripcion || '' })
       setPaginaId(idPagina)
       setSeleccion(null)
-      // Al editar, la lista de tableros se cierra para dejarle el espacio al lienzo y al panel.
-      setListaAbierta(false)
       setEditando(true)
     } catch (error) {
-      setAviso({ texto: mensajeError(error), error: true })
+      avisar(mensajeError(error), { error: true })
     }
   }
 
@@ -449,14 +460,10 @@ export function AnaliticaPage() {
         descripcion: metaBorrador.descripcion,
       }
       const respuesta = await analiticaApi.actualizarTablero(tablero.num, cambios)
-      const lista = pagina(await analiticaApi.tableros({ archivados: verArchivados }))
-      tablerosConsulta.actualizar(() => lista)
+      const lista = await recargarTableros()
       const actual = lista.find((t) => t.num === respuesta.num) || respuesta
       salirEdicion()
-      setTableroNum(actual.num)
-      setPaginaId(actual.conf?.paginas?.[0]?.id || null)
-      setFiltros(filtrosDelTablero(actual))
-      setCruzado(null)
+      mostrarTablero(actual)
       setAviso('Tablero guardado.')
     } catch (error) {
       const datos = error?.datos || {}
@@ -603,17 +610,17 @@ export function AnaliticaPage() {
       if (!ok) return
       salirEdicion()
     }
-    const aplicar = () => {
-      setTableroNum(siguiente.num)
-      setPaginaId(siguiente.conf?.paginas?.[0]?.id || null)
-      setFiltros(filtrosDelTablero(siguiente))
-      setCruzado(null)
+    setAviso('')
+    // La vista actual sale y entra la nueva; si ya es el tablero abierto no hay nada que animar.
+    if (siguiente.num === tableroNum) mostrarTablero(siguiente)
+    else escena.cambiar(() => mostrarTablero(siguiente))
+  }
+  const volverATableros = async () => {
+    if (editando) {
+      if (!(await confirmarSalida('Volver a los tableros descarta los cambios que no guardaste.'))) return
+      salirEdicion()
     }
-    // En tabletas angostas y el celular la lista es una vista: al elegir se vuelve al lienzo.
-    if (window.innerWidth < 1024) setListaAbierta(false)
-    // El lienzo sale y entra el nuevo; si ya es el tablero abierto no hay nada que animar.
-    if (siguiente.num === tableroNum) aplicar()
-    else escena.cambiar(aplicar)
+    escena.cambiar(cerrarTablero)
   }
   const cambiarPagina = (id) => {
     const aplicar = () => {
@@ -854,11 +861,10 @@ export function AnaliticaPage() {
     if (!destino) return
     try {
       await analiticaApi.predeterminarTablero(destino.num)
-      const lista = pagina(await analiticaApi.tableros({ archivados: verArchivados }))
-      tablerosConsulta.actualizar(() => lista)
-      setAviso(`«${destino.nombre}» es el tablero predeterminado.`)
+      await recargarTableros()
+      avisar(`«${destino.nombre}» es el tablero predeterminado.`)
     } catch (error) {
-      setAviso({ texto: mensajeError(error), error: true })
+      avisar(mensajeError(error), { error: true })
     }
   }
 
@@ -873,23 +879,16 @@ export function AnaliticaPage() {
     if (!ok) return
     try {
       await analiticaApi.eliminarTablero(destino.num)
-      const todas = pagina(await analiticaApi.tableros({ archivados: true }))
-      const activos = todas.filter((t) => !t.es_plantilla && t.activo)
-      // Si era el último tablero activo, muestra los archivados para poder restaurarlo.
-      if (!activos.length) setVerArchivados(true)
-      tablerosConsulta.actualizar(() => todas.filter((t) => t.es_plantilla || t.activo || !activos.length))
-      if (tablero?.num === destino.num) {
-        const siguiente = activos.find((t) => t.predeterminado) || activos.find((t) => t.nombre === TABLERO_EJECUTIVO) || activos[0]
+      await recargarTableros()
+      if (tableroNum === destino.num) {
         salirEdicion()
         setConfigAbierta(false)
         setVersionesAbiertas(false)
-        setTableroNum(siguiente?.num || null)
-        setPaginaId(siguiente?.conf?.paginas?.[0]?.id || null)
-        setFiltros(siguiente ? filtrosDelTablero(siguiente) : filtrosDelTablero(null))
+        cerrarTablero()
       }
-      setAviso(activos.length ? 'Tablero archivado.' : 'Tablero archivado. Se muestran los archivados para restaurarlo.')
+      avisoBreve(`«${destino.nombre}» se archivó. Lo encuentras con «Ver archivados».`)
     } catch (error) {
-      setAviso({ texto: mensajeError(error), error: true })
+      avisar(mensajeError(error), { error: true })
     }
   }
 
@@ -897,21 +896,16 @@ export function AnaliticaPage() {
     if (!destino) return
     try {
       await analiticaApi.restaurarArchivo(destino.num)
-      const lista = pagina(await analiticaApi.tableros({ archivados: verArchivados }))
-      tablerosConsulta.actualizar(() => lista)
-      setAviso(`«${destino.nombre}» se restauró.`)
+      await recargarTableros()
+      avisar(`«${destino.nombre}» se restauró.`)
     } catch (error) {
-      setAviso({ texto: mensajeError(error), error: true })
+      avisar(mensajeError(error), { error: true })
     }
   }
 
   const personalizarTablero = async (destino) => {
     if (!destino) return
-    if (destino.num !== tablero?.num) {
-      setTableroNum(destino.num)
-      setPaginaId(destino.conf?.paginas?.[0]?.id || null)
-      setFiltros(filtrosDelTablero(destino))
-    }
+    if (destino.num !== tablero?.num) mostrarTablero(destino)
     await iniciarEdicion(destino)
   }
 
@@ -919,16 +913,13 @@ export function AnaliticaPage() {
     if (!destino) return
     try {
       const creado = await analiticaApi.crearTablero({ desde: destino.num })
-      const lista = pagina(await analiticaApi.tableros({ archivados: verArchivados }))
-      tablerosConsulta.actualizar(() => lista)
+      const lista = await recargarTableros()
       const copia = lista.find((t) => t.num === creado.num) || creado
-      setTableroNum(copia.num)
-      setPaginaId(copia.conf?.paginas?.[0]?.id || null)
-      setFiltros(filtrosDelTablero(copia))
+      mostrarTablero(copia)
       setAviso(`Se creó una copia de «${destino.nombre}».`)
       if (!esMovil) await iniciarEdicion(copia)
     } catch (error) {
-      setAviso({ texto: mensajeError(error), error: true })
+      avisar(mensajeError(error), { error: true })
     }
   }
 
@@ -938,9 +929,7 @@ export function AnaliticaPage() {
     else if (accion === 'envios') abrirHistorialEnvios(destino)
     else if (accion === 'actualizar') {
       if (destino.num !== tablero?.num) {
-        setTableroNum(destino.num)
-        setPaginaId(destino.conf?.paginas?.[0]?.id || null)
-        setFiltros(filtrosDelTablero(destino))
+        mostrarTablero(destino)
       }
       consulta.refrescar({ sinCache: true })
       setAviso('Actualizado ahora.')
@@ -963,8 +952,7 @@ export function AnaliticaPage() {
     setErrorConfig('')
     try {
       await analiticaApi.predeterminarTablero(tablero.num)
-      const lista = pagina(await analiticaApi.tableros({ archivados: verArchivados }))
-      tablerosConsulta.actualizar(() => lista)
+      await recargarTableros()
       setAviso('Tablero marcado como predeterminado.')
     } catch (error) {
       setErrorConfig(mensajeError(error))
@@ -981,14 +969,11 @@ export function AnaliticaPage() {
     if (!ok) return
     try {
       const actual = await analiticaApi.restaurarTablero(tablero.num, numero)
-      const lista = pagina(await analiticaApi.tableros({ archivados: verArchivados }))
-      tablerosConsulta.actualizar(() => lista)
+      await recargarTableros()
       setVersionesAbiertas(false)
       setConfigAbierta(false)
       salirEdicion()
-      setTableroNum(actual.num)
-      setPaginaId(actual.conf?.paginas?.[0]?.id || null)
-      setFiltros(filtrosDelTablero(actual))
+      mostrarTablero(actual)
       setAviso(`Versión ${numero} restaurada.`)
     } catch (error) {
       setErrorEditor(mensajeError(error))
@@ -1022,17 +1007,14 @@ export function AnaliticaPage() {
     setErrorNuevo('')
     try {
       const creado = await analiticaApi.crearTablero({ nombre, desde: desdeNuevo ? Number(desdeNuevo) : undefined })
-      const lista = pagina(await analiticaApi.tableros({ archivados: verArchivados }))
-      tablerosConsulta.actualizar(() => lista)
+      const lista = await recargarTableros()
       const actual = lista.find((t) => t.num === creado.num) || creado
       setNuevoAbierto(false)
       setNombreNuevo('')
       setDesdeNuevo('')
       // 7.3 · Crear desde una plantilla (o en blanco) abre el editor; en el celular solo se muestra.
       if (esMovil) {
-        setTableroNum(actual.num)
-        setPaginaId(actual.conf?.paginas?.[0]?.id || null)
-        setFiltros(filtrosDelTablero(actual))
+        mostrarTablero(actual)
       } else {
         await iniciarEdicion(actual)
       }
@@ -1142,8 +1124,8 @@ export function AnaliticaPage() {
 
   const puedeEditar = ['ADMIN', 'SUPER'].includes(rol)
   const puedeEnviar = ['ADMIN', 'SUPER', 'ANALISTA'].includes(rol)
-  const nTableros = tablerosOrg.length
-  const eyebrow = tablerosConsulta.estado === 'listo'
+  const nTableros = tableros.filter((t) => t.activo).length
+  const eyebrow = listaTableros
     ? [organizacion, `${nTableros} ${nTableros === 1 ? 'tablero' : 'tableros'}`].filter(Boolean).join(' · ')
     : organizacion
   const modalNuevo = nuevoAbierto ? (
@@ -1169,44 +1151,28 @@ export function AnaliticaPage() {
   if (tablerosConsulta.estado === 'error') {
     return <Pantalla eyebrow={eyebrow} titulo="Analítica"><EstadoError reintentar={tablerosConsulta.reintentar} /></Pantalla>
   }
-  // La primera vista se pinta completa de una vez: mientras no están los tableros y la consulta
-  // del tablero elegido (o la selección inicial del predeterminado) se ve el esqueleto entero,
-  // sin una pantalla a medias con tarjetas en esqueleto y «Cargando…».
-  const esperandoPrimeraVista =
+  // La primera vista se pinta completa de una vez: con un enlace directo se ve el esqueleto del tablero
+  // hasta tener su consulta; al entrar por el menú, el de la cuadrícula. Al abrir un tablero desde la
+  // cuadrícula ya se conocen sus tarjetas: el lienzo las muestra en su lugar mientras llegan las cifras.
+  const esperandoTablero =
     !vistoDatos &&
-    tablerosOrg.length > 0 &&
+    inicial.tablero != null &&
+    tableroNum === inicial.tablero &&
     !consulta.error &&
     !editando &&
     (!tablero || (Boolean(paginaConsulta) && consulta.estado === 'cargando' && !datosPagina))
-  if ((!tablerosOrg.length && tablerosConsulta.estado === 'cargando') || esperandoPrimeraVista) {
+  if (!listaTableros || esperandoTablero || (tableroNum != null && !tablero)) {
     return (
-      <Pantalla eyebrow={eyebrow} titulo="Analítica">
-        <EsqueletoAnalitica listaAbierta={listaAbierta} />
-      </Pantalla>
-    )
-  }
-  if (!tablerosOrg.length) {
-    return (
-      <Pantalla eyebrow={eyebrow} titulo="Analítica">
-        <EmptyState
-          icon={verArchivados ? 'archive-restore' : 'layout-dashboard'}
-          title={verArchivados ? 'No hay tableros archivados' : 'Aún no hay tableros'}
-          message={verArchivados
-            ? 'Los tableros que archives aparecerán aquí para que puedas restaurarlos.'
-            : puedeEditar ? 'Crea el primero para empezar a consultar los datos de tu organización.' : 'Cuando tu organización cree uno, aparecerá aquí.'}
-          action={puedeEditar ? (
-            <div className="ui-analitica__vacio-acciones">
-              <Button className="ui-analitica__nuevo-tablero" icon="plus" onClick={() => setNuevoAbierto(true)}>Nuevo tablero</Button>
-              {/* Aunque no queden tableros activos, los archivados se pueden recuperar desde aquí. */}
-              {verArchivados ? (
-                <Button variant="secondary" onClick={() => setVerArchivados(false)}>Ver activos</Button>
-              ) : (
-                <Button variant="secondary" icon="archive-restore" onClick={() => setVerArchivados(true)}>Ver archivados</Button>
-              )}
-            </div>
-          ) : undefined}
-        />
-        {modalNuevo}
+      <Pantalla
+        eyebrow={eyebrow}
+        titulo="Analítica"
+        acciones={puedeEditar ? <Button className="ui-analitica__nuevo-tablero" icon="plus" disabled>Nuevo tablero</Button> : undefined}
+      >
+        {tableroNum != null ? <EsqueletoAnalitica /> : (
+          <Card className="ui-analitica" aria-busy="true" aria-label="Cargando tableros">
+            <EsqueletoTableros puedeEditar={puedeEditar} />
+          </Card>
+        )}
       </Pantalla>
     )
   }
@@ -1225,33 +1191,50 @@ export function AnaliticaPage() {
     <SelectorPeriodo filtros={filtros} alCambiarFiltros={cambiarFiltros} className="ui-analitica__periodo-cabecera" />
   ) : null
   const acciones = periodoCabecera || botonesEdicion ? <>{periodoCabecera}{botonesEdicion}</> : undefined
+  const modalEnviosTablero = modalEnvios && (
+    <ModalEnviosTablero
+      tablero={modalEnvios}
+      envios={enviosHistorial}
+      cargando={cargandoEnvios}
+      error={errorEnvios}
+      alCerrar={() => setModalEnvios(null)}
+    />
+  )
+  if (!tablero) {
+    return (
+      <Pantalla eyebrow={eyebrow} titulo="Analítica" acciones={acciones}>
+        <Card className="ui-analitica">
+          <CuadriculaTableros
+            tableros={tableros}
+            archivados={verArchivados}
+            alAlternarArchivados={setVerArchivados}
+            alAbrir={seleccionarTablero}
+            alAcercar={(t) => precargarTablero(t, usuario)}
+            alAccion={accionTablero}
+            puedeEditar={puedeEditar && !esMovil}
+            saliendo={escena.saliendo}
+          />
+        </Card>
+        {modalEnviosTablero}
+        {modalNuevo}
+      </Pantalla>
+    )
+  }
   return (
     <Pantalla eyebrow={eyebrow} titulo="Analítica" acciones={acciones}>
-      <Card className={`ui-analitica${listaAbierta ? ' is-lista-abierta' : ''}`}>
-        <ListaTableros
-          tableros={tablerosOrg}
-          actual={tablero}
-          onSelect={seleccionarTablero}
-          abierta={listaAbierta}
-          alCerrar={() => setListaAbierta(false)}
-          archivados={verArchivados}
-          alAlternarArchivados={() => setVerArchivados((v) => !v)}
-          alAccion={accionTablero}
-          puedeEditar={puedeEditar}
-        />
+      <Card className="ui-analitica">
         <section className="ui-analitica__vista">
           <div className="ui-analitica__panel">
           <BarraFiltros
             tablero={tablero}
-            tableros={tablerosOrg}
+            tableros={tableros}
             filtros={filtros}
             areas={areas}
             dispositivos={dispositivos}
             cruzado={cruzado}
             etiquetaCruzado={etiquetaCruzado}
-            listaAbierta={listaAbierta}
             rango={rangoConsulta}
-            alAlternarLista={() => setListaAbierta((v) => !v)}
+            alVolver={volverATableros}
             alCambiarTablero={seleccionarTablero}
             alCambiarFiltros={cambiarFiltros}
             alQuitarCruzado={() => setCruzado(null)}
@@ -1267,6 +1250,7 @@ export function AnaliticaPage() {
             puedeEnviar={puedeEnviar}
             editando={editando}
             alEditar={() => iniciarEdicion()}
+            alDuplicar={() => duplicarTablero(tablero)}
           />
           {aviso && (typeof aviso === 'string' ? (
             <div className="ui-analitica__aviso ui-analitica__aviso--ok" role="status">{aviso}</div>
@@ -1334,7 +1318,7 @@ export function AnaliticaPage() {
               alCambiarZoom={esMovil ? undefined : setZoom}
               escena={`${tablero?.num}:${paginaActual?.id}`}
               saliendoEscena={escena.saliendo}
-              alPersonalizar={puedeEditar && !esMovil && tablero?.activo ? () => iniciarEdicion() : undefined}
+              alPersonalizar={puedeEditar && !esMovil && tablero.activo && !tablero.es_plantilla ? () => iniciarEdicion() : undefined}
             />
           )}
           </div>
@@ -1356,15 +1340,7 @@ export function AnaliticaPage() {
           alEnviar={enviarTableroPorCorreo}
         />
       )}
-      {modalEnvios && (
-        <ModalEnviosTablero
-          tablero={modalEnvios}
-          envios={enviosHistorial}
-          cargando={cargandoEnvios}
-          error={errorEnvios}
-          alCerrar={() => setModalEnvios(null)}
-        />
-      )}
+      {modalEnviosTablero}
       {configAbierta && tablero && borrador && (
         <Modal
           titulo="Configurar tablero"

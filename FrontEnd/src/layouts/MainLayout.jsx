@@ -36,17 +36,20 @@ function guardarCompacto(v) {
   }
 }
 
-// Mientras baja el código de un módulo al recargar la página: la silueta común (encabezado, banda de
-// cifras y una tarjeta) en lugar de un blanco. Al navegar no se ve: el Suspense es estable y la
+// Solo Monitoreo abre con la franja negra de cifras (CifrasClave).
+const CON_CIFRAS = /^\/(panel|dispositivos|mediciones|alertas)(\/|$)/
+
+// Mientras baja el código de un módulo al recargar la página: la silueta común (encabezado, franja de
+// cifras donde la hay y una tarjeta) en lugar de un blanco. Al navegar no se ve: el Suspense es estable y la
 // transición de React Router deja el módulo anterior hasta que el nuevo está listo.
-function EsperaModulo() {
+function EsperaModulo({ conCifras }) {
   return (
     <div className="ui-cargando-seccion ui-espera-modulo" aria-busy="true" aria-label="Cargando módulo">
       <div className="ui-espera-modulo__cabeza">
         <EsqueletoLinea ancho="18%" alto={12} />
         <EsqueletoLinea ancho="32%" alto={26} />
       </div>
-      <EsqueletoBloque alto={96} />
+      {conCifras && <EsqueletoBloque alto={162} />}
       <EsqueletoTarjeta lineas={6} className="nc-grow" />
     </div>
   )
@@ -309,7 +312,7 @@ export function MainLayout() {
                 />
               )}
               <main ref={principal} className="app__main">
-                <Suspense fallback={<EsperaModulo />}>
+                <Suspense fallback={<EsperaModulo conCifras={CON_CIFRAS.test(ubicacion.pathname)} />}>
                   <Outlet />
                 </Suspense>
               </main>

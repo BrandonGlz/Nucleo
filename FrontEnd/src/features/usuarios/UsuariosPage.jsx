@@ -1,29 +1,34 @@
-import { useMemo, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import {
   Avatar, Badge, Button, Card, Icon, IconButton, Input,
 } from '../../design-system/componentes/index.js'
+import { BarraSeleccion, CasillaSeleccion } from '../../components/BarraSeleccion'
 import { Buscador } from '../../components/Buscador'
 import { Select } from '../../components/Desplegable'
 import { EsqueletoTabla } from '../../components/Esqueleto'
 import { EstadoError } from '../../components/EstadoError'
-import { aviso as avisar } from '../../components/confirmacion'
+import { aviso as avisar, confirmar } from '../../components/confirmacion'
 import { MenuAcciones } from '../../components/MenuAcciones'
 import { PestanasAdaptables } from '../../components/PestanasAdaptables'
 import { Pantalla } from '../../components/Pantalla'
 import { useSesion } from '../../context/SesionContext'
-import { invalidar, useDatos } from '../../hooks/useDatos'
+import { invalidar } from '../../hooks/useDatos'
 import {
   invalidarCatalogo,
   useAreasCat,
   useDispositivosCat,
   useOrganizacionCat,
+  useUsuariosCat,
 } from '../../hooks/useCatalogos'
 import { useCierre } from '../../hooks/useSalida'
+import { useSeleccion } from '../../hooks/useSeleccion'
 import * as usuariosApi from '../../services/usuarios'
 import { nombreCompleto, pagina, ROL, ROL_TONO } from '../../utils/convertir'
 import { haceCuanto } from '../../utils/formato'
 import { fotoDe } from '../../utils/foto'
+import { contar, enumerar, mensajeError, textoOmitidos } from '../../utils/lote'
+import { CambiarDeArea } from './CambiarDeArea'
 import './usuarios.css'
 
 const FILTROS = [
@@ -120,7 +125,7 @@ function FormUsuario({ usuario, areas, roles, cerrar, guardado }) {
 
 export function UsuariosPage() {
   const { usuario: yo, rol } = useSesion()
-  const usuariosQ = useDatos(() => usuariosApi.lista().then(pagina), [], { clave: 'usuarios' })
+  const usuariosQ = useUsuariosCat()
   const areasCat = useAreasCat()
   const dispCat = useDispositivosCat()
   const orgCat = useOrganizacionCat()
@@ -158,6 +163,7 @@ export function UsuariosPage() {
   const setBusqueda = (v) => cambiarParam('q', v)
   const [modal, setModal] = useState(null)
   const usuarios = datos?.usuarios ?? []
+  const activas = usuarios.filter((u) => u.estado_usuario === 'ACT').length
   const cuenta = (r) => usuarios.filter((u) => u.rol === r).length
   const texto = sinAcentos(busqueda.trim())
   const lista = usuarios.filter(
@@ -209,67 +215,130 @@ export function UsuariosPage() {
     ]
   }
 
-  const cifras = datos
-    ? {
-        principal: { etiqueta: 'Usuarios', valor: usuarios.length, unidad: 'cuentas', sub: `${usuarios.filter((u) => u.estado_usuario === 'ACT').length} activas · ${org}` },
-        cifras: [
-          { etiqueta: 'Administradores', valor: cuenta('ADMIN') },
-          { etiqueta: 'Supervisores', valor: cuenta('SUPER'), tono: 'verde' },
-          { etiqueta: 'Analistas', valor: cuenta('ANALISTA') },
-          { etiqueta: 'Operadores', valor: cuenta('OPER') },
-        ],
-      }
-    : {
-        cargando: true,
-        principal: { etiqueta: 'Usuarios', valor: '—', tonoValor: 'apagado', sub: '—' },
-        cifras: [
-          { etiqueta: 'Administradores', valor: '—' },
-          { etiqueta: 'Supervisores', valor: '—' },
-          { etiqueta: 'Analistas', valor: '—' },
-          { etiqueta: 'Operadores', valor: '—' },
-        ],
-      }
+  // Selección de varias personas (solo ADMIN): la barra de acciones cubre los filtros mientras hay alguna.
+  const esAdmin = rol === 'ADMIN'
+  const seleccion = useSeleccion(esAdmin ? lista : [], `${filtro}|${texto}`)
+  const casillaTodos = useRef(null)
+  const quitarSeleccion = () => {
+    seleccion.quitar()
+    casillaTodos.current?.focus()
+  }
+  // Por qué una cuenta queda fuera de una acción por lote (las mismas reglas que aplica la API).
+  const motivoFuera = (accion, u, area) => {
+    if (accion === 'activar') return u.estado_usuario === 'ACT' ? 'ya está activa' : null
+    if (accion === 'desactivar') {
+      if (u.num === yo?.num) return 'es tu propia cuenta'
+      return u.estado_usuario === 'INA' ? 'ya está inactiva' : null
+    }
+    if (u.area === area) return 'ya está ahí'
+    return area === null && ['SUPER', 'OPER'].includes(u.rol) ? 'su rol requiere un área' : null
+  }
+  const enviarLote = async (accion, cuentas, extra, mensaje) => {
+    const r = await usuariosApi.lote(accion, cuentas.map((u) => u.num), extra)
+    const nuevos = new Map(r.usuarios.map((u) => [u.num, u]))
+    usuariosQ.actualizar((todos = []) => todos.map((u) => nuevos.get(u.num) ?? u))
+    invalidarTrasUsuario()
+    seleccion.quitar()
+    avisar(`${mensaje(r.hechos.length)}${textoOmitidos(r.omitidos)}`)
+  }
+  const cambiarEstadoLote = async (accion) => {
+    const activar = accion === 'activar'
+    const fuera = seleccion.elegidos
+      .map((u) => ({ nombre: nombreCompleto(u), motivo: motivoFuera(accion, u) }))
+      .filter((o) => o.motivo)
+    const cambian = seleccion.elegidos.filter((u) => !motivoFuera(accion, u))
+    const cuentas = contar(cambian.length, 'cuenta', 'cuentas')
+    const nombres = enumerar(cambian.map(nombreCompleto))
+    const ok = await confirmar({
+      titulo: `${activar ? 'Activar' : 'Desactivar'} ${cuentas}`,
+      mensaje: `${nombres} ${
+        activar
+          ? `${cambian.length === 1 ? 'puede' : 'pueden'} volver a entrar.`
+          : `ya no ${cambian.length === 1 ? 'podrá' : 'podrán'} entrar y se ${cambian.length === 1 ? 'cierra su sesión' : 'cierran sus sesiones'}. Puedes activarlas después.`
+      }${textoOmitidos(fuera, 'Quedan fuera')}`,
+      confirmar: `${activar ? 'Activar' : 'Desactivar'} ${cuentas}`,
+      peligro: !activar,
+    })
+    if (!ok) return
+    try {
+      await enviarLote(accion, cambian, {}, (n) =>
+        `${contar(n, 'cuenta', 'cuentas')} ${activar ? 'activada' : 'desactivada'}${n === 1 ? '' : 's'}.`,
+      )
+    } catch (e) {
+      avisar(mensajeError(e, 'No se pudo guardar. No cambió ninguna cuenta; intenta de nuevo.'), { tipo: 'error' })
+    }
+  }
+  const accionEstado = (accion, label, icon) => {
+    const motivos = seleccion.elegidos.map((u) => motivoFuera(accion, u))
+    const puede = motivos.includes(null)
+    return {
+      id: accion,
+      label,
+      icon,
+      disabled: !puede,
+      title: puede ? label : `${label}: ${[...new Set(motivos)].join(' o ')}`,
+      onClick: () => cambiarEstadoLote(accion),
+    }
+  }
+  const accionesLote = [
+    accionEstado('activar', 'Activar', 'user-check'),
+    accionEstado('desactivar', 'Desactivar', 'user-x'),
+    { id: 'area', label: 'Cambiar de área', icon: 'map-pin', onClick: () => setModal({ lote: seleccion.elegidos }) },
+  ]
 
   return (
     <Pantalla
-      eyebrow={datos ? `${org} · ${usuarios.length} personas` : 'Cargando usuarios…'}
+      eyebrow={datos ? `${org} · ${contar(usuarios.length, 'persona', 'personas')} · ${contar(activas, 'activa', 'activas')}` : 'Cargando usuarios…'}
       titulo="Usuarios"
       acciones={
         <Button icon="plus" disabled={!datos} onClick={() => setModal({})}>
           Agregar usuario
         </Button>
       }
-      cifras={cifras}
     >
       {estado === 'error' && <EstadoError reintentar={reintentar} />}
       {estado === 'cargando' && (
         <Card className="nc-grow">
           <EsqueletoTabla
             etiquetas={['Nombre', 'Rol', 'Área', 'Dispositivo', 'Estado', 'Último acceso', '']}
-            filas={7}
+            filas={9}
             anchos={['72%', 72, '64%', '60%', 70, '58%', '24%']}
             primera="avatar"
             pastillas={[1, 4]}
+            casilla={rol === 'ADMIN' ? 'columna' : undefined}
           />
         </Card>
       )}
       {estado === 'listo' && (
         <Card className="nc-grow">
-          <div className="ui-filtros ui-usuarios__filtros ui-barra-tabla">
-            <PestanasAdaptables
-              ariaLabel="Rol"
-              value={filtro}
-              onChange={setFiltro}
-              items={FILTROS.map(([id, label]) => ({ id, label, count: id === 'todos' ? usuarios.length : cuenta(id) }))}
-            />
-            <div className="ui-usuarios__busqueda">
-              <Buscador size="sm" valor={busqueda} cambiar={setBusqueda} placeholder="Buscar…" ancho="100%" />
+          <BarraSeleccion className="ui-barra-tabla" seleccion={seleccion} acciones={accionesLote} alQuitar={quitarSeleccion}>
+            <div className="ui-filtros ui-usuarios__filtros">
+              <PestanasAdaptables
+                ariaLabel="Rol"
+                value={filtro}
+                onChange={setFiltro}
+                items={FILTROS.map(([id, label]) => ({ id, label, count: id === 'todos' ? usuarios.length : cuenta(id) }))}
+              />
+              <div className="ui-usuarios__busqueda">
+                <Buscador size="sm" valor={busqueda} cambiar={setBusqueda} placeholder="Buscar…" ancho="100%" />
+              </div>
             </div>
-          </div>
+          </BarraSeleccion>
           <div className="nc-table-wrap nc-scroll">
             <table className="nc-table ui-tabla-tarjetas ui-usuarios__tabla">
               <thead>
                 <tr>
+                  {esAdmin && (
+                    <th className="ui-casilla-col">
+                      <CasillaSeleccion
+                        ref={casillaTodos}
+                        marcada={seleccion.todos}
+                        parcial={seleccion.parcial}
+                        alCambiar={seleccion.alternarTodos}
+                        etiqueta={`Elegir las ${lista.length} personas de la lista`}
+                      />
+                    </th>
+                  )}
                   <th className="ui-usuarios__tabla__nombre">Nombre</th>
                   <th className="ui-usuarios__tabla__rol">Rol</th>
                   <th className="ui-usuarios__tabla__area">Área</th>
@@ -287,7 +356,16 @@ export function UsuariosPage() {
                   const area = datos.areas.find((a) => a.num === u.area)?.nombre ?? 'Todas las áreas'
                   const activo = u.estado_usuario === 'ACT'
                   return (
-                    <tr key={u.num}>
+                    <tr key={u.num} className={seleccion.tiene(u.num) ? 'is-selected' : undefined}>
+                      {esAdmin && (
+                        <td className="ui-casilla-col">
+                          <CasillaSeleccion
+                            marcada={seleccion.tiene(u.num)}
+                            alCambiar={() => seleccion.alternar(u.num)}
+                            etiqueta={`Elegir a ${nombreCompleto(u)}`}
+                          />
+                        </td>
+                      )}
                       <td className="ui-usuarios__tabla__nombre" style={{ paddingTop: 12, paddingBottom: 12 }}>
                         <div className="nc-table__device">
                           <Avatar name={nombreCompleto(u)} src={fotoDe(u)} size={36} />
@@ -331,7 +409,22 @@ export function UsuariosPage() {
           </div>
         </Card>
       )}
-      {modal && (
+      {modal?.lote && (
+        <CambiarDeArea
+          usuarios={modal.lote}
+          areas={datos.areas}
+          conNucleos={(u) => datos.dispositivos.some((d) => (d.encargados ?? []).some((e) => e.num === u.num))}
+          motivoFuera={(u, area) => motivoFuera('cambiar_area', u, area)}
+          cerrar={() => setModal(null)}
+          guardar={async (area, nombre) => {
+            await enviarLote('cambiar_area', modal.lote, { area }, (n) =>
+              `${contar(n, 'persona cambió', 'personas cambiaron')} a ${nombre}.`,
+            )
+            setModal(null)
+          }}
+        />
+      )}
+      {modal && !modal.lote && (
         <FormUsuario
           usuario={modal.usuario}
           areas={datos.areas}

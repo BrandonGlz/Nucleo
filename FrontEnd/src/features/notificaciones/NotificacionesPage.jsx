@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { Button, Card, EmptyState, IconCircle, Skeleton, Toggle } from '../../design-system/componentes/index.js'
+import { Button, Card, EmptyState, IconCircle, Skeleton } from '../../design-system/componentes/index.js'
 import { Pantalla } from '../../components/Pantalla'
 import { PestanasAdaptables } from '../../components/PestanasAdaptables'
 import { useAvisos } from '../../context/AvisosContext'
@@ -27,22 +27,24 @@ function EsqueletoNotificaciones() {
   )
 }
 
+const SIN_LEER = 'sin-leer'
 const grupo = (iso) => (esHoy(iso) ? 'Hoy' : esAyer(iso) ? 'Ayer' : fechaCorta(iso))
 
 // Bandeja de la campana: las alertas de medición (GET /notificaciones/ unidas a su alerta) y los
-// avisos de dispositivos, usuarios, reportes y Nico AI (GET /avisos/), filtrables por tipo.
-// Los avisos llegan por páginas de 50: «Cargar más» trae la siguiente; las cifras por tipo y por
-// día cuentan lo cargado, y «sin leer» y «Todas», el total de la API.
+// avisos de dispositivos, usuarios, reportes y Nico AI (GET /avisos/), filtrables por tipo o por leer.
+// Los avisos llegan por páginas de 50: «Cargar más» trae la siguiente; las cuentas por tipo son de
+// lo cargado, y las de «Sin leer» y «Todas», el total de la API.
 export function NotificacionesPage() {
   const { notificaciones, noLeidas, total, hayMas, cargandoMas, cargarMas, marcarLeidas, cargado } = useAvisos()
   const navegar = useNavigate()
   const [tipo, setTipo] = useState('todas')
-  const [soloSinLeer, setSoloSinLeer] = useState(false)
 
-  const delTipo = notificaciones.filter((n) => tipo === 'todas' || n.tipo === tipo)
-  const visibles = soloSinLeer ? delTipo.filter((n) => !n.leida) : delTipo
+  // «Todas» y «Sin leer» abarcan todos los tipos; las demás pestañas, uno.
+  const general = tipo === 'todas' || tipo === SIN_LEER
+  const visibles = notificaciones.filter((n) => (tipo === SIN_LEER ? !n.leida : general || n.tipo === tipo))
   const pestanas = [
-    { id: 'todas', label: 'Todas', count: total ?? notificaciones.length },
+    { id: 'todas', label: 'Todas', count: cargado ? (total ?? notificaciones.length) : undefined },
+    { id: SIN_LEER, label: 'Sin leer', count: cargado ? noLeidas : undefined, atencion: noLeidas > 0 },
     // Solo los tipos que esta cuenta recibió (y la pestaña elegida, para no perderla al vaciarse).
     ...Object.entries(TIPOS_NOTIFICACION)
       .map(([id, t]) => ({
@@ -52,7 +54,7 @@ export function NotificacionesPage() {
       }))
       .filter((p) => p.count > 0 || p.id === tipo),
   ]
-  const sinLeerTipo = delTipo.filter((n) => !n.leida).map((n) => n.num)
+  const sinLeerTipo = visibles.filter((n) => !n.leida).map((n) => n.num)
   const grupos = []
   for (const n of visibles) {
     const g = grupo(n.fecha)
@@ -60,51 +62,41 @@ export function NotificacionesPage() {
     grupos.at(-1).items.push(n)
   }
   const ultima = notificaciones.find((n) => !n.leida)
-  const cuenta = (f) => notificaciones.filter(f).length
+  const resumen = !cargado
+    ? ''
+    : noLeidas
+      ? [`${noLeidas} sin leer`, ultima && `la más reciente ${esHoy(ultima.fecha) ? 'a las' : `el ${fechaCorta(ultima.fecha)},`} ${hora(ultima.fecha)}`]
+          .filter(Boolean)
+          .join(' · ')
+      : 'Estás al día'
   // El vacío de la bandeja no es el de Alertas: aquí puede haber avisos y notificaciones ya leídas.
-  const vacio = soloSinLeer
-    ? { titulo: 'No tienes notificaciones sin leer', mensaje: 'Estás al día. Las nuevas aparecerán aquí.' }
+  const vacio = tipo === SIN_LEER
+    ? noLeidas > 0
+      ? { titulo: 'Las que te faltan por leer son más antiguas', mensaje: 'Usa «Cargar más» para verlas.' }
+      : { titulo: 'No tienes notificaciones sin leer', mensaje: 'Estás al día. Las nuevas aparecerán aquí.' }
     : tipo !== 'todas'
       ? { titulo: 'No hay notificaciones de este tipo', mensaje: 'Prueba con otra pestaña.' }
       : { titulo: 'No hay notificaciones', mensaje: 'Aquí verás las alertas y los avisos de tu organización.' }
 
   return (
-    <Pantalla
-      eyebrow="Alertas, dispositivos, usuarios, reportes y Nico AI"
-      titulo="Notificaciones"
-      cifras={{
-        cargando: !cargado,
-        principal: {
-          etiqueta: 'Notificaciones',
-          valor: noLeidas,
-          unidad: 'sin leer',
-          tonoValor: 'verde',
-          tonoUnidad: 'claro',
-          sub: ultima ? `La más reciente a las ${hora(ultima.fecha)}` : 'Estás al día',
-        },
-        cifras: [
-          { etiqueta: 'Hoy', valor: cuenta((n) => esHoy(n.fecha)) },
-          { etiqueta: 'Ayer', valor: cuenta((n) => esAyer(n.fecha)) },
-          { etiqueta: 'Críticas', valor: cuenta((n) => n.nivel === 'PELIGRO'), tono: 'peligro' },
-          { etiqueta: 'Advertencias', valor: cuenta((n) => n.nivel === 'ADVERTENCIA'), tono: 'verde' },
-        ],
-      }}
-    >
+    <Pantalla eyebrow={resumen} titulo="Notificaciones">
       <Card className="nc-grow">
         <div className="ui-notif__barra">
           <PestanasAdaptables items={pestanas} value={tipo} onChange={setTipo} />
-          <div className="ui-notif__acciones">
-            <Toggle label="Solo sin leer" checked={soloSinLeer} onChange={setSoloSinLeer} />
-            <Button
-              variant="ghost"
-              size="sm"
-              icon="circle-check"
-              disabled={tipo === 'todas' ? !noLeidas : !sinLeerTipo.length}
-              onClick={() => marcarLeidas(tipo === 'todas' ? undefined : sinLeerTipo)}
-            >
-              Marcar todo como leído
-            </Button>
-          </div>
+          <Button
+            variant="ghost"
+            size="sm"
+            icon="circle-check"
+            className="ui-notif__marcar"
+            aria-label="Marcar todo como leído"
+            title="Marcar todo como leído"
+            disabled={general ? !noLeidas : !sinLeerTipo.length}
+            onClick={() => marcarLeidas(general ? undefined : sinLeerTipo)}
+          >
+            <span>
+              Marcar todo<span className="ui-notif__marcar-resto"> como leído</span>
+            </span>
+          </Button>
         </div>
         <div className="nc-scroll">
           {!cargado && <EsqueletoNotificaciones />}

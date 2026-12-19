@@ -4,6 +4,7 @@ from apps.organizaciones.models import Area
 from apps.usuarios.fotos import url_foto
 from apps.usuarios.models import TelefonoPush, Usuario
 from common import roles
+from common.lotes import ListaDeNumeros
 from common.validadores import validar_password
 
 
@@ -88,6 +89,32 @@ class UsuarioSerializer(serializers.ModelSerializer):
             usuario.set_password(password)
             usuario.save(update_fields=["password"])
         return usuario
+
+
+class LoteUsuariosSerializer(serializers.Serializer):
+    """Entrada de ``POST /usuarios/lote/``: una acción sobre varias cuentas."""
+
+    ACTIVAR = "activar"
+    DESACTIVAR = "desactivar"
+    CAMBIAR_AREA = "cambiar_area"
+
+    accion = serializers.ChoiceField(choices=[ACTIVAR, DESACTIVAR, CAMBIAR_AREA])
+    usuarios = ListaDeNumeros()
+    # null = «Todas las áreas» (solo para los roles que no requieren una).
+    area = serializers.PrimaryKeyRelatedField(
+        queryset=Area.objects.none(), required=False, allow_null=True
+    )
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["area"].queryset = Area.objects.filter(
+            organizacion_id=self.context["request"].user.organizacion_id
+        )
+
+    def validate(self, datos):
+        if datos["accion"] == self.CAMBIAR_AREA and "area" not in datos:
+            raise serializers.ValidationError({"area": ["Este campo es requerido."]})
+        return datos
 
 
 class LoginSerializer(serializers.Serializer):

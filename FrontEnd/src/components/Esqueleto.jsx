@@ -1,17 +1,20 @@
 import { Skeleton } from '../design-system/componentes/index.js'
+import './barraSeleccion.css'
 
 // Piezas de carga con la misma silueta que el contenido real. Todas comparten el brillo sutil de `.nc-skel`
 // (se apaga con «reducir movimiento»). Variantes sueltas para armar la silueta de una pantalla:
 //   EsqueletoLinea (texto), EsqueletoBloque (imagen, gráfica, cifra), EsqueletoTarjeta (tarjeta completa) y
 //   EsqueletoFilaTabla (una fila `<tr>` dentro de una tabla propia; EsqueletoTabla arma la tabla entera).
 // `primera`: 'simple' | 'avatar' | 'icono' | 'doble' cambia la primera celda
-// (texto, persona, dispositivo con ícono o nombre + detalle).
+// (texto, persona, dispositivo con ícono o nombre + detalle). `casilla`: donde las filas se pueden elegir,
+// 'columna' agrega la suya al inicio y 'primera' la pone en lugar del ícono del dispositivo.
 export function EsqueletoTabla({
   etiquetas,
   filas = 5,
   anchos = [],
   primera = 'simple',
   pastillas = [],
+  casilla,
   className = '',
 }) {
   return (
@@ -19,20 +22,25 @@ export function EsqueletoTabla({
       <table className="nc-table ui-tabla-tarjetas">
         <thead>
           <tr>
+            {casilla === 'columna' && <th className="ui-casilla-col" scope="col"><CasillaEsqueleto /></th>}
             {etiquetas.map((etiqueta, i) => (
-              <th key={`${etiqueta}-${i}`} scope="col">{etiqueta}</th>
+              <th key={`${etiqueta}-${i}`} scope="col">
+                {casilla === 'primera' && i === 0 ? <span className="ui-casilla-titulo"><CasillaEsqueleto />{etiqueta}</span> : etiqueta}
+              </th>
             ))}
           </tr>
         </thead>
         <tbody>
           {Array.from({ length: filas }, (_, fila) => (
             <tr key={fila}>
+              {casilla === 'columna' && <td className="ui-casilla-col"><CasillaEsqueleto /></td>}
               {etiquetas.map((etiqueta, columna) => (
                 <td key={`${etiqueta}-${fila}-${columna}`} data-etiqueta={etiqueta}>
                   {columna === 0 && primera !== 'simple' ? (
                     <div className="nc-table__device">
                       {primera === 'avatar' && <Skeleton variant="circle" width={36} />}
-                      {primera === 'icono' && <Skeleton variant="circle" width={32} />}
+                      {casilla === 'primera' && <CasillaEsqueleto />}
+                      {primera === 'icono' && !casilla && <Skeleton variant="circle" width={32} />}
                       <span className="ui-esqueleto-lineas">
                         <Skeleton width={`${58 + ((fila * 7) % 24)}%`} height={13} />
                         <Skeleton width={`${38 + ((fila * 5) % 20)}%`} height={10} />
@@ -51,6 +59,10 @@ export function EsqueletoTabla({
       </table>
     </div>
   )
+}
+
+function CasillaEsqueleto() {
+  return <span className="ui-casilla"><Skeleton width={18} height={18} /></span>
 }
 
 // Una línea de texto: `ancho` en px o porcentaje, `alto` en px.

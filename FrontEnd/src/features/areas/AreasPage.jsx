@@ -1,7 +1,7 @@
 import { useMemo, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import {
-  Avatar, Badge, Button, Card, Icon, IconButton, IconCircle, Input, Skeleton, StatusBadge,
+  Alert, Avatar, Badge, Button, Card, Icon, IconButton, IconCircle, Input, Skeleton, StatusBadge,
 } from '../../design-system/componentes/index.js'
 import { Buscador } from '../../components/Buscador'
 import { aviso, confirmar } from '../../components/confirmacion'
@@ -32,7 +32,7 @@ import {
 } from '../../hooks/useCatalogos'
 import * as dispositivosApi from '../../services/dispositivos'
 import * as organizacionesApi from '../../services/organizaciones'
-import { ESTADO_DISPOSITIVO, ROL, enLinea, nombreCompleto, pagina } from '../../utils/convertir'
+import { ESTADO_DISPOSITIVO, ROL, nombreCompleto, pagina } from '../../utils/convertir'
 import { fotoDe, logoDe } from '../../utils/foto'
 import { cargarUsuariosTipos, conUsuariosDe } from './datos'
 import { DuplicarTipo, EditorTipo, TiposTab } from './TiposArea'
@@ -57,6 +57,7 @@ const nombresDeEncargados = (dispositivo) =>
     .map((e) => e.nombre)
     .filter(Boolean)
     .join(', ')
+const ESTADO_ORGANIZACION = { ACTIVA: 'Activa', SUSPENDIDA: 'Suspendida', BAJA: 'De baja' }
 const CAMPOS_EMPRESA = [
   ['nombre', 'Nombre de la empresa'],
   ['dir_calle', 'Calle'],
@@ -463,8 +464,11 @@ function MarcaReportes({ org, editable, guardada, avisar }) {
   )
 }
 
+const tituloSinEncargados = (n) => `${plural(n, 'núcleo', 'núcleos')} sin encargados`
+const SIN_ENCARGADOS = 'Sus alertas solo llegan a supervisores y administradores'
+
 // Lo que falta configurar en las áreas. Solo se listan las excepciones; cada una lleva a la pestaña
-// donde se resuelve. No repite la banda de cifras ni la lista de la pestaña Áreas.
+// donde se resuelve. No repite la lista de la pestaña Áreas.
 function pendientesDe(areas) {
   const nombres = (lista) => lista.map((area) => area.nombre).join(' · ')
   const sinTipo = areas.filter((area) => !area.tipo)
@@ -481,7 +485,7 @@ function pendientesDe(areas) {
 
 // Pestaña Empresa: ficha de la empresa en dos columnas y, debajo, lo que falta configurar en las
 // áreas. La marca de los reportes va en su propia tarjeta, a la derecha.
-function DatosEmpresa({ org, areas, irA }) {
+function DatosEmpresa({ org, areas, irA, sinEncargados, asignarEncargados }) {
   if (!org) return <p className="ui-muted">No hay datos de la organización.</p>
   const calle = [org.dir_calle, org.dir_numero].filter(Boolean).join(' ')
   const filas = [
@@ -514,11 +518,23 @@ function DatosEmpresa({ org, areas, irA }) {
             </div>
           ))}
         </dl>
-        {areas.length > 0 && (
+        {(areas.length > 0 || sinEncargados > 0) && (
           <section className="ui-org-pendientes" aria-labelledby="org-pendientes">
             <h4 id="org-pendientes" className="ui-org-pendientes__titulo">Configuración de las áreas</h4>
-            {pendientes.length ? (
+            {pendientes.length || sinEncargados ? (
               <ul className="ui-org-pendientes__lista">
+                {sinEncargados > 0 && (
+                  <li className="ui-org-pendientes__fila">
+                    <Icon name="users" size={16} className="ui-org-pendientes__icono" />
+                    <span className="ui-org-pendientes__texto">
+                      <strong>{tituloSinEncargados(sinEncargados)}</strong>
+                      <span>{SIN_ENCARGADOS}</span>
+                    </span>
+                    <Button variant="secondary" size="sm" icon="users" onClick={asignarEncargados}>
+                      Asignar encargados
+                    </Button>
+                  </li>
+                )}
                 {pendientes.map((p) => (
                   <li key={p.id}>
                     <button type="button" className="ui-org-pendientes__item" onClick={() => irA(p.pestana)}>
@@ -631,7 +647,7 @@ function HojaMuestra({ org }) {
 
 // Pestaña Áreas: una tarjeta por área. Arriba el nombre con tipo y conteos en una línea; abajo, con
 // separadores, quién la supervisa y qué ESP de Nico la atiende.
-function TarjetasAreas({ datos, editable, editar, eliminar, rol, agregarNucleos }) {
+function TarjetasAreas({ datos, editable, editar, eliminar, rol, agregarNucleos, sinEncargados, asignarEncargados }) {
   const cuentaDispositivos = (area) => {
     if (['ADMIN', 'SUPER', 'ANALISTA'].includes(rol)) {
       return datos.dispositivos.filter((d) => d.area === area.num).length
@@ -648,6 +664,20 @@ function TarjetasAreas({ datos, editable, editar, eliminar, rol, agregarNucleos 
           </p>
         </div>
       </div>
+      {sinEncargados > 0 && (
+        <Alert
+          level="warning"
+          className="ui-org-aviso"
+          title={tituloSinEncargados(sinEncargados)}
+          action={
+            <Button variant="secondary" size="sm" icon="users" onClick={asignarEncargados}>
+              Asignar encargados
+            </Button>
+          }
+        >
+          {SIN_ENCARGADOS}.
+        </Alert>
+      )}
       {datos.areas.length ? (
         <div className="nc-scroll">
           <div className="ui-areas-grid">
@@ -1129,8 +1159,8 @@ function AsignarNucleo({ dispositivo, datos, editable, puedePuente, puedeEncarga
 // Pestaña Núcleos: lista en texto plano (dispositivo, área, encargados y estado) con controles
 // para editar el núcleo y sus encargados. Los filtros van en el encabezado de la tarjeta.
 function NucleosTab({
-  datos, filtrados, areaFiltro, setAreaFiltro, busqueda, setBusqueda, puedeEditar, editar,
-  puedeEncargados, editarEncargados, guardando,
+  datos, filtrados, areaFiltro, setAreaFiltro, soloSinEncargados, setSoloSinEncargados, busqueda, setBusqueda,
+  puedeEditar, editar, puedeEncargados, editarEncargados, guardando,
 }) {
   const areasPorNum = new Map(datos.areas.map((area) => [area.num, area]))
   const nombreArea = areaFiltro ? areasPorNum.get(Number(areaFiltro))?.nombre : 'Todas las áreas'
@@ -1143,6 +1173,7 @@ function NucleosTab({
           <h3 className="nc-card__title">Núcleos</h3>
           <p className="nc-card__sub">
             {filtrados.length} de {datos.dispositivos.length} · {nombreArea}
+            {soloSinEncargados ? ' · sin encargados' : ''}
           </p>
         </div>
         {/* Los filtros de la tabla viven en su tarjeta (estándar 2026-12-02). */}
@@ -1157,6 +1188,18 @@ function NucleosTab({
             options={[
               { value: '', label: 'Todas las áreas' },
               ...datos.areas.map((area) => ({ value: area.num, label: area.nombre })),
+            ]}
+          />
+          <Desplegable
+            size="sm"
+            icon="users"
+            ariaLabel="Encargados"
+            title="Filtrar por encargados"
+            value={soloSinEncargados ? 'sin' : ''}
+            onChange={(valor) => setSoloSinEncargados(valor === 'sin')}
+            options={[
+              { value: '', label: 'Con y sin encargados' },
+              { value: 'sin', label: 'Sin encargados' },
             ]}
           />
           <Buscador valor={busqueda} cambiar={setBusqueda} placeholder="Buscar núcleo…" ancho="100%" size="sm" />
@@ -1396,7 +1439,7 @@ function TarjetaSecciones({ barra, claseFila, claseTarjeta, aparte, children, ..
 const ICONO_PESTANA = { empresa: 'building-2', areas: 'map-pin', nucleos: 'cpu', tipos: 'layout-grid' }
 
 export function AreasPage() {
-  const { rol, usuario } = useSesion()
+  const { rol, usuario, organizacion } = useSesion()
   const [searchParams, setSearchParams] = useSearchParams()
   const pestana = CLAVES_PESTANA.has(searchParams.get('pestana')) ? searchParams.get('pestana') : 'empresa'
   const editable = rol === 'ADMIN'
@@ -1443,6 +1486,7 @@ export function AreasPage() {
   const [guardando, setGuardando] = useState(null)
   const [busqueda, setBusqueda] = useState('')
   const [areaFiltro, setAreaFiltro] = useState('')
+  const [soloSinEncargados, setSoloSinEncargados] = useState(false)
   const org = datos?.organizacion
   // La fila lleva «Asignar» si hay algo que la cuenta pueda cambiar: todo para el ADMIN; para el
   // SUPER de esa área, sus encargados (y el ESP de Nico si el núcleo puede serlo).
@@ -1660,41 +1704,29 @@ export function AreasPage() {
   const usuarios = datos?.usuarios ?? []
   const tipos = datos?.tipos ?? []
   const tiposActivos = tipos.filter((t) => t.activo)
-  const enLineaTotal = dispositivos.filter(enLinea).length
-  // Tipos distintos asignados a las áreas: la pestaña Tipos cuenta los activos y Empresa lo que
-  // falta configurar (sin tipo, supervisor o ESP de Nico), así que la banda no repite ninguno.
-  const tiposEnUso = new Set(areas.map((a) => a.tipo).filter(Boolean)).size
-  const sinEncargados = dispositivos.filter((d) => !encargadosDe(d).length).length
+  // Núcleos sin encargados que esta cuenta puede asignar: todos para el ADMIN, los de su área para el SUPER.
+  const sinEncargados = dispositivos.filter((d) => !encargadosDe(d).length && puedeEncargados(d)).length
+  const asignarEncargados = () => {
+    setSoloSinEncargados(true)
+    setAreaFiltro(esSupervisor ? usuario.area : '')
+    setBusqueda('')
+    cambiarPestana('nucleos')
+  }
   const activos = usuarios.filter((u) => u.estado_usuario === 'ACT').length
-  const activa = org?.estado === 'ACTIVA'
-
-  const cifras = listo
-    ? {
-        principal: {
-          etiqueta: 'Organización',
-          titulo: org?.nombre ?? '—',
-          sub: [org?.ciudad, activa ? 'Activa' : org?.estado].filter(Boolean).join(' · '),
-          tonoSub: activa ? 'verde' : 'tenue',
-        },
-        cifras: [
-          { etiqueta: 'Áreas', valor: areas.length, sub: `${tiposEnUso} ${tiposEnUso === 1 ? 'tipo' : 'tipos'} en uso` },
-          { etiqueta: 'Núcleos', valor: dispositivos.length, sub: `${enLineaTotal} en línea`, tono: 'verde' },
-          ...(conUsuarios ? [{ etiqueta: 'Usuarios', valor: usuarios.length, sub: `${activos} activos` }] : []),
-          {
-            etiqueta: 'Sin encargados',
-            valor: sinEncargados,
-            sub: sinEncargados === 1 ? 'núcleo por asignar' : 'núcleos por asignar',
-          },
-        ],
-      }
-    : {
-        cargando: true,
-        principal: { etiqueta: 'Organización', titulo: '—', sub: '—', tonoSub: 'apagado' },
-        cifras: ['Áreas', 'Núcleos', ...(conUsuarios ? ['Usuarios'] : []), 'Sin encargados'].map((etiqueta) => ({ etiqueta, valor: '—', tono: 'apagado' })),
-      }
+  const subtitulo = org
+    ? [
+        org.nombre,
+        org.ciudad,
+        ESTADO_ORGANIZACION[org.estado],
+        conUsuarios && `${plural(usuarios.length, 'usuario', 'usuarios')}, ${plural(activos, 'activo', 'activos')}`,
+      ]
+        .filter(Boolean)
+        .join(' · ')
+    : organizacion
 
   const filtrados = dispositivos.filter((d) => {
     if (areaFiltro && d.area !== Number(areaFiltro)) return false
+    if (soloSinEncargados && encargadosDe(d).length) return false
     if (!busqueda) return true
     const texto = sinAcentos(
       [d.nombre, d.codigo_mqtt, areas.find((a) => a.num === d.area)?.nombre, nombresDeEncargados(d)]
@@ -1756,10 +1788,9 @@ export function AreasPage() {
 
   return (
     <Pantalla
-      eyebrow={org ? `${org.nombre} · Administración` : 'Administración'}
+      eyebrow={subtitulo}
       titulo="Organización"
       acciones={accion}
-      cifras={cifras}
     >
       {estado === 'error' ? (
         <EstadoError reintentar={reintentar} />
@@ -1779,7 +1810,13 @@ export function AreasPage() {
         >
           {!listo && <EsqueletoOrganizacion pestana={pestana} conAgregarNucleos={editable} />}
           {listo && pestana === 'empresa' && (
-            <DatosEmpresa org={org} areas={datos.areas} irA={cambiarPestana} />
+            <DatosEmpresa
+              org={org}
+              areas={datos.areas}
+              irA={cambiarPestana}
+              sinEncargados={sinEncargados}
+              asignarEncargados={asignarEncargados}
+            />
           )}
           {listo && pestana === 'areas' && (
             <TarjetasAreas
@@ -1789,6 +1826,8 @@ export function AreasPage() {
               editar={(area) => setModal({ tipo: 'area', area })}
               eliminar={(area) => setModal({ tipo: 'eliminar', area })}
               agregarNucleos={(area) => setModal({ tipo: 'agregar-nucleos', area })}
+              sinEncargados={sinEncargados}
+              asignarEncargados={asignarEncargados}
             />
           )}
           {listo && pestana === 'nucleos' && (
@@ -1797,6 +1836,8 @@ export function AreasPage() {
               filtrados={filtrados}
               areaFiltro={areaFiltro}
               setAreaFiltro={setAreaFiltro}
+              soloSinEncargados={soloSinEncargados}
+              setSoloSinEncargados={setSoloSinEncargados}
               busqueda={busqueda}
               setBusqueda={setBusqueda}
               puedeEditar={puedeEditarNucleo}

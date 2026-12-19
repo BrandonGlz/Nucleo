@@ -58,10 +58,9 @@ function SinSoporte({ movil }) {
 function Placa({ placa, puerto }) {
   const info = puerto ? datosPuerto(puerto) : {}
   const filas = [
-    ['Chip', placa.chip],
     ['Conexión', esNativo(puerto) ? 'USB nativo' : `Puente USB-serie (${(info.usbVendorId ?? 0).toString(16).padStart(4, '0')})`],
-    ['MicroPython', placa.micropython ? placa.version_mp : 'No tiene'],
-    ['Núcleo', placa.nucleo ? `Versión ${placa.version ?? '—'}` : 'No instalado'],
+    ['MicroPython instalado', placa.micropython ? placa.version_mp : 'No tiene'],
+    ['Núcleo instalado', placa.nucleo ? `Versión ${placa.version ?? '—'}` : 'No instalado'],
     ['Dispositivo', placa.codigo ? `${placa.codigo}${placa.puente ? ' · llave de Nico AI' : ''}` : 'Sin configurar'],
   ]
   return (
@@ -70,6 +69,28 @@ function Placa({ placa, puerto }) {
         <div key={k}>
           <dt>{k}</dt>
           <dd title={v}>{v}</dd>
+        </div>
+      ))}
+    </dl>
+  )
+}
+
+// Lo que se va a grabar (versión de Núcleo y MicroPython del inventario) y la placa detectada por USB.
+function Versiones({ inventario, placa }) {
+  const imagenes = inventario.micropython
+  const versiones = [...new Set(imagenes.map((m) => m.archivo.match(/v\d+(\.\d+)*/)?.[0] ?? 'Incluido'))]
+  const datos = [
+    { etiqueta: 'Placa', valor: placa?.chip ?? 'Sin detectar', vacio: !placa },
+    { etiqueta: 'Núcleo', valor: inventario.version ?? '—', sub: `${inventario.archivos} archivos` },
+    { etiqueta: 'MicroPython', valor: versiones.join(' · ') || '—', sub: imagenes.map((m) => m.chip).join(' y ') },
+  ]
+  return (
+    <dl className="ui-firmware__versiones">
+      {datos.map((d) => (
+        <div key={d.etiqueta}>
+          <dt>{d.etiqueta}</dt>
+          <dd className={d.vacio ? 'is-vacio' : undefined} title={d.valor}>{d.valor}</dd>
+          {d.sub && <dd className="ui-firmware__versiones-sub" title={d.sub}>{d.sub}</dd>}
         </div>
       ))}
     </dl>
@@ -118,16 +139,6 @@ export function FirmwarePage() {
   const trabajando = fase === 'trabajando'
   const sinEquipos = eq.estado === 'listo' && !equipos.length
 
-  const cifras = inv.datos
-    ? {
-        principal: { etiqueta: 'Firmware de Núcleo', valor: inv.datos.version ?? '—', sub: `${inv.datos.archivos} archivos` },
-        cifras: [
-          ...inv.datos.micropython.map((m) => ({ etiqueta: `MicroPython ${m.chip}`, valor: m.archivo.match(/v\d+(\.\d+)*/)?.[0] ?? '✓' })),
-          { etiqueta: 'Placa', valor: placa ? placa.chip : '—', tono: placa ? 'verde' : undefined, sub: placa ? undefined : 'Sin detectar' },
-        ],
-      }
-    : { cargando: inv.estado === 'cargando', principal: { etiqueta: 'Firmware de Núcleo', valor: '—', tonoValor: 'apagado' } }
-
   let cuerpo
   if (inv.estado === 'error') cuerpo = <EstadoError reintentar={inv.reintentar} />
   else if (inv.estado === 'cargando') {
@@ -135,7 +146,7 @@ export function FirmwarePage() {
     cuerpo = (
       <div className="ui-fila ui-firmware" aria-busy="true" aria-label="Cargando firmware">
         <div className="ui-col">
-          <EsqueletoTarjeta lineas={4} />
+          <EsqueletoTarjeta lineas={3} bloque={92} />
           <EsqueletoTarjeta lineas={2} bloque={160} className="nc-grow" />
         </div>
         <EsqueletoTarjeta lineas={9} className="nc-grow" />
@@ -167,6 +178,7 @@ export function FirmwarePage() {
                 La primera vez el navegador te pide elegir el puerto (aparece como <em>USB JTAG/serial</em>, <em>CP210x</em> o <em>CH340</em>).
               </p>
             )}
+            {inv.datos && <Versiones inventario={inv.datos} placa={placa} />}
             <Presencia visible={Boolean(c.pide)}>
               <Alert level="warning" title="Elige otra vez el puerto" action={<Button icon="usb" onClick={c.elegirPuerto}>Elegir puerto</Button>}>
                 {c.pide?.mensaje}
@@ -277,7 +289,7 @@ export function FirmwarePage() {
   }
 
   return (
-    <Pantalla eyebrow="Conecta un ESP32 por USB a esta computadora" titulo="Cargar firmware" cifras={cifras}>
+    <Pantalla eyebrow="Conecta un ESP32 por USB a esta computadora" titulo="Cargar firmware">
       {cuerpo}
     </Pantalla>
   )

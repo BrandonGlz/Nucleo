@@ -12,3 +12,49 @@
     text-overflow: ellipsis;
   }
 }
+
+/* Con la columna de casillas (ADMIN) y el contenido angosto, el avatar cede su lugar al nombre. */
+@container contenido (min-width: 529px) and (max-width: 740px) {
+  .ui-casilla-col + .ui-usuarios__tabla__nombre .nc-avatar {
+    display: none;
+  }
+}
+/* Tarjetas: la casilla es la primera celda; el nombre sigue siendo el título de la tarjeta. */
+@container contenido (max-width: 528px) {
+  .ui-usuarios__tabla .ui-casilla-col + .ui-usuarios__tabla__nombre {
+    grid-column: 1 / -1;
+    margin-bottom: 4px;
+    border-bottom: 1px solid var(--border);
+  }
+  .ui-usuarios__tabla .ui-casilla-col + .ui-usuarios__tabla__nombre::before {
+    display: none;
+  }
+  .ui-usuarios__tabla .ui-casilla-col + .ui-usuarios__tabla__nombre > .nc-table__device {
+    max-width: 100%;
+    padding: 0 44px 6px 36px;
+  }
+}
+/* 621–700: la casilla quita 44 px; «Dispositivo» conserva el ancho de su título y lo cede el nombre. */
+@container contenido (min-width: 621px) and (max-width: 700px) {
+  .ui-casilla-col ~ .ui-usuarios__tabla__nombre {
+    width: 18%;
+  }
+  .ui-casilla-col ~ .ui-usuarios__tabla__dispositivo {
+    width: 16%;
+  }
+}
+/* 529–620: el estado conserva el ancho de «Bloqueado» y lo cede el nombre. */
+@container contenido (min-width: 529px) and (max-width: 620px) {
+  .ui-casilla-col ~ .ui-usuarios__tabla__nombre {
+    width: 19.5%;
+  }
+  .ui-casilla-col ~ .ui-usuarios__tabla__estado {
+    width: 17.8%;
+  }
+}
+/* Con casillas no cabe en un renglón: la fecha baja a dos líneas en lugar de cortarse. */
+@container contenido (min-width: 529px) and (max-width: 740px) {
+  .ui-usuarios__tabla .ui-casilla-col ~ td.ui-usuarios__tabla__ultimo {
+    white-space: normal;
+  }
+}

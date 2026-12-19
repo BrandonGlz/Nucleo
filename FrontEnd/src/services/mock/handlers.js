@@ -499,6 +499,19 @@ export async function eliminarArea(num) {
   db.areas.splice(i, 1)
   return null
 }
+// Los encargados deben ser del área: al mover se quitan los de otras áreas. Devuelve si hubo cambio.
+function moverDispositivo(d, destino) {
+  if (d.area === destino.num) return false
+  const anterior = db.areas.find((a) => a.num === d.area)
+  if (anterior?.puente_nico === d.num) anterior.puente_nico = null
+  d.area = destino.num
+  d.encargados = (d.encargados ?? []).filter(
+    (uid) => db.usuarios.find((u) => u.num === uid)?.area === destino.num,
+  )
+  d.operador = d.encargados[0] ?? null
+  aplicarTipo(destino)
+  return true
+}
 // Mueve varios dispositivos a un área de una vez (POST /areas/{num}/asignar-dispositivos/).
 export async function asignarDispositivosArea(num, dispositivos) {
   await esperar()
@@ -519,20 +532,7 @@ export async function asignarDispositivosArea(num, dispositivos) {
     if (!nums.includes(n)) nums.push(n)
   }
   const movidos = nums.map((n) => db.dispositivos.find((d) => d.num === n) ?? noEncontrado())
-  let toco = false
-  for (const d of movidos) {
-    if (d.area !== area.num) {
-      const anterior = db.areas.find((a) => a.num === d.area)
-      if (anterior?.puente_nico === d.num) anterior.puente_nico = null
-      d.area = area.num
-      d.encargados = (d.encargados ?? []).filter(
-        (uid) => db.usuarios.find((u) => u.num === uid)?.area === area.num,
-      )
-      d.operador = d.encargados[0] ?? null
-      toco = true
-    }
-  }
-  if (toco) aplicarTipo(area)
+  for (const d of movidos) moverDispositivo(d, area)
   return copia({ area: area.num, dispositivos: movidos.map(conEncargados) })
 }
 export async function usuarios() {
@@ -555,6 +555,31 @@ export async function actualizarUsuario(num, cambios) {
   const u = db.usuarios.find((x) => x.num === num) ?? noEncontrado()
   Object.assign(u, cambios)
   return copia(u)
+}
+// POST /usuarios/lote/: las cuentas que no se pueden cambiar se omiten con su motivo.
+export async function loteUsuarios({ accion, usuarios: nums, area }) {
+  await esperar()
+  const yo = cuentaDeSesion()
+  const destino = area == null ? null : (db.areas.find((a) => a.num === Number(area)) ?? noEncontrado())
+  const motivo = (u) => {
+    if (accion === 'activar') return u.estado_usuario === 'ACT' ? 'La cuenta ya está activa.' : null
+    if (accion === 'desactivar') {
+      if (u.num === yo.num) return 'No puedes desactivar tu propia cuenta.'
+      return u.estado_usuario === 'INA' ? 'La cuenta ya está inactiva.' : null
+    }
+    if (u.area === (destino?.num ?? null)) return destino ? `Ya está en ${destino.nombre}.` : 'Ya tiene todas las áreas.'
+    return !destino && ['SUPER', 'OPER'].includes(u.rol) ? 'Este rol requiere un área.' : null
+  }
+  const elegidos = nums.map((n) => db.usuarios.find((u) => u.num === n) ?? noEncontrado())
+  const omitidos = elegidos
+    .map((u) => ({ num: u.num, nombre: nombresUsuario(u), motivo: motivo(u) }))
+    .filter((o) => o.motivo)
+  const cambian = elegidos.filter((u) => !omitidos.some((o) => o.num === u.num))
+  for (const u of cambian) {
+    if (accion === 'cambiar_area') u.area = destino?.num ?? null
+    else u.estado_usuario = accion === 'activar' ? 'ACT' : 'INA'
+  }
+  return copia({ accion, hechos: cambian.map((u) => u.num), omitidos, usuarios: cambian })
 }
 
 // Dispositivos
@@ -617,6 +642,31 @@ export async function dispositivo(num) {
   const dispositivo = db.dispositivos.find((d) => d.num === Number(num)) ?? noEncontrado()
   return copia(conEncargados(dispositivo))
 }
+// POST /dispositivos/lote/: mover de área o asignar encargados; los que ya estaban así se omiten.
+export async function loteDispositivos({ accion, dispositivos: nums, area, encargados, modo = 'agregar' }) {
+  await esperar()
+  const elegidos = nums.map((n) => db.dispositivos.find((d) => d.num === n) ?? noEncontrado())
+  const omitidos = []
+  const omitir = (d, motivo) => omitidos.push({ num: d.num, nombre: d.nombre, motivo })
+  if (accion === 'mover_area') {
+    const destino = db.areas.find((a) => a.num === Number(area)) ?? noEncontrado()
+    for (const d of elegidos) if (!moverDispositivo(d, destino)) omitir(d, `Ya está en ${destino.nombre}.`)
+  } else {
+    for (const d of elegidos) validarEncargados(encargados, d.area, 'encargados')
+    for (const d of elegidos) {
+      const antes = d.encargados ?? []
+      const despues = modo === 'reemplazar' ? encargados : [...new Set([...antes, ...encargados])]
+      if (despues.length === antes.length && despues.every((n) => antes.includes(n))) {
+        omitir(d, 'Ya tenía esos encargados.')
+        continue
+      }
+      d.encargados = [...despues]
+      d.operador = d.encargados[0] ?? null
+    }
+  }
+  const hechos = elegidos.filter((d) => !omitidos.some((o) => o.num === d.num))
+  return copia({ accion, hechos: hechos.map((d) => d.num), omitidos, dispositivos: hechos.map(conEncargados) })
+}
 export async function actualizarSensor(num, cambios) {
   await esperar()
   const s = db.dispositivos.flatMap((d) => d.sensores).find((x) => x.num === Number(num)) ?? noEncontrado()
@@ -629,16 +679,7 @@ export async function actualizarDispositivo(num, cambios) {
   if (cambios.area != null) {
     const destino = db.areas.find((a) => a.num === Number(cambios.area))
     if (!destino) throw new ApiError('La API respondió con el estado 400.', 400)
-    if (d.area !== destino.num) {
-      const anterior = db.areas.find((a) => a.num === d.area)
-      if (anterior?.puente_nico === d.num) anterior.puente_nico = null
-      d.area = destino.num
-      // Los encargados deben ser del área: al mover se quitan los de otras áreas.
-      d.encargados = (d.encargados ?? []).filter(
-        (uid) => db.usuarios.find((u) => u.num === uid)?.area === d.area,
-      )
-      aplicarTipo(destino)
-    }
+    moverDispositivo(d, destino)
   }
   const tieneEncargados = 'encargados' in cambios
   const tieneOperador = 'operador' in cambios

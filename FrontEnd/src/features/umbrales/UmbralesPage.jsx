@@ -16,8 +16,8 @@ import {
   volverUmbralAlTipo,
 } from '../../hooks/useCatalogos'
 import { useUltimasLecturas } from '../panel/ultimasLecturas'
-import { nivelLectura, nombreCorto, pagina, puedeEditar, RANGO_FISICO, rangoUmbral, UNIDAD, VARIABLE } from '../../utils/convertir'
-import { avisoUltima, haceCuanto, hora, num, puntoSerie } from '../../utils/formato'
+import { nombreCorto, pagina, puedeEditar, RANGO_FISICO, UNIDAD, VARIABLE } from '../../utils/convertir'
+import { avisoUltima, haceCuanto, puntoSerie } from '../../utils/formato'
 import { cargarSeries, cargarUsuarios, VARIABLES } from './datos'
 import './umbrales.css'
 
@@ -194,7 +194,6 @@ export function UmbralesPage() {
       umbrales: umbralesDispositivo,
       lecturas: lecturasDisp,
       series: equipo.datos.series,
-      usuarios: usuariosQ.datos.usuarios,
     }
   }, [estado, umbralesDispositivo, lecturasDisp, equipo.datos, usuariosQ.datos])
   const reemplazarUmbrales = (nuevos) =>
@@ -238,8 +237,10 @@ export function UmbralesPage() {
   const actual = dispositivos.find((d) => d.num === Number(disp))
   const cambiados = datos ? datos.umbrales.filter((u) => LIMITES.some((k) => Number(borrador[u.variable]?.[k]) !== Number(u[k]))) : []
   const invalidos = Object.values(borrador).filter((u) => !ordenValido(u))
-  const ultimo = datos?.umbrales.reduce((a, b) => (a && a.fecha_actualizacion > b.fecha_actualizacion ? a : b), null)
-  const autor = datos?.usuarios.find((u) => u.num === ultimo?.configurado_por)
+  const ultimo = usuariosQ.datos
+    ? umbralesDispositivo.reduce((a, b) => (a && a.fecha_actualizacion > b.fecha_actualizacion ? a : b), null)
+    : null
+  const autor = usuariosQ.datos?.usuarios.find((u) => u.num === ultimo?.configurado_por)
   const lectura = (v) => datos?.lecturas.find((l) => l.variable === v)
 
   const cambiar = (variable, cambios) => {
@@ -299,42 +300,13 @@ export function UmbralesPage() {
     return `Los rangos vienen del tipo de área «${u.tipo_area_nombre}»; se actualizan cuando cambia el tipo.`
   }
 
-  const hum = lectura('HUM')
-  const uHum = borrador.HUM
-  const nivelHum = hum && uHum ? nivelLectura(hum.valor, uHum) : 'normal'
-  const cifras = datos
-    ? {
-        principal: {
-          etiqueta: `Humedad actual · ${actual?.nombre ?? ''}`,
-          valor: num(hum?.valor, 0),
-          unidad: '%HR',
-          tonoUnidad: nivelHum !== 'normal' ? 'peligro' : undefined,
-          tonoSub: nivelHum !== 'normal' ? 'peligro' : 'verde',
-          sub: nivelHum === 'critical' ? `Supera el máximo de ${Number(uHum.peligro_max)} %HR · umbral por dispositivo` : `En rango · ${rangoUmbral(uHum, '%HR')}`,
-        },
-        cifras: [
-          ...['TEMP', 'AIRE'].map((v) => ({
-            etiqueta: VARIABLE[v].corta,
-            valor: num(lectura(v)?.valor, VARIABLE[v].decimales),
-            unidad: UNIDAD[v],
-            sub: `Umbral ${rangoUmbral(borrador[v], UNIDAD[v])}`,
-            tono: nivelLectura(lectura(v)?.valor, borrador[v]) === 'normal' ? 'verde' : 'peligro',
-          })),
-          { etiqueta: 'Último cambio', valor: ultimo ? hora(ultimo.fecha_actualizacion) : '—', sub: autor ? `Por ${nombreCorto(autor)}` : haceCuanto(ultimo?.fecha_actualizacion) },
-        ],
-      }
-    : {
-        cargando: true,
-        principal: { etiqueta: 'Umbrales', valor: '—', tonoValor: 'apagado', sub: '—' },
-        cifras: [
-          { etiqueta: 'Temperatura', valor: '—', unidad: '°C', sub: '—' },
-          { etiqueta: 'Aire', valor: '—', unidad: 'ppm', sub: '—' },
-          { etiqueta: 'Último cambio', valor: '—', sub: '—' },
-        ],
-      }
+  // Encabezado: organización y último cambio del equipo elegido (se conserva al cambiar de equipo).
+  const cambio = ultimo && haceCuanto(ultimo.fecha_actualizacion).replace('Ayer', 'ayer')
+  const textoCambio = `último cambio ${cambio}${autor ? ` por ${nombreCorto(autor)}` : ''}`
+  const subtitulo = ultimo ? `${organizacion} · ${textoCambio}` : organizacion
 
   return (
-    <Pantalla eyebrow={`${organizacion} · rango permitido por dispositivo`} titulo="Umbrales" cifras={cifras}>
+    <Pantalla eyebrow={subtitulo} titulo="Umbrales">
       <Card className="nc-grow ui-umbrales-panel">
         {estado === 'cargando' && !primeraVistaLista && <EsqueletoCabeceraUmbrales />}
         {(estado === 'listo' || primeraVistaLista) && (
@@ -345,13 +317,7 @@ export function UmbralesPage() {
               <h3 className="nc-card__title">Rangos del equipo</h3>
               <p className="nc-card__sub">
                 Aplica a {actual?.nombre ?? '…'}
-                {ultimo ? (
-                  <>
-                    {' · '}último cambio {autor ? `por ${nombreCorto(autor)} ` : ''}· {haceCuanto(ultimo.fecha_actualizacion)}
-                  </>
-                ) : (
-                  ' · personalizado o del tipo del área'
-                )}
+                {ultimo && <span className="ui-umbrales-cabeza__cambio"> · {textoCambio}</span>}
               </p>
             </div>
             <div className="ui-umbrales-cabeza__controles">

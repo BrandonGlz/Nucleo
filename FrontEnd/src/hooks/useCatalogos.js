@@ -3,6 +3,8 @@ import * as dispositivosApi from '../services/dispositivos'
 import * as formatosApi from '../services/formatos'
 import * as organizacionesApi from '../services/organizaciones'
 import * as umbralesApi from '../services/umbrales'
+import * as usuariosApi from '../services/usuarios'
+import { pagina } from '../utils/convertir'
 import { invalidar, precargar, useDatos } from './useDatos'
 
 // Catálogos compartidos de toda la sesión. Cada uno vive en la caché de useDatos con clave fija
@@ -21,6 +23,10 @@ export const useUmbralesCat = () =>
 export const useOrganizacionCat = () =>
   useDatos(() => organizacionesApi.propia(), [], { clave: 'cat-organizacion' })
 
+// Solo ADMIN y SUPER pueden pedirlo. Se guarda ya como lista: Usuarios la edita en su lugar al guardar.
+export const useUsuariosCat = () =>
+  useDatos(() => usuariosApi.lista().then(pagina), [], { clave: 'usuarios' })
+
 export const useFormatosReporteCat = () =>
   useDatos(() => formatosApi.lista(), [], { clave: 'cat-formatos-reporte' })
 
@@ -35,6 +41,9 @@ export const precargarUmbrales = (usuario) =>
 
 export const precargarOrganizacion = (usuario) =>
   precargar('cat-organizacion', () => organizacionesApi.propia(), [], { usuario })
+
+export const precargarUsuarios = (usuario) =>
+  precargar('usuarios', () => usuariosApi.lista().then(pagina), [], { usuario })
 
 export const precargarFormatosReporte = (usuario) =>
   precargar('cat-formatos-reporte', () => formatosApi.lista(), [], { usuario })
@@ -137,6 +146,20 @@ export async function cambiarIntervaloDispositivo(num, intervalo) {
 
 export async function cambiarEstadoDispositivo(num, estado) {
   const r = await dispositivosApi.cambiarEstado(num, estado)
+  invalidarCatalogo('dispositivos')
+  return r
+}
+
+export async function moverDispositivos(nums, area) {
+  const r = await dispositivosApi.moverVarios(nums, area)
+  invalidarCatalogo('dispositivos')
+  invalidarCatalogo('areas')
+  invalidarCatalogo('umbrales')
+  return r
+}
+
+export async function asignarEncargadosDispositivos(nums, encargados, modo) {
+  const r = await dispositivosApi.asignarEncargadosVarios(nums, encargados, modo)
   invalidarCatalogo('dispositivos')
   return r
 }

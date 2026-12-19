@@ -1,0 +1,129 @@
+/* Tarjetas con miniatura: tableros de Analítica y formatos de Reportes. */
+.ui-miniaturas {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 190px), 1fr));
+  align-content: start;
+  gap: 12px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.ui-miniaturas--grande {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, clamp(150px, 17vw, 260px)), 1fr));
+  gap: clamp(10px, 1.2vw, 16px);
+}
+.ui-miniaturas--compacta {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 118px), 1fr));
+  gap: 10px;
+}
+
+.ui-miniatura {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding: 6px;
+  border: 1px solid var(--linea);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  transition: border-color var(--duration-fast) var(--ease-standard), background-color var(--duration-fast) var(--ease-standard);
+}
+.ui-miniatura--abre:hover,
+.ui-miniatura.is-selected { border-color: var(--borde-fuerte); }
+.ui-miniatura.is-selected { background: var(--surface-muted); }
+.ui-miniatura:has(.ui-miniatura__abrir:focus-visible) { outline: 2px solid var(--focus-ring); outline-offset: 1px; }
+
+.ui-miniatura__dibujo {
+  position: relative;
+  aspect-ratio: 16 / 10;
+  overflow: hidden;
+  border-radius: calc(var(--radius-md) - 6px);
+  background: var(--superficie-2);
+}
+.ui-miniatura.is-selected .ui-miniatura__dibujo { background: var(--surface); }
+.ui-miniatura__dibujo svg { display: block; width: 100%; height: 100%; }
+.ui-miniatura__dibujo--esqueleto .nc-skel { display: block; border-radius: 0; }
+.ui-miniatura__marca {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: var(--radius-full);
+  background: var(--accent);
+  color: var(--accent-contrast);
+}
+.ui-miniatura__marca svg { width: 14px; height: 14px; }
+
+.ui-miniatura__fila {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  height: 32px;
+  margin: 6px 0 2px;
+  padding-left: 6px;
+}
+.ui-miniatura__nombre {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 600;
+  color: var(--text-primary);
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ui-miniatura__abrir {
+  padding: 0;
+  border: 0;
+  background: none;
+  font-family: inherit;
+  cursor: pointer;
+}
+.ui-miniatura__abrir:focus-visible { outline: none; }
+/* La zona de clic del nombre es toda la tarjeta; el «⋯» queda por encima. */
+.ui-miniatura__abrir::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+}
+.ui-miniatura__menu { position: relative; z-index: 1; flex: none; }
+/* Con su lista abierta, queda por encima de los «⋯» de las demás tarjetas. */
+.ui-miniatura__menu:has([role='menu']) { z-index: 5; }
+.ui-miniatura__menu .nc-iconbtn { width: 32px; height: 32px; }
+.ui-miniatura__estrella { display: inline-flex; flex: none; color: var(--warning); }
+.ui-miniatura__estrella svg { fill: currentColor; }
+.ui-miniatura__meta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding: 0 4px 4px 6px;
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--text-muted);
+}
+.ui-miniatura__meta .nc-badge { flex: none; height: 22px; padding: 0 8px 0 7px; font-size: 11.5px; }
+.ui-miniatura.is-selected .nc-tone--neutral { background: var(--surface); }
+.ui-miniatura__detalle { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.ui-miniatura--compacta { padding: 5px; }
+.ui-miniatura--compacta .ui-miniatura__fila { height: 22px; margin-top: 5px; padding: 0 4px; }
+.ui-miniatura--compacta .ui-miniatura__nombre { font-size: 13px; line-height: 18px; }
+.ui-miniatura--compacta .ui-miniatura__meta { padding: 0 2px 2px 4px; }
+.ui-miniatura--compacta .ui-miniatura__meta .nc-badge { height: 20px; font-size: 11px; }
+
+/* La miniatura de un formato es papel: blanca también en oscuro, con la paleta clara de `.ui-hoja`. */
+.ui-mini-hoja {
+  --surface: #ffffff;
+  --linea: #dee1d8;
+  --borde-fuerte: #969c91;
+  --text-primary: #121413;
+}

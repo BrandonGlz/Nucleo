@@ -1,4 +1,4 @@
-import { DISPOSITIVO, DISPOSITIVO_ULTIMAS_LECTURAS, DISPOSITIVO_ULTIMAS_LECTURAS_ALCANCE, DISPOSITIVOS, SENSOR } from '../api'
+import { DISPOSITIVO, DISPOSITIVO_ULTIMAS_LECTURAS, DISPOSITIVO_ULTIMAS_LECTURAS_ALCANCE, DISPOSITIVOS, DISPOSITIVOS_LOTE, SENSOR } from '../api'
 import { pedir } from './config'
 import * as mock from './mock/handlers'
 
@@ -49,6 +49,18 @@ export async function cambiarArea(num, area) {
 export async function cambiarEncargados(num, encargados) {
   if (USAR_MOCKS) return mock.actualizarDispositivo(num, { encargados })
   return pedir(DISPOSITIVO(num), { metodo: 'PATCH', cuerpo: { encargados } })
+}
+// Una acción sobre varios dispositivos en una sola petición. Solo ADMIN. Devuelve { hechos, omitidos, dispositivos }.
+export async function moverVarios(dispositivos, area) {
+  const cuerpo = { accion: 'mover_area', dispositivos, area }
+  if (USAR_MOCKS) return mock.loteDispositivos(cuerpo)
+  return pedir(DISPOSITIVOS_LOTE, { metodo: 'POST', cuerpo })
+}
+// modo: 'agregar' conserva a los que ya están; 'reemplazar' deja solo a los elegidos.
+export async function asignarEncargadosVarios(dispositivos, encargados, modo) {
+  const cuerpo = { accion: 'encargados', dispositivos, encargados, modo }
+  if (USAR_MOCKS) return mock.loteDispositivos(cuerpo)
+  return pedir(DISPOSITIVOS_LOTE, { metodo: 'POST', cuerpo })
 }
 // Acondicionamiento de 48 h del CCS811: fechas de inicio y fin (YYYY-MM-DD). ADMIN y SUPER.
 export async function registrarAcondicionamiento(sensor, { inicio, fin }) {

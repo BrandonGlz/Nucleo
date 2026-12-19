@@ -461,6 +461,17 @@ button.ui-link {
   line-height: 16px;
   color: var(--text-muted);
 }
+/* Franja mediana: las cifras se acercan para que la principal y las cuatro quepan en un renglón. */
+@container cifras (min-width: 721px) and (max-width: 960px) {
+  :where(html[data-sitio='principal']) .nc-ink__cifra {
+    min-width: 0;
+    margin-left: -20px;
+    padding-left: 12px;
+  }
+  :where(html[data-sitio='principal']) .nc-ink__cifra-unidad {
+    font-size: 14px;
+  }
+}
 /* Franja angosta (tableta, celular o una columna estrecha): la cifra principal ocupa su renglón y
    las demás se reparten debajo; en la más angosta, de dos en dos. */
 @container cifras (max-width: 720px) {
@@ -489,6 +500,32 @@ button.ui-link {
   .nc-ink__sub {
     font-size: 12px;
     line-height: 18px;
+  }
+}
+/* Misma altura de la banda en todos los módulos de la web principal (la del Panel, que es la más completa: etiqueta,
+   cifra, barra y texto). Con la barra o sin ella, la etiqueta y la cifra quedan en el mismo lugar y el texto abajo.
+   La altura va en la parte principal porque .nc-ink es el contenedor y no puede consultarse a sí mismo. */
+:where(html[data-sitio='principal']) .nc-ink__sub {
+  margin-top: auto;
+}
+@container cifras (min-width: 521px) {
+  :where(html[data-sitio='principal']) .nc-ink__principal {
+    --cifra-resto: 72px; /* etiqueta 16 + barra 18 + texto 20 + tres separaciones de 6 */
+    min-height: calc(var(--cifra-principal) + var(--cifra-resto));
+  }
+  /* Con texto secundario o sin él, las etiquetas de las cifras quedan en el mismo renglón. */
+  :where(html[data-sitio='principal']) .nc-ink__cifra {
+    min-height: calc(var(--cifra-secundaria) * 1.1 + var(--cifra-resto-secundaria, 40px));
+  }
+  /* El selector del Histórico va arriba a la derecha, sobre las cifras, para no sumar altura. */
+  :where(html[data-sitio='principal']) .nc-ink__principal:has(> .nc-ink__controles) {
+    position: static;
+  }
+  :where(html[data-sitio='principal']) .nc-ink__controles {
+    position: absolute;
+    top: var(--cifra-relleno-v);
+    right: var(--space-8);
+    margin: 0;
   }
 }
 .tono-verde {
@@ -1055,6 +1092,13 @@ html:has(.ui-modal--bloqueo) {
   .nc-ink__cifra-sub {
     display: none;
   }
+  /* Sin el texto secundario la banda baja lo mismo en todos los módulos. */
+  :where(html[data-sitio='principal']) .nc-ink__principal {
+    --cifra-resto: 46px;
+  }
+  :where(html[data-sitio='principal']) .nc-ink__cifra {
+    --cifra-resto-secundaria: 22px;
+  }
   /* Umbrales: el slider ya edita el rango permitido; quedan solo las casillas de advertencia.
      El editor de tipos (modal con scroll propio) conserva los cuatro campos. */
   .ui-rejilla-umbrales:not(.ui-tipos-editor) .ui-umbral .nc-threshold__inputs {
@@ -1314,12 +1358,6 @@ html:has(.ui-modal--bloqueo) {
     .ui-umbrales-barra {
       gap: 8px 16px;
     }
-    /* La franja negra pierde sus líneas secundarias (los rangos ya están en las tarjetas) para
-       ganar el alto que necesita la vista previa. */
-    .app__main:has(.ui-umbrales-barra) .nc-ink__sub,
-    .app__main:has(.ui-umbrales-barra) .nc-ink__cifra-sub {
-      display: none;
-    }
     .ui-umbral {
       gap: 8px;
       padding-bottom: 14px;
@@ -1358,7 +1396,7 @@ html:has(.ui-modal--bloqueo) {
    quede dentro de la tarjeta. */
 @media (min-width: 901px) and (max-height: 820px) {
   .ui-umbrales-vista.nc-card {
-    flex: 0 0 auto;
+    flex: 1 0 auto;
     min-height: 0;
     padding: 6px;
   }

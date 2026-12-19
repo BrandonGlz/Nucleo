@@ -92,11 +92,19 @@ function Bloque({ titulo, sub, className = '', children, ...props }) {
   )
 }
 
-function Kpis({ items }) {
+// Igual que `_bloque_kpis` del PDF: si cada cifra tendría menos de 78 pt de ancho (hoja horizontal) y hay
+// alto para dos renglones (90 pt), se reparten en dos. Las medidas llegan en px de hoja (96 por pulgada).
+const PT = 96 / 72
+function Kpis({ items, ancho, alto }) {
+  const cantidad = Math.max(1, items.length)
+  const columnas = ancho / cantidad >= 78 * PT || alto < 90 * PT ? cantidad : Math.ceil(cantidad / 2)
   return (
-    <div className="ui-informe__kpis">
-      {items.map(([etiqueta, valor, color, sub]) => (
-        <div key={etiqueta} className="ui-informe__kpi">
+    <div className="ui-informe__kpis" style={{ gridTemplateColumns: `repeat(${columnas}, minmax(0, 1fr))` }}>
+      {items.map(([etiqueta, valor, color, sub], i) => (
+        <div
+          key={etiqueta}
+          className={`ui-informe__kpi${i % columnas ? ' tiene-izquierda' : ''}${i >= columnas ? ' tiene-arriba' : ''}`}
+        >
           <span className="ui-informe__eyebrow">{etiqueta}</span>
           <strong style={{ color: color || undefined }}>{valor}</strong>
           {sub && <small>{sub}</small>}
@@ -659,7 +667,7 @@ function PaginaEjecutivo1({ datos, hojaConf, marca }) {
           <VariablesCumplimiento datos={datos} alto={fila} />
         </div>
         <div style={{ height: kpi }}>
-          <Kpis items={kpisEjecutivo(datos)} />
+          <Kpis items={kpisEjecutivo(datos)} ancho={util} alto={kpi} />
         </div>
       </div>
     )
@@ -675,7 +683,7 @@ function PaginaEjecutivo1({ datos, hojaConf, marca }) {
           <Resumen texto={datos.r.contenido} alto={hero} />
         </div>
         <div style={{ height: kpi }}>
-          <Kpis items={kpisEjecutivo(datos)} />
+          <Kpis items={kpisEjecutivo(datos)} ancho={util} alto={kpi} />
         </div>
         <div style={{ height: variable }}>
           <VariablesCumplimiento datos={datos} alto={variable} />
@@ -808,7 +816,7 @@ function PaginaEsencial({ datos, hojaConf, marca, plantilla, filasTabla, tipo, t
       filas = (
         <>
           <div className="ui-informe__fila" style={{ height: h1, gridTemplateColumns: `${wK}px ${util - wK - gap}px` }}>
-            <Kpis items={itemsKpis(datos, true)} />
+            <Kpis items={itemsKpis(datos, true)} ancho={wK} alto={h1} />
             <TarjetasVariables datos={datos} />
           </div>
           <div className="ui-informe__fila" style={{ height: h2, gridTemplateColumns: `${util * 0.52}px ${util * 0.48 - gap}px` }}>
@@ -832,7 +840,7 @@ function PaginaEsencial({ datos, hojaConf, marca, plantilla, filasTabla, tipo, t
           <div className="ui-informe__fila" style={{ height: h1, gridTemplateColumns: `${wA}px ${wI}px ${util - wA - wI - 2 * gap}px` }}>
             <AlertasResumen datos={datos} />
             <Lista titulo="Incidentes principales" sub={`${datos.incidentesTotal} en el periodo`} items={itemsIncidentes(datos)} alto={h1} vacio="Sin incidentes en el periodo." ancho={wI} />
-            <Kpis items={kpisIncidentes(datos).slice(0, 3)} />
+            <Kpis items={kpisIncidentes(datos).slice(0, 3)} ancho={util - wA - wI - 2 * gap} alto={h1} />
           </div>
           <div className="ui-informe__fila" style={{ height: h2, gridTemplateColumns: `${util * 0.50}px ${util * 0.50 - gap}px` }}>
             <Tendencia datos={datos} codigo={datos.graficas.principal} alto={h2} ancho={util * 0.50} />
@@ -894,7 +902,7 @@ function PaginaEsencial({ datos, hojaConf, marca, plantilla, filasTabla, tipo, t
     filas = (
       <>
         <div style={{ height: hK }}>
-          <Kpis items={itemsKpis(datos, true)} />
+          <Kpis items={itemsKpis(datos, true)} ancho={util} alto={hK} />
         </div>
         <div style={{ height: hV }}>
           <TarjetasVariables datos={datos} />
@@ -932,7 +940,7 @@ function PaginaEsencial({ datos, hojaConf, marca, plantilla, filasTabla, tipo, t
     filas = (
       <>
         <div style={{ height: hK }}>
-          <Kpis items={kpisIncidentes(datos)} />
+          <Kpis items={kpisIncidentes(datos)} ancho={util} alto={hK} />
         </div>
         <div className="ui-informe__fila" style={{ height: h2, gridTemplateColumns: `${wa}px ${util - wa - gap}px` }}>
           <AlertasResumen datos={datos} />

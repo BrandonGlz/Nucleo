@@ -231,6 +231,17 @@ Organizaciones y usuarios
 └── /usuarios/                              ADMIN y SUPER; la baja marca la cuenta Inactiva;
                                             el rol ADMINPLAT no se asigna desde aquí; POST exige
                                             password; acceso_agente permite el agente a un OPER
+    └── POST /usuarios/lote/                Solo ADMIN: {accion, usuarios: [nums] (1–200), area?} con
+                                            accion activar, desactivar o cambiar_area (exige area:
+                                            num, o null = todas las áreas). Una sola transacción con
+                                            las reglas y efectos del PATCH individual (cierre de
+                                            sesiones y teléfonos, avisos y bitácora). Las cuentas que
+                                            no se pueden cambiar (la propia al desactivar, las que ya
+                                            están así, un SUPER u OPER sin área) se omiten con su
+                                            motivo → 200 {accion, hechos: [nums], omitidos: [{num,
+                                            nombre, motivo}], usuarios: [usuario serializado]}. 400
+                                            {usuarios: [...]} si la lista no es válida o alguna
+                                            cuenta no es de la organización (no se cambia ninguna)
 
 Dispositivos
 ├── /dispositivos/                          Alta y baja: ADMIN; PATCH del nombre: solo ADMIN;
@@ -282,6 +293,20 @@ Dispositivos
 │                                                     y queda en la auditoría de la organización. Solo
 │                                                     dispositivos de su organización: uno ajeno o
 │                                                     inexistente es 404; uno de baja, 400
+├── POST /dispositivos/lote/                Solo ADMIN, en una sola transacción y hasta 200 equipos
+│                                           con las reglas y efectos del PATCH individual:
+│                                           {accion: "mover_area", dispositivos: [nums], area: num}
+│                                           quita a los encargados que no son del área nueva, suelta el
+│                                           ESP de Nico del área anterior y aplica los umbrales del
+│                                           tipo de área;
+│                                           {accion: "encargados", dispositivos, encargados: [nums],
+│                                           modo: agregar (por omisión)|reemplazar}: cada encargado
+│                                           debe ser válido para todos los equipos elegidos.
+│                                           Los que ya estaban así se omiten con su motivo → 200
+│                                           {accion, hechos: [nums], omitidos: [{num, nombre,
+│                                           motivo}], dispositivos: [Dispositivo serializado]}. 400 por
+│                                           campo si algo no es válido o hay equipos, áreas o personas
+│                                           de otra organización (no se cambia ninguno)
 ├── GET /dispositivos/{num}/ultimas-lecturas/    Última lectura de cada variable
 ├── GET /dispositivos/ultimas-lecturas/     Última lectura estabilizada de cada variable de todos
 │                                           los equipos del alcance, en una sola consulta (para el

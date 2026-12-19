@@ -45,6 +45,15 @@ Los 12 criterios del SRS que faltan (75 de 87 cumplidos, 86 %); detalle y criter
 
 ### Agregado
 
+- **Acciones sobre varias filas en la web** (2026-12-19, solo ADMIN): en Dispositivos se mueven de área o se les
+  asignan encargados a varios núcleos (agregar o reemplazar, con aviso de los que se quedan sin encargados), y en
+  Usuarios se activan, desactivan o cambian de área varias cuentas. Rutas `POST /dispositivos/lote/` y
+  `POST /usuarios/lote/`, en una sola transacción y hasta 200 por petición.
+- **Tarjetas con miniatura en la web** (2026-12-19): los tableros de Analítica y los formatos de Reportes (también al
+  generar un reporte) se eligen en tarjetas con la miniatura de su contenido, con buscador y archivados.
+- **Franja de cifras solo en Monitoreo** (2026-12-19): Panel, Dispositivos, Histórico y Alertas la llevan con el mismo
+  alto en escritorio; los demás módulos de la web pasan sus datos al subtítulo, las pestañas o las tarjetas, y
+  Notificaciones cambia el interruptor por la pestaña «Sin leer».
 - **Reportes formales** (2026-12-16): las cuatro plantillas del sistema usan un informe formal igual en
   el PDF, la web y la app, con las gráficas de Analítica (tendencia con la banda del rango permitido y lo
   fuera de rango en rojo, barras con meta, mapa de calor de fallas por día de la semana y hora, y medidor

@@ -1,8 +1,8 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { RotateCcw } from 'lucide-react'
 import {
-  Badge, Button, Card, EmptyState, IconButton, Skeleton, Tabs,
+  Badge, Button, Card, EmptyState, Icon, IconButton, Skeleton, Tabs,
 } from '../../design-system/componentes/index.js'
 import { estiloIndicador, useIndicadorDeslizante } from '../../design-system/componentes/core/useIndicadorDeslizante.js'
 import { Buscador } from '../../components/Buscador'
@@ -24,8 +24,10 @@ import { DURACION_SALIDA, useSalida } from '../../hooks/useSalida'
 import { cargarProgramaciones, cargarReportes, claveFiltros, FILTROS_VACIOS } from './datos'
 import { AsistenteReporte } from './AsistenteReporte'
 import { DashboardReporte, ListaTarjetas } from './DashboardReporte'
+import { EditorFormatoNuevo } from './EditorFormatoNuevo'
 import { EsperaReporte, HojaEsqueleto } from './EsperaReporte'
 import { MigracionFormatos } from './MigracionFormatos'
+import { PanelFormatos } from './PanelFormatos'
 import { Programaciones } from './Programaciones'
 import { etiquetaFormato, useEdicion } from './personalizacion'
 import { ProveedorZoom, VisorHoja } from './VisorHoja'
@@ -264,7 +266,12 @@ export function ReportesPage() {
   const [pestana, setPestana] = useState('reportes')
   const [modal, setModal] = useState(false)
   const [inicial, setInicial] = useState(null)
+  // Ventana de gestión de un formato: { tipo: 'areas' | 'versiones', formato }.
   const [modalFormato, setModalFormato] = useState(null)
+  const [panelFormatos, setPanelFormatos] = useState(false)
+  const salidaFormatos = useSalida(panelFormatos)
+  const botonFormato = useRef(null)
+  const cerrarFormatos = useCallback(() => setPanelFormatos(false), [])
   const [modalFormatoReporte, setModalFormatoReporte] = useState(false)
   const [modalEnvios, setModalEnvios] = useState(null)
   const [areasElegidas, setAreasElegidas] = useState([])
@@ -421,30 +428,30 @@ export function ReportesPage() {
       aviso('No se pudo actualizar el formato. Intenta de nuevo.', { tipo: 'error' })
     }
   }
-  const hacerPredeterminado = () => accionFormato(() => predeterminadoFormato(ed.formato.num))
-  const archivarFormato = async () => {
+  const hacerPredeterminado = (f) => accionFormato(() => predeterminadoFormato(f.num))
+  const archivarFormato = async (f) => {
     const ok = await confirmar({
       titulo: 'Archivar formato',
-      mensaje: `¿Archivar el formato «${ed.formato.nombre}»? Los reportes ya generados no cambian.`,
+      mensaje: `¿Archivar el formato «${f.nombre}»? Los reportes ya generados no cambian.`,
       confirmar: 'Archivar',
       peligro: true,
     })
     if (!ok) return
-    accionFormato(() => archivarFormatoCat(ed.formato.num))
+    accionFormato(() => archivarFormatoCat(f.num))
   }
-  const abrirAreas = () => {
-    setAreasElegidas(ed.formato.areasPredeterminado ?? [])
-    setModalFormato('areas')
+  const abrirAreas = (f) => {
+    setAreasElegidas(f.areasPredeterminado ?? [])
+    setModalFormato({ tipo: 'areas', formato: f })
   }
   const guardarAreas = async () => {
-    await accionFormato(() => areasFormato(ed.formato.num, areasElegidas))
+    await accionFormato(() => areasFormato(modalFormato.formato.num, areasElegidas))
     setModalFormato(null)
   }
-  const verVersiones = async () => {
+  const verVersiones = async (f) => {
     setVersiones(null)
-    setModalFormato('versiones')
+    setModalFormato({ tipo: 'versiones', formato: f })
     try {
-      setVersiones(await formatosApi.versiones(ed.formato.num))
+      setVersiones(await formatosApi.versiones(f.num))
     } catch {
       setVersiones([])
     }
@@ -544,31 +551,44 @@ export function ReportesPage() {
     ) : r && !listo(r) ? (
       <Badge tone={estadoDe(r).tone} icon={estadoDe(r).icon}>{estadoDe(r).label}</Badge>
     ) : null
-  const accionesFormato = [
-    {
-      label: 'Hacer predeterminado',
-      icon: 'circle-check',
-      disabled: ed.formato.esPlantilla || ed.formato.predeterminado,
-      nota: ed.formato.esPlantilla ? (movil ? 'Desde una computadora' : 'Duplica la plantilla primero') : undefined,
-      onClick: hacerPredeterminado,
-    },
-    { label: 'Predeterminado de áreas…', icon: 'map-pin', disabled: ed.formato.esPlantilla, onClick: abrirAreas },
-    { label: 'Ver versiones', icon: 'history', onClick: verVersiones },
-  ]
   // Abrir la lista al entrar al editor: la barra de edición no lleva el botón de colapsar.
-  const editarFormato = () => {
+  const editarFormato = (f) => {
     setListaAbierta(true)
-    if (ed.formato.esPlantilla) ed.duplicar()
-    else ed.abrir()
+    if (f.esPlantilla) ed.duplicar(f)
+    else ed.abrir(f)
   }
-  const accionEditar = {
-    label: ed.formato.esPlantilla ? 'Duplicar para editar' : 'Personalizar',
-    icon: ed.formato.esPlantilla ? 'copy' : 'sliders-horizontal',
-    onClick: editarFormato,
+  // Gestión de un formato según el rol. En escritorio es el «⋯» de su tarjeta; en el celular va en el «⋯»
+  // del reporte y sin lo que abre el editor, que necesita la lista de tarjetas y la hoja a la vez.
+  const gestionFormato = (f) => {
+    if (!puedeEditar || !f.num) return []
+    const abre = (accion) => () => {
+      cerrarFormatos()
+      accion(f)
+    }
+    const versiones = { label: 'Versiones', icon: 'history', onClick: abre(verVersiones) }
+    if (f.esPlantilla) {
+      return [...(movil ? [] : [{ label: 'Duplicar para editar', icon: 'copy', onClick: abre(editarFormato) }]), versiones]
+    }
+    return [
+      ...(movil
+        ? []
+        : [
+            { label: 'Personalizar', icon: 'sliders-horizontal', onClick: abre(editarFormato) },
+            { label: 'Duplicar', icon: 'copy', onClick: () => ed.duplicar(f, { editar: false }) },
+          ]),
+      {
+        label: f.predeterminado ? 'Ya es el predeterminado' : 'Hacer predeterminado',
+        icon: 'star',
+        disabled: f.predeterminado,
+        onClick: () => hacerPredeterminado(f),
+      },
+      { label: 'Predeterminado de áreas…', icon: 'map-pin', onClick: abre(abrirAreas) },
+      versiones,
+      { label: 'Archivar formato', icon: 'circle-x', peligro: true, onClick: abre(archivarFormato) },
+    ]
   }
   const accionEstado = actual ? badgeEstado(actual) : null
-  // El «⋯» reúne, en dos grupos, la edición del formato y las acciones del reporte abierto.
-  // Cada grupo deja su acción de archivar al final y en rojo.
+  // Acciones del reporte abierto; la de archivar va al final y en rojo.
   const reporteOpciones = [
     { label: 'Historial de envíos', icon: 'send', onClick: () => setModalEnvios(actual) },
     { label: 'Generar de nuevo', icon: 'refresh-cw', onClick: () => repetir(actual) },
@@ -579,24 +599,15 @@ export function ReportesPage() {
       onClick: () => archivarReporte(actual),
     },
   ]
-  // El editor necesita la lista de tarjetas y la hoja a la vez: «Personalizar» (o «Duplicar para
-  // editar») solo va en escritorio. En el celular quedan «Formato…» y la gestión que no lo abre.
-  const gestionFormato = puedeEditar && ed.formato.num
-  const formatoOpciones = [
-    ...(movil ? [{ label: 'Formato…', icon: 'file-text', onClick: () => setModalFormatoReporte(true) }] : []),
-    ...(!movil && gestionFormato ? [accionEditar] : []),
-    ...(gestionFormato
-      ? [
-          ...accionesFormato,
-          { label: 'Archivar formato', icon: 'circle-x', peligro: true, disabled: ed.formato.esPlantilla, onClick: archivarFormato },
-        ]
-      : []),
-  ]
+  // En el celular el «⋯» reúne también el formato; en escritorio ese grupo vive en el panel de formatos.
+  const formatoOpciones = movil
+    ? [{ label: 'Formato…', icon: 'file-text', onClick: () => setModalFormatoReporte(true) }, ...gestionFormato(ed.formato)]
+    : []
   // Un grupo de un solo elemento no lleva encabezado; los de dos o más, sí.
   const conSeccion = (titulo, opciones) => (opciones.length >= 2 ? [{ seccion: titulo }, ...opciones] : opciones)
   const accionesMenu = [
     ...conSeccion('Formato', formatoOpciones),
-    ...conSeccion('Reporte', reporteOpciones),
+    ...(movil ? conSeccion('Reporte', reporteOpciones) : reporteOpciones),
   ]
   const barra = movil ? (
     <div className={`ui-reportes__barra ui-reportes__barra--movil${edPagina.editando ? ' ui-reportes__barra--edicion' : ''}`}>
@@ -696,15 +707,25 @@ export function ReportesPage() {
             {/* La etiqueta vive dentro de la caja del selector: un solo control con su nombre. */}
             <div className="ui-reportes__campo">
               {!ocultarEtiquetaFormato && <span className="ui-reportes__etiqueta" aria-hidden>Formato</span>}
-              <Desplegable
-                size="sm"
-                icon="file-text"
-                ariaLabel={`Formato: ${ed.formato.nombre}`}
-                title={ed.formato.nombre}
-                value={ed.formato.id}
-                onChange={async (v) => ed.asignar(actual.num, v)}
-                options={ed.formatos.map((f) => ({ value: f.id, label: f.nombre }))}
-              />
+              <div className="ui-desplegable">
+                <div className="ui-desplegable__caja">
+                  <button
+                    ref={botonFormato}
+                    type="button"
+                    className="nc-input nc-input--sm ui-desplegable__boton"
+                    aria-label={`Formato: ${ed.formato.nombre}`}
+                    aria-haspopup="dialog"
+                    aria-expanded={panelFormatos}
+                    aria-controls={salidaFormatos.montado ? 'panel-formatos' : undefined}
+                    title={ed.formato.nombre}
+                    onClick={() => setPanelFormatos((v) => !v)}
+                  >
+                    <Icon name="file-text" size={18} />
+                    <span className="ui-desplegable__valor">{ed.formato.nombre}</span>
+                    <Icon name="chevron-down" size={18} className="nc-select__chev" />
+                  </button>
+                </div>
+              </div>
             </div>
             {ed.formato.num && (
               <span
@@ -712,7 +733,7 @@ export function ReportesPage() {
                 title={ed.formato.esPlantilla ? 'Formato base de Núcleo: duplícalo para personalizarlo' : undefined}
               >
                 <Badge tone="neutral" icon={ed.formato.esPlantilla ? 'lock' : undefined}>
-                  {ed.formato.esPlantilla ? 'Plantilla' : `Versión ${ed.formato.version ?? 1}`}
+                  {ed.formato.esPlantilla ? 'Sistema' : `Versión ${ed.formato.version ?? 1}`}
                 </Badge>
               </span>
             )}
@@ -953,7 +974,29 @@ export function ReportesPage() {
           <section className="ui-reportes__vista">
             {/* Escritorio: «Ajustar» llena el ancho sin pasar de 100 %. Celular: la hoja abre a 100 %, como antes. */}
             <ProveedorZoom zoomInicial={movil ? 1 : null} ajusteMaximo={1} margen={MARGEN_VISOR}>
-              {barra}
+              <div className="ui-reportes__cabecera-vista">
+                {barra}
+                {salidaFormatos.montado && actual && !movil && !edPagina.editando && (
+                  <PanelFormatos
+                    id="panel-formatos"
+                    formatos={ed.formatos}
+                    actual={ed.formato}
+                    accionesDe={gestionFormato}
+                    alElegir={(f) => {
+                      cerrarFormatos()
+                      if (f.id !== ed.formato.id) ed.asignar(actual.num, f.id)
+                    }}
+                    alNuevo={() => {
+                      cerrarFormatos()
+                      ed.nuevo()
+                    }}
+                    boton={botonFormato}
+                    cerrar={cerrarFormatos}
+                    saliendo={salidaFormatos.saliendo}
+                    puedeEditar={puedeEditar}
+                  />
+                )}
+              </div>
               {/* Una escena por reporte y estado: al cambiar, la anterior sale y la nueva entra con un fundido corto. */}
               <div
                 key={`${reporteNoDisponible ? 'nd' : (actual?.num ?? 'ninguno')}-${actual?.estado ?? ''}`}
@@ -1028,6 +1071,9 @@ export function ReportesPage() {
           )}
         </Modal>
       )}
+      {!modal && datos && ed.modo === 'nuevo' && ed.editando && (
+        <EditorFormatoNuevo ed={ed} areas={datos.areas} muestra={actual} alCrear={() => aviso('El formato se creó. Elígelo en «Formato» para usarlo en este reporte.')} />
+      )}
       {modal && datos && (
         <AsistenteReporte
           areas={datos.areas}
@@ -1048,11 +1094,11 @@ export function ReportesPage() {
           }}
         />
       )}
-      {modalFormato === 'areas' && datos && (
+      {modalFormato?.tipo === 'areas' && datos && (
         <Modal
           titulo="Predeterminado de áreas"
           tamano="mediano"
-          sub={`Elige en qué áreas se usará «${ed.formato.nombre}» por omisión.`}
+          sub={`Elige en qué áreas se usará «${modalFormato.formato.nombre}» por omisión.`}
           cerrar={() => setModalFormato(null)}
           acciones={<Button onClick={guardarAreas}>Guardar áreas</Button>}
         >
@@ -1107,11 +1153,11 @@ export function ReportesPage() {
           </div>
         </Modal>
       )}
-      {modalFormato === 'versiones' && (
+      {modalFormato?.tipo === 'versiones' && (
         <Modal
           titulo="Versiones del formato"
           tamano="mediano"
-          sub={ed.formato.nombre}
+          sub={modalFormato.formato.nombre}
           cerrar={() => setModalFormato(null)}
           acciones={null}
         >

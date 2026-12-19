@@ -1,0 +1,14 @@
+/* Organizaciones (plataforma): encabezado de la tarjeta con el filtro por estado a la derecha. La tabla
+   vive en styles/global.css. El ancho mínimo del título lo lee PestanasAdaptables para saber si caben. */
+.ui-organizaciones__cabeza {
+  align-items: center;
+  margin-bottom: 8px;
+}
+.ui-organizaciones__titulo {
+  flex: 1 1 260px;
+  min-width: 260px;
+}
+@container contenido (max-width: 528px) {
+  .ui-organizaciones__cabeza { flex-wrap: wrap; gap: 10px 16px; }
+  .ui-organizaciones__titulo { min-width: 0; }
+}

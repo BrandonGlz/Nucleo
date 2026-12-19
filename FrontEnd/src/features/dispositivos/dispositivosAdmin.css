@@ -16,3 +16,16 @@
     display: none;
   }
 }
+/* 529–661: la columna «Dispositivo» ya no tiene ícono; la casilla ocupa lo mínimo para que el nombre se lea. */
+@container contenido (min-width: 529px) and (max-width: 661px) {
+  .ui-disp-tabla .ui-disp-tabla__disp:has(.ui-casilla) {
+    padding-inline: 2px;
+  }
+  .ui-disp-tabla .ui-casilla {
+    min-width: 18px;
+  }
+  .ui-disp-tabla .ui-casilla-titulo,
+  .ui-disp-tabla .nc-table__device {
+    gap: 6px;
+  }
+}

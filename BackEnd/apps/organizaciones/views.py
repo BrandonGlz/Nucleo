@@ -8,11 +8,11 @@ from rest_framework.exceptions import NotFound, PermissionDenied
 from rest_framework.parsers import MultiPartParser
 from rest_framework.response import Response
 
+from apps.dispositivos.acciones import mover_a_area
 from apps.dispositivos.models import Dispositivo
 from apps.dispositivos.serializers import DispositivoSerializer
-from apps.dispositivos.services import publicar_configuracion_al_confirmar
 from apps.organizaciones import logos
-from apps.organizaciones.models import Area, Organizacion, TipoArea
+from apps.organizaciones.models import Organizacion, TipoArea
 from apps.organizaciones.serializers import (
     AlcanceTipoAreaSerializer,
     AreaSerializer,
@@ -335,24 +335,7 @@ class AreaViewSet(viewsets.ModelViewSet):
                 )
             for num in nums:
                 dispositivo = dispositivos[num]
-                anterior = dispositivo.area_id
-                if anterior != area.pk:
-                    Area.objects.filter(pk=anterior, puente_nico_id=dispositivo.pk).update(
-                        puente_nico=None
-                    )
-                    dispositivo.area = area
-                    dispositivo.save(update_fields=["area"])
-                # Un encargado debe ser del área: al mover se quitan los de otras áreas.
-                dispositivo.asignaciones_encargado.exclude(usuario__area_id=area.pk).delete()
-                if hasattr(dispositivo, "_asignaciones_para_api"):
-                    delattr(dispositivo, "_asignaciones_para_api")
-                aplicado = {"umbrales": 0}
-                if area.tipo_id:
-                    aplicado = herencia.aplicar_tipo_area(
-                        area, request.user, dispositivos=[dispositivo]
-                    )
-                if not aplicado["umbrales"]:
-                    publicar_configuracion_al_confirmar(dispositivo)
+                mover_a_area(dispositivo, area, request.user)
                 movidos.append(dispositivo)
         datos = DispositivoSerializer(movidos, many=True, context={"request": request}).data
         return Response({"area": area.num, "dispositivos": datos})

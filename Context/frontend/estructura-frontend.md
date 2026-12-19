@@ -33,7 +33,7 @@ FrontEnd/
 │   ├── assets/nico/      # Nico del acceso (nico-asoma en 240/320/460/620/724 px) y del chat
 │   ├── components/
 │   │   ├── Pantalla.jsx       # encabezado + tarjeta de cifras + contenido
-│   │   ├── CifrasClave.jsx    # tarjeta oscura nc-ink de cada pantalla
+│   │   ├── CifrasClave.jsx    # franja oscura nc-ink (solo Monitoreo)
 │   │   ├── EstadoError.jsx    # tarjeta de error con reintento
 │   │   ├── AvisoMantenimiento.jsx  # alerta que bloquea la web en mantenimiento; solo «Aceptar» (recarga)
 │   │   ├── BurbujaNico.jsx    # burbuja de Nico (≤ 900 px), solo con motivo, con su globo
@@ -312,7 +312,8 @@ editor (Hoja/Tarjetas, Agregar/Tarjeta/Lienzo).
 
 ## Analítica
 
-`/analitica` (`features/analitica/`): tableros con páginas, filtros, filtro cruzado, zoom,
+`/analitica` (`features/analitica/`): entra a una cuadrícula de tarjetas con miniatura (propios y de
+Núcleo); cada tablero tiene páginas, filtros, filtro cruzado, zoom,
 editor en rejilla, exportación a CSV, PNG y PDF y envío por correo. Detalle en
 [Analítica](../analitica/analitica.md).
 
@@ -435,8 +436,8 @@ oscuro salvo donde se dice):
   con `htmlFor`. Todo `Input type="password"` trae el botón de mostrar u ocultar la contraseña
   (`.nc-input__ver`, `aria-pressed`, ícono `eye`/`eye-off`; se oculta el ojo propio de Edge). Un
   campo de solo lectura termina en «…» si no cabe y lleva el valor completo en `title`.
-- `Desplegable` acepta `ariaLabel` y `title` para el botón (p. ej. el selector de formato de
-  Reportes, que en la barra angosta queda solo con su ícono).
+- `Desplegable` acepta `ariaLabel` y `title` para el botón (para controles que en una
+  barra angosta quedan solo con su ícono).
 
 **Movimiento:** las salidas usan `useSalida` (menús y listas) y `useCierre` (modales) con la clase
 `is-saliendo`; `Tabs` tiene indicador deslizante. Todo respeta `prefers-reduced-motion`.
@@ -468,8 +469,8 @@ aplican, `seleccion` + `alSeleccionar({dimension, valor})` con atenuado del rest
 con Web Serial, con la misma lógica de la consola de administración (`admin/esp/placa.js`, que no cambia)
 y `services/flasheo.js` → `flasheo.organizacion` (rutas `/dispositivos/flasheo/…`, `api/firmware.js`); la
 consola sigue con `flasheo.*` y sus rutas `/consola/flasheo/…`. La lista del selector «Dispositivo» son los
-dispositivos de su organización que no están de baja. Banda de cifras (firmware, MicroPython ESP32 y
-ESP32-S3, placa), tarjeta «ESP32» con «Conectar ESP32», tarjeta «Cargar firmware» (modo como opción de
+dispositivos de su organización que no están de baja. Sin franja de cifras: la tarjeta «ESP32»
+lleva «Conectar ESP32» y los datos de placa, Núcleo y MicroPython; tarjeta «Cargar firmware» (modo como opción de
 tarjeta: «Instalación completa» o «Solo actualizar Núcleo», Wi-Fi, respaldo, «Solo llave de Nico AI»),
 barra de avance y registro (que se pega al último paso). Avisos y campos entran y salen con
 `useSalida` (`Presencia`). Estados vacíos: navegador sin Web Serial y celular («usa una computadora con
@@ -545,7 +546,7 @@ los viejos sigue el mismo ritmo; las consolas conservan 120/200/320.
   un fundido de 180 ms (solo opacidad, WAAPI; como `useAparece` de TMO); con caché aparece de una vez.
 - Sin pantallas en blanco: los módulos comparten un `<Suspense>` estable alrededor del `<Outlet>` (MainLayout); al
   navegar se queda el módulo anterior mientras baja el trozo nuevo y, al recargar, se ve `EsperaModulo`
-  (encabezado, banda y tarjeta en esqueleto). Tras entrar, en reposo, se baja el código de todos los módulos del
+  (encabezado y tarjeta en esqueleto; con la franja solo en Monitoreo, `CON_CIFRAS`). Tras entrar, en reposo, se baja el código de todos los módulos del
   menú. La banda `CifrasClave` acepta `cargando` (esqueletos con el mismo número de cifras que la final) y el
   encabezado reserva el renglón del eyebrow mientras llega el nombre de la organización (`''`; se recuerda en
   `sessionStorage`). Notificaciones, el detalle de dispositivo y Cargar firmware tienen esqueleto con la silueta
@@ -719,14 +720,27 @@ componentes con `utils/convertir.js`.
   indicador deslizante (`useIndicadorDeslizante`) y los ítems entran escalonados solo la primera vez. El «⋯»
   de cada fila se ve al pasar el mouse, con el foco o en la fila elegida (siempre visible en táctil y en
   ≤900 px). «Filtros» va junto al buscador, con un punto cuando hay filtros activos, y abre un panel con
-  «Limpiar» y cerrar (los activos quedan como chips). La barra lleva la píldora «Formato» + select,
-  «Plantilla» con candado (o «Versión N») y PDF/CSV/⋯ en una sola pieza; con poco ancho se compacta por
+  «Limpiar» y cerrar (los activos quedan como chips). La barra lleva la píldora «Formato», que abre
+  `PanelFormatos.jsx`: tarjetas con la miniatura de la hoja (`MiniaturaFormato.jsx`), buscador,
+  «Archivados» y «Nuevo formato» (`EditorFormatoNuevo.jsx`, el mismo del asistente). Elegir una tarjeta
+  cambia el formato del reporte abierto; la gestión va en el «⋯» de cada una y editar otro formato no
+  toca el reporte. Junto a la píldora va «Sistema» con candado (o «Versión N») y PDF/CSV/⋯ en una sola pieza; con poco ancho se compacta por
   niveles. La hoja va centrada en `VisorHoja`, con margen de 24 px (`margen`) y una sombra suave; el zoom
   es una píldora flotante (`ControlZoom flotante`). «Ajustar» llena el ancho sin pasar de 100 %
   (`ajusteMaximo={1}` en `ProveedorZoom`; en celular abre a 100 %). Al cambiar de reporte la hoja anterior
   sale y la nueva entra con una animación corta (`.ui-reportes__escena`, solo opacidad en `movil`). Mientras
   carga se ve un esqueleto con la forma de la página (lista + barra + hoja) y los estados vacíos
   (sin reportes, sin resultados, reporte no disponible, elegir uno) usan `EmptyState`.
+- **Franja de cifras (`CifrasClave`):** solo en Panel, Dispositivos (y su detalle), Histórico y Alertas (Pendientes y
+  Críticas). En escritorio mide lo mismo en los cuatro, también al cargar: el alto mínimo va en `.nc-ink__principal`
+  (`global.css`) y el selector de variable del Histórico va arriba a la derecha para no sumar alto. Los demás módulos
+  llevan sus datos en el subtítulo, las pestañas o las tarjetas.
+- **Acciones sobre varias filas (solo ADMIN):** `hooks/useSeleccion.js`, `components/BarraSeleccion.jsx` y
+  `components/ElegidosLote.jsx`. Dispositivos: mover de área y asignar encargados (`ModalesLote.jsx`); Usuarios: activar,
+  desactivar y cambiar de área. La barra cubre los filtros sin mover la tabla; con tarjetas queda fija al pie.
+- **Tarjetas con miniatura (`components/TarjetaMiniatura.jsx`, `Glifo.jsx`, `miniaturas.js`):** las usan
+  Analítica, el panel de formatos y el paso 3 de «Generar reporte» (`compacta`). Las miniaturas son SVG
+  hechos con la configuración; no piden datos.
 - `useDatos.recargar()` vuelve a pedir los datos sin mostrar el esqueleto; se usa después de
   acciones de formatos para no reemplazar la pantalla mientras llega la respuesta.
 - **Caché de `useDatos`:** al volver a una pantalla se pinta al instante lo último que respondió y se

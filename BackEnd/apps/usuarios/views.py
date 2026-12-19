@@ -1,6 +1,8 @@
 from django.contrib.auth import authenticate
 from django.contrib.auth.models import update_last_login
+from django.db import transaction
 from rest_framework import status, viewsets
+from rest_framework.decorators import action
 from rest_framework.exceptions import ValidationError
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
@@ -15,6 +17,7 @@ from apps.usuarios.serializers import (
     CambiarPasswordSerializer,
     CierreSesionSerializer,
     LoginSerializer,
+    LoteUsuariosSerializer,
     TelefonoSerializer,
     UsuarioSerializer,
 )
@@ -27,6 +30,7 @@ from common.autenticacion import (
     poner_cookie_sesion,
     quitar_cookie_sesion,
 )
+from common.lotes import buscar_todos
 from common.permissions import PermisoPorRol
 from common.red import LimitePorIP
 from common.scoping import usuarios_gestionables
@@ -205,6 +209,7 @@ class UsuarioViewSet(viewsets.ModelViewSet):
     permission_classes = [PermisoPorRol]
     roles_lectura = (roles.ADMIN, roles.SUPERVISOR)
     roles_escritura = (roles.ADMIN, roles.SUPERVISOR)
+    roles_acciones = {"lote": (roles.ADMIN,)}
 
     def get_queryset(self):
         return usuarios_gestionables(self.request.user).select_related("rol", "estado_usuario")
@@ -240,3 +245,68 @@ class UsuarioViewSet(viewsets.ModelViewSet):
         cerrar_sesiones(instancia)
         if anterior != roles.USUARIO_INACTIVO:
             avisos.usuario_baja(instancia, self.request.user)
+
+    @action(detail=False, methods=["post"])
+    def lote(self, request):
+        """Activa, desactiva o cambia de área a varias cuentas en una sola transacción.
+
+        Cada cuenta pasa por la misma validación y los mismos efectos que su edición individual
+        (cierre de sesiones, avisos y bitácora). Las que no se pueden cambiar se omiten con su
+        motivo y las demás se guardan.
+        """
+        contexto = self.get_serializer_context()
+        entrada = LoteUsuariosSerializer(data=request.data, context=contexto)
+        entrada.is_valid(raise_exception=True)
+        datos = entrada.validated_data
+        cambiados, omitidos = [], []
+        with transaction.atomic():
+            for usuario in buscar_todos(
+                usuarios_gestionables(request.user).select_related("rol", "estado_usuario"),
+                datos["usuarios"],
+                "usuarios",
+                "Algún usuario no existe o no es de la organización.",
+            ):
+                motivo = self._motivo_para_omitir(usuario, datos)
+                if motivo is None:
+                    cambios = UsuarioSerializer(
+                        usuario, data=self._cambios_de_lote(datos), partial=True, context=contexto
+                    )
+                    if cambios.is_valid():
+                        self.perform_update(cambios)
+                        cambiados.append(cambios.data)
+                        continue
+                    motivo = " ".join(str(m) for lista in cambios.errors.values() for m in lista)
+                omitidos.append(
+                    {"num": usuario.pk, "nombre": usuario.get_full_name(), "motivo": motivo}
+                )
+        return Response(
+            {
+                "accion": datos["accion"],
+                "hechos": [usuario["num"] for usuario in cambiados],
+                "omitidos": omitidos,
+                "usuarios": cambiados,
+            }
+        )
+
+    @staticmethod
+    def _cambios_de_lote(datos):
+        if datos["accion"] == LoteUsuariosSerializer.CAMBIAR_AREA:
+            return {"area": datos["area"].pk if datos["area"] else None}
+        activar = datos["accion"] == LoteUsuariosSerializer.ACTIVAR
+        return {"estado_usuario": roles.USUARIO_ACTIVO if activar else roles.USUARIO_INACTIVO}
+
+    def _motivo_para_omitir(self, usuario, datos):
+        """Por qué esa cuenta queda fuera antes de validar el cambio, o ``None``."""
+        accion = datos["accion"]
+        if accion == LoteUsuariosSerializer.CAMBIAR_AREA:
+            area = datos["area"]
+            if usuario.area_id == (area.pk if area else None):
+                return f"Ya está en {area.nombre}." if area else "Ya tiene todas las áreas."
+            return None
+        if accion == LoteUsuariosSerializer.ACTIVAR:
+            activa = usuario.estado_usuario_id == roles.USUARIO_ACTIVO
+            return "La cuenta ya está activa." if activa else None
+        if usuario.pk == self.request.user.pk:
+            return "No puedes desactivar tu propia cuenta."
+        inactiva = usuario.estado_usuario_id == roles.USUARIO_INACTIVO
+        return "La cuenta ya está inactiva." if inactiva else None

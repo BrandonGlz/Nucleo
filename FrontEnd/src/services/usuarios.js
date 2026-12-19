@@ -1,4 +1,4 @@
-import { USUARIO, USUARIOS } from '../api'
+import { USUARIO, USUARIOS, USUARIOS_LOTE } from '../api'
 import { pedir } from './config'
 import * as mock from './mock/handlers'
 
@@ -17,4 +17,11 @@ export async function crear(datos) {
 export async function actualizar(num, cambios) {
   if (USAR_MOCKS) return mock.actualizarUsuario(num, cambios)
   return pedir(USUARIO(num), { metodo: 'PATCH', cuerpo: cambios })
+}
+// Una acción sobre varias cuentas en una sola petición. Solo ADMIN. accion: activar, desactivar o cambiar_area
+// (con `area`, null = todas). Devuelve { hechos, omitidos, usuarios }.
+export async function lote(accion, usuarios, extra = {}) {
+  const cuerpo = { accion, usuarios, ...extra }
+  if (USAR_MOCKS) return mock.loteUsuarios(cuerpo)
+  return pedir(USUARIOS_LOTE, { metodo: 'POST', cuerpo })
 }

@@ -358,43 +358,39 @@ export function AlertasPage() {
   const seleccion = filas.find((a) => a.num === elegida) ?? filas[0]
   const pendientes = alertas.filter((a) => a.estado === 'PENDIENTE')
   const ultimaPend = pendientes[0]
+  const criticas = pendientes.filter((a) => a.nivel === 'PELIGRO').length
 
   const alResolver = (nueva) => {
     actualizar((d) => ({ ...d, alertas: d.alertas.map((x) => (x.num === nueva.num ? nueva : x)) }))
     avisos.recargar()
   }
 
+  // La banda solo trae lo que pide atención; atendidas, descartadas y total ya van en las pestañas.
   const cifras = datos
     ? {
         principal: {
-          etiqueta: 'Alertas pendientes',
+          etiqueta: 'Pendientes',
           valor: pendientes.length,
           unidad: 'por atender',
           tonoValor: 'verde',
           tonoUnidad: 'claro',
           sub: ultimaPend
-            ? `${pendientes.filter((a) => a.nivel === 'PELIGRO').length} crítica · la más reciente a las ${hora(ultimaPend.fecha_hora)}`
+            ? `La más reciente ${esHoy(ultimaPend.fecha_hora) ? 'a las' : `el ${fechaCorta(ultimaPend.fecha_hora)},`} ${hora(ultimaPend.fecha_hora)}`
             : 'Todo atendido',
         },
         cifras: [
-          { etiqueta: 'Atendidas', valor: cuenta('ATENDIDA') },
-          { etiqueta: 'Descartadas', valor: cuenta('DESCARTADA') },
-          { etiqueta: 'Total', valor: alertas.length, sub: `${alertas.filter((a) => esHoy(a.fecha_hora)).length} de hoy` },
+          { etiqueta: 'Críticas', valor: criticas, sub: 'Fuera de rango, sin atender', tono: criticas ? 'peligro' : undefined },
         ],
       }
     : {
         cargando: true,
-        principal: { etiqueta: 'Alertas pendientes', valor: '—', tonoValor: 'apagado', sub: '—' },
-        cifras: [
-          { etiqueta: 'Atendidas', valor: '—' },
-          { etiqueta: 'Descartadas', valor: '—' },
-          { etiqueta: 'Total', valor: '—', sub: '—' },
-        ],
+        principal: { etiqueta: 'Pendientes' },
+        cifras: [{ etiqueta: 'Críticas' }],
       }
 
   return (
     <Pantalla
-      eyebrow={datos ? `${organizacion} · ${pendientes.length} pendientes · ${pendientes.filter((a) => a.nivel === 'PELIGRO').length} crítica` : organizacion}
+      eyebrow={datos ? `${organizacion} · ${pendientes.length} ${pendientes.length === 1 ? 'pendiente' : 'pendientes'} · ${criticas} ${criticas === 1 ? 'crítica' : 'críticas'}` : organizacion}
       titulo="Alertas"
       cifras={cifras}
     >
