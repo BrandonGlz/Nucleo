@@ -7,7 +7,7 @@ SSH y la instalación desde cero están en [`deploy/README.md`](../../deploy/REA
 
 | Dirección | Para qué |
 | --- | --- |
-| **https://bynucleo.com** | Web, API de la app (`/api/v1`), panel en vivo y admin |
+| **https://bynucleo.com** | Web, API de la app (`/api/v1`) y panel en vivo (`/admin` da 404) |
 | **https://app.bynucleo.com** | Descarga de la app Android |
 | **https://info.bynucleo.com** | Landing pública: web, app, dispositivo, Nico AI y planes (`Landing/`) |
 | **https://nicoai.bynucleo.com** | Consola de Nico AI (solo superusuario) |

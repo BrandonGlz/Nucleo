@@ -10,11 +10,11 @@ TimescaleDB y Redis.
 ## Qué hace
 
 - **Hoy:**
-  - Crea las 45 tablas del modelo relacional en PostgreSQL (`nucleo_db`) y la
+  - Crea las 46 tablas del modelo relacional en PostgreSQL (`nucleo_db`) y la
     hypertable de lecturas en TimescaleDB (`nucleo_iot`) con migraciones, y carga los
     catálogos.
-  - Inicia sesión con correo y contraseña y entrega un token para web y móvil; el token
-    caduca a los 7 días sin uso y se renueva con la actividad.
+  - Inicia sesión con correo y contraseña y abre una sesión por navegador o teléfono (cookie
+    HttpOnly en la web, token en la app); caduca a los 7 días sin uso y se renueva con la actividad.
   - Aplica permisos por rol (administrador de plataforma, administrador, supervisor,
     analista y operador) y aísla los datos por organización. El administrador de
     plataforma da de alta, suspende y da de baja las organizaciones.
@@ -31,7 +31,7 @@ TimescaleDB y Redis.
     programaciones diarias, semanales o mensuales a sus destinatarios.
   - Registra los teléfonos de la app móvil al iniciar sesión y los quita al cerrarla;
     `auth/telefono/` los activa o desactiva desde el perfil sin cerrar sesión.
-  - Transmite en vivo por WebSocket (`/ws/panel/?token=`) las alertas nuevas o resueltas y
+  - Transmite en vivo por WebSocket (`/ws/panel/`) las alertas nuevas o resueltas y
     los cambios de estado de los dispositivos, filtrados por rol, usando Redis.
   - Incluye una curva por variable (promedio, mínimo y máximo) en los reportes y su PDF.
   - Envía notificaciones push con Expo cuando se activa `NUCLEO_PUSH_HABILITADO` (activo y
@@ -48,7 +48,6 @@ TimescaleDB y Redis.
     seguridad editable desde la consola.
   - Arma la configuración de un ESP32 para grabarlo por USB: desde la consola de plataforma y, para
     su organización, desde «Cargar firmware» de la web (solo ADMIN, `dispositivos/flasheo/…`).
-- **Después:** conectar un servicio de IA externo para la redacción y el agente.
 
 ## Cómo funciona
 
@@ -108,12 +107,12 @@ Todos se ejecutan desde la carpeta principal del proyecto:
 - `BackEnd/.venv/bin/pip install --upgrade pip` — "actualiza el instalador."
 - `BackEnd/.venv/bin/pip install -r BackEnd/requirements-dev.txt` — "instala Django, DRF, psycopg, paho-mqtt, ReportLab y Ruff."
 - `docker compose up -d --wait postgres timescaledb redis` — "enciende PostgreSQL, TimescaleDB y Redis y espera; terminan saludables."
-- `cd BackEnd && .venv/bin/python manage.py migrate` — "crea las 45 tablas en `nucleo_db` y carga los catálogos; muestra `Applying ... OK`."
+- `cd BackEnd && .venv/bin/python manage.py migrate` — "crea las 46 tablas en `nucleo_db` y carga los catálogos; muestra `Applying ... OK`."
 - `cd BackEnd && .venv/bin/python manage.py migrate --database=iot` — "crea la hypertable `lectura` en `nucleo_iot`; solo corre la app `mediciones`."
 - `cd BackEnd && .venv/bin/python manage.py sembrar_demo` — "crea Grupo Altamira y Clínica San Rafael con sus áreas, un usuario de cada rol (y varios operadores), 17 dispositivos con sensores y umbrales, 14 días de lecturas cada 2 minutos, las alertas que provocan, notificaciones, reportes y programaciones; imprime las cuentas, todas con la contraseña `Nucleo2026`."
 - `cd BackEnd && .venv/bin/python manage.py sembrar_demo --reiniciar --dias 7 --password OtraClave1` — "borra los datos (menos los catálogos) y siembra de nuevo con otro historial y otra contraseña."
 - `cd BackEnd && .venv/bin/python manage.py simular_dispositivos` — "simula los ESP32 en servicio (menos `NUC-001`, el código del ESP32 real de ejemplo; `--excluir` añade otros): cada uno manda lecturas a su intervalo y entran por la misma ingesta que MQTT; `--mqtt` las publica en el broker y `--velocidad 10` las acelera."
-- `cd BackEnd && .venv/bin/python manage.py createsuperuser` — "crea un administrador de plataforma, sin organización, para entrar a `/admin/`."
+- `cd BackEnd && .venv/bin/python manage.py createsuperuser` — "crea un administrador de plataforma, sin organización, para entrar a `/admin/` en local y a las consolas; en producción `/admin/` no se publica (404)."
 - `cd BackEnd && .venv/bin/python manage.py runserver 0.0.0.0:8000` — "abre la API y el canal en vivo (Daphne atiende HTTP y WebSocket); se detiene con `Ctrl+C`."
 - `cd BackEnd && .venv/bin/python manage.py escuchar_mqtt` — "recibe las lecturas del broker; requiere Mosquitto encendido y se detiene con `Ctrl+C`."
 - `cd BackEnd && .venv/bin/python manage.py marcar_sin_conexion --cada 30` — "revisa cada 30 segundos qué dispositivos dejaron de enviar datos."
@@ -148,7 +147,7 @@ Para iniciar sesión desde la API:
 
 - `cd BackEnd && .venv/bin/python manage.py check` — "revisa la configuración; muestra `System check identified no issues`."
 - `cd BackEnd && .venv/bin/python manage.py makemigrations --check --dry-run` — "confirma que los modelos y las migraciones coinciden; muestra `No changes detected`."
-- `cd BackEnd && .venv/bin/python manage.py test --noinput` — "ejecuta las pruebas con una base temporal; muestra unas 850 pruebas (`Ran … tests`) y `OK` en unos 2.5 min; usa `--noinput` y nunca `--parallel`; crea `test_nucleo_db` y `test_nucleo_iot` y las borra al terminar."
+- `cd BackEnd && .venv/bin/python manage.py test --noinput` — "ejecuta las pruebas con una base temporal; muestra unas 900 pruebas (`Ran … tests`) y `OK` en unos 2.5 min; usa `--noinput` y nunca `--parallel`; crea `test_nucleo_db` y `test_nucleo_iot` y las borra al terminar."
 - `cd BackEnd && .venv/bin/ruff check .` — "revisa el estilo; muestra `All checks passed!`."
 
 ## Para profundizar

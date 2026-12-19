@@ -14,13 +14,14 @@
   lo informa `manage.py test --noinput`; no se anota aquí para que no quede desactualizado).
   Las del agente fijan el reloj con `fijar_reloj` (`apps/reportes/tests.py`) para no depender
   de la hora a la que se corren y revisan el borde de medianoche.
-- Web y app: pruebas unitarias con `node --test` (`npm test`): en la web, la caché de `useDatos`
-  (clave explícita, precarga, invalidación); en la app, la clave de datos, los estilos nativos, las
-  gráficas, el aviso de mantenimiento y el motivo de la burbuja de Nico.
+- Web y app: pruebas unitarias con `node --test` (`npm test`). En la web (48), la caché de `useDatos`, fechas,
+  niveles de lectura, acomodo de tableros, tipos de área, proceso de Nico AI y acciones sobre varias filas; en la
+  app (34), la clave de datos, los encargados, los estilos nativos, las gráficas, el aviso de mantenimiento y el
+  motivo de la burbuja de Nico.
 - Análisis estático: Ruff en backend y Oxlint en web y móvil.
 - CI (`.github/workflows/ci.yml`, en cada push): Ruff, `check`, migraciones pendientes y pruebas del
-  backend con PostgreSQL 17 y TimescaleDB; lint y build de la web; lint de la app; pruebas del
-  firmware. Si pasa en `dev`, adelanta `main` y se despliega solo. `npm test` se corre a mano.
+  backend con PostgreSQL 17 y TimescaleDB; lint, `npm test` y build de la web; lint y
+  `npm test` de la app; pruebas del firmware. Si pasa en `dev`, adelanta `main` y se despliega solo.
 - Compilación: `npm run build` para la web y `expo export` para móvil.
 - IoT: MicroPython no se compila; `mpremote devs` confirma que la placa está
   conectada. La lógica del firmware (umbrales, calentamiento, baseline del CCS811, cola
@@ -59,10 +60,7 @@ docker compose config --quiet
 
 ## Pendiente
 
-- **Para el SRS al 100 %:** confirmar en la placa el LED RGB, el zumbador, la microSD y la
-  actualización remota; la prueba de 100 horas (con menos de 1 falla) y la medición de alertas en
-  2 minutos sobre el ESP32, y la carcasa (la prueba de restauración ya se cumplió el 6 de diciembre). Detalle,
-  criterio de aceptación y orden en [`pendientes-srs.md`](pendientes-srs.md).
+- **Para el SRS al 100 %:** solo falta la carcasa impresa ([`pendientes-srs.md`](pendientes-srs.md)).
 - Pruebas de componentes y de integración de la web y la app móvil (hoy solo hay pruebas unitarias
   de utilidades con `node --test`, sin framework de componentes).
 - Pruebas de la conexión real con el broker en un entorno automatizado; hoy se

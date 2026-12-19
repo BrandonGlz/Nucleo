@@ -4,10 +4,10 @@
 
 **Backend**
 
-- Python 3.12.15 — *Aceptada*. Compatibilidad estable con Django 5.2 LTS; se evitó 3.14.
-- Django 5.2.18 LTS — *Aceptada*. Versión LTS solicitada y soportada.
+- Python 3.12 — *Aceptada*. Compatibilidad estable con Django 5.2 LTS; se evitó 3.14.
+- Django 5.2.20 LTS — *Aceptada*. Versión LTS solicitada y soportada.
 - DRF 3.18.3 — *Aceptada*. Versión estable compatible con Django 5.2.
-- psycopg 3.3.6 (binary) — *Aceptada*. Controlador PostgreSQL 3 con paquete binario.
+- psycopg 3.3.9 (binary) — *Aceptada*. Controlador PostgreSQL 3 con paquete binario.
 - django-environ — *Aceptada*. Configuración por entorno y validación de `DATABASE_URL`.
 - CORS con `django-cors-headers` — *Aceptada*. Permitir el origen de Vite en desarrollo.
 - Django Channels 4.3 con Daphne y Redis 7 (`channels-redis`) — *Aceptada*. Servidor ASGI para HTTP y WebSocket; Redis reparte los eventos entre procesos (el consumidor MQTT y el servidor web son procesos distintos). Sin `REDIS_URL` se usa una capa en memoria, solo válida con un proceso.
@@ -17,7 +17,7 @@
 - Prefijo `/api/v1/` — *Aceptada*. Versionado explícito de la API.
 - Salud pública en `/api/v1/health/` — *Aceptada*. Verificación sin autenticación.
 - Política por defecto `IsAuthenticated` — *Aceptada*. Solo `health` y `auth/login` son públicos.
-- Autenticación por token de DRF para web y móvil — *Aceptada*. Un solo mecanismo para ambos clientes sin dependencias nuevas; el token caduca a los 7 días sin uso (`NUCLEO_TOKEN_DIAS_SIN_USO`) y se renueva con la actividad.
+- Sesiones propias por dispositivo (tabla `sesion`) — *Aceptada*; reemplazan a los tokens de DRF. Cookie HttpOnly en la web, para que un XSS no pueda robar la sesión, y `Authorization: Token` en la app; la sesión caduca a los 7 días sin uso (`NUCLEO_TOKEN_DIAS_SIN_USO`) y se renueva con la actividad.
 - Permisos por rol y aislamiento por organización en `common/` — *Aceptada*. Cada vista declara roles y toda consulta parte de la organización del usuario.
 - API en español, con los nombres del modelo relacional — *Aceptada*. Los clientes usan los mismos nombres que las tablas.
 - Un solo backend para web y móvil — *Aceptada*. Evitar duplicar lógica, datos y autenticación.
@@ -44,7 +44,7 @@
 
 **Base de datos**
 
-- Modelo relacional (hoy 45 tablas) en `nucleo_db` y la hypertable `lectura` en `nucleo_iot`, creados con migraciones de Django — *Aceptada*. Nombres de tabla y columna del modelo; modelo de usuario propio (`usuarios.Usuario`).
+- Modelo relacional (hoy 46 tablas) en `nucleo_db` y la hypertable `lectura` en `nucleo_iot`, creados con migraciones de Django — *Aceptada*. Nombres de tabla y columna del modelo; modelo de usuario propio (`usuarios.Usuario`).
 - Valores por defecto en la base (`db_default`) y restricciones `CHECK` — *Aceptada*. La base impide datos inválidos aunque falle la aplicación.
 - Zona horaria `America/Tijuana` con `USE_TZ` — *Aceptada*. Se guarda en UTC y se muestra en hora local.
 - PostgreSQL 17 en Docker — *Aceptada*. Requisito obligatorio; sin instalación nativa.
@@ -63,7 +63,7 @@
 - Pymakr 2.22.5, `esptool` 5.6.0 y `mpremote` 1.29.0 — *Aceptada*. Pymakr para trabajar desde VS Code; `esptool` graba el firmware.
 - MQTT sobre TLS en 8883 con CA — *Aceptada*. Seguridad de transporte; sin desactivar la validación del certificado.
 - Calidad del aire con CCS811 (eCO2 estimado) y marca `aire_estabilizado` — *Aceptada*. Las lecturas de los 20 minutos de calentamiento se guardan sin generar alertas ni entrar en reportes; el firmware guarda el baseline del sensor cada hora y lo restaura al arrancar.
-- Cola en memoria con hora para reenviar lo medido sin conexión, y microSD opcional para lo que no cabe — *Aceptada*. Sin hora válida un mensaje no se encola (la plataforma fecharía la lectura al recibirla); la microSD falta probarla con una tarjeta real.
+- Cola en memoria con hora para reenviar lo medido sin conexión, y microSD opcional para lo que no cabe — *Aceptada*. Sin hora válida un mensaje no se encola (la plataforma fecharía la lectura al recibirla); la microSD ya se probó en la placa.
 
 **Comunicación**
 
@@ -83,7 +83,7 @@
 
 **Tiempo real y notificaciones**
 
-- Canal WebSocket `ws/panel/?token=<token>` con grupo por organización y filtro por rol — *Aceptada*. Eventos `alerta.nueva`, `alerta.atendida`, `alerta.descartada` y `dispositivo.estado`, publicados al confirmarse la transacción; `aviso.nuevo` y `alerta.leida` van al grupo de cada persona (`usuario.<num>`). Cerrar una sesión cierra su WebSocket con el código 4401 y la web y la app vuelven al acceso.
+- Canal WebSocket `ws/panel/` (cookie en la web, `?token=` en la app) con grupo por organización y filtro por rol — *Aceptada*. Eventos `alerta.nueva`, `alerta.atendida`, `alerta.descartada` y `dispositivo.estado`, publicados al confirmarse la transacción; `aviso.nuevo` y `alerta.leida` van al grupo de cada persona (`usuario.<num>`). Cerrar una sesión cierra su WebSocket con el código 4401 y la web y la app vuelven al acceso.
 - Push con la API de Expo vía `urllib` — *Aceptada*. Activo en producción con `NUCLEO_PUSH_HABILITADO` (apagado por defecto en desarrollo) y entregado por Firebase; elimina el teléfono si Expo responde `DeviceNotRegistered`.
 
 **Seguridad de base de datos**
@@ -115,8 +115,12 @@ con su pinout y batería, umbrales por dispositivo y CI/CD con GitHub Actions y 
 inverso (ver [`servidor/produccion.md`](../servidor/produccion.md) y
 [`iot/firmware-y-hardware.md`](../iot/firmware-y-hardware.md)).
 
+Decidido el 2026-12-19: la app se distribuye solo desde `app.bynucleo.com` (sin tiendas), no se usará una IA
+externa y las lecturas se conservan todas.
+
 Siguen abiertas:
 
-1. Pruebas automatizadas del frontend y de la app, y de integración con el broker real.
-2. Lo que falta del SRS se cierra con pruebas en la placa y la carcasa, no con decisiones nuevas
+1. Pruebas de componentes de la web y de pantallas de la app (hoy el CI corre pruebas unitarias de las dos), y de
+   integración con el broker real.
+2. Del SRS solo falta la carcasa impresa
    ([`pruebas/pendientes-srs.md`](../pruebas/pendientes-srs.md)).

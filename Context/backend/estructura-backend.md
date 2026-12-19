@@ -3,7 +3,7 @@
 ## Tecnologías
 
 - Python 3.12.15 en `BackEnd/.venv` (entorno exclusivo, no versionado).
-- Django 5.2.18 LTS y Django REST Framework 3.18.3.
+- Django 5.2.20 LTS y Django REST Framework 3.18.3.
 - PostgreSQL 17.11 y TimescaleDB 2.31 mediante `psycopg[binary]` 3.3.6.
 - `paho-mqtt` 2.1.0 para el cliente MQTT y `reportlab` 4.4.4 para los PDF.
 - Configuración por variables de entorno con `django-environ`.
@@ -67,7 +67,7 @@ servicios.
 
 ## Modelo de datos
 
-Las migraciones de Django crean 45 tablas propias en PostgreSQL (`nucleo_db`) y la
+Las migraciones de Django crean 46 tablas propias en PostgreSQL (`nucleo_db`) y la
 hypertable `lectura` en TimescaleDB (`nucleo_iot`). Los nombres de tabla y de
 columna son los del modelo (`db_table` y `db_column`), por ejemplo
 `usuario.estado_usuario_codigo` o `lectura.recibida_en`.
@@ -133,7 +133,35 @@ BackEnd/.env
 │   ├── NUCLEO_TOKEN_DIAS_SIN_USO    Días sin uso para que caduque el token (7)
 │   ├── NUCLEO_PUSH_HABILITADO       False; True envía push con Expo
 │   └── NUCLEO_EXPO_PUSH_URL         https://exp.host/--/api/v2/push/send
-└── IA
+├── Seguridad
+│   ├── NUCLEO_CLAVE_CIFRADO         Llave Fernet de los campos cifrados
+│   ├── NUCLEO_2FA_OBLIGATORIO       Roles con verificación en dos pasos al instalar (después manda la política)
+│   ├── NUCLEO_COOKIE_SEGURA         Cookie solo por HTTPS (True si DJANGO_DEBUG es False)
+│   ├── NUCLEO_CONFIAR_CF_CONNECTING_IP  True solo detrás de Cloudflare: toma de ahí la IP real (False)
+│   ├── NUCLEO_RECUPERAR_SEGUNDOS    Vigencia del enlace de recuperación (3600)
+│   ├── NUCLEO_AUDITORIA_DIAS        Días de bitácora al instalar (365)
+│   └── NUCLEO_EXPORTAR_MAX_FILAS    Tope de filas por CSV (100000)
+├── Datos y avisos
+│   ├── NUCLEO_URL_WEB               Dirección de la web en los correos (http://localhost:5173)
+│   ├── NUCLEO_CORREOS_AVISOS        Quién recibe los avisos del servidor (vacía: administradores de plataforma)
+│   └── NUCLEO_LECTURAS_RETENCION_DIAS  0 conserva todas las lecturas
+├── Firmware y carga por USB
+│   ├── NUCLEO_FIRMWARE_DIR          Carpeta de las versiones publicadas para la OTA (BackEnd/firmware)
+│   ├── NUCLEO_FIRMWARE_DISPOSITIVOS Placas que reciben la OTA (* = todas)
+│   ├── NUCLEO_IOT_DIR               Código que se graba (IoT/micropython)
+│   ├── NUCLEO_MOSQUITTO_PASSWD, NUCLEO_MOSQUITTO_CONTENEDOR  Dónde se da de alta el usuario MQTT
+│   └── NUCLEO_ESP_HOST              Servidor al que se conecta la placa (dispositivos.bynucleo.com)
+├── Nico AI
+│   ├── IA_PUENTE_CLAVE              Clave HMAC compartida con el ESP32 (vacía: solo respuestas con reglas)
+│   ├── IA_PUENTE_DISPOSITIVOS       Códigos MQTT de los equipos que sirven de llave
+│   ├── IA_MODELO_LOCAL, IA_OLLAMA_URL  qwen3:4b-instruct en http://127.0.0.1:11434
+│   ├── IA_ESPERA_SEGUNDOS           Espera máxima a la IA (40)
+│   ├── IA_VOTOS_PARA_APRENDER       Votos útiles para que el banco active una respuesta (2)
+│   ├── MQTT_TOPIC_LATIDO, MQTT_TOPIC_PUENTE_PETICION, MQTT_TOPIC_PUENTE_AUTORIZA
+│   ├── NUCLEO_AGENTE_RAM_ALTA_MB, NUCLEO_AGENTE_RAM_CRITICA_MB   Memoria libre que limita a Nico (1200 y 500)
+│   ├── NUCLEO_AGENTE_LIMITE_NORMAL, _ALTA, _CRITICA   Preguntas por minuto por usuario (30, 10 y 4)
+│   └── NUCLEO_VOZ_MOTOR, NUCLEO_VOZ_DIR, NUCLEO_SUPERTONIC_*, NUCLEO_PIPER_*   Voz (supertonic por defecto)
+└── Reportes
     └── IA_PROVEEDOR (local: redacción con plantillas), IA_API_KEY, IA_MODELO
 ```
 
@@ -142,8 +170,9 @@ configura otro motor.
 
 ## Autenticación y permisos
 
-- `POST /api/v1/auth/login/` devuelve un token de DRF que web y móvil envían como
-  `Authorization: Token <token>`. El inicio de sesión tiene un límite de 10
+- `POST /api/v1/auth/login/` crea una `Sesion` con su propia clave (solo se guarda su SHA-256). La web la recibe
+  en una cookie HttpOnly `SameSite=Lax` que JavaScript no puede leer y, al escribir, debe mandar además
+  `X-Nucleo-Cliente: web` (protección CSRF); la app la envía como `Authorization: Token <token>`. El inicio de sesión tiene un límite de 10
   intentos por minuto por IP (`common/red.LimitePorIP`, con `CF-Connecting-IP` detrás de
   Cloudflare si `NUCLEO_CONFIAR_CF_CONNECTING_IP`).
 - Verificación en dos pasos (`apps/usuarios/seguridad.py`, `common/totp.py`): TOTP de 6
@@ -158,9 +187,9 @@ configura otro motor.
 - Auditoría: `PeticionActual` guarda la petición en un contextvar; las señales de
   `apps/auditoria/senales.py` registran altas, cambios y bajas de los modelos de `MODELOS` solo
   cuando hay una persona detrás (la ingesta MQTT y los comandos no generan registros).
-- El token caduca a los 7 días sin uso (`common/autenticacion.py`, `TokenCaducable`): usa
-  `Token.created` como último uso, lo renueva en cada petición (como máximo una vez por
-  minuto) y, si ya caducó, responde 401; un nuevo inicio de sesión crea un token nuevo.
+- La sesión caduca a los días sin uso de la política de seguridad (7 al instalar; `common/autenticacion.py`,
+  `TokenCaducable`): `Sesion.ultimo_uso` se renueva como máximo una vez por minuto y, si ya caducó, la API
+  responde 401 y la sesión se borra. Cada inicio de sesión es una sesión aparte, que se puede cerrar sola.
 - Solo pueden iniciar sesión las cuentas en estado Activo de una organización
   activa (las de una organización suspendida o dada de baja no entran). El
   administrador de plataforma no tiene organización.
@@ -185,7 +214,7 @@ Rol            Lo que hace
 ```
 
 El administrador de plataforma da de alta, suspende y da de baja las organizaciones
-con la API (`/organizaciones/`) o el panel `/admin/`, y crea el primer administrador
+con la API (`/organizaciones/`) o el panel `/admin/` (en producción no se publica: solo por túnel SSH), y crea el primer administrador
 de cada una con `POST /organizaciones/{num}/primer-administrador/`. No consulta
 dispositivos, lecturas, alertas, umbrales, usuarios ni reportes.
 
@@ -237,7 +266,7 @@ tipo, al editar sus rangos, al mover o dar de alta un dispositivo. Detalle, ruta
 
 ## Canal en vivo
 
-`apps/tiempo_real/` ofrece `ws/panel/?token=<token>` (`PanelConsumer`, rutas en
+`apps/tiempo_real/` ofrece `ws/panel/` (la app con `?token=<token>`; la web con su cookie y solo desde un origen propio) (`PanelConsumer`, rutas en
 `routing.py`, `config/asgi.py` con `ProtocolTypeRouter`). Autentica con el mismo token de
 la API (código de cierre 4401 si falta, es falso, está caducado o es del administrador
 de plataforma), une la conexión al grupo `org.<n>` y entrega solo los eventos que el rol
@@ -441,7 +470,7 @@ cd BackEnd
 .venv/bin/ruff check .
 ```
 
-Las pruebas (unas 850, ~2.5 min; nunca con `--parallel` y un solo proceso a la vez) usan dos bases temporales, `test_nucleo_db` y `test_nucleo_iot`, que
+Las pruebas (unas 900, ~2.5 min; nunca con `--parallel` y un solo proceso a la vez) usan dos bases temporales, `test_nucleo_db` y `test_nucleo_iot`, que
 Django crea y elimina; el usuario de la base debe poder crear bases (en desarrollo, el
 superusuario del contenedor). Las clases heredan de `common.testing.PruebaBase`; las del
 canal en vivo, de `PruebaTransaccional`, porque Channels cierra conexiones y necesita
@@ -470,6 +499,6 @@ comando aplica solo las migraciones de sus apps. TimescaleDB debe estar encendid
 `config/settings/production.py` exige `DJANGO_ALLOWED_HOSTS`, activa redirección
 SSL y cookies seguras, y permite configurar HSTS y proxy TLS por variables de
 entorno. El servidor de desarrollo no debe usarse en producción. En producción se sirve con
-Daphne (`config.asgi:application`, HTTP y WebSocket) con Redis encendido; el proxy inverso
-y su configuración de WebSocket quedan pendientes de decisión. El backend se conecta con el
+Daphne (`config.asgi:application`, HTTP y WebSocket) con Redis encendido; el proxy
+inverso es Caddy, que pasa `/api` y `/ws` a Daphne ([producción](../servidor/produccion.md)). El backend se conecta con el
 usuario propio de cada contenedor (ver `Context/base-de-datos/postgresql-docker.md`).

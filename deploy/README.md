@@ -253,8 +253,8 @@ sudo systemctl daemon-reload && sudo systemctl enable --now despliegue-automatic
 Un push a `dev` llega solo a producción si pasa las pruebas:
 
 1. **GitHub Actions** (`.github/workflows/ci.yml`, workflow «CI») corre en cada push a `dev` o
-   `main`: backend (`ruff`, `check`, migraciones al día y las ~850 pruebas con PostgreSQL 17 y
-   TimescaleDB 2.31 como servicios), web (`lint` y `build`), app (`lint`) y firmware (pruebas de
+   `main`: backend (`ruff`, `check`, migraciones al día y las ~900 pruebas con PostgreSQL 17 y
+   TimescaleDB 2.31 como servicios), web (`lint`, pruebas y `build`), app (`lint` y pruebas) y firmware (pruebas de
    `IoT/tests`). Tarda unos 3 minutos.
 2. Si todo pasa en `dev`, el job **«Promover dev → main»** adelanta `main` a ese commit (solo
    avance rápido; si `main` tiene algo que `dev` no, falla y hay que unirlas a mano).

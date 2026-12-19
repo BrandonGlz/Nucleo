@@ -67,8 +67,8 @@ crearán en `Docs/`, no aquí.
   APK, respaldos, descanso diario, vigilancia, instalación desde cero; copias de referencia de los
   scripts del equipo de compilación en [`deploy/dos-equipos/`](../deploy/dos-equipos/) y del descanso
   en [`deploy/descanso-servidor/`](../deploy/descanso-servidor/)
-- [Pendientes para cumplir el SRS al 100 %](pruebas/pendientes-srs.md): pruebas en la placa,
-  mediciones de duración y carcasa
+- [Pendientes para cumplir el SRS al 100 %](pruebas/pendientes-srs.md): solo falta
+  la carcasa
 - [Seguridad](seguridad/seguridad.md)
 - [Pruebas](pruebas/README.md) · [navegadores](pruebas/navegadores.md) ·
   [uso sin capacitación](pruebas/uso-sin-capacitacion.md)

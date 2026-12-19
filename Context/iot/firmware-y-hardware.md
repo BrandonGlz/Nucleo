@@ -84,7 +84,7 @@ ESP32-S3
 
 Están en `IoT/micropython/config.py` y coinciden con los de `IoT/README.md`. Se evitan los
 pines de arranque (0, 3, 45, 46), USB (19, 20), flash y PSRAM octal (26 a 37), la consola
-(43, 44) y el LED integrado (48). Falta confirmarlos con el montaje real.
+(43, 44) y el LED integrado (48). Están confirmados en la placa.
 La tabla completa de cada componente, con sus rieles y notas de cableado, está en
 [conexiones.md](conexiones.md).
 
@@ -150,9 +150,9 @@ Desde `IoT/`:
 ```bash
 python3.12 -m venv .venv
 .venv/bin/pip install -r requirements.txt
-.venv/bin/esptool --port /dev/ttyUSB0 erase-flash
-.venv/bin/esptool --port /dev/ttyUSB0 --baud 460800 write-flash 0x1000 \
-  micropython/firmware/ESP32_GENERIC-20260824-v1.29.0.bin
+.venv/bin/esptool --port /dev/ttyACM0 erase-flash
+.venv/bin/esptool --port /dev/ttyACM0 --baud 460800 write-flash 0 \
+  micropython/firmware/ESP32_GENERIC_S3-SPIRAM_OCT-20260824-v1.29.0.bin
 ```
 
 Desde `IoT/micropython/`:
@@ -161,13 +161,13 @@ Desde `IoT/micropython/`:
 cp secrets.example.py secrets.py        # completar Wi-Fi, CODIGO_MQTT y broker
 mkdir -p certs
 openssl x509 -in ../../Mosquitto/certs/ca.crt -outform DER -out certs/ca.der
-../.venv/bin/mpremote connect /dev/ttyUSB0 fs cp -r lib certs nucleo config.py secrets.py boot.py main.py :
+../.venv/bin/mpremote connect /dev/ttyACM0 fs cp -r lib certs nucleo config.py secrets.py boot.py main.py :
 ```
 
-El offset `0x1000` es el correcto para el ESP32 clásico. La lógica (umbrales, calentamiento,
-baseline, cola y forma del mensaje) tiene 50 pruebas en `IoT/tests/`. En la placa ya se probaron
-Wi-Fi, MQTT con TLS dentro de WebSocket, DHT22, CCS811 y la llave de Nico AI; faltan el medidor de
-batería MAX17048 y la microSD.
+El offset `0` es el de la ESP32-S3 del proyecto; un ESP32 clásico usa `0x1000` y el archivo `ESP32_GENERIC`. La lógica (umbrales, calentamiento,
+baseline, cola y forma del mensaje) tiene 55 pruebas en `IoT/tests/`. En la placa ya se probaron
+Wi-Fi, MQTT con TLS dentro de WebSocket, DHT22, CCS811, la llave de Nico AI, el LED RGB, el zumbador, el medidor
+de batería MAX17048, la microSD y la actualización remota.
 
 ```bash
 IoT/.venv/bin/python -m unittest discover -s IoT/tests -t IoT

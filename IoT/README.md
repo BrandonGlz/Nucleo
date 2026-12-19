@@ -21,9 +21,8 @@ extensión **Pymakr**. La placa ejecuta primero `boot.py` (inicio) y después
 - **Pruebas de la lógica:** `tests/` ejecuta en la computadora las pruebas del firmware
   (umbrales, calentamiento, baseline, cola, mensaje, batería y actualización remota) con módulos de MicroPython simulados.
 - **Versión actual:** firmware 1.1.6 (`FIRMWARE_VERSION` en `micropython/config.py`).
-- **Probado en la placa (desde el firmware 1.1.3):** Wi-Fi, MQTT con TLS dentro de WebSocket,
-  DHT22, CCS811 y llave de Nico AI. **Falta probar:** el medidor de batería MAX17048, la microSD,
-  el LED RGB, el zumbador y la actualización remota.
+- **Probado en la placa:** Wi-Fi, MQTT con TLS dentro de WebSocket, DHT22, CCS811, llave de Nico AI, medidor de
+  batería MAX17048, microSD, LED RGB, zumbador y actualización remota.
 
 ## Hardware y bibliotecas
 

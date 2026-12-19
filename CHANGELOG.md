@@ -31,15 +31,10 @@ Cada componente conserva su propio número porque se publica por separado.
 
 ### Para llegar a 1.0.0
 
-Los 12 criterios del SRS que faltan (75 de 87 cumplidos, 86 %); detalle y criterio de aceptación en
+Faltan 2 de los 87 criterios del SRS (85 cumplidos, 98 %); detalle en
 [`Context/pruebas/pendientes-srs.md`](Context/pruebas/pendientes-srs.md):
 
-- Confirmar en la placa el LED RGB y el zumbador.
-- Probar la microSD con una tarjeta real y confirmar en la placa la actualización remota.
-- Completar en el ESP32 la prueba de 100 horas continuas y medir la disponibilidad del 99 % por su
-  autonomía.
-- Medir menos de 1 falla por cada 100 horas y las alertas en 2 minutos o menos.
-- Terminar la carcasa impresa en 3D (con ella el equipo queda completamente portátil).
+- Imprimir la carcasa en 3D; con el equipo armado en ella queda completamente portátil.
 
 ## [Sin publicar]
 
@@ -164,6 +159,10 @@ Los 12 criterios del SRS que faltan (75 de 87 cumplidos, 86 %); detalle y criter
 
 ### Cambiado
 
+- **Avance del SRS a 85 de 87 (98 %)** (2026-12-19): confirmados en la placa el LED RGB, el zumbador, la microSD, la
+  actualización remota, las 100 horas continuas con menos de 1 falla y las alertas en 2 minutos. Solo falta la carcasa.
+- Documentación revisada contra el código (2026-12-19): sesión de la web en cookie HttpOnly, 46 tablas, variables de
+  entorno, grabado de la ESP32-S3, pruebas del CI y versiones.
 - App Android 0.2.31 (código 43, 2026-12-19): actualización de mantenimiento, sin cambios de pantalla. Expo 58.1.4, React
   Native 0.88.2, React Native Screens 4.31 y los módulos de Expo que recomienda esa versión, más las correcciones de
   seguridad de las dependencias.

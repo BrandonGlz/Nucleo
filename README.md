@@ -10,13 +10,13 @@ Una landing pública presenta el producto y sus planes.
 
 ```text
 Stack
-├── Backend          Python 3.12.15 · Django 5.2.18 · Django REST Framework 3.18.3 · Channels 4.3
+├── Backend          Python 3.12 · Django 5.2.20 · Django REST Framework 3.18.3 · Channels 4.3
 ├── Base de datos    PostgreSQL 17.11 · TimescaleDB 2.31.0 · Redis 7
 ├── Broker MQTT      Eclipse Mosquitto 2 con TLS
 ├── Web              React 19.3.1 · Vite 8.3.8 · React Router 7 · npm 11.16.0
-├── App móvil        Expo 58.0.23 · React Native 0.88.1 · React Navigation 7 · npm 11.16.0
+├── App móvil        Expo 58.1.4 · React Native 0.88.2 · React Navigation 7 · npm 11.16.0
 ├── IoT              Python 3.12 · MicroPython 1.29.0 para ESP32 · Pymakr 2.22.5
-└── Contenedores     Docker Engine 29.9.2 · Compose 5.6.1
+└── Contenedores     Docker Engine 29.10.2 · Compose 5.8.1
 ```
 
 Las versiones exactas están fijadas en los `requirements.txt` de backend e IoT y
@@ -111,7 +111,7 @@ misma guía.
 - **IoT:** firmware 1.1.6 de MicroPython con DHT22, CCS811, pantalla OLED, LED RGB, buzzer, cola
   sin conexión, microSD y actualización remota (OTA). Un ESP32-S3 físico (`NC-0501`) ya publica
   temperatura, humedad y calidad del aire reales y es la llave de Nico AI; los demás equipos de la
-  demostración vienen del simulador. Falta probar la batería y la microSD en la placa.
+  demostración vienen del simulador. La batería, la microSD y la OTA ya se probaron en la placa.
 - **Landing:** presentación pública narrada por Nico, con modo claro y oscuro, capturas reales,
   dispositivo interactivo, planes y preguntas frecuentes.
 
@@ -155,33 +155,23 @@ dispositivo: sin el ESP conectado, ese agente no usa la IA. Conexiones y firmwar
 <!-- avance:inicio (generado con Docs/progreso/generar.py) -->
 ## Avance contra el SRS
 
-Núcleo cumple **75 de 87 criterios (86 %)** de la [especificación de requisitos](Docs/PDFs/SRS.pdf); 11 están en progreso y 1 pendiente.
+Núcleo cumple **85 de 87 criterios (98 %)** de la [especificación de requisitos](Docs/PDFs/SRS.pdf); 2 están en progreso y 0 pendientes.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="Docs/progreso/srs-oscuro.svg">
-  <img src="Docs/progreso/srs-claro.svg" alt="Avance contra el SRS: 75 de 87 criterios cumplidos" width="100%">
+  <img src="Docs/progreso/srs-claro.svg" alt="Avance contra el SRS: 85 de 87 criterios cumplidos" width="100%">
 </picture>
 
 | Área del SRS | Cumplido | En progreso | Pendiente |
 | --- | ---: | ---: | ---: |
-| Interfaces (SRS 3.1) | 27 | 3 | 0 |
-| Requisitos funcionales (SRS 3.2) | 31 | 5 | 0 |
-| No funcionales y otros (SRS 3.3 y 3.4) | 17 | 3 | 1 |
-| **Total** | **75** | **11** | **1** |
+| Interfaces (SRS 3.1) | 29 | 1 | 0 |
+| Requisitos funcionales (SRS 3.2) | 36 | 0 | 0 |
+| No funcionales y otros (SRS 3.3 y 3.4) | 20 | 1 | 0 |
+| **Total** | **85** | **2** | **0** |
 
 **Lo que falta para cumplir el SRS** (cómo se prueba cada punto y en qué orden: [`Context/pruebas/pendientes-srs.md`](Context/pruebas/pendientes-srs.md)):
 
-- En progreso · LED RGB de nivel en la unidad física (SRS 3.1.1): Programado; falta confirmarlo en la placa.
-- En progreso · Zumbador de alertas (SRS 3.1.1): Programado; falta confirmarlo en la placa.
 - En progreso · Carcasa impresa en 3D (SRS 3.1.2): Diseño beta; falta la pieza final.
-- En progreso · Respuesta con LED RGB y alarma sonora (SRS 3.2.2): Programada; falta confirmarla en la placa.
-- En progreso · Respaldo de lecturas en microSD (SRS 3.2.7): Programado; falta probarlo con una tarjeta real.
-- En progreso · Salida en el equipo con LED RGB y zumbador (SRS 3.2.8): Programada; falta confirmarla en la placa.
-- En progreso · Respuesta automática ante condiciones inseguras (SRS 3.2.9): La alerta funciona; falta confirmar LED RGB y zumbador en la placa.
-- En progreso · Actualización remota del firmware (SRS 3.2.14): Programada y con pruebas; falta confirmarla en la placa.
-- En progreso · Alertas en 2 minutos o menos, medidas (SRS 3.3.1): Falta medirlas de punta a punta.
-- En progreso · 100 horas continuas sin fallas (SRS 3.3.3): Se mide sobre el ESP32; el servidor de pruebas no cuenta.
-- Pendiente · Menos de 1 falla por cada 100 horas (SRS 3.3.3): Se mide sobre el ESP32; falta la prueba de duración.
 - En progreso · Hardware completamente portátil (SRS 3.3.6): Batería lista; falta la carcasa.
 
 <details>
@@ -207,6 +197,8 @@ Núcleo cumple **75 de 87 criterios (86 %)** de la [especificación de requisito
 | 3.1.1 | Opción «Reducir animaciones» en la app | 0.6.0 |
 | 3.1.1 | App con Nico AI, Reportes y Tableros | 0.9.0 |
 | 3.1.1 | Pantalla OLED en la unidad física | 0.8.0 |
+| 3.1.1 | LED RGB de nivel en la unidad física | 0.9.0 |
+| 3.1.1 | Zumbador de alertas | 0.9.0 |
 | 3.1.2 | Sensores DHT22 y CCS811 en el ESP32 | 0.9.0 |
 | 3.1.2 | Batería de litio con MAX17048 y MT3608 | 0.9.0 |
 | 3.1.3 | PostgreSQL y TimescaleDB separadas | 0.1.0 |
@@ -220,6 +212,7 @@ Núcleo cumple **75 de 87 criterios (86 %)** de la [especificación de requisito
 | 3.2.1 | Calentamiento del CCS811 de 20 minutos | 0.8.0 |
 | 3.2.1 | Acondicionamiento inicial de 48 horas registrado | 0.9.0 |
 | 3.2.2 | Clasificación normal, advertencia y peligro | 0.1.0 |
+| 3.2.2 | Respuesta con LED RGB y alarma sonora | 0.9.0 |
 | 3.2.2 | Registro de nivel, estado, responsable y hora | 0.1.0 |
 | 3.2.2 | Sin alertas repetidas y con escalamiento | 0.1.0 |
 | 3.2.2 | Correo a los responsables | 0.3.0 |
@@ -236,24 +229,31 @@ Núcleo cumple **75 de 87 criterios (86 %)** de la [especificación de requisito
 | 3.2.7 | Dispositivo sigue alertando sin conexión | 0.8.0 |
 | 3.2.7 | Estado «Sin conexión» tras 3 intervalos | 0.1.0 |
 | 3.2.7 | Cola de lecturas sin conexión | 0.8.0 |
+| 3.2.7 | Respaldo de lecturas en microSD | 0.9.0 |
 | 3.2.7 | Sin hora válida no encola y alerta en el equipo | 0.9.0 |
 | 3.2.8 | Salidas en PDF y correo programado | 0.3.0 |
+| 3.2.8 | Salida en el equipo con LED RGB y zumbador | 0.9.0 |
+| 3.2.9 | Respuesta automática ante condiciones inseguras | 0.9.0 |
 | 3.2.10 | Almacenamiento completo de cada medición | 0.1.0 |
 | 3.2.11 | Tendencias en Panel y Analítica; histórico con CSV | 0.9.0 |
 | 3.2.12 | Reportes con cifras del backend y texto automático | 0.3.0 |
 | 3.2.12 | Reportes programados por ADMIN y SUPER | 0.3.0 |
 | 3.2.12 | Nico AI consulta y crea reportes tras confirmación | 0.9.0 |
 | 3.2.13 | Consola de seguridad, accesos, equipos y auditoría | 0.8.0 |
+| 3.2.14 | Actualización remota del firmware | 0.9.0 |
 | 3.2.14 | Respaldo diario (10 días) y semanal cifrado en Drive | 0.9.0 |
 | 3.2.14 | Prueba periódica de restauración | 0.9.0 |
 | 3.2.14 | Vigía externo cada 15 minutos | 0.8.0 |
 | 3.3.1 | Varios dispositivos y organizaciones sin cambiar código | 0.3.0 |
 | 3.3.1 | Tiempos e índices para comprobar los 2 minutos | 0.1.0 |
+| 3.3.1 | Alertas en 2 minutos o menos, medidas | 0.9.0 |
 | 3.3.2 | Comunicación por HTTPS y TLS | 0.6.0 |
 | 3.3.2 | Bases privadas y contraseñas con hash | 0.4.0 |
 | 3.3.2 | Usuario propio para cada base de datos | 0.1.0 |
 | 3.3.2 | Límite de intentos y caducidad de la sesión | 0.1.0 |
 | 3.3.2 | Sesiones por dispositivo y política editable | 0.9.0 |
+| 3.3.3 | 100 horas continuas sin fallas | 0.9.0 |
+| 3.3.3 | Menos de 1 falla por cada 100 horas | 0.9.0 |
 | 3.3.3 | Restricciones de integridad en la base de datos | 0.1.0 |
 | 3.3.4 | Disponibilidad del 99 % | 0.9.0 |
 | 3.3.5 | Estado y calibración de cada sensor | 0.1.0 |

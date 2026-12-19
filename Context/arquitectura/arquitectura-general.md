@@ -10,8 +10,8 @@ reportes, y expone una API REST que consumen la web y la app móvil.
 ## Componentes
 
 - **`BackEnd/`**
-  - API Django REST con autenticación por token y permisos por rol.
-  - Modelo relacional de 45 tablas en PostgreSQL con aislamiento por organización, y
+  - API Django REST con sesiones por dispositivo (cookie en la web, token en la app) y permisos por rol.
+  - Modelo relacional de 46 tablas en PostgreSQL con aislamiento por organización, y
     lecturas en una hypertable de TimescaleDB.
   - Consumidor MQTT que valida y guarda lecturas y genera alertas de advertencia y peligro.
   - Canal en vivo (WebSocket `ws/panel/`, Django Channels y Redis) y notificaciones push con Expo.
@@ -44,7 +44,7 @@ reportes, y expone una API REST que consumen la web y la app móvil.
   - Canal en vivo con la app abierta y push con la app cerrada (las de peligro suenan y
     vibran); opción para reducir animaciones; burbuja de Nico solo con motivo; aviso de
     mantenimiento y de versión nueva (obligatoria bajo `versionCodeMinimo`). Se instala con el
-    APK de https://app.bynucleo.com (0.2.29, código 41).
+    APK de https://app.bynucleo.com (0.2.31, código 43).
 - **`IoT/`**
   - Firmware MicroPython 1.29.0 para el ESP32-S3 con DHT22, CCS811, OLED, LED RGB, buzzer,
     medidor de batería y MQTT con TLS (dentro de WebSocket en producción); cola de lecturas sin
@@ -81,7 +81,7 @@ flowchart LR
     R -->|WebSocket /ws/panel/| W["Web React"]
     R -->|WebSocket /ws/panel/| P["App Android"]
     B -->|push con la app cerrada| X["Expo · Firebase"] --> P
-    W -->|"5 · API con token<br/>según rol y organización"| B
+    W -->|"5 · API con sesión<br/>según rol y organización"| B
     P --> B
     classDef cliente fill:#1d4ed8,stroke:#93c5fd,color:#fff,stroke-width:2px
     classDef red fill:#6d28d9,stroke:#c4b5fd,color:#fff,stroke-width:2px
@@ -108,7 +108,7 @@ flowchart LR
 4. El backend publica la alerta y los cambios de estado en Redis y llegan por WebSocket a
    la web y la app. Con la app cerrada, la alerta llega al teléfono por push (Expo y
    Firebase).
-5. La web y la app móvil piden los datos al mismo backend con su token; cada
+5. La web y la app móvil piden los datos al mismo backend con su sesión; cada
    persona ve solo lo que su rol y su organización permiten.
 
 Hoy el flujo funciona de punta a punta, desde el ESP32 físico (`NC-0501`) hasta la web y la app;
@@ -161,7 +161,7 @@ separada de la base transaccional y sin llaves foráneas entre ambas; `nucleo_te
    notificación por responsable; el correo sale a los supervisores del área, los
    administradores y el operador asignado.
 3. **Consulta:** web y móvil piden lecturas, tendencias, alertas y reportes a la
-   API REST con su token; cada respuesta se limita a la organización y al alcance
+   API REST con su sesión; cada respuesta se limita a la organización y al alcance
    del rol.
 4. **Atención:** un administrador o supervisor atiende o descarta la alerta; queda
    registrado quién y cuándo.
@@ -183,12 +183,12 @@ separada de la base transaccional y sin llaves foráneas entre ambas; `nucleo_te
 
 ```text
 Origen → Destino                                Protocolo                  Estado
-├── Web → Backend                               HTTP/JSON con token        Activo
+├── Web → Backend                               HTTP/JSON con cookie       Activo
 ├── Mobile → Backend                            HTTP/JSON con token        Activo
 ├── Web / Mobile → Backend                      WebSocket /ws/panel/       Activo
 ├── Backend → Redis                             Capa de canales            Activo
 ├── Backend → Expo Push                         HTTPS                      Activo en producción; Firebase
-├── Backend → PostgreSQL nucleo_db              SQL/psycopg 3              Activo; 45 tablas
+├── Backend → PostgreSQL nucleo_db              SQL/psycopg 3              Activo; 46 tablas
 ├── ESP32 → Mosquitto                           MQTT sobre TLS             :8883 en local; en WebSocket por Cloudflare en producción
 ├── Mosquitto → Backend                         MQTT (escuchar_mqtt)       Activo
 ├── Backend → Mosquitto                         MQTT retenido (config)     Activo (MQTT_PUBLICAR_CONFIG)
@@ -198,13 +198,12 @@ Origen → Destino                                Protocolo                  Est
 └── Herramientas locales → PostgreSQL/Timescale SQL :55432 y :55433        Activo; solo loopback
 ```
 
-## Límites y decisiones abiertas
+## Límites
 
-- Proveedor de un servicio de IA externo (hoy la redacción es local, con plantillas).
-- Cuánto tiempo conservar las lecturas: hoy se guardan todas (`NUCLEO_LECTURAS_RETENCION_DIAS=0`;
+- La IA es local: Ollama para Nico AI y Analítica, y plantillas para los reportes. No se usará un servicio externo.
+- Las lecturas se conservan todas (`NUCLEO_LECTURAS_RETENCION_DIAS=0`;
   con un número, `retencion_lecturas`, que corre `deploy/instalar.sh`, pone la política que borra
   las más viejas) y los chunks de más de 30 días se comprimen.
-- Validación en la placa del circuito de batería y de la microSD.
 
 Las decisiones tomadas se registran en
 `Context/decisiones-tecnicas/stack-tecnologico.md`.

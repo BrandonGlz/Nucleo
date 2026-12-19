@@ -44,7 +44,7 @@ FrontEnd/
 │   ├── admin/            # consola de administración (admin.<dominio>), se descarga aparte
 │   ├── consola/          # consola de Nico AI (nicoai.<dominio>), se descarga aparte
 │   ├── context/
-│   │   ├── SesionContext.jsx  # token, usuario, login, logout y tema
+│   │   ├── SesionContext.jsx  # usuario, login, logout y tema (la sesión va en la cookie)
 │   │   ├── AvisosContext.jsx  # alertas pendientes y campana: notificaciones de alertas + avisos
 │   │   ├── AgenteContext.jsx  # estado de Nico AI (puente, disponibles) y conversaciones
 │   │   └── NicoContext.jsx    # motivo de la burbuja y del ícono del encabezado (NicoProvider)
@@ -78,7 +78,7 @@ FrontEnd/
 │   ├── pages/HomePage.jsx     # diagnóstico de la API en /estado
 │   ├── services/
 │   │   ├── api/               # client.js (fetch y errores) y health.js
-│   │   ├── config.js          # token y pedir() con Authorization
+│   │   ├── config.js          # pedir(): peticiones con la cookie de sesión
 │   │   ├── mock/              # datos.js, handlers.js, formatos.js, analitica.js, cuenta.js (2FA y
 │   │   │                      # solicitudes), consola.js (admin) y nico.js (consola de Nico AI)
 │   │   └── <dominio>.js       # auth, dispositivos, lecturas, alertas, umbrales,
@@ -647,7 +647,8 @@ cookie no viaja entre `admin.localhost` y `localhost`) y el backend con `admin.l
 
 Cada servicio exporta funciones `async` con nombres de negocio y decide con
 `USAR_MOCKS`: devuelve `services/mock/` o llama a `apiRequest` con las rutas
-de `src/api/` y el encabezado `Authorization: Token <token>`. Cada servicio declara su propia
+de `src/api/`, con la cookie HttpOnly de la sesión (`credentials: include`) y el encabezado
+`X-Nucleo-Cliente: web`; la web nunca ve el token. Cada servicio declara su propia
 constante `const USAR_MOCKS = import.meta.env.VITE_USE_MOCKS === 'true'` (no la importa de
 `config.js`): así el build la resuelve al podar y, con `treeshake.moduleSideEffects` de
 `vite.config.js` (marca sin efectos `services/mock/` y los módulos de `design-system/componentes/`),
@@ -801,7 +802,7 @@ componentes con `utils/convertir.js`.
   cualquier error; en ese mismo momento se adelanta el trozo de la pantalla con `m.Pagina.cargar()`
   (la misma descarga diferida de `features/index.js`). Una entrada recién precargada (≤ 5 s) se usa
   en el primer montaje sin repetir la petición; a partir de ahí rige el refresco silencioso normal.
-- `services/tiempoReal.js` abre `/ws/panel/?token=` al entrar y reenvía cada evento como
+- `services/tiempoReal.js` abre `/ws/panel/` al entrar (el navegador manda la cookie) y reenvía cada evento como
   `nucleo:evento` en `window`. Con un evento de alerta se recargan la campana y el
   contador; Panel, Dispositivos y Detalle (`useDatos` con `enVivo`) vuelven a pedir sus
   datos. Además se actualizan cada 30 s; el mock varía las lecturas ±0.1.

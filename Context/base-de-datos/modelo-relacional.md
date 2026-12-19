@@ -2,7 +2,7 @@
 
 Dos bases en Docker:
 
-- **`nucleo_db`** (PostgreSQL 17): 45 tablas propias que crean las migraciones de Django a
+- **`nucleo_db`** (PostgreSQL 17): 46 tablas propias que crean las migraciones de Django a
   partir de los modelos de `BackEnd/apps/` (negocio, Analítica, avisos, consolas, auditoría e
   integraciones). `Database/Web-Mobile/tables.sql` conserva solo el esquema original de práctica
   (21 tablas, en `nucleo_test`); la fuente de verdad son las migraciones.
@@ -82,7 +82,8 @@ Cuarto frío y Producción de moldeo, con un rango por variable) los carga la mi
 
 ```text
 organizacion   num, nombre, dir_calle, dir_numero, dir_colonia, ciudad, telefono,
-               estado (def. ACTIVA), fecha_registro (def. now())
+               estado (def. ACTIVA), fecha_registro (def. now()),
+               logo (opcional, archivo en MEDIA_ROOT/logos), color_reporte (opcional, #RRGGBB)
                CHECK estado en ACTIVA, SUSPENDIDA, BAJA
 area           num, organizacion_num, nombre, descripcion,
                tipo_area_num (opcional, SET NULL: tipo del área, cuyos rangos heredan
@@ -104,6 +105,7 @@ usuario        num, organizacion_num (opcional), area_num (opcional), rol_codigo
                correo (único), telefono (TEXT cifrado con Fernet), password (hash),
                foto (opcional, ≤ 100: ruta en MEDIA_ROOT «fotos/<aleatorio>.webp»),
                debe_cambiar_password (def. FALSE; TRUE en las altas con contraseña temporal),
+               acceso_agente (def. FALSE; permite Nico AI a un OPER),
                ultimo_acceso, fecha_registro
                CHECK (rol_codigo = 'ADMINPLAT') = (organizacion_num IS NULL)
                ÍNDICE (organizacion_num, area_num)

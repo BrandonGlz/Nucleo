@@ -48,7 +48,8 @@ documento de su componente, enlazado en cada sección.
 
 ## API y usuarios
 
-- La API exige token salvo en el inicio de sesión, la salud y las rutas del ESP32 puente
+- La API exige una sesión (cookie HttpOnly `SameSite=Lax` en la web, que además manda `X-Nucleo-Cliente` al
+  escribir contra CSRF; token cifrado en el teléfono en la app) salvo en el inicio de sesión, la salud y las rutas del ESP32 puente
   (`/api/v1/puente/`), que piden la clave `X-Puente-Clave` comparada en tiempo constante.
 - **Sesiones por dispositivo**: cada inicio de sesión es una sesión aparte (navegador o teléfono,
   IP, último uso) y solo se guarda el SHA-256 de su clave. Caducan por inactividad y se pueden

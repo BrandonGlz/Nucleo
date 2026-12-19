@@ -50,7 +50,6 @@ simulados.
   subirla), cuenta y supervisor; preferencias guardadas en el teléfono (reducir
   animaciones, push, sonido en alertas de peligro y tema claro, oscuro o del sistema);
   seguridad (sesiones abiertas, que se pueden cerrar, y cambio de contraseña) y cierre de sesión.
-  (La tarjeta «Estado de la API» se retiró en la 0.2.29.)
 - **Avisos:** con la app al frente, cada alerta nueva llega por el canal en vivo y se
   muestra como notificación (las de peligro con sonido y vibración si el perfil lo
   permite); al tocarla se abre su detalle. Con la app cerrada llegan por push.
@@ -68,8 +67,8 @@ simulados.
 
 ## Cómo funciona
 
-1. Sin sesión, la app abre en Acceso. Al entrar, `SesionContext` guarda el token y el
-   usuario mientras la app está abierta.
+1. Sin sesión, la app abre en Acceso. Al entrar, la sesión se guarda cifrada en el
+   teléfono (`expo-secure-store`); al volver a abrir se valida con la API y no pide entrar otra vez.
 2. `AppNavigator` crea las pantallas a partir de `src/modules/index.js`: las que tienen
    `pestana` van en la barra inferior flotante (Panel, Alertas, Histórico, Nico AI y Mi perfil)
    y las demás se apilan encima (detalle de variable y de alerta, notificaciones, reportes, tablero,

@@ -2,15 +2,15 @@
 
 ## Requisitos comprobados
 
-- **Python:** 3.12.15 (además existe 3.14; backend e IoT usan 3.12).
+- **Python:** 3.12.16 (además existe 3.14; backend e IoT usan 3.12).
 - **Node.js / npm:** 24.18.0 / 11.16.0.
-- **Docker Engine / Compose:** 29.9.2 / 5.6.1.
-- **Git:** 2.56.0.
+- **Docker Engine / Compose:** 29.10.2 / 5.8.1.
+- **Git:** 2.56.1.
 - **esptool / mpremote:** 5.6.0 / 1.29.0, en `IoT/.venv`.
 - **VS Code + Pymakr:** Pymakr 2.22.5.
 - **PostgreSQL:** 17.11 (imagen `postgres:17-alpine`).
 - **TimescaleDB:** 2.31.0 (imagen `timescale/timescaledb:2.31.0-pg17`).
-- **Expo / React Native:** 58.0.23 / 0.88.1, en `Mobile/`.
+- **Expo / React Native:** 58.1.4 / 0.88.2, en `Mobile/`.
 
 No se requiere PostgreSQL nativo. El usuario del sistema debe pertenecer al
 grupo `docker` o tener acceso equivalente al daemon.
@@ -68,11 +68,11 @@ BackEnd/.venv/bin/pip install -r BackEnd/requirements-dev.txt
 (cd BackEnd && .venv/bin/python manage.py runserver 0.0.0.0:8000)
 ```
 
-`runserver` atiende la API y el canal en vivo (`ws://127.0.0.1:8000/ws/panel/?token=…`,
+`runserver` atiende la API y el canal en vivo (`ws://127.0.0.1:8000/ws/panel/`,
 Daphne está instalado primero); Redis (`docker compose up -d --wait`) debe estar encendido
 para que el canal funcione entre el consumidor MQTT y el servidor web.
 
-`migrate` crea las 45 tablas del modelo relacional en `nucleo_db` y carga los
+`migrate` crea las 46 tablas del modelo relacional en `nucleo_db` y carga los
 catálogos; `migrate --database=iot` crea la hypertable `lectura` en `nucleo_iot` (requiere
 `IOT_DATABASE_URL` en `BackEnd/.env`). `sembrar_demo` crea Grupo Altamira y Clínica San Rafael con sus
 áreas, un usuario de cada rol (y varios operadores), 17 dispositivos (entre ellos `NUC-001`, el
@@ -130,10 +130,13 @@ python3.12 -m venv IoT/.venv
 IoT/.venv/bin/pip install --upgrade pip
 IoT/.venv/bin/pip install -r IoT/requirements.txt
 code --install-extension pycom.pymakr
-IoT/.venv/bin/esptool --port /dev/ttyUSB0 erase-flash
-IoT/.venv/bin/esptool --port /dev/ttyUSB0 --baud 460800 write-flash 0x1000 \
-  IoT/micropython/firmware/ESP32_GENERIC-20260824-v1.29.0.bin
+IoT/.venv/bin/esptool --port /dev/ttyACM0 erase-flash
+IoT/.venv/bin/esptool --port /dev/ttyACM0 --baud 460800 write-flash 0 \
+  IoT/micropython/firmware/ESP32_GENERIC_S3-SPIRAM_OCT-20260824-v1.29.0.bin
 ```
+
+Esos comandos son para la placa del proyecto, una ESP32-S3 con PSRAM octal. En un ESP32 clásico cambian el
+archivo (`ESP32_GENERIC-20260824-v1.29.0.bin`) y el offset (`0x1000`).
 
 Luego, desde `IoT/micropython/`, se prepara y se sube el código (detalle en
 `IoT/README.md`):
@@ -142,7 +145,7 @@ Luego, desde `IoT/micropython/`, se prepara y se sube el código (detalle en
 cp secrets.example.py secrets.py     # completar Wi-Fi, CODIGO_MQTT, broker y contraseña del dispositivo
 mkdir -p certs
 openssl x509 -in ../../Mosquitto/certs/ca.crt -outform DER -out certs/ca.der
-../.venv/bin/mpremote connect /dev/ttyUSB0 fs cp -r lib certs nucleo config.py secrets.py boot.py main.py :
+../.venv/bin/mpremote connect /dev/ttyACM0 fs cp -r lib certs nucleo config.py secrets.py boot.py main.py :
 ```
 
 El grabado del firmware se hace una sola vez por placa. Después se trabaja con
@@ -230,8 +233,9 @@ volúmenes `nucleo_postgres_data` y `nucleo_timescale_data`.
 ```bash
 docker compose logs -f --tail=100 postgres timescaledb   # mensajes en vivo (Ctrl+C)
 docker compose config --quiet                             # revisa la receta de Docker
-``` No uses
-`docker compose down -v` salvo que quieras destruir datos de desarrollo de forma
+```
+
+No uses `docker compose down -v` salvo que quieras destruir datos de desarrollo de forma
 deliberada.
 
 ## Problemas frecuentes

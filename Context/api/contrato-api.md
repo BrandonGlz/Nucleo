@@ -27,11 +27,13 @@ delante para que Excel o LibreOffice no lo tomen como fórmula.
 
 ## Autenticación
 
-Las rutas, salvo `health`, `auth/login`, `auth/recuperar` y `auth/restablecer`, exigen el
-encabezado:
+Las rutas, salvo `health`, `auth/login`, `auth/recuperar` y `auth/restablecer`, exigen una
+sesión. La app la envía en el encabezado; la web, en una cookie HttpOnly, y al escribir (todo lo que no sea
+GET, HEAD u OPTIONS) agrega el segundo encabezado o recibe 403:
 
 ```text
-Authorization: Token <token>
+Authorization: Token <token>      App
+X-Nucleo-Cliente: web             Web, junto con su cookie
 ```
 
 ```text
@@ -909,7 +911,8 @@ no se siguen redirecciones.
 ## Canal en vivo (WebSocket)
 
 ```text
-ws://<host>:8000/ws/panel/?token=<token de la API>
+ws://<host>:8000/ws/panel/?token=<token de la API>   App
+ws://<host>:8000/ws/panel/                           Web: va la cookie; solo desde un origen propio
 ```
 
 Una sola conexión por cliente. Al conectar responde `{"tipo": "conectado", "usuario": <num>}`.

@@ -59,8 +59,8 @@ Ambos hablan solo con la API REST; el navegador no se conecta al broker MQTT.
    esqueleto y después el contenido en su lugar (`useAperturaQuieta`); las animaciones quedan para lo
    que se hace dentro del módulo.
 4. Cada servicio decide: con `VITE_USE_MOCKS=true` responde `src/services/mock/`, que
-   imita cada endpoint con la forma exacta del contrato; si no, llama a la API con el
-   token de la sesión. Las rutas salen siempre de `src/api/`. Cada servicio lee la bandera
+   imita cada endpoint con la forma exacta del contrato; si no, llama a la API con la
+   cookie de la sesión. Las rutas salen siempre de `src/api/`. Cada servicio lee la bandera
    por su cuenta (`const USAR_MOCKS = import.meta.env.VITE_USE_MOCKS === 'true'`), así el
    paquete de producción no incluye los datos simulados.
    Con la API real, la web abre el canal en vivo (`/ws/panel/`) y recarga alertas,
@@ -115,7 +115,7 @@ FrontEnd/
 │   ├── layouts/                MainLayout (menú lateral) y Encabezado (campana y avatar)
 │   ├── pages/                  HomePage, el diagnóstico de /estado
 │   ├── services/               Un servicio por dominio (cada uno con su bandera de
-│   │   │                       mocks); config.js con el token y pedir()
+│   │   │                       mocks); config.js con pedir()
 │   │   ├── api/                Cliente HTTP (client.js) y salud
 │   │   └── mock/               datos.js (datos de ejemplo), handlers.js (endpoints simulados) y los
 │   │                           de formatos, analítica, cuenta (2FA y solicitudes) y las consolas
@@ -147,7 +147,7 @@ Todos se ejecutan desde la carpeta principal del proyecto:
 - `cd FrontEnd && npm run dev` — "abre la web en `http://localhost:5173`; se detiene con `Ctrl+C`."
 - `cd FrontEnd && npm run build` — "genera el paquete final en `dist/`; muestra `built in ...`."
 - `cd FrontEnd && npm run lint` — "revisa errores; sin errores, con avisos conocidos en `nc-lib.js`, `AgenteContext.jsx`, `NicoContext.jsx` y `VisorHoja.jsx`."
-- `cd FrontEnd && npm test` — "prueba la caché de `useDatos` (clave, precarga e invalidación)."
+- `cd FrontEnd && npm test` — "corre las 48 pruebas unitarias: caché de `useDatos`, fechas, niveles, tableros, tipos de área, Nico AI y acciones por lote."
 - `cd FrontEnd && npm run preview` — "muestra el paquete final en `http://localhost:4173` después del build."
 
 Abre `http://localhost:5173` y entra con cualquier correo y contraseña, por ejemplo

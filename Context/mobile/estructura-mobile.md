@@ -5,8 +5,8 @@
 La app móvil usa Expo SDK 58 con React Native 0.88, React 19.3 y JavaScript/JSX.
 Se eligió Expo para compartir el lenguaje con la web y evitar configurar Android
 Studio o Xcode en esta etapa. No hay carpetas nativas `android/` ni `ios/`
-versionadas; Expo las genera cuando haga falta una compilación nativa. Los
-identificadores `com.nucleo.mobile` son provisionales.
+versionadas; Expo las genera cuando haga falta una compilación nativa. El
+identificador publicado es `com.nucleo.mobile`.
 
 ## Estructura
 
@@ -217,7 +217,7 @@ una contraseña temporal que cambia al entrar. Contrato en
 
 ## Autenticación
 
-La pantalla de salud es pública. El resto de la API exige el token de DRF
+La pantalla de salud es pública. El resto de la API exige el token de la sesión
 (`Authorization: Token <token>`): `services/config.js` lo agrega a cada petición
 después de iniciar sesión. Token, usuario y fecha de inicio se guardan cifrados con
 `expo-secure-store` (`services/sesionGuardada.js`; en la web no se guardan). Al abrir la app la
@@ -319,7 +319,7 @@ perfil de la web. «¿Olvidaste tu contraseña?» pide el enlace por correo
 - Cada respuesta: fila «Basado en» (`fuente`), copiar (`expo-clipboard`), regenerar, 👍/👎 y «Ver en
   Histórico», que abre Histórico con el dispositivo y el «Rango de Nico» (`route.params` desde/hasta).
 - Las alertas pendientes que trae una respuesta se atienden o descartan ahí con `HojaResolver`.
-- La voz de Nico tiene Pausar/Reanudar y Detener (`modules/agente/voz.js`); texto a voz y lectura en
+- La voz de Nico tiene un solo botón, Detener (`modules/agente/voz.js`); texto a voz y lectura en
   [`Context/agente/nico-ai.md`](../agente/nico-ai.md#voz-de-nico-app).
 - **Burbuja de Nico** (`BurbujaNico.js`): botón flotante de 48 px sobre la barra inferior (12 px sobre
   la zona segura en los detalles) que **solo aparece con motivo** (`useMotivoNico`, regla pura en
@@ -430,6 +430,24 @@ precarga lo que depende de un toque (7 días, detalle de una alerta).
 **Invalidar.** Tras guardar, `invalidar('<prefijo>')` borra las entradas cuya clave empieza así, descarta las respuestas
 que venían en camino y recarga en silencio las pantallas montadas que las usan.
 
+## Sin conexión y última lectura
+
+- Si el equipo está sin conexión, Panel, Histórico y el inicio de Nico muestran la **última medición registrada**, atenuada, con «Última lectura · 3 dic, 20:57» (`textoUltimaLectura`, `esLecturaVieja` en `hooks/useOperador.js`; `ultimas-lecturas` solo cubre 7 días, así que `completarLecturas` pide lo que falte a `lecturasApi.ultimaLectura`, marcado `historica: true`).
+- Si el periodo elegido no tiene datos, las gráficas muestran el último periodo con datos con la marca «hasta el …» (`serieConDatos` en `services/lecturas.js`, `textoHasta` en `components/graficas/hasta.js`).
+- El brillo de los esqueletos usa un reloj nativo compartido que se **crea de nuevo en cada arranque** (`components/ui/mov.js`): reutilizar un `Animated.Value` nativo cuyos nodos ya se borraron cierra la app en Android (pasaba al abrir un tablero).
+- `utils/estilosNativos.test.mjs` impide estilos solo de web (`light-dark(`, `color-mix(`, `var(--`, `oklch(`) en `Mobile/src`.
+
+## Nico AI: inicio, compositor y respuestas
+
+- Inicio sin medición de alturas (`modules/agente/Inicio.js`): `ScrollView` con `flexGrow: 1` y contenido centrado; sugerencias 2×2 con texto completo (sin `numberOfLines`), 2 en pantallas bajas; una línea discreta con lecturas, conexión («Sin conexión · Última lectura · …» con la `fecha_hora` real de la API) y pendientes. Antes medía con `onLayout` y `numberOfLines`, y en Android el texto no se dibujaba.
+- Cabecera: solo «Leer respuestas» (voz) y conversaciones con contador; «Nueva conversación» vive en `ConversacionesScreen`, como en la web.
+- Compositor: micrófono y enviar (mientras Nico habla, un solo «Detener»). Pausar/reanudar se eliminó también de `voz.js` (decisión del usuario).
+- Respuestas: acciones como 4 íconos grises con la hora; «Basado en N lecturas · periodo ›» en texto gris es el único acceso al Histórico.
+- Panel sin conexión: la franja de estado muestra solo «Sin conexión» y la batería (sin fecha); la única fecha es «Última lectura · …» de arriba (decisión del usuario, 2026-12-15, para no contradecir la fecha de conexión con la de la lectura).
+- `ConversacionesScreen.js`: las 50 últimas conversaciones de la cuenta (AsyncStorage, un hilo por
+  alcance), «Nueva conversación» arriba (sobre el teclado, con `KeyboardAvoidingView`), buscador,
+  grupos Hoy/Ayer/Esta semana/Antes y renombrar o borrar con pulsación larga.
+
 ## Aviso de actualización
 
 `services/actualizacion.js` y `modules/actualizacion/AvisoActualizacion.jsx` leen
@@ -448,11 +466,6 @@ falla, reintentan en la siguiente apertura.
   `REQUEST_INSTALL_PACKAGES`; si falta «instalar apps desconocidas», lleva a Ajustes). Al arrancar
   borra las APK descargadas de versiones iguales o menores. En Expo web abre la página de descarga.
   Para probar sin una build, `EXPO_PUBLIC_VERSION_URL` apunta a un `version.json` local.
-- El chat no lista conversaciones: la cabecera tiene «Conversaciones» con su contador y, cuando hay
-  mensajes, el botón rápido «Nueva conversación».
-- `ConversacionesScreen.js`: las 50 últimas conversaciones de la cuenta (AsyncStorage, un hilo por
-  alcance), «Nueva conversación» arriba (sobre el teclado, con `KeyboardAvoidingView`), buscador,
-  grupos Hoy/Ayer/Esta semana/Antes y renombrar o borrar con pulsación larga.
 
 ## Comandos
 
@@ -473,54 +486,30 @@ cd Mobile && npm run export:web
 el navegador. `npm run android` e `npm run ios` requieren el emulador o simulador
 correspondiente.
 
-## Verificación realizada
+## Verificación
 
-- `npm run lint`: sin avisos.
-- `npx expo install --check`: dependencias alineadas con SDK 58 (expo 58.0.23).
-- `npx expo export --platform android` y `--platform web`: bundles generados.
-- Recorrido de todas las pantallas en el navegador a 390 × 844, en claro y oscuro, y de
-  los estados `cargando`, `vacio` y `sinConexion`.
-- Pestaña **Tableros** de Reportes probada con mocks en 390 × 844 y 360 × 740, claro y oscuro,
-  con ADMIN, SUPER y ANALISTA: lista con predeterminado y plantillas, las 15 tarjetas (gráficas,
-  listas y hallazgos), filtros, periodo personalizado, filtro cruzado, estados `vacio` y
-  `sinConexion`, y la pestaña Reportes (lista, PDF, envíos y aviso).
-- Lista de Reportes (buscador + Filtros en hoja, tarjetas compactas, «⋯» → historial de envíos) y
-  Mi perfil sin diagnóstico revisados en Expo web con la API real a 390 × 844 y 360 × 780, claro y
-  oscuro (sin probar en un teléfono físico).
-- Rediseño de **Tableros** revisado en Expo web con la API real en 390 × 844 y 360 × 780, claro y
-  oscuro, y medido además en 320 × 720 y 430 × 932: KPI en dos columnas, gráficas debajo, selector
-  de página en hoja, «Filtros», filtro cruzado, estados de carga y sin desbordes horizontales ni textos
-  recortados (sin probar en un teléfono físico).
-- No se probó en un teléfono ni emulador real.
+En cada cambio: `npm run lint` (sin avisos), `npm test` (34 pruebas), `npx expo install --check` y
+`npx expo export --platform android`. Al subir Expo, además `npx expo-doctor` (avisa de dependencias que
+faltan declarar) y un `expo prebuild` en una copia, para no dejar `android/` en el repositorio.
 
-`npm audit` reporta vulnerabilidades en dependencias transitivas de Expo CLI. No se
-aplicó `npm audit fix --force` porque puede romper la compatibilidad del SDK; conviene
-revisarlas al actualizar Expo.
+Las pantallas se revisan en Expo web con la API real a tamaño de teléfono (320 a 430 px), en claro y oscuro y con
+cada rol; eso no cubre lo nativo (push, voz, cámara, instalador), que se prueba en el teléfono con la APK.
+
+Última revisión (0.2.31, 2026-12-19, Expo 58.1.4 y React Native 0.88.2): todo lo anterior en verde, pantallas
+iguales a la versión previa y la app abre sin errores en un teléfono Android real.
+
+`npm audit` deja 4 avisos moderados que vienen de `css-what` (por `react-native-svg`); se cierran cuando esa
+biblioteca publique una versión compatible. No uses `npm audit fix --force`: rompe las versiones que fija el SDK.
 
 ## Compilación y publicación
 
 El APK firmado se compila en el equipo de compilación con `compilar-apk-nucleo` (solo cuando se
-pide; nunca dos a la vez) y se publica en https://app.bynucleo.com. Cada cambio de `Mobile/` sube
-`version` y `android.versionCode` de `app.json` en el mismo commit. Detalle en
+pide; nunca dos a la vez) y se publica en https://app.bynucleo.com. Subir `version` y
+`android.versionCode` de `app.json` en un push a `dev` es lo que lanza la build. Detalle en
 [`deploy/README.md`](../../deploy/README.md#app-móvil-apk).
 
 Ya funcionan con la API real: canal en vivo (`/ws/panel/`), registro del teléfono (`token_expo`),
 push con `expo-notifications` (Expo + Firebase) y las preferencias del perfil (reducir animaciones,
 push y sonido).
 
-## Pendientes
-
-- Publicación en tiendas.
-
-### Sin conexión y última lectura (0.2.28)
-- Si el equipo está sin conexión, Panel, Histórico y el inicio de Nico muestran la **última medición registrada**, atenuada, con «Última lectura · 3 dic, 20:57» (`textoUltimaLectura`, `esLecturaVieja` en `hooks/useOperador.js`; `ultimas-lecturas` solo cubre 7 días, así que `completarLecturas` pide lo que falte a `lecturasApi.ultimaLectura`, marcado `historica: true`).
-- Si el periodo elegido no tiene datos, las gráficas muestran el último periodo con datos con la marca «hasta el …» (`serieConDatos` en `services/lecturas.js`, `textoHasta` en `components/graficas/hasta.js`).
-- El brillo de los esqueletos usa un reloj nativo compartido que se **crea de nuevo en cada arranque** (`components/ui/mov.js`): reutilizar un `Animated.Value` nativo cuyos nodos ya se borraron cierra la app en Android (pasaba al abrir un tablero).
-- `utils/estilosNativos.test.mjs` impide estilos solo de web (`light-dark(`, `color-mix(`, `var(--`, `oklch(`) en `Mobile/src`.
-
-### Nico AI (0.2.29)
-- Inicio sin medición de alturas (`modules/agente/Inicio.js`): `ScrollView` con `flexGrow: 1` y contenido centrado; sugerencias 2×2 con texto completo (sin `numberOfLines`), 2 en pantallas bajas; una línea discreta con lecturas, conexión («Sin conexión · Última lectura · …» con la `fecha_hora` real de la API) y pendientes. Antes medía con `onLayout` y `numberOfLines`, y en Android el texto no se dibujaba.
-- Cabecera: solo «Leer respuestas» (voz) y conversaciones con contador; «Nueva conversación» vive en `ConversacionesScreen`, como en la web.
-- Compositor: micrófono y enviar (mientras Nico habla, un solo «Detener»). Pausar/reanudar se eliminó también de `voz.js` (decisión del usuario).
-- Respuestas: acciones como 4 íconos grises con la hora; «Basado en N lecturas · periodo ›» en texto gris es el único acceso al Histórico.
-- Panel sin conexión: la franja de estado muestra solo «Sin conexión» y la batería (sin fecha); la única fecha es «Última lectura · …» de arriba (decisión del usuario, 2026-12-15, para no contradecir la fecha de conexión con la de la lectura).
+La app se distribuye solo desde app.bynucleo.com; no se publicará en tiendas.

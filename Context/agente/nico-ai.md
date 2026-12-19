@@ -161,7 +161,7 @@ fechas, versiones y códigos de equipo (`NC-0501`). Reglas que conviene recordar
 - **Horas:** «8:05 p. m.» y `20:05` son «de la noche» desde las 20 h («de la tarde» antes); `00:30` es
   «doce treinta de la noche» y `00:00`, «doce de la noche».
 
-En el chat, **Pausar/Reanudar** conserva el punto exacto del fragmento y **Detener** corta la lectura
+Mientras Nico lee hay un solo botón, **Detener**, que corta la lectura
 (también al salir de la pantalla o hacer otra pregunta). Respeta «Reducir animaciones».
 
 ## Hallazgos de Analítica
@@ -232,7 +232,7 @@ cambiar código. Es la misma web compilada: `main.jsx` abre `src/consola/` cuand
   acciones solo a quien puede usarlas), explicaciones y «¿Qué puedes hacer?», y las preguntas
   frecuentes de 60 días sin calificación negativa. La página «Sugerencias» de la consola
   (`AjusteSugerencias`, una fila) las apaga, fija cuántas se ven (3-10), qué fuentes usan, cuáles
-  van primero y cuáles nunca salen; se prueba ahí mismo. La app móvil todavía no las muestra.
+  van primero y cuáles nunca salen; se prueba ahí mismo. La app no las muestra al escribir: solo usa las tarjetas del inicio (`inicio`).
 
 **Protecciones de la configuración** (para que un cambio en la consola no rompa al agente):
 

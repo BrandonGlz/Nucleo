@@ -31,7 +31,7 @@ Las 21 tablas son cinco catálogos (`rol`, `estado_usuario`, `estado_dispositivo
 `estado_sensor`, `variable_ambiental`), `organizacion`, `area`, `usuario`,
 `telefono_push`, `dispositivo`, `sensor`, `aviso_vida_sensor`, `umbral`, `alerta`,
 `notificacion`, `programacion_reporte`, `reporte`, `segundo_factor`, `registro_auditoria`,
-`token_api` y `webhook`. Es un subconjunto de práctica: el modelo completo (45 tablas) lo crean
+`token_api` y `webhook`. Es un subconjunto de práctica: el modelo completo (46 tablas) lo crean
 las migraciones de Django.
 
 `seed.sql` incluye una organización, un área, cinco usuarios (uno por rol, sin contraseña
