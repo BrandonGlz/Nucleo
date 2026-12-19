@@ -24,7 +24,7 @@ Cada componente conserva su propio número porque se publica por separado.
 | Componente | Versión actual |
 | --- | --- |
 | Proyecto | 0.9.0 |
-| App Android | 0.2.30 (código 42) |
+| App Android | 0.2.31 (código 43) |
 | Firmware del ESP32 | 1.1.6 |
 | Web | 0.1.0 |
 | API | 0.1.0 |
@@ -164,6 +164,9 @@ Los 12 criterios del SRS que faltan (75 de 87 cumplidos, 86 %); detalle y criter
 
 ### Cambiado
 
+- App Android 0.2.31 (código 43, 2026-12-19): actualización de mantenimiento, sin cambios de pantalla. Expo 58.1.4, React
+  Native 0.88.2, React Native Screens 4.31 y los módulos de Expo que recomienda esa versión, más las correcciones de
+  seguridad de las dependencias.
 - El CI corre las pruebas unitarias de la web y de la app antes de promover a `main` (2026-12-19). La web pasa de 7
   a 48 pruebas: fechas, niveles de lectura, acomodo de tableros, tipos de área, Nico AI y acciones sobre varias filas.
 - **Abrir un módulo de la web ya no anima su contenido** (2026-12-16, como en TMO): sin datos se ve
