@@ -750,6 +750,8 @@ componentes con `utils/convertir.js`.
   misma consulta en camino se comparte; se borra al cerrar sesión y con 401 o 4401 (nunca se ve el
   dato de otra cuenta). Guarda hasta 150 entradas en memoria. `npm test` revisa que cada llamada a
   `useDatos` traiga una clave válida y que no se repita ninguna.
+- **`Buscador` guarda su propio texto:** donde la búsqueda vive en la URL (`?q=`), React Router la actualiza en
+  diferido; si el campo mostrara ese valor directo, en un equipo lento se perderían letras al teclear.
 - **Precargar e invalidar (`useDatos.js`):**
   - `precargar(clave, cargar, deps = [], { usuario, esVacio } = {})`: si la clave (usuario + `clave` +
     `deps`, la misma que calcula `useDatos`) no está en caché, pide y guarda; si ya está en camino
@@ -845,8 +847,11 @@ npm run dev      # desarrollo en http://localhost:5173
 npm run build    # compilación en dist/
 npm run preview  # vista previa en http://localhost:4173
 npm run lint     # Oxlint
-npm test         # pruebas de la caché de useDatos (node --test)
+npm test         # pruebas unitarias: src/**/*.test.mjs (node --test)
 ```
+
+Cada prueba va junto al archivo que prueba (`formato.js` → `formato.test.mjs`). `pruebas/resolver.mjs` completa los
+imports sin extensión, que Vite acepta y Node no.
 
 No hay framework de pruebas de pantallas. La compilación, `npm test` y el lint (sin errores; avisos conocidos en
 `design-system/componentes/core/nc-lib.js`, `context/AgenteContext.jsx`, `context/NicoContext.jsx` y

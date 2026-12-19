@@ -421,6 +421,15 @@ llamada declare una clave válida y única. Notificaciones, Alertas y Reportes u
 `<Pantalla lista={{ data, renderItem, keyExtractor, … }}>`: un `FlatList` que solo dibuja las filas
 cercanas (Notificaciones llegaba a ~4 600 nodos).
 
+**Precarga.** Al entrar, `PrecargaDatos` (`hooks/usePrecarga.js`) pide en segundo plano lo que abren las pestañas
+principales: serie del Panel, Histórico de temperatura de 24 h, notificaciones y datos de Mi perfil. Usa `precargar(clave,
+cargar, deps)` con la misma clave y los mismos `deps` que la pantalla; si no coinciden, la pantalla vuelve a pedir. Una
+consulta en camino se comparte, y un error de la precarga no se muestra: la pantalla lo pide otra vez al abrirse. No se
+precarga lo que depende de un toque (7 días, detalle de una alerta).
+
+**Invalidar.** Tras guardar, `invalidar('<prefijo>')` borra las entradas cuya clave empieza así, descarta las respuestas
+que venían en camino y recarga en silencio las pantallas montadas que las usan.
+
 ## Aviso de actualización
 
 `services/actualizacion.js` y `modules/actualizacion/AvisoActualizacion.jsx` leen

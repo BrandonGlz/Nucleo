@@ -7,7 +7,7 @@
     "dev": "vite",
     "build": "vite build",
     "lint": "oxlint",
-    "test": "node --test src/hooks/useDatos.test.mjs",
+    "test": "node --import ./pruebas/resolver.mjs --test \"src/**/*.test.mjs\"",
     "preview": "vite preview"
   },
   "dependencies": {

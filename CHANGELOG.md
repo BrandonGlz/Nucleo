@@ -164,6 +164,8 @@ Los 12 criterios del SRS que faltan (75 de 87 cumplidos, 86 %); detalle y criter
 
 ### Cambiado
 
+- El CI corre las pruebas unitarias de la web y de la app antes de promover a `main` (2026-12-19). La web pasa de 7
+  a 48 pruebas: fechas, niveles de lectura, acomodo de tableros, tipos de área, Nico AI y acciones sobre varias filas.
 - **Abrir un módulo de la web ya no anima su contenido** (2026-12-16, como en TMO): sin datos se ve
   su esqueleto y luego el contenido ya en su lugar; con caché, al instante. Las animaciones quedan
   para lo que pasa dentro del módulo (filas nuevas, pestañas, menús, ventanas). Volver a un módulo
@@ -218,6 +220,8 @@ Los 12 criterios del SRS que faltan (75 de 87 cumplidos, 86 %); detalle y criter
 
 ### Corregido
 
+- Los buscadores de Usuarios y Dispositivos ya no pierden letras al teclear en equipos lentos (2026-12-19): el campo
+  guarda su propio texto y no espera a que la dirección se actualice.
 - App Android 0.2.28 (código 40): los tableros ya no cierran la app (el brillo de los esqueletos se
   recrea en cada arranque), chips y pestañas sin cortes, Histórico y Nico sin scroll y los equipos
   sin conexión muestran su última lectura.
